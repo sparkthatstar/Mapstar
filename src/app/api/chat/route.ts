@@ -696,6 +696,98 @@ export async function POST(req: NextRequest) {
 
     const { action } = body
 
+    // 0. Create Announcement Channel or Community Group
+    if (action === 'create-channel' || action === 'create-group') {
+      if (!user) {
+        return NextResponse.json({ error: 'You must be signed in to create a channel or group.' }, { status: 401 })
+      }
+      const { channelId, name, badgeText, category, desc, type } = body
+      if (!channelId || !name || !name.trim()) {
+        return NextResponse.json({ error: 'Channel ID and Name are required.' }, { status: 400 })
+      }
+      const channelType = type || (action === 'create-channel' ? 'channel' : 'group')
+      const cleanName = name.trim()
+      const cleanDesc = (desc || '').trim() || (channelType === 'channel' ? 'Official broadcast channel' : 'Public community group')
+      const cleanBadge = (badgeText || '').trim() || (channelType === 'channel' ? 'BROADCAST' : 'Community')
+      const cleanCategory = (category || '').trim() || 'General'
+
+      const welcomeContent = channelType === 'channel'
+        ? `[PUBLIC BROADCAST CHANNEL] Welcome to "${cleanName}"! Official vacancy drops, verified notices, and property updates will be broadcasted here.`
+        : `[PUBLIC GROUP CREATED] Welcome to "${cleanName}"! This is a public community group open to all students, tenants, landlords, and agents on Mapstar.`
+
+      // 1. Write the metadata entry to channels-directory
+      await db.chatMessage.create({
+        data: {
+          channelId: 'channels-directory',
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[CHANNEL_META:${JSON.stringify({
+            channelId,
+            type: channelType,
+            name: cleanName,
+            badgeText: cleanBadge,
+            category: cleanCategory,
+            desc: cleanDesc,
+            creatorId: user.id,
+            creatorName: user.fullName || user.email,
+            isPublic: true,
+            status: 'ACTIVE',
+            createdAt: new Date().toISOString(),
+          })}]`,
+        },
+      })
+
+      // 2. Write the initial welcome message in the channel itself
+      await db.chatMessage.create({
+        data: {
+          channelId,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: welcomeContent,
+        },
+      })
+
+      // 3. Automatically record the creator as a joined member
+      await db.chatMessage.create({
+        data: {
+          channelId: 'channels-directory',
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[MEMBERSHIP_META:${JSON.stringify({
+            userId: user.id,
+            userName: user.fullName || user.email,
+            channelId,
+            action: 'join',
+            updatedAt: new Date().toISOString(),
+          })}]`,
+        },
+      })
+
+      return NextResponse.json({
+        success: true,
+        channelId,
+        channel: {
+          id: channelId,
+          name: cleanName,
+          badgeText: cleanBadge,
+          category: cleanCategory,
+          desc: cleanDesc,
+          createdBy: user.fullName || user.email,
+          creatorId: user.id,
+          createdAt: new Date().toISOString(),
+          subscribers: '1 subscriber',
+          membersCount: 1,
+          hasJoined: true,
+          hasSubscribed: true,
+          status: 'ACTIVE',
+        },
+        message: `${channelType === 'channel' ? 'Announcement channel' : 'Community group'} "${cleanName}" created successfully!`,
+      })
+    }
+
     // 1. Join / Leave Group or Subscribe / Unsubscribe Channel
     if (action === 'join' || action === 'leave') {
       if (!user) {
@@ -1162,8 +1254,9 @@ export async function POST(req: NextRequest) {
 
       // 2. Enforce Channel Messaging Permissions (Feature 1)
       // Broadcast channels: ONLY the creator/owner can post announcements. Regular members/subscribers cannot.
+      const isCreatingThisChannel = Boolean(meta && typeof meta === 'object' && (meta.type === 'channel' || meta.type === 'group'))
       const isBroadcast = channelType === 'channel' || channelId.startsWith('channel-')
-      if (isBroadcast) {
+      if (isBroadcast && !isCreatingThisChannel) {
         const isOwner =
           user.id === channelCreatorId ||
           (channelCreatorName && (channelCreatorName === user.fullName || channelCreatorName === user.email))

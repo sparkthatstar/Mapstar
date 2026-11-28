@@ -26,50 +26,112 @@ interface ActiveCallSession {
   signals: CallSignal[]
 }
 
-// Global in-memory storage across requests in the same Node process
-const globalCalls: Map<string, ActiveCallSession> =
+// In-memory accelerator cache (complemented by Supabase PostgreSQL durable storage)
+const memCalls: Map<string, ActiveCallSession> =
   (globalThis as any).__mapstar_active_calls ||
   ((globalThis as any).__mapstar_active_calls = new Map())
 
-// Clean up stale calls older than 5 minutes
-function cleanupOldCalls() {
-  const now = Date.now()
-  for (const [id, call] of globalCalls.entries()) {
-    if (now - call.createdAt > 300000) {
-      globalCalls.delete(id)
-    }
+async function resolveUser(req: NextRequest, body?: any) {
+  let user = null
+  try {
+    user = await getUserSession()
+  } catch {}
+
+  const { searchParams } = new URL(req.url)
+  const userIdQuery = searchParams.get('userId') || body?.userId
+  if (!user && userIdQuery) {
+    try {
+      const u = await db.user.findUnique({
+        where: { id: userIdQuery },
+        select: { id: true, email: true, fullName: true, role: true },
+      })
+      if (u) user = u
+    } catch {}
   }
+  return user
 }
 
 /**
  * GET /api/call
  * Query params:
- * - action=incoming: Checks for incoming ringing calls for the current user
- * - action=poll&callId=...&since=...: Checks call state and signals for an active call
+ * - action=incoming: Checks for incoming ringing calls for the current user (backed by database)
+ * - action=poll&callId=...&since=...: Checks call state and signals for an active call (backed by database)
  */
 export async function GET(req: NextRequest) {
   try {
-    const user = await getUserSession()
+    const user = await resolveUser(req)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
-
-    cleanupOldCalls()
 
     const { searchParams } = new URL(req.url)
     const action = searchParams.get('action') || 'incoming'
     const callId = searchParams.get('callId')
     const since = parseInt(searchParams.get('since') || '0', 10)
 
-    // 1. Check for incoming call
+    // 1. Check for incoming ringing calls for the current user
     if (action === 'incoming') {
+      const fortyFiveSecondsAgo = new Date(Date.now() - 45000)
+
+      // Query database for recent incoming call notifications directed to this user
+      const incomingMsgs = await db.chatMessage.findMany({
+        where: {
+          channelId: `user-calls-${user.id}`,
+          createdAt: { gte: fortyFiveSecondsAgo },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        select: { content: true, createdAt: true },
+      }).catch(() => [])
+
+      for (const m of incomingMsgs) {
+        if (m.content.includes('[INCOMING_CALL:')) {
+          const match = m.content.match(/\[INCOMING_CALL:(.*?)\]/)
+          if (match && match[1]) {
+            try {
+              const callData = JSON.parse(match[1])
+              const targetCallId = callData.callId
+
+              // Check if call was already ended, rejected, or answered
+              const statusMsg = await db.chatMessage.findFirst({
+                where: {
+                  channelId: `call-${targetCallId}`,
+                  content: { contains: '[CALL_STATUS:' },
+                },
+                orderBy: { createdAt: 'desc' },
+                select: { content: true },
+              }).catch(() => null)
+
+              let currentStatus = 'RINGING'
+              if (statusMsg) {
+                const sm = statusMsg.content.match(/\[CALL_STATUS:(.*?)\]/)
+                if (sm && sm[1]) {
+                  const parsed = JSON.parse(sm[1])
+                  currentStatus = parsed.status || 'RINGING'
+                }
+              }
+
+              if (currentStatus === 'RINGING' && Date.now() - (callData.createdAt || m.createdAt.getTime()) < 45000) {
+                return NextResponse.json({
+                  incomingCall: {
+                    callId: targetCallId,
+                    callerId: callData.callerId,
+                    callerName: callData.callerName,
+                    channelId: callData.channelId,
+                    status: 'RINGING',
+                    createdAt: callData.createdAt || m.createdAt.getTime(),
+                  },
+                })
+              }
+            } catch {}
+          }
+        }
+      }
+
+      // Memory cache check as fallback
       const now = Date.now()
-      for (const call of globalCalls.values()) {
-        if (
-          call.calleeId === user.id &&
-          call.status === 'RINGING' &&
-          now - call.createdAt < 45000 // Ring timeout 45s
-        ) {
+      for (const call of memCalls.values()) {
+        if (call.calleeId === user.id && call.status === 'RINGING' && now - call.createdAt < 45000) {
           return NextResponse.json({
             incomingCall: {
               callId: call.callId,
@@ -82,47 +144,103 @@ export async function GET(req: NextRequest) {
           })
         }
       }
+
       return NextResponse.json({ incomingCall: null })
     }
 
-    // 2. Poll active call status & signals
+    // 2. Poll active call status & WebRTC signals from database
     if (action === 'poll') {
       if (!callId) {
         return NextResponse.json({ error: 'Call ID required' }, { status: 400 })
       }
 
-      const call = globalCalls.get(callId)
-      if (!call) {
+      // Read all messages associated with this call from Supabase PostgreSQL
+      const callMsgs = await db.chatMessage.findMany({
+        where: { channelId: `call-${callId}` },
+        orderBy: { createdAt: 'asc' },
+        take: 80,
+        select: { content: true, senderId: true, createdAt: true },
+      }).catch(() => [])
+
+      let callInfo: any = null
+      let callStatus = 'RINGING'
+      let connectedAt: number | undefined
+      let endedAt: number | undefined
+      let duration = 0
+      const newSignals: CallSignal[] = []
+
+      for (const m of callMsgs) {
+        if (m.content.includes('[CALL_INITIATE:')) {
+          const match = m.content.match(/\[CALL_INITIATE:(.*?)\]/)
+          if (match && match[1]) {
+            try { callInfo = JSON.parse(match[1]) } catch {}
+          }
+        } else if (m.content.includes('[CALL_STATUS:')) {
+          const match = m.content.match(/\[CALL_STATUS:(.*?)\]/)
+          if (match && match[1]) {
+            try {
+              const st = JSON.parse(match[1])
+              callStatus = st.status || callStatus
+              if (st.connectedAt) connectedAt = st.connectedAt
+              if (st.endedAt) endedAt = st.endedAt
+              if (st.duration !== undefined) duration = st.duration
+            } catch {}
+          }
+        } else if (m.content.includes('[CALL_SIGNAL:')) {
+          const match = m.content.match(/\[CALL_SIGNAL:(.*?)\]/)
+          if (match && match[1]) {
+            try {
+              const sig = JSON.parse(match[1])
+              if (sig.senderId !== user.id && sig.timestamp > since) {
+                newSignals.push(sig)
+              }
+            } catch {}
+          }
+        }
+      }
+
+      // If callInfo was not found in DB, check mem cache
+      if (!callInfo) {
+        const mem = memCalls.get(callId)
+        if (mem) {
+          callInfo = {
+            callId: mem.callId,
+            callerId: mem.callerId,
+            callerName: mem.callerName,
+            calleeId: mem.calleeId,
+            calleeName: mem.calleeName,
+            channelId: mem.channelId,
+            createdAt: mem.createdAt,
+          }
+          callStatus = mem.status
+        }
+      }
+
+      if (!callInfo) {
         return NextResponse.json({
           call: { status: 'ENDED', callId },
           signals: [],
         })
       }
 
-      // Check for automatic ring timeout
-      if (call.status === 'RINGING' && Date.now() - call.createdAt > 45000) {
-        call.status = 'MISSED'
-        call.endedAt = Date.now()
+      // Check for automatic ring timeout (45 seconds)
+      if (callStatus === 'RINGING' && Date.now() - (callInfo.createdAt || 0) > 45000) {
+        callStatus = 'MISSED'
       }
-
-      // Filter signals meant for the requesting user (not their own)
-      const newSignals = call.signals.filter(
-        (s) => s.senderId !== user.id && s.timestamp > since
-      )
 
       return NextResponse.json({
         call: {
-          callId: call.callId,
-          callerId: call.callerId,
-          callerName: call.callerName,
-          calleeId: call.calleeId,
-          calleeName: call.calleeName,
-          channelId: call.channelId,
-          status: call.status,
-          createdAt: call.createdAt,
-          connectedAt: call.connectedAt,
-          endedAt: call.endedAt,
-          duration: call.duration || 0,
+          callId: callInfo.callId,
+          callerId: callInfo.callerId,
+          callerName: callInfo.callerName,
+          calleeId: callInfo.calleeId,
+          calleeName: callInfo.calleeName,
+          channelId: callInfo.channelId,
+          status: callStatus,
+          createdAt: callInfo.createdAt,
+          connectedAt,
+          endedAt,
+          duration,
         },
         signals: newSignals,
       })
@@ -138,69 +256,78 @@ export async function GET(req: NextRequest) {
 /**
  * POST /api/call
  * Actions: initiate, accept, reject, end, signal
+ * All actions are durably written to Supabase PostgreSQL so that any serverless container sees them immediately.
  */
 export async function POST(req: NextRequest) {
   try {
-    const user = await getUserSession()
+    const body = await req.json()
+    const user = await resolveUser(req, body)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    cleanupOldCalls()
-
-    const body = await req.json()
-    const { action, callId, calleeId, calleeName, channelId, type, payload } = body
+    const { action, callId, calleeId, calleeName, channelId, type, payload, duration } = body
 
     // 1. INITIATE CALL
     if (action === 'initiate') {
-      if (!calleeId || !channelId) {
-        return NextResponse.json({ error: 'Callee ID and Channel ID required' }, { status: 400 })
-      }
-
-      // Check if callee is already on an active call
-      for (const existing of globalCalls.values()) {
-        if (
-          (existing.calleeId === calleeId || existing.callerId === calleeId) &&
-          (existing.status === 'RINGING' || existing.status === 'CONNECTED') &&
-          Date.now() - existing.createdAt < 45000
-        ) {
-          return NextResponse.json({
-            error: 'User is currently on another call.',
-            status: 'BUSY',
-          }, { status: 486 })
-        }
+      if (!calleeId) {
+        return NextResponse.json({ error: 'Callee ID is required to start a call.' }, { status: 400 })
       }
 
       const newCallId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
-      const newCall: ActiveCallSession = {
+      const now = Date.now()
+      const targetChannelId = channelId || `call-${newCallId}`
+
+      const callData = {
         callId: newCallId,
         callerId: user.id,
         callerName: user.fullName || user.email.split('@')[0],
         calleeId,
         calleeName: calleeName || 'User',
-        channelId,
+        channelId: targetChannelId,
         status: 'RINGING',
-        createdAt: Date.now(),
-        signals: [],
+        createdAt: now,
       }
 
-      globalCalls.set(newCallId, newCall)
+      // A. Write initiation event to call stream
+      await db.chatMessage.create({
+        data: {
+          channelId: `call-${newCallId}`,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[CALL_INITIATE:${JSON.stringify(callData)}]`,
+        },
+      })
+
+      // B. Write notification alert to callee's personal call channel
+      await db.chatMessage.create({
+        data: {
+          channelId: `user-calls-${calleeId}`,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+        },
+      })
+
+      // Memory cache for rapid same-container lookups
+      memCalls.set(newCallId, {
+        ...callData,
+        status: 'RINGING',
+        signals: [],
+      })
 
       return NextResponse.json({
         success: true,
         callId: newCallId,
         status: 'RINGING',
-        call: newCall,
+        call: callData,
       })
     }
 
     if (!callId) {
       return NextResponse.json({ error: 'Call ID required' }, { status: 400 })
-    }
-
-    const call = globalCalls.get(callId)
-    if (!call) {
-      return NextResponse.json({ error: 'Call not found or ended' }, { status: 404 })
     }
 
     // 2. SEND WEBRTC SIGNAL (Offer, Answer, ICE Candidate)
@@ -209,50 +336,103 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Signal type and payload required' }, { status: 400 })
       }
 
-      call.signals.push({
+      const signalData = {
+        callId,
         senderId: user.id,
         type,
         payload,
         timestamp: Date.now(),
+      }
+
+      // Write signal directly to the call stream in PostgreSQL
+      await db.chatMessage.create({
+        data: {
+          channelId: `call-${callId}`,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[CALL_SIGNAL:${JSON.stringify(signalData)}]`,
+        },
       })
+
+      // Update memory cache if present
+      const mem = memCalls.get(callId)
+      if (mem) {
+        mem.signals.push(signalData)
+      }
 
       return NextResponse.json({ success: true })
     }
 
     // 3. ACCEPT CALL
     if (action === 'accept') {
-      call.status = 'CONNECTED'
-      call.connectedAt = Date.now()
+      const now = Date.now()
+
+      await db.chatMessage.create({
+        data: {
+          channelId: `call-${callId}`,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[CALL_STATUS:${JSON.stringify({
+            callId,
+            status: 'CONNECTED',
+            connectedAt: now,
+          })}]`,
+        },
+      })
+
+      const mem = memCalls.get(callId)
+      if (mem) {
+        mem.status = 'CONNECTED'
+        mem.connectedAt = now
+      }
+
       return NextResponse.json({ success: true, status: 'CONNECTED' })
     }
 
     // 4. REJECT CALL
     if (action === 'reject') {
-      call.status = 'REJECTED'
-      call.endedAt = Date.now()
+      const now = Date.now()
 
-      // Record call log in chat
-      try {
-        await db.chatMessage.create({
-          data: {
-            channelId: call.channelId,
-            senderId: user.id,
-            senderName: user.fullName || user.email,
-            senderRole: user.role,
-            content: `[CALL_LOG:${JSON.stringify({
-              callId: call.callId,
-              callerId: call.callerId,
-              callerName: call.callerName,
-              calleeId: call.calleeId,
-              calleeName: call.calleeName,
-              status: 'DECLINED',
-              duration: 0,
-              createdAt: new Date().toISOString(),
-            })}]`,
-          },
-        })
-      } catch (err) {
-        console.warn('[Call log record error]', err)
+      await db.chatMessage.create({
+        data: {
+          channelId: `call-${callId}`,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[CALL_STATUS:${JSON.stringify({
+            callId,
+            status: 'REJECTED',
+            endedAt: now,
+          })}]`,
+        },
+      })
+
+      const mem = memCalls.get(callId)
+      if (mem) {
+        mem.status = 'REJECTED'
+        mem.endedAt = now
+      }
+
+      // Record call log in chat thread if channelId was provided
+      if (channelId && !channelId.startsWith('call-')) {
+        try {
+          await db.chatMessage.create({
+            data: {
+              channelId,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: user.role,
+              content: `[CALL_LOG:${JSON.stringify({
+                callId,
+                status: 'DECLINED',
+                duration: 0,
+                createdAt: new Date().toISOString(),
+              })}]`,
+            },
+          })
+        } catch {}
       }
 
       return NextResponse.json({ success: true, status: 'REJECTED' })
@@ -261,35 +441,48 @@ export async function POST(req: NextRequest) {
     // 5. END CALL
     if (action === 'end') {
       const now = Date.now()
-      const durationSeconds = call.connectedAt ? Math.round((now - call.connectedAt) / 1000) : 0
-      const finalStatus = call.status === 'CONNECTED' ? 'COMPLETED' : 'MISSED'
+      const durationSeconds = duration || 0
 
-      call.status = 'ENDED'
-      call.endedAt = now
-      call.duration = durationSeconds
+      await db.chatMessage.create({
+        data: {
+          channelId: `call-${callId}`,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[CALL_STATUS:${JSON.stringify({
+            callId,
+            status: 'ENDED',
+            endedAt: now,
+            duration: durationSeconds,
+          })}]`,
+        },
+      })
 
-      // Record call log in chat
-      try {
-        await db.chatMessage.create({
-          data: {
-            channelId: call.channelId,
-            senderId: call.callerId,
-            senderName: call.callerName,
-            senderRole: 'TENANT',
-            content: `[CALL_LOG:${JSON.stringify({
-              callId: call.callId,
-              callerId: call.callerId,
-              callerName: call.callerName,
-              calleeId: call.calleeId,
-              calleeName: call.calleeName,
-              status: finalStatus,
-              duration: durationSeconds,
-              createdAt: new Date().toISOString(),
-            })}]`,
-          },
-        })
-      } catch (err) {
-        console.warn('[Call log record error]', err)
+      const mem = memCalls.get(callId)
+      if (mem) {
+        mem.status = 'ENDED'
+        mem.endedAt = now
+        mem.duration = durationSeconds
+      }
+
+      // Record call log in chat thread if channelId was provided
+      if (channelId && !channelId.startsWith('call-')) {
+        try {
+          await db.chatMessage.create({
+            data: {
+              channelId,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: user.role,
+              content: `[CALL_LOG:${JSON.stringify({
+                callId,
+                status: durationSeconds > 0 ? 'COMPLETED' : 'MISSED',
+                duration: durationSeconds,
+                createdAt: new Date().toISOString(),
+              })}]`,
+            },
+          })
+        } catch {}
       }
 
       return NextResponse.json({

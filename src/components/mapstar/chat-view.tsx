@@ -952,59 +952,58 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     }
 
     const groupId = `group-${Date.now()}`
-    const newGroup: UserGroup = {
-      id: groupId,
-      name: newGroupName.trim(),
-      category: newGroupCategory.trim() || 'General',
-      desc: newGroupDesc.trim() || 'Public community group',
-      createdBy: user?.fullName || user?.email || 'User',
-      creatorId: user.id,
-      createdAt: new Date().toISOString(),
-      membersCount: 1,
-      hasJoined: true,
-      status: 'ACTIVE',
-    }
-
-    setGroups((prev) => [newGroup, ...prev])
-    setActiveGroup(newGroup)
-    setCurrentChannelId(groupId)
-    setActiveTab('groups')
-    setCreateGroupOpen(false)
-    setNewGroupName('')
-    setNewGroupDesc('')
-
     try {
-      const joined = JSON.parse(localStorage.getItem('mapstar_joined_groups') || '[]')
-      if (!joined.includes(groupId)) {
-        joined.push(groupId)
-        localStorage.setItem('mapstar_joined_groups', JSON.stringify(joined))
-      }
-    } catch {}
-
-    // Broadcast public group creation via metadata message to Supabase
-    try {
-      await fetch('/api/chat', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: 'create-group',
           channelId: groupId,
+          name: newGroupName.trim(),
+          category: newGroupCategory.trim() || 'General',
+          desc: newGroupDesc.trim() || 'Public community group',
+          type: 'group',
           userId: user.id,
-          content: `[PUBLIC GROUP CREATED] Welcome to "${newGroup.name}"! This is a public group open to all students, tenants, landlords, and agents on Mapstar.`,
-          meta: {
-            type: 'group',
-            name: newGroup.name,
-            category: newGroup.category,
-            desc: newGroup.desc,
-            creatorId: user.id,
-            creatorName: user.fullName || user.email,
-            isPublic: true,
-          },
         }),
       })
-      fetchPublicChannels()
-    } catch {}
+      const data = await res.json()
+      if (res.ok && data.success) {
+        const createdGroup: UserGroup = {
+          id: groupId,
+          name: newGroupName.trim(),
+          category: newGroupCategory.trim() || 'General',
+          desc: newGroupDesc.trim() || 'Public community group',
+          createdBy: user.fullName || user.email,
+          creatorId: user.id,
+          createdAt: new Date().toISOString(),
+          membersCount: 1,
+          hasJoined: true,
+          status: 'ACTIVE',
+        }
+        setGroups((prev) => [createdGroup, ...prev.filter((g) => g.id !== groupId)])
+        setActiveGroup(createdGroup)
+        setCurrentChannelId(groupId)
+        setActiveTab('groups')
+        setCreateGroupOpen(false)
+        setNewGroupName('')
+        setNewGroupDesc('')
 
-    toast.success(`Public group "${newGroup.name}" created!`)
+        try {
+          const joined = JSON.parse(localStorage.getItem('mapstar_joined_groups') || '[]')
+          if (!joined.includes(groupId)) {
+            joined.push(groupId)
+            localStorage.setItem('mapstar_joined_groups', JSON.stringify(joined))
+          }
+        } catch {}
+
+        toast.success(data.message || `Public group "${newGroupName.trim()}" created!`)
+        fetchPublicChannels()
+      } else {
+        toast.error(data.error || 'Failed to create group')
+      }
+    } catch (err: any) {
+      toast.error('Error creating group: ' + (err.message || 'Network error'))
+    }
   }
 
   // Create public announcement channel
@@ -1023,51 +1022,50 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     }
 
     const channelId = `channel-${Date.now()}`
-    const newChan: UserChannel = {
-      id: channelId,
-      name: newChannelName.trim(),
-      badgeText: newChannelBadge.trim() || 'BROADCAST',
-      desc: newChannelDesc.trim() || 'Official broadcast channel',
-      createdBy: user?.fullName || user?.email || 'User',
-      creatorId: user.id,
-      createdAt: new Date().toISOString(),
-      subscribers: '1 subscriber',
-      hasSubscribed: true,
-      status: 'ACTIVE',
-    }
-
-    setChannels((prev) => [newChan, ...prev])
-    setActiveBroadcast(newChan)
-    setCurrentChannelId(channelId)
-    setActiveTab('channels')
-    setCreateChannelOpen(false)
-    setNewChannelName('')
-    setNewChannelDesc('')
-
-    // Broadcast channel creation via metadata message to Supabase
     try {
-      await fetch('/api/chat', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          action: 'create-channel',
           channelId,
+          name: newChannelName.trim(),
+          badgeText: newChannelBadge.trim() || 'BROADCAST',
+          desc: newChannelDesc.trim() || 'Official broadcast channel',
+          type: 'channel',
           userId: user.id,
-          content: `[PUBLIC BROADCAST CHANNEL] Welcome to "${newChan.name}"! Vacancy drops, inspection alerts, and verified notices will be broadcasted here.`,
-          meta: {
-            type: 'channel',
-            name: newChan.name,
-            badgeText: newChan.badgeText,
-            desc: newChan.desc,
-            creatorId: user.id,
-            creatorName: user.fullName || user.email,
-            isPublic: true,
-          },
         }),
       })
-      fetchPublicChannels()
-    } catch {}
+      const data = await res.json()
+      if (res.ok && data.success) {
+        const createdChannel: UserChannel = {
+          id: channelId,
+          name: newChannelName.trim(),
+          badgeText: newChannelBadge.trim() || 'BROADCAST',
+          desc: newChannelDesc.trim() || 'Official broadcast channel',
+          createdBy: user.fullName || user.email,
+          creatorId: user.id,
+          createdAt: new Date().toISOString(),
+          subscribers: '1 subscriber',
+          hasSubscribed: true,
+          status: 'ACTIVE',
+        }
+        setChannels((prev) => [createdChannel, ...prev.filter((c) => c.id !== channelId)])
+        setActiveBroadcast(createdChannel)
+        setCurrentChannelId(channelId)
+        setActiveTab('channels')
+        setCreateChannelOpen(false)
+        setNewChannelName('')
+        setNewChannelDesc('')
 
-    toast.success(`Public channel "${newChan.name}" created!`)
+        toast.success(data.message || `Public channel "${newChannelName.trim()}" created!`)
+        fetchPublicChannels()
+      } else {
+        toast.error(data.error || 'Failed to create channel')
+      }
+    } catch (err: any) {
+      toast.error('Error creating channel: ' + (err.message || 'Network error'))
+    }
   }
 
   // Select an existing registered user from Supabase to start a real direct message

@@ -118,7 +118,12 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           await fetch('/api/call', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'end', callId }),
+            body: JSON.stringify({
+              action: 'end',
+              callId,
+              userId: user?.id,
+              duration,
+            }),
           })
         } catch {}
       }
@@ -132,7 +137,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         onCallClosed()
       }, 1500)
     },
-    [callId, cleanupCall, onCallClosed]
+    [callId, user, duration, cleanupCall, onCallClosed]
   )
 
   // --------------------------------------------------------------------------
@@ -149,7 +154,11 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         await fetch('/api/call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'reject', callId: targetId }),
+          body: JSON.stringify({
+            action: 'reject',
+            callId: targetId,
+            userId: user?.id,
+          }),
         })
       } catch {}
     }
@@ -160,7 +169,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       setIncomingCallData(null)
       onCallClosed()
     }, 1200)
-  }, [incomingCallData, callId, cleanupCall, onCallClosed])
+  }, [incomingCallData, callId, user, cleanupCall, onCallClosed])
 
   // --------------------------------------------------------------------------
   // Setup RTCPeerConnection and audio
@@ -209,6 +218,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               callId: activeId,
               type: 'candidate',
               payload: event.candidate,
+              userId: user?.id,
             }),
           }).catch(() => {})
         }
@@ -260,6 +270,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             calleeId: target.calleeId,
             calleeName: target.calleeName,
             channelId: target.channelId,
+            userId: user.id,
           }),
         })
 
@@ -299,6 +310,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             callId: activeId,
             type: 'offer',
             payload: offer,
+            userId: user.id,
           }),
         })
       } catch (err: any) {
@@ -330,14 +342,18 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       await fetch('/api/call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'accept', callId: activeId }),
+        body: JSON.stringify({
+          action: 'accept',
+          callId: activeId,
+          userId: user?.id,
+        }),
       })
 
       // 2. Setup PeerConnection
       const pc = await setupPeerConnection(activeId)
 
       // 3. Poll to receive the caller's offer
-      const pollRes = await fetch(`/api/call?action=poll&callId=${activeId}&since=0`)
+      const pollRes = await fetch(`/api/call?action=poll&callId=${activeId}&since=0&userId=${encodeURIComponent(user?.id || '')}`)
       if (pollRes.ok) {
         const pollData = await pollRes.json()
         const offerSignal = (pollData.signals || []).find((s: any) => s.type === 'offer')
@@ -355,6 +371,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               callId: activeId,
               type: 'answer',
               payload: answer,
+              userId: user?.id,
             }),
           })
         }
@@ -363,7 +380,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       toast.error('Failed to answer call: ' + (err.message || 'Error'))
       handleEndCall(true)
     }
-  }, [incomingCallData, setupPeerConnection, handleEndCall])
+  }, [incomingCallData, user, setupPeerConnection, handleEndCall])
 
   // --------------------------------------------------------------------------
   // Trigger outgoing call when activeCallTarget changes
@@ -375,14 +392,14 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   }, [activeCallTarget, callState, startOutgoingCall])
 
   // --------------------------------------------------------------------------
-  // Background polling for incoming calls (every 3.5s when IDLE)
+  // Background polling for incoming calls (every 2s when IDLE)
   // --------------------------------------------------------------------------
   useEffect(() => {
     if (!user || callState !== 'IDLE') return
 
     const pollIncoming = async () => {
       try {
-        const res = await fetch('/api/call?action=incoming')
+        const res = await fetch(`/api/call?action=incoming&userId=${encodeURIComponent(user.id)}`)
         if (res.ok) {
           const data = await res.json()
           if (data.incomingCall && callState === 'IDLE') {
@@ -397,7 +414,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       } catch {}
     }
 
-    incomingPollTimerRef.current = setInterval(pollIncoming, 3500)
+    incomingPollTimerRef.current = setInterval(pollIncoming, 2000)
     return () => {
       if (incomingPollTimerRef.current) {
         clearInterval(incomingPollTimerRef.current)
@@ -406,15 +423,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   }, [user, callState])
 
   // --------------------------------------------------------------------------
-  // Signaling poll loop during active call
+  // Signaling poll loop during active call (every 1s)
   // --------------------------------------------------------------------------
   useEffect(() => {
     if (!callId || callState === 'IDLE' || callState === 'ENDED') return
 
     const pollSignals = async () => {
       try {
+        const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
         const res = await fetch(
-          `/api/call?action=poll&callId=${callId}&since=${lastSignalTimestampRef.current}`
+          `/api/call?action=poll&callId=${callId}&since=${lastSignalTimestampRef.current}${userIdParam}`
         )
         if (!res.ok) return
         const data = await res.json()
@@ -444,10 +462,29 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               lastSignalTimestampRef.current = s.timestamp
             }
 
-            if (s.type === 'answer' && pc.signalingState === 'have-local-offer') {
-              await pc.setRemoteDescription(new RTCSessionDescription(s.payload))
-              ringbackPlayer.stop()
-              setCallState('CONNECTED')
+            if (s.type === 'offer' && (pc.signalingState === 'stable' || pc.signalingState === 'have-remote-offer')) {
+              try {
+                await pc.setRemoteDescription(new RTCSessionDescription(s.payload))
+                const answer = await pc.createAnswer()
+                await pc.setLocalDescription(answer)
+                await fetch('/api/call', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'signal',
+                    callId,
+                    type: 'answer',
+                    payload: answer,
+                    userId: user?.id,
+                  }),
+                })
+              } catch {}
+            } else if (s.type === 'answer' && (pc.signalingState === 'have-local-offer' || pc.signalingState !== 'stable')) {
+              try {
+                await pc.setRemoteDescription(new RTCSessionDescription(s.payload))
+                ringbackPlayer.stop()
+                setCallState('CONNECTED')
+              } catch {}
             } else if (s.type === 'candidate') {
               try {
                 await pc.addIceCandidate(new RTCIceCandidate(s.payload))
@@ -458,13 +495,13 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       } catch {}
     }
 
-    pollTimerRef.current = setInterval(pollSignals, 1500)
+    pollTimerRef.current = setInterval(pollSignals, 1000)
     return () => {
       if (pollTimerRef.current) {
         clearInterval(pollTimerRef.current)
       }
     }
-  }, [callId, callState, handleEndCall, onCallClosed])
+  }, [callId, callState, user, handleEndCall, onCallClosed])
 
   // --------------------------------------------------------------------------
   // Duration timer when connected
