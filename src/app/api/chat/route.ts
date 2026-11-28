@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
+import { notifyUsersOutsideApp } from '@/lib/push-service'
 
 export const dynamic = 'force-dynamic'
 
@@ -1323,6 +1324,69 @@ export async function POST(req: NextRequest) {
         createdAt: true,
       },
     })
+
+    // Trigger outside-the-app Web Push notification to recipients (even if app is closed / screen locked)
+    try {
+      const cleanSnippet = formattedContent
+        .replace(/\[REPLY:.*?\]/g, '')
+        .replace(/\[MEDIA:.*?\]/g, '📷 Photo')
+        .slice(0, 150)
+
+      if (channelId.startsWith('dm-')) {
+        // Direct Message: find recipient ID
+        const dmParts = channelId.replace('dm-', '').split('__')
+        const recipientId = dmParts.find((id) => id !== user.id)
+        if (recipientId) {
+          notifyUsersOutsideApp([recipientId], {
+            title: `${user.fullName || user.email || 'Someone'} sent you a message`,
+            body: cleanSnippet,
+            channelId,
+            tab: 'dms',
+            url: `/?tab=chat&channelId=${channelId}`,
+          }).catch((err) => console.warn('[Push Dispatch Error]', err))
+        }
+      } else if (channelId.startsWith('group-') || channelId.startsWith('channel-')) {
+        // Community Group or Announcement Channel
+        db.chatMessage
+          .findMany({
+            where: {
+              channelId: 'channels-directory',
+              content: { contains: channelId },
+            },
+            take: 50,
+            select: { content: true },
+          })
+          .then((memberships) => {
+            const recipientIds = new Set<string>()
+            memberships.forEach((m) => {
+              if (m.content.includes('[MEMBERSHIP_META:')) {
+                try {
+                  const match = m.content.match(/\[MEMBERSHIP_META:(.*?)\]/)
+                  if (match && match[1]) {
+                    const mem = JSON.parse(match[1])
+                    if (mem.channelId === channelId && mem.userId && mem.userId !== user.id) {
+                      recipientIds.add(mem.userId)
+                    }
+                  }
+                } catch {}
+              }
+            })
+            if (recipientIds.size > 0) {
+              const isBroadcast = channelId.startsWith('channel-')
+              notifyUsersOutsideApp(Array.from(recipientIds), {
+                title: isBroadcast ? 'New Channel Announcement 📢' : 'New Group Message 👥',
+                body: `${user.fullName || user.email}: ${cleanSnippet}`,
+                channelId,
+                tab: isBroadcast ? 'channels' : 'groups',
+                url: `/?tab=chat&channelId=${channelId}`,
+              }).catch((err) => console.warn('[Push Group Error]', err))
+            }
+          })
+          .catch(() => {})
+      }
+    } catch (pushErr) {
+      console.warn('[Push Dispatcher Warning]', pushErr)
+    }
 
     return NextResponse.json({ message }, { status: 201 })
   } catch (error: any) {

@@ -246,6 +246,66 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
+export function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const rawData = window.atob(base64)
+  const outputArray = new Uint8Array(rawData.length)
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i)
+  }
+  return outputArray
+}
+
+/**
+ * Subscribe device browser/PWA to Web Push to receive notifications when app is closed
+ */
+export async function subscribeUserToPush(userId: string): Promise<boolean> {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    return false
+  }
+
+  try {
+    const reg = await navigator.serviceWorker.ready
+    if (!reg || !reg.pushManager) return false
+
+    // Fetch VAPID public key
+    const res = await fetch('/api/push-subscription')
+    if (!res.ok) return false
+    const { vapidPublicKey } = await res.json()
+    if (!vapidPublicKey) return false
+
+    const convertedKey = urlBase64ToUint8Array(vapidPublicKey)
+    let subscription = await reg.pushManager.getSubscription()
+
+    if (!subscription) {
+      subscription = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: convertedKey,
+      })
+    }
+
+    // Save subscription to server
+    await fetch('/api/push-subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId,
+        subscription: subscription.toJSON(),
+      }),
+    })
+
+    return true
+  } catch (err) {
+    console.warn('[Push] subscribeUserToPush error:', err)
+    return false
+  }
+}
+
 export interface NotificationPayload {
   title: string
   body: string

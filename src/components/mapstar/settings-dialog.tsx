@@ -25,6 +25,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
+import { subscribeUserToPush } from '@/lib/notifications'
 
 interface SettingsDialogProps {
   open: boolean
@@ -137,11 +138,21 @@ export default function SettingsDialog({
       setNotificationStatus(perm)
       if (perm === 'granted') {
         setShowNotificationHelp(false)
-        new Notification('Mapstar Alerts Enabled', {
-          body: 'You will receive real-time updates for lodge inspections and new listings.',
-          icon: '/favicon.ico',
-        })
-        setPermissionNotice('Notifications active! Sent test welcome ping.')
+        if (user) {
+          await subscribeUserToPush(user.id).catch(() => {})
+        }
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.ready
+          if (reg && reg.showNotification) {
+            reg.showNotification('Mapstar Phone Alerts Active 🔔', {
+              body: 'You will receive real-time notifications even when the app is closed.',
+              icon: '/icon.svg',
+              badge: '/icon.svg',
+              vibrate: [200, 100, 200],
+            } as NotificationOptions)
+          }
+        }
+        setPermissionNotice('Phone screen alerts active! You will be notified even when outside the app.')
         setTimeout(() => setPermissionNotice(null), 4000)
       } else if (perm === 'denied') {
         setShowNotificationHelp(true)

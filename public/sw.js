@@ -33,14 +33,17 @@ self.addEventListener('push', (event) => {
     body: data.body,
     icon: data.icon || '/icon.svg',
     badge: data.badge || '/icon.svg',
-    vibrate: [100, 50, 100],
+    vibrate: [200, 100, 200],
     data: {
-      url: data.url || '/',
+      url: data.url || (data.channelId ? `/?tab=chat&channelId=${data.channelId}` : '/?tab=chat'),
       channelId: data.channelId,
-      tab: data.tab || 'world',
+      tab: data.tab || 'dms',
     },
     tag: data.tag || `mapstar-${data.channelId || 'notif'}`,
     renotify: true,
+    actions: [
+      { action: 'open', title: 'Open Message' }
+    ],
   }
 
   event.waitUntil(self.registration.showNotification(data.title, options))
@@ -55,9 +58,12 @@ self.addEventListener('message', (event) => {
       icon: options?.icon || '/icon.svg',
       badge: options?.badge || '/icon.svg',
       vibrate: options?.vibrate || [200, 100, 200],
-      data: options?.data || { url: '/' },
+      data: options?.data || { url: '/?tab=chat' },
       tag: options?.tag || `mapstar-${Date.now()}`,
       renotify: true,
+      actions: [
+        { action: 'open', title: 'Open Message' }
+      ],
     }
     event.waitUntil(self.registration.showNotification(title, notifOptions))
   }
@@ -67,26 +73,29 @@ self.addEventListener('message', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
 
-  const targetUrl = event.notification.data?.url || '/'
+  const targetUrl = event.notification.data?.url || '/?tab=chat'
   const targetChannelId = event.notification.data?.channelId
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // If a window is already open, focus it and post a message to switch to the conversation
+      // If a window is already open, focus it and navigate to target conversation
       for (const client of clientList) {
         if ('focus' in client) {
           client.focus()
+          if ('navigate' in client && targetUrl) {
+            client.navigate(targetUrl)
+          }
           if (targetChannelId) {
             client.postMessage({
               type: 'NAVIGATE_CONVERSATION',
               channelId: targetChannelId,
-              tab: event.notification.data?.tab,
+              tab: event.notification.data?.tab || 'dms',
             })
           }
           return
         }
       }
-      // If no window is open, open a new window
+      // If no window is open, open a new window to the chat
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl)
       }

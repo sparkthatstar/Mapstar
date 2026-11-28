@@ -10,6 +10,7 @@ import {
   playMessageChime,
   registerServiceWorker,
   requestNotificationPermission,
+  subscribeUserToPush,
 } from '@/lib/notifications'
 
 interface NotificationManagerProps {
@@ -45,6 +46,13 @@ export default function NotificationManager({
     }
   }, [])
 
+  // Auto-subscribe to Web Push when user is signed in and permission is granted
+  useEffect(() => {
+    if (user && typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      subscribeUserToPush(user.id).catch(() => {})
+    }
+  }, [user, permissionState])
+
   // 2. Listen for Service Worker click messages (phone notification tapped)
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
@@ -71,7 +79,10 @@ export default function NotificationManager({
       setPermissionState(perm)
       setShowPromptBanner(false)
       if (perm === 'granted') {
-        toast.success('Phone screen notifications enabled! You will now receive message popups.')
+        if (user) {
+          await subscribeUserToPush(user.id)
+        }
+        toast.success('Phone screen notifications enabled! You will now receive alerts even when the app is closed.')
         // Play sample chime to unlock audio context on mobile
         playMessageChime()
       } else if (perm === 'denied') {
@@ -192,7 +203,7 @@ export default function NotificationManager({
         <div className="flex-1 min-w-0 pr-1">
           <h4 className="text-xs font-bold text-[#271810] dark:text-white">Enable Phone Screen Alerts</h4>
           <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] mt-0.5 leading-snug">
-            Get instant popup notifications on your phone screen when someone messages you or posts an update.
+            Get instant popup notifications on your phone screen even when the app is closed or your screen is locked.
           </p>
           <div className="flex items-center gap-2 mt-2.5">
             <button
