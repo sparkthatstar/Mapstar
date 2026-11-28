@@ -28,7 +28,7 @@ import { DEFAULT_FEES, FeeConfig } from '@/lib/fees'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 import { MOCK_LISTINGS } from '@/lib/mock-data'
 
-type Tab = 'overview' | 'fees' | 'listings' | 'users' | 'reports' | 'analytics' | 'appeals' | 'chats'
+type Tab = 'overview' | 'fees' | 'listings' | 'users' | 'listing_applications' | 'agent_chats' | 'reports' | 'analytics' | 'appeals' | 'chats'
 
 interface AdminDashboardProps {
   adminEmail: string
@@ -38,6 +38,18 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
   const [tab, setTab] = useState<Tab>('overview')
   const [openComplaintsCount, setOpenComplaintsCount] = useState<number>(0)
   const [pendingAppealsCount, setPendingAppealsCount] = useState<number>(0)
+  const [pendingListingAppsCount, setPendingListingAppsCount] = useState<number>(0)
+
+  const loadListingAppsCount = useCallback(() => {
+    fetch('/api/admin/verifications')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.pendingCount !== undefined) {
+          setPendingListingAppsCount(d.pendingCount)
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   const loadAppealsCount = useCallback(() => {
     fetch('/api/chat?action=appeals')
@@ -78,7 +90,8 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
   useEffect(() => {
     loadComplaintsCount()
     loadAppealsCount()
-  }, [loadComplaintsCount, loadAppealsCount])
+    loadListingAppsCount()
+  }, [loadComplaintsCount, loadAppealsCount, loadListingAppsCount])
 
   function logout() {
     fetch('/api/admin/logout', { method: 'POST' }).then(() => {
@@ -135,6 +148,17 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
               { id: 'listings', label: 'Listings', icon: Building },
               { id: 'users', label: 'Users', icon: Users },
               {
+                id: 'listing_applications',
+                label: 'Listing Applications',
+                icon: Shield,
+                badge: pendingListingAppsCount > 0 ? pendingListingAppsCount : null,
+              },
+              {
+                id: 'agent_chats',
+                label: 'Agent/Landlord Chats',
+                icon: Sparkles,
+              },
+              {
                 id: 'reports',
                 label: 'Customer Complaints',
                 icon: LifeBuoy,
@@ -189,6 +213,11 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
             { id: 'listings', label: 'Listings' },
             { id: 'users', label: 'Users' },
             {
+              id: 'listing_applications',
+              label: pendingListingAppsCount > 0 ? `Applications (${pendingListingAppsCount})` : 'Applications',
+            },
+            { id: 'agent_chats', label: 'Agent Chats' },
+            {
               id: 'reports',
               label: openComplaintsCount > 0 ? `Complaints (${openComplaintsCount})` : 'Complaints',
             },
@@ -219,6 +248,10 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
           {tab === 'fees' && <FeesTab />}
           {tab === 'listings' && <ListingsTab />}
           {tab === 'users' && <UsersTab />}
+          {tab === 'listing_applications' && (
+            <ListingApplicationsTab onCountChange={setPendingListingAppsCount} />
+          )}
+          {tab === 'agent_chats' && <AgentLandlordChatsTab />}
           {tab === 'reports' && (
             <ReportsTab onCountChange={setOpenComplaintsCount} />
           )}
@@ -1257,6 +1290,596 @@ function UsersTab() {
         </div>
       </div>
     </ScrollArea>
+  )
+}
+
+/* ---------------- Listing Applications & Verified Agents/Landlords ---------------- */
+
+function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: number) => void }) {
+  const [applications, setApplications] = useState<any[]>([])
+  const [verifiedAccounts, setVerifiedAccounts] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [processingId, setProcessingId] = useState<string | null>(null)
+  const [revokingId, setRevokingId] = useState<string | null>(null)
+
+  const loadData = useCallback(() => {
+    setLoading(true)
+    fetch('/api/admin/verifications')
+      .then((r) => r.json())
+      .then((d) => {
+        const apps = d.listingApplications || d.applications || []
+        const accounts = d.verifiedAccounts || []
+        setApplications(apps)
+        setVerifiedAccounts(accounts)
+        const pending = apps.filter((a: any) => a.status === 'PENDING').length
+        if (onCountChange) onCountChange(pending)
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [onCountChange])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  async function handleProcessApp(applicationId: string, action: string) {
+    setProcessingId(applicationId)
+    try {
+      const res = await fetch('/api/admin/verifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applicationId, action }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || 'Application updated.')
+        loadData()
+      } else {
+        toast.error(data.error || 'Failed to update application.')
+      }
+    } catch {
+      toast.error('Error processing application.')
+    } finally {
+      setProcessingId(null)
+    }
+  }
+
+  async function handleRevokePrivilege(userId: string, applicationId?: string) {
+    if (!confirm('Are you sure you want to revoke listing privileges for this account? Their role will be reverted to Tenant.')) return
+    setRevokingId(userId)
+    try {
+      const res = await fetch('/api/admin/verifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'REVOKE_USER', userId, applicationId }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || 'Listing privileges revoked.')
+        loadData()
+      } else {
+        toast.error(data.error || 'Failed to revoke privileges.')
+      }
+    } catch {
+      toast.error('Error revoking privileges.')
+    } finally {
+      setRevokingId(null)
+    }
+  }
+
+  return (
+    <ScrollArea className="h-[calc(100vh-120px)]">
+      <div className="p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-white flex items-center gap-2">
+              <Shield className="h-5 w-5 text-amber-400" />
+              Applications to List Properties
+            </h1>
+            <p className="text-xs text-slate-400 mt-1">
+              Identity verification is handled securely via Persona API. Admin reviews applications to list properties as Landlord or Agent.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={loadData}
+            className="h-8 text-xs border-slate-700 bg-slate-800 text-slate-200 cursor-pointer"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
+
+        {/* Section 1: Pending Applications */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-amber-400" />
+            Review Queue ({applications.length})
+          </h2>
+
+          <div className="space-y-3">
+            {applications.map((app) => (
+              <div
+                key={app.id}
+                className="bg-[#070A12] border border-slate-800 rounded-xl p-4 space-y-3 shadow-sm"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-amber-300">
+                      {(app.fullName || app.userEmail || '?').charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-white">{app.fullName}</span>
+                        <Badge
+                          className={
+                            app.status === 'PENDING'
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px]'
+                              : app.status === 'APPROVED'
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]'
+                              : 'bg-rose-500/20 text-rose-300 border-rose-500/40 text-[10px]'
+                          }
+                        >
+                          {app.status}
+                        </Badge>
+                        <Badge className="bg-slate-800 text-slate-300 text-[10px]">
+                          Applying as: {app.type}
+                        </Badge>
+                      </div>
+                      <span className="text-xs text-slate-400">{app.userEmail}</span>
+                    </div>
+                  </div>
+
+                  <span className="text-[11px] font-mono text-slate-500">
+                    {new Date(app.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-900/40 p-2.5 rounded-lg text-xs border border-slate-800/60">
+                  <div>
+                    <span className="text-[10px] text-slate-500 uppercase block">Business / Property</span>
+                    <span className="text-slate-200 truncate block">{app.businessName || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 uppercase block">Address / Location</span>
+                    <span className="text-slate-200 truncate block">{app.propertyOrOfficeAddress || '—'}</span>
+                  </div>
+                </div>
+
+                {app.status === 'PENDING' && (
+                  <div className="flex items-center gap-2 pt-1 border-t border-slate-800/60">
+                    {app.type === 'LANDLORD' ? (
+                      <Button
+                        size="sm"
+                        onClick={() => handleProcessApp(app.id, 'APPROVE_LANDLORD')}
+                        disabled={processingId === app.id}
+                        className="h-7 text-xs bg-[#78350F] hover:bg-[#854D0E] text-white font-bold cursor-pointer"
+                      >
+                        <Building className="h-3 w-3 mr-1" /> Approve as Landlord
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        onClick={() => handleProcessApp(app.id, 'APPROVE_AGENT')}
+                        disabled={processingId === app.id}
+                        className="h-7 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
+                      >
+                        <Shield className="h-3 w-3 mr-1" /> Approve as Agent
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleProcessApp(app.id, 'REJECT')}
+                      disabled={processingId === app.id}
+                      className="h-7 text-xs text-slate-400 hover:text-rose-400 cursor-pointer"
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            {applications.length === 0 && !loading && (
+              <div className="bg-[#070A12] border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs">
+                No listing applications in queue.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Section 2: Verified Agents & Landlords */}
+        <div className="space-y-3 pt-4 border-t border-slate-800">
+          <div>
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Building className="h-4 w-4 text-emerald-400" />
+              Verified Agents &amp; Landlords ({verifiedAccounts.length})
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Approved listing accounts. Listing privileges can be revoked below, reverting the account to Tenant.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {verifiedAccounts.map((acc) => (
+              <div
+                key={acc.id}
+                className="bg-[#070A12] border border-slate-800 rounded-xl p-4 shadow-sm space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-slate-200">
+                      {acc.fullName.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-white">{acc.fullName}</span>
+                        <Badge className={acc.role === 'LANDLORD' ? 'bg-[#78350F] text-amber-200 text-[10px]' : 'bg-purple-600 text-white text-[10px]'}>
+                          {acc.role}
+                        </Badge>
+                      </div>
+                      <span className="text-xs text-slate-400 block">{acc.email}</span>
+                      {acc.phone && <span className="text-[11px] text-slate-500 block">{acc.phone}</span>}
+                    </div>
+                  </div>
+
+                  <Badge
+                    className={
+                      acc.isIdentityVerified
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]'
+                        : 'bg-stone-500/20 text-stone-300 border-stone-500/40 text-[10px]'
+                    }
+                  >
+                    {acc.isIdentityVerified ? 'Persona Verified' : 'Unverified Identity'}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center justify-between bg-slate-900/60 p-2 rounded-lg border border-slate-800/60 text-xs text-slate-400">
+                  <span>Listings: <strong className="text-white">{acc.propertiesCount}</strong></span>
+                  {acc.businessName && <span className="truncate max-w-[150px]">{acc.businessName}</span>}
+                </div>
+
+                <div className="flex items-center justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleRevokePrivilege(acc.id, acc.applicationId)}
+                    disabled={revokingId === acc.id}
+                    className="h-7 text-xs border-rose-800/60 bg-rose-950/30 text-rose-300 hover:bg-rose-900/50 cursor-pointer"
+                  >
+                    {revokingId === acc.id ? 'Revoking…' : 'Revoke Listing Privilege'}
+                  </Button>
+                </div>
+              </div>
+            ))}
+
+            {verifiedAccounts.length === 0 && !loading && (
+              <div className="col-span-2 bg-[#070A12] border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs">
+                No verified agents or landlords found.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </ScrollArea>
+  )
+}
+
+/* ---------------- Agent / Landlord Chats & Grade III Verification ---------------- */
+
+function AgentLandlordChatsTab() {
+  const [threads, setThreads] = useState<any[]>([])
+  const [selectedThread, setSelectedThread] = useState<any | null>(null)
+  const [messages, setMessages] = useState<any[]>([])
+  const [replyText, setReplyText] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [upgradingId, setUpgradingId] = useState<string | null>(null)
+
+  const loadThreads = useCallback(() => {
+    setLoading(true)
+    fetch('/api/chat?action=agent-chats')
+      .then((r) => r.json())
+      .then((d) => {
+        const list = d.threads || []
+        setThreads(list)
+        if (!selectedThread && list.length > 0) {
+          setSelectedThread(list[0])
+          loadMessages(list[0].channelId)
+        } else if (selectedThread) {
+          const updated = list.find((t: any) => t.channelId === selectedThread.channelId)
+          if (updated) setSelectedThread(updated)
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [selectedThread])
+
+  function loadMessages(channelId: string) {
+    fetch(`/api/chat?channelId=${encodeURIComponent(channelId)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        setMessages(d.messages || [])
+      })
+      .catch(() => {})
+  }
+
+  useEffect(() => {
+    loadThreads()
+  }, [])
+
+  async function handleSendReply() {
+    if (!selectedThread || !replyText.trim()) return
+    setSending(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channelId: selectedThread.channelId,
+          content: replyText.trim(),
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.message) {
+        setMessages((prev) => [...prev, data.message])
+        setReplyText('')
+        loadThreads()
+      } else {
+        toast.error(data.error || 'Failed to send message')
+      }
+    } catch {
+      toast.error('Error sending reply')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function handleUpgradeListing(listingId: string) {
+    setUpgradingId(listingId)
+    try {
+      const res = await fetch('/api/listings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listingId, action: 'UPGRADE_GRADE_III' }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || 'Upgraded to Grade III (Physically Confirmed)!')
+        loadThreads()
+      } else {
+        toast.error(data.error || 'Failed to upgrade listing.')
+      }
+    } catch {
+      toast.error('Error upgrading listing.')
+    } finally {
+      setUpgradingId(null)
+    }
+  }
+
+  return (
+    <div className="h-[calc(100vh-120px)] flex flex-col p-6 space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-white flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-amber-400" />
+            Agent &amp; Landlord Chats
+          </h1>
+          <p className="text-xs text-slate-400 mt-1">
+            Communicate with approved property listers regarding physical inspections, and manually upgrade listings to Grade III.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={loadThreads}
+          className="h-8 text-xs border-slate-700 bg-slate-800 text-slate-200 cursor-pointer"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
+
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 border border-slate-800 rounded-2xl bg-[#070A12] overflow-hidden min-h-0">
+        {/* Left Column: Thread Roster */}
+        <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#090D18]">
+          <div className="p-3 border-b border-slate-800 flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-300">Lister Channels</span>
+            <Badge className="bg-slate-800 text-slate-300 text-[10px]">{threads.length}</Badge>
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-800/60">
+            {threads.map((t) => {
+              const active = selectedThread?.channelId === t.channelId
+              return (
+                <button
+                  key={t.channelId}
+                  onClick={() => {
+                    setSelectedThread(t)
+                    loadMessages(t.channelId)
+                  }}
+                  className={`w-full text-left p-3 transition cursor-pointer flex flex-col gap-1 ${
+                    active ? 'bg-amber-500/15 border-l-2 border-amber-400' : 'hover:bg-slate-800/40'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white truncate max-w-[140px]">
+                      {t.user?.fullName || t.lastSenderName}
+                    </span>
+                    <Badge className="bg-slate-800 text-slate-400 text-[9px]">
+                      {t.user?.role || 'LISTER'}
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-slate-400 truncate">{t.lastMessage}</p>
+                  <span className="text-[9px] text-slate-500">
+                    {new Date(t.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </button>
+              )
+            })}
+
+            {threads.length === 0 && !loading && (
+              <div className="p-6 text-center text-xs text-slate-500">
+                No active agent/landlord chats.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Column: Chat & Listing Grade Management */}
+        <div className="md:col-span-8 flex flex-col h-full bg-[#070A12]">
+          {selectedThread ? (
+            <>
+              {/* Header */}
+              <div className="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-amber-300 text-xs">
+                    {(selectedThread.user?.fullName || '?').charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-white">
+                        {selectedThread.user?.fullName || selectedThread.lastSenderName}
+                      </span>
+                      <Badge className="bg-amber-500/20 text-amber-300 text-[9px] border-amber-500/30">
+                        {selectedThread.user?.role || 'LISTER'}
+                      </Badge>
+                      {selectedThread.user?.ninVerified || selectedThread.user?.bvnVerified ? (
+                        <Badge className="bg-emerald-500/20 text-emerald-300 text-[9px] border-emerald-500/30">
+                          Persona Verified
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <span className="text-[10px] text-slate-400">
+                      {selectedThread.user?.email}
+                    </span>
+                  </div>
+                </div>
+
+                {selectedThread.user?.phone && (
+                  <span className="text-xs font-mono text-slate-300">
+                    📞 {selectedThread.user.phone}
+                  </span>
+                )}
+              </div>
+
+              {/* Listings & Grade III Upgrade */}
+              {selectedThread.listings && selectedThread.listings.length > 0 && (
+                <div className="p-3 bg-slate-900/30 border-b border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1">
+                      <Building className="h-3.5 w-3.5 text-amber-400" />
+                      Lodge Listings ({selectedThread.listings.length})
+                    </span>
+                    <span className="text-slate-500 text-[10px]">
+                      Upgrade to Grade III upon physical inspection
+                    </span>
+                  </div>
+
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {selectedThread.listings.map((l: any) => (
+                      <div
+                        key={l.id}
+                        className="bg-[#090D18] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
+                      >
+                        <div className="font-bold text-white truncate">{l.title || 'Lodge'}</div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {l.area}, {l.city} · {formatNaira(l.annualRent)}/yr
+                        </div>
+                        <div className="flex items-center justify-between pt-1">
+                          <Badge
+                            className={`text-[9px] font-bold ${
+                              l.grade === 'GRADE_III' || l.physicallyVerified
+                                ? 'bg-amber-400 text-amber-950 border-amber-300'
+                                : l.grade === 'GRADE_II'
+                                ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
+                                : 'bg-stone-500/20 text-stone-300 border-stone-500/30'
+                            }`}
+                          >
+                            {l.grade === 'GRADE_III' || l.physicallyVerified ? '⭐ Grade III' : l.grade === 'GRADE_II' ? 'Grade II' : 'Grade I'}
+                          </Badge>
+
+                          {!l.physicallyVerified && l.grade !== 'GRADE_III' && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleUpgradeListing(l.id)}
+                              disabled={upgradingId === l.id}
+                              className="h-6 px-2 text-[10px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg cursor-pointer"
+                            >
+                              {upgradingId === l.id ? 'Upgrading…' : 'Upgrade Grade III'}
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Messages Body */}
+              <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#070A12]/40">
+                {messages.map((m) => {
+                  const isAdmin = m.senderRole === 'ADMIN'
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex flex-col ${isAdmin ? 'items-end' : 'items-start'}`}
+                    >
+                      <div className="flex items-center gap-1.5 mb-0.5 px-1">
+                        <span className="text-[10px] font-bold text-slate-400">
+                          {isAdmin ? 'Admin' : m.senderName}
+                        </span>
+                        <span className="text-[9px] text-slate-600">
+                          {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      <div
+                        className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                          isAdmin
+                            ? 'bg-[#78350F] text-white rounded-br-xs'
+                            : 'bg-slate-800 text-slate-100 rounded-bl-xs border border-slate-700/60'
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap">{m.content}</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Chat Input */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  handleSendReply()
+                }}
+                className="p-2.5 bg-slate-900 border-t border-slate-800 flex items-center gap-2"
+              >
+                <Input
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="Type response to agent/landlord..."
+                  className="flex-1 h-9 text-xs bg-[#070A12] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
+                />
+                <Button
+                  type="submit"
+                  disabled={sending || !replyText.trim()}
+                  className="h-9 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl cursor-pointer"
+                >
+                  {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-3.5 w-3.5 mr-1" /> Reply</>}
+                </Button>
+              </form>
+            </>
+          ) : (
+            <div className="h-full flex items-center justify-center text-xs text-slate-500">
+              Select an agent or landlord conversation on the left.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
 

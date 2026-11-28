@@ -54,6 +54,8 @@ export interface MockListing {
   rating: number
   reviewsCount: number
   photoUrls: string[]
+  videoUrl?: string
+  grade?: 'GRADE_I' | 'GRADE_II' | 'GRADE_III'
 }
 
 // Median rent by neighborhood for Fair Price computation

@@ -437,32 +437,61 @@ export default function MeView({
         </div>
 
         {/* Apply to List Properties Card (Positioned at bottom for Tenants/Standard users) */}
-        {!canPostListings && (
-          <div className="bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-xl bg-amber-50 dark:bg-[#2A1810]/80 border border-amber-200 dark:border-[#523018]/60 flex items-center justify-center text-[#78350F] dark:text-[#E0904E]">
-                    <Building className="h-4 w-4" />
-                  </div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Apply to List Properties
-                  </h2>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md">
-                  Are you a lodge owner, landlord, or verified real estate agent? Apply for property listing access to publish lodges directly on Mapstar.
-                </p>
-              </div>
+        {!canPostListings && (() => {
+          const listingApp = myApplications.find((a) => a.type === 'LANDLORD' || a.type === 'AGENT')
+          const isPending = listingApp?.status === 'PENDING'
+          const isRejected = listingApp?.status === 'REJECTED'
 
-              <Button
-                onClick={() => setListingModalOpen(true)}
-                className="w-full sm:w-auto h-10 px-4 bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-semibold text-xs shadow-md shadow-[#78350F]/25 cursor-pointer shrink-0"
-              >
-                <BadgeCheck className="h-4 w-4 mr-1.5" /> Apply to List Properties
-              </Button>
+          return (
+            <div className="bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-xl bg-amber-50 dark:bg-[#2A1810]/80 border border-amber-200 dark:border-[#523018]/60 flex items-center justify-center text-[#78350F] dark:text-[#E0904E]">
+                      <Building className="h-4 w-4" />
+                    </div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Apply to List Properties
+                    </h2>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md">
+                    {isPending
+                      ? 'Your application to list properties has been submitted and is currently being reviewed by Mapstar administrators.'
+                      : isRejected
+                      ? 'Your previous application was not approved. You can submit an updated application with your property or office details.'
+                      : 'Are you a lodge owner, landlord, or verified real estate agent? Apply for property listing access to publish lodges directly on Mapstar.'}
+                  </p>
+                  {isPending && (
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-1">
+                      <Clock className="h-3.5 w-3.5" /> Application under review by administrators
+                    </div>
+                  )}
+                </div>
+
+                {isPending ? (
+                  <Button
+                    onClick={() => {
+                      toast.info(
+                        'Your application to list properties is currently being reviewed by Mapstar administrators. Approval is processed promptly.',
+                        { duration: 5000 }
+                      )
+                    }}
+                    className="w-full sm:w-auto h-10 px-4 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs shadow-md shadow-amber-600/30 cursor-pointer shrink-0"
+                  >
+                    <Clock className="h-4 w-4 mr-1.5" /> Applied
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => setListingModalOpen(true)}
+                    className="w-full sm:w-auto h-10 px-4 bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-semibold text-xs shadow-md shadow-[#78350F]/25 cursor-pointer shrink-0"
+                  >
+                    <BadgeCheck className="h-4 w-4 mr-1.5" /> {isRejected ? 'Re-apply to List Properties' : 'Apply to List Properties'}
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )
+        })()}
       </div>
 
       {/* 1. Identity Verification Modal (Persona API - NO application types) */}

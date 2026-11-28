@@ -453,6 +453,94 @@ export async function GET(req: NextRequest) {
       })
     }
 
+    // 4b. Admin Agent & Landlord Support Chats
+    if (searchParams.get('action') === 'agent-chats') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 })
+      }
+
+      const agentMsgs = await db.chatMessage.findMany({
+        where: {
+          channelId: { startsWith: 'agent_support_' },
+        },
+        orderBy: { createdAt: 'desc' },
+      })
+
+      const channelMap = new Map<string, any>()
+      for (const msg of agentMsgs) {
+        if (!channelMap.has(msg.channelId)) {
+          channelMap.set(msg.channelId, {
+            channelId: msg.channelId,
+            userId: msg.channelId.replace('agent_support_', ''),
+            lastMessage: msg.content,
+            lastSenderName: msg.senderName,
+            lastSenderRole: msg.senderRole,
+            lastTime: msg.createdAt,
+            count: 1,
+          })
+        } else {
+          channelMap.get(msg.channelId).count++
+        }
+      }
+
+      const rawThreads = Array.from(channelMap.values())
+
+      const enrichedThreads = await Promise.all(
+        rawThreads.map(async (t) => {
+          const targetUser = await db.user.findUnique({
+            where: { id: t.userId },
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              phone: true,
+              role: true,
+              ninVerified: true,
+              bvnVerified: true,
+            },
+          })
+
+          const listings = await db.listing.findMany({
+            where: {
+              property: {
+                OR: [
+                  { landlord: { userId: t.userId } },
+                  { agent: { userId: t.userId } },
+                ],
+              },
+            },
+            include: {
+              property: true,
+            },
+            take: 10,
+          })
+
+          return {
+            ...t,
+            user: targetUser,
+            listings: listings.map((l: any) => ({
+              id: l.id,
+              title: l.property?.title,
+              area: l.property?.area,
+              city: l.property?.city,
+              annualRent: l.annualRent,
+              physicallyVerified: l.physicallyVerified,
+              grade: l.physicallyVerified
+                ? 'GRADE_III'
+                : (targetUser?.ninVerified || targetUser?.bvnVerified)
+                ? 'GRADE_II'
+                : 'GRADE_I',
+            })),
+          }
+        })
+      )
+
+      return NextResponse.json({
+        success: true,
+        threads: enrichedThreads,
+      })
+    }
+
     // 5. Search real existing registered accounts to direct message (DM)
     if (searchParams.get('action') === 'search-users') {
       const currentUserId = currentUser?.id
@@ -1186,7 +1274,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Check Channel Moderation Status (Bans & Suspensions apply to EVERYONE including creator)
-    if (channelId !== 'world-square' && !channelId.startsWith('dm-')) {
+    if (!isAdmin && channelId !== 'world-square' && !channelId.startsWith('dm-') && !channelId.startsWith('agent_support_')) {
       const channelModMsgs = await db.chatMessage.findMany({
         where: {
           channelId: 'channels-directory',

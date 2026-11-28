@@ -25,6 +25,19 @@ function mapDatabaseRecordToMock(l: any): MockListing {
     photos = []
   }
 
+  const isOwnerVerified = Boolean(
+    prop.landlord?.user?.ninVerified ||
+    prop.landlord?.user?.bvnVerified ||
+    prop.agent?.user?.ninVerified ||
+    prop.agent?.user?.bvnVerified
+  )
+
+  const grade: 'GRADE_I' | 'GRADE_II' | 'GRADE_III' = l.physicallyVerified
+    ? 'GRADE_III'
+    : isOwnerVerified
+    ? 'GRADE_II'
+    : 'GRADE_I'
+
   return {
     id: l.id,
     propertyId: l.propertyId,
@@ -61,12 +74,14 @@ function mapDatabaseRecordToMock(l: any): MockListing {
     lastVerifiedAt: l.lastVerifiedAt || undefined,
     photoCount: l.photoCount || photos.length,
     has360Tour: !!l.has360Tour,
-    hasVideoWalkthrough: !!l.hasVideoWalkthrough,
+    hasVideoWalkthrough: Boolean(l.videoUrl || l.hasVideoWalkthrough),
+    videoUrl: l.videoUrl || undefined,
     fairPriceBadge: !!l.fairPriceBadge,
     inspectionCount: l.inspectionCount || 0,
     rating: 4.8,
     reviewsCount: 0,
     photoUrls: photos,
+    grade,
   }
 }
 
@@ -83,7 +98,12 @@ export async function GET() {
   try {
     const dbListings = await db.listing.findMany({
       include: {
-        property: true,
+        property: {
+          include: {
+            landlord: { include: { user: true } },
+            agent: { include: { user: true } },
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',

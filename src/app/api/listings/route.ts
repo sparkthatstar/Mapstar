@@ -57,20 +57,42 @@ export async function GET(req: NextRequest) {
   try {
     const dbListings = await db.listing.findMany({
       include: {
-        property: true,
+        property: {
+          include: {
+            landlord: {
+              include: { user: true },
+            },
+            agent: {
+              include: { user: true },
+            },
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',
       },
     })
 
-    results = dbListings.map((l) => {
+    results = dbListings.map((l: any) => {
       let photos: string[] = []
       try {
         photos = JSON.parse(l.photoUrlsJson || '[]')
       } catch {
         photos = []
       }
+
+      const isOwnerVerified = Boolean(
+        l.property.landlord?.user?.ninVerified ||
+        l.property.landlord?.user?.bvnVerified ||
+        l.property.agent?.user?.ninVerified ||
+        l.property.agent?.user?.bvnVerified
+      )
+
+      const grade: 'GRADE_I' | 'GRADE_II' | 'GRADE_III' = l.physicallyVerified
+        ? 'GRADE_III'
+        : isOwnerVerified
+        ? 'GRADE_II'
+        : 'GRADE_I'
 
       return {
         id: l.id,
@@ -108,12 +130,14 @@ export async function GET(req: NextRequest) {
         lastVerifiedAt: l.lastVerifiedAt ? l.lastVerifiedAt.toISOString() : undefined,
         photoCount: l.photoCount || photos.length,
         has360Tour: l.has360Tour,
-        hasVideoWalkthrough: l.hasVideoWalkthrough,
+        hasVideoWalkthrough: Boolean(l.videoUrl || l.hasVideoWalkthrough),
+        videoUrl: l.videoUrl || undefined,
         fairPriceBadge: l.fairPriceBadge,
         inspectionCount: l.inspectionCount,
         rating: 4.8,
         reviewsCount: 0,
-        photoUrls: photos,
+        photoUrls: photos.length > 0 ? photos : ['/lodge-exterior.jpg', '/lodge-room.jpg'],
+        grade,
       }
     })
   } catch (err: any) {
@@ -213,11 +237,20 @@ export async function POST(req: NextRequest) {
       hasWiFi,
       status,
       role,
+      photos = [],
+      videoUrl = '',
     } = body
 
     if (!title || !propertyType || !city || !area || !annualRent) {
       return NextResponse.json(
         { error: 'Missing required listing fields (title, propertyType, city, area, rent)' },
+        { status: 400 }
+      )
+    }
+
+    if (!Array.isArray(photos) || photos.length === 0) {
+      return NextResponse.json(
+        { error: 'At least one photo of the property/lodge is required to be uploaded.' },
         { status: 400 }
       )
     }
@@ -234,6 +267,10 @@ export async function POST(req: NextRequest) {
     const agentFee = assignedRole === 'AGENT' ? Math.round(rentNumber * 0.05) : 0
     const finalLat = Number((baseCoords[0] + jitterLat).toFixed(6))
     const finalLng = Number((baseCoords[1] + jitterLng).toFixed(6))
+
+    // Classify Grade: Grade II if user is identity verified via Persona; Grade I if unverified
+    const isUserIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
+    const initialGrade: 'GRADE_I' | 'GRADE_II' = isUserIdentityVerified ? 'GRADE_II' : 'GRADE_I'
 
     const newListing: MockListing = {
       id: `list_${Date.now()}`,
@@ -267,14 +304,16 @@ export async function POST(req: NextRequest) {
       comingSoon: status === 'COMING_SOON',
       featured: false,
       physicallyVerified: false,
-      photoCount: 4,
+      photoCount: photos.length,
       has360Tour: false,
-      hasVideoWalkthrough: false,
+      hasVideoWalkthrough: Boolean(videoUrl),
+      videoUrl: videoUrl || undefined,
       fairPriceBadge: true,
       inspectionCount: 0,
       rating: 5,
       reviewsCount: 0,
-      photoUrls: ['/lodge-exterior.jpg', '/lodge-room.jpg'],
+      photoUrls: photos,
+      grade: initialGrade,
     }
 
     // Persist directly to Supabase PostgreSQL via Prisma
@@ -311,9 +350,11 @@ export async function POST(req: NextRequest) {
             agentFeeCap: newListing.agentFeeCap,
             comingSoon: newListing.comingSoon,
             featured: newListing.featured,
-            physicallyVerified: newListing.physicallyVerified,
+            physicallyVerified: false,
             fairPriceBadge: newListing.fairPriceBadge,
-            photoUrlsJson: JSON.stringify(newListing.photoUrls),
+            photoUrlsJson: JSON.stringify(photos),
+            videoUrl: videoUrl || null,
+            hasVideoWalkthrough: Boolean(videoUrl),
           },
         },
       },
@@ -339,6 +380,57 @@ export async function POST(req: NextRequest) {
       { error: err.message || 'Failed to create listing in database' },
       { status: 500 }
     )
+  }
+}
+
+/**
+ * PATCH /api/listings
+ * Allows admin to physically verify a listing and upgrade it to Grade III.
+ */
+export async function PATCH(req: NextRequest) {
+  try {
+    let adminSession = null
+    let user = null
+    try { adminSession = await getAdminSession() } catch {}
+    try { user = await getUserSession() } catch {}
+    const isAdmin = Boolean(adminSession || (user && user.role === 'ADMIN'))
+
+    if (!isAdmin) {
+      return NextResponse.json({ error: 'Administrator privileges required.' }, { status: 403 })
+    }
+
+    const body = await req.json()
+    const { listingId, action } = body
+
+    if (!listingId) {
+      return NextResponse.json({ error: 'listingId is required' }, { status: 400 })
+    }
+
+    if (action === 'UPGRADE_GRADE_III' || action === 'PHYSICALLY_CONFIRM') {
+      const updated = await db.listing.update({
+        where: { id: listingId },
+        data: {
+          physicallyVerified: true,
+          lastVerifiedAt: new Date(),
+        },
+        include: {
+          property: true,
+        },
+      })
+
+      return NextResponse.json({
+        success: true,
+        message: `Listing "${updated.property?.title || listingId}" successfully upgraded to Grade III (Physically Confirmed by Mapstar).`,
+        listingId: updated.id,
+        physicallyVerified: true,
+        grade: 'GRADE_III',
+      })
+    }
+
+    return NextResponse.json({ error: 'Unrecognized action' }, { status: 400 })
+  } catch (err: any) {
+    console.error('PATCH /api/listings error:', err)
+    return NextResponse.json({ error: err.message || 'Failed to update listing' }, { status: 500 })
   }
 }
 

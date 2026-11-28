@@ -31,6 +31,8 @@ import {
   ShieldAlert,
   BadgeCheck,
   Flag,
+  Send,
+  Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,7 +55,7 @@ interface StarPowerViewProps {
   onOpenListingDetail?: (id: string) => void
 }
 
-type StarPowerTab = 'users' | 'verifications' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity'
+type StarPowerTab = 'users' | 'verifications' | 'agent_chats' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity'
 
 export default function StarPowerView({
   user,
@@ -75,8 +77,19 @@ export default function StarPowerView({
 
   // Verification applications state
   const [verifications, setVerifications] = useState<any[]>([])
+  const [verifiedAccounts, setVerifiedAccounts] = useState<any[]>([])
   const [loadingVerifications, setLoadingVerifications] = useState(false)
   const [processingVerifId, setProcessingVerifId] = useState<string | null>(null)
+  const [revokingUserId, setRevokingUserId] = useState<string | null>(null)
+
+  // Agent / Landlord Chats state
+  const [agentChatThreads, setAgentChatThreads] = useState<any[]>([])
+  const [selectedAgentThread, setSelectedAgentThread] = useState<any | null>(null)
+  const [agentChatMessages, setAgentChatMessages] = useState<any[]>([])
+  const [adminReplyText, setAdminReplyText] = useState('')
+  const [loadingAgentChats, setLoadingAgentChats] = useState(false)
+  const [sendingAdminReply, setSendingAdminReply] = useState(false)
+  const [upgradingListingId, setUpgradingListingId] = useState<string | null>(null)
 
   // Listings state
   const [listings, setListings] = useState<MockListing[]>([])
@@ -155,18 +168,128 @@ export default function StarPowerView({
     }
   }
 
-  // 3. Fetch Verification Applications
+  // 3. Fetch Verification Applications & Verified Accounts
   async function fetchVerifications() {
     setLoadingVerifications(true)
     try {
       const res = await fetch('/api/admin/verifications')
       if (res.ok) {
         const data = await res.json()
-        setVerifications(data.applications || [])
+        setVerifications(data.listingApplications || data.applications || [])
+        setVerifiedAccounts(data.verifiedAccounts || [])
       }
     } catch {
     } finally {
       setLoadingVerifications(false)
+    }
+  }
+
+  // Action: Revoke listing privilege
+  async function handleRevokeListingPrivilege(userId: string, applicationId?: string) {
+    if (!confirm('Are you sure you want to revoke listing privileges for this account? Their role will be reverted to Tenant.')) return
+    setRevokingUserId(userId)
+    try {
+      const res = await fetch('/api/admin/verifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'REVOKE_USER', userId, applicationId }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || 'Listing privileges revoked.')
+        fetchVerifications()
+        fetchUsers()
+      } else {
+        toast.error(data.error || 'Failed to revoke privileges.')
+      }
+    } catch {
+      toast.error('Error revoking privileges.')
+    } finally {
+      setRevokingUserId(null)
+    }
+  }
+
+  // 3b. Fetch Agent/Landlord Chat Threads
+  async function fetchAgentChatThreads() {
+    setLoadingAgentChats(true)
+    try {
+      const res = await fetch('/api/chat?action=agent-chats')
+      if (res.ok) {
+        const data = await res.json()
+        const list = data.threads || []
+        setAgentChatThreads(list)
+        if (!selectedAgentThread && list.length > 0) {
+          setSelectedAgentThread(list[0])
+          fetchThreadMessages(list[0].channelId)
+        } else if (selectedAgentThread) {
+          const updated = list.find((t: any) => t.channelId === selectedAgentThread.channelId)
+          if (updated) setSelectedAgentThread(updated)
+        }
+      }
+    } catch (err) {
+      console.warn('[Fetch agent chats error]', err)
+    } finally {
+      setLoadingAgentChats(false)
+    }
+  }
+
+  async function fetchThreadMessages(channelId: string) {
+    try {
+      const res = await fetch(`/api/chat?channelId=${encodeURIComponent(channelId)}`)
+      if (res.ok) {
+        const data = await res.json()
+        setAgentChatMessages(data.messages || [])
+      }
+    } catch {}
+  }
+
+  async function handleSendAdminReply() {
+    if (!selectedAgentThread || !adminReplyText.trim()) return
+    setSendingAdminReply(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channelId: selectedAgentThread.channelId,
+          content: adminReplyText.trim(),
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.message) {
+        setAgentChatMessages((prev) => [...prev, data.message])
+        setAdminReplyText('')
+        fetchAgentChatThreads()
+      } else {
+        toast.error(data.error || 'Failed to send reply')
+      }
+    } catch {
+      toast.error('Error sending reply')
+    } finally {
+      setSendingAdminReply(false)
+    }
+  }
+
+  async function handleUpgradeListingToGradeIII(listingId: string) {
+    setUpgradingListingId(listingId)
+    try {
+      const res = await fetch('/api/listings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listingId, action: 'UPGRADE_GRADE_III' }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || 'Listing upgraded to Grade III (Physically Confirmed)!')
+        fetchAgentChatThreads()
+        fetchListings()
+      } else {
+        toast.error(data.error || 'Failed to upgrade listing.')
+      }
+    } catch {
+      toast.error('Error upgrading listing.')
+    } finally {
+      setUpgradingListingId(null)
     }
   }
 
@@ -746,10 +869,30 @@ export default function StarPowerView({
             }`}
           >
             <Shield className="h-3.5 w-3.5 text-[#E0904E]" />
-            <span>Verification Applications</span>
+            <span>Applications to List Properties</span>
             {verifications.filter((v) => v.status === 'PENDING').length > 0 && (
               <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px] ml-1">
                 {verifications.filter((v) => v.status === 'PENDING').length} new
+              </Badge>
+            )}
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveTab('agent_chats')
+              fetchAgentChatThreads()
+            }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
+              activeTab === 'agent_chats'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+            <span>Agent/Landlord Chats</span>
+            {agentChatThreads.length > 0 && (
+              <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px] ml-1">
+                {agentChatThreads.length}
               </Badge>
             )}
           </button>
@@ -1011,18 +1154,19 @@ export default function StarPowerView({
           )}
 
           {/* =========================================================================
-              TAB 2: VERIFICATION APPLICATIONS PROCESSING (NIN / BVN / LANDLORD / AGENT)
+              TAB 2: APPLICATIONS TO LIST PROPERTIES & VERIFIED AGENTS/LANDLORDS
              ========================================================================= */}
           {activeTab === 'verifications' && (
-            <div className="space-y-5">
+            <div className="space-y-6">
+              {/* Top Banner */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Shield className="h-4 w-4 text-[#E0904E]" />
-                    Identity & Listing Verification Queue
+                    Applications to List Properties
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Process tenant NIN & BVN verification, and approve Landlords and Agents to list properties.
+                    User identity verification is handled securely via Persona API. Admin reviews requests to list properties as Landlord or Agent.
                   </p>
                 </div>
 
@@ -1034,7 +1178,7 @@ export default function StarPowerView({
                     size="sm"
                     variant="outline"
                     onClick={fetchVerifications}
-                    className="h-8 text-xs border-slate-700 bg-slate-800/60 text-slate-300"
+                    className="h-8 text-xs border-slate-700 bg-slate-800/60 text-slate-300 cursor-pointer"
                   >
                     <RefreshCw className={`h-3 w-3 mr-1 ${loadingVerifications ? 'animate-spin' : ''}`} />
                     Refresh
@@ -1043,7 +1187,12 @@ export default function StarPowerView({
               </div>
 
               {/* Applications List */}
-              <div className="space-y-3.5">
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-amber-400" />
+                  Review Queue ({verifications.length})
+                </h4>
+
                 {verifications.map((app) => (
                   <div
                     key={app.id}
@@ -1069,7 +1218,7 @@ export default function StarPowerView({
                               {app.status}
                             </Badge>
                             <Badge className="bg-slate-800 text-slate-300 text-[10px]">
-                              {app.type}
+                              Applying as: {app.type}
                             </Badge>
                           </div>
                           <span className="text-xs text-slate-400">{app.userEmail}</span>
@@ -1082,22 +1231,14 @@ export default function StarPowerView({
                     </div>
 
                     {/* Application Details */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-950/60 p-3 rounded-xl text-xs border border-slate-800/60">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-950/60 p-3 rounded-xl text-xs border border-slate-800/60">
                       <div>
-                        <span className="text-[10px] text-slate-500 block uppercase">NIN Number</span>
-                        <span className="font-mono text-slate-200 font-semibold">{app.nin || 'Not provided'}</span>
+                        <span className="text-[10px] text-slate-500 block uppercase">Business / Property Name</span>
+                        <span className="text-slate-200 truncate block font-medium">{app.businessName || '—'}</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-slate-500 block uppercase">BVN Number</span>
-                        <span className="font-mono text-slate-200 font-semibold">{app.bvn || 'Not provided'}</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block uppercase">Business / Property</span>
-                        <span className="text-slate-200 truncate block">{app.businessName || '—'}</span>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-slate-500 block uppercase">Address / Location</span>
-                        <span className="text-slate-200 truncate block">{app.propertyOrOfficeAddress || '—'}</span>
+                        <span className="text-[10px] text-slate-500 block uppercase">Address / Operations Location</span>
+                        <span className="text-slate-200 truncate block font-medium">{app.propertyOrOfficeAddress || '—'}</span>
                       </div>
                     </div>
 
@@ -1110,85 +1251,47 @@ export default function StarPowerView({
                     {/* Actions */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
                       <div className="flex flex-wrap items-center gap-2">
-                        {app.nin && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleProcessVerification(app.id, 'APPROVE_NIN')}
-                            disabled={processingVerifId === app.id}
-                            className="h-8 text-xs border-emerald-800/60 bg-emerald-950/30 hover:bg-emerald-900/50 text-emerald-300"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Verify NIN
-                          </Button>
-                        )}
-
-                        {app.bvn && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleProcessVerification(app.id, 'APPROVE_BVN')}
-                            disabled={processingVerifId === app.id}
-                            className="h-8 text-xs border-emerald-800/60 bg-emerald-950/30 hover:bg-emerald-900/50 text-emerald-300"
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Verify BVN
-                          </Button>
-                        )}
-
-                        {app.type === 'LANDLORD' && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleProcessVerification(app.id, 'APPROVE_LANDLORD')}
-                            disabled={processingVerifId === app.id}
-                            className="h-8 text-xs bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-bold"
-                          >
-                            <Building className="h-3.5 w-3.5 mr-1" /> Approve Landlord Listing Rights
-                          </Button>
-                        )}
-
-                        {app.type === 'AGENT' && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleProcessVerification(app.id, 'APPROVE_AGENT')}
-                            disabled={processingVerifId === app.id}
-                            className="h-8 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold"
-                          >
-                            <BadgeCheck className="h-3.5 w-3.5 mr-1" /> Approve Verified Agent
-                          </Button>
-                        )}
-
                         {app.status === 'PENDING' && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleProcessVerification(app.id, 'APPROVE_ALL')}
-                            disabled={processingVerifId === app.id}
-                            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
-                          >
-                            <Check className="h-3.5 w-3.5 mr-1" /> Approve Everything
-                          </Button>
+                          <>
+                            {app.type === 'LANDLORD' ? (
+                              <Button
+                                size="sm"
+                                onClick={() => handleProcessVerification(app.id, 'APPROVE_LANDLORD')}
+                                disabled={processingVerifId === app.id}
+                                className="h-8 text-xs bg-[#78350F] hover:bg-[#854D0E] text-white font-bold cursor-pointer"
+                              >
+                                <Building className="h-3.5 w-3.5 mr-1" /> Approve Landlord Listing Rights
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                onClick={() => handleProcessVerification(app.id, 'APPROVE_AGENT')}
+                                disabled={processingVerifId === app.id}
+                                className="h-8 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
+                              >
+                                <BadgeCheck className="h-3.5 w-3.5 mr-1" /> Approve Verified Agent Rights
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleProcessVerification(app.id, 'REJECT')}
+                              disabled={processingVerifId === app.id}
+                              className="h-8 text-xs text-slate-400 hover:text-rose-400 cursor-pointer"
+                            >
+                              Reject Application
+                            </Button>
+                          </>
                         )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {app.status === 'APPROVED' ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => handleProcessVerification(app.id, 'REVOKE')}
-                            disabled={processingVerifId === app.id}
-                            className="h-8 text-xs border-rose-800/60 bg-rose-950/30 text-rose-300 hover:bg-rose-900/40"
-                          >
-                            Revoke Status
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleProcessVerification(app.id, 'REJECT')}
-                            disabled={processingVerifId === app.id}
-                            className="h-8 text-xs text-slate-400 hover:text-rose-400"
-                          >
-                            Reject
-                          </Button>
+                        {app.status === 'APPROVED' && (
+                          <span className="text-xs text-emerald-400 flex items-center gap-1 font-medium">
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Approved — Manage in &apos;Verified Agents &amp; Landlords&apos; below
+                          </span>
+                        )}
+                        {app.status === 'REJECTED' && (
+                          <span className="text-xs text-rose-400 flex items-center gap-1">
+                            <X className="h-3.5 w-3.5" /> Application rejected (user can re-apply)
+                          </span>
                         )}
                       </div>
                     </div>
@@ -1196,14 +1299,337 @@ export default function StarPowerView({
                 ))}
 
                 {verifications.length === 0 && (
-                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
-                    <Shield className="h-10 w-10 mx-auto mb-2 text-slate-600" />
-                    <p className="text-sm font-semibold">No verification applications submitted yet</p>
+                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+                    <Shield className="h-8 w-8 mx-auto mb-2 text-slate-600" />
+                    <p className="text-sm font-semibold">No pending listing applications</p>
                     <p className="text-xs text-slate-500 mt-1">
-                      When users apply for NIN, BVN, or Landlord/Agent listing permission under &apos;Me&apos;, they will appear here.
+                      When users apply to list properties under &apos;Me&apos;, their submissions will appear here for review.
                     </p>
                   </div>
                 )}
+              </div>
+
+              {/* Classified Section: Verified Agents & Landlords */}
+              <div className="space-y-3 pt-4 border-t border-slate-800/80">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                      <BadgeCheck className="h-4 w-4 text-emerald-400" />
+                      Verified Agents &amp; Landlords ({verifiedAccounts.length})
+                    </h4>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Classified roster of accounts granted listing privileges. Privileges can be revoked here at any time.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {verifiedAccounts.map((acc) => (
+                    <div
+                      key={acc.id}
+                      className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-9 w-9 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-slate-200">
+                            {acc.fullName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold text-white">{acc.fullName}</span>
+                              <Badge className={acc.role === 'LANDLORD' ? 'bg-[#78350F] text-amber-200 text-[10px]' : 'bg-purple-600 text-white text-[10px]'}>
+                                {acc.role}
+                              </Badge>
+                            </div>
+                            <span className="text-xs text-slate-400 block">{acc.email}</span>
+                            {acc.phone && <span className="text-[11px] text-slate-500 block">{acc.phone}</span>}
+                          </div>
+                        </div>
+
+                        <Badge
+                          className={`text-[10px] ${
+                            acc.isIdentityVerified
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                              : 'bg-stone-500/20 text-stone-300 border-stone-500/40'
+                          }`}
+                        >
+                          {acc.isIdentityVerified ? 'Persona Verified' : 'Unverified Identity'}
+                        </Badge>
+                      </div>
+
+                      <div className="flex items-center justify-between bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/60 text-xs">
+                        <span className="text-slate-400">
+                          Active Listings: <strong className="text-white">{acc.propertiesCount}</strong>
+                        </span>
+                        {acc.businessName && (
+                          <span className="text-slate-400 truncate max-w-[150px]">
+                            {acc.businessName}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-end pt-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRevokeListingPrivilege(acc.id, acc.applicationId)}
+                          disabled={revokingUserId === acc.id}
+                          className="h-7 text-xs border-rose-800/60 bg-rose-950/30 text-rose-300 hover:bg-rose-900/50 cursor-pointer"
+                        >
+                          {revokingUserId === acc.id ? 'Revoking…' : 'Revoke Listing Privilege'}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+
+                  {verifiedAccounts.length === 0 && (
+                    <div className="col-span-2 bg-[#090D18] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+                      <p className="text-sm font-semibold">No approved listing accounts yet</p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        When listing applications are approved, accounts will appear here for privilege management.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================================
+              TAB 2b: AGENT/LANDLORD CHATS & PHYSICAL VERIFICATION (UPGRADE TO GRADE III)
+             ========================================================================= */}
+          {activeTab === 'agent_chats' && (
+            <div className="space-y-4">
+              {/* Header */}
+              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-amber-400" />
+                    Agent / Landlord Support Chats
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Connect directly with approved listing creators. Coordinate physical lodge inspections and upgrade verified lodges to Grade III.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={fetchAgentChatThreads}
+                  className="h-8 text-xs border-slate-700 bg-slate-800/60 text-slate-300 cursor-pointer"
+                >
+                  <RefreshCw className={`h-3 w-3 mr-1 ${loadingAgentChats ? 'animate-spin' : ''}`} />
+                  Refresh Chats
+                </Button>
+              </div>
+
+              {/* Two-Column Chat Container */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 h-[580px] bg-[#090D18] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+                {/* Left Column: Thread List */}
+                <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#070A12]/80">
+                  <div className="p-3 border-b border-slate-800 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-300">Active Conversations</span>
+                    <Badge className="bg-slate-800 text-slate-300 text-[10px] font-mono">
+                      {agentChatThreads.length}
+                    </Badge>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto divide-y divide-slate-800/60">
+                    {loadingAgentChats && agentChatThreads.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-500">
+                        <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-amber-400" />
+                        Loading agent threads...
+                      </div>
+                    ) : agentChatThreads.length === 0 ? (
+                      <div className="p-6 text-center text-xs text-slate-500">
+                        No agent/landlord chats yet.
+                      </div>
+                    ) : (
+                      agentChatThreads.map((t: any) => {
+                        const isSelected = selectedAgentThread?.channelId === t.channelId
+                        return (
+                          <button
+                            key={t.channelId}
+                            onClick={() => {
+                              setSelectedAgentThread(t)
+                              fetchThreadMessages(t.channelId)
+                            }}
+                            className={`w-full text-left p-3 transition cursor-pointer flex flex-col gap-1 ${
+                              isSelected
+                                ? 'bg-amber-500/15 border-l-2 border-amber-400'
+                                : 'hover:bg-slate-800/40'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-white truncate max-w-[140px]">
+                                {t.user?.fullName || t.lastSenderName || 'Landlord/Agent'}
+                              </span>
+                              <Badge className="bg-slate-800 text-slate-400 text-[9px]">
+                                {t.user?.role || 'LISTER'}
+                              </Badge>
+                            </div>
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {t.lastMessage}
+                            </p>
+                            <span className="text-[9px] text-slate-500">
+                              {new Date(t.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </button>
+                        )
+                      })
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column: Chat Window & Lodge Upgrade Actions */}
+                <div className="md:col-span-8 flex flex-col h-full bg-[#090D18]">
+                  {selectedAgentThread ? (
+                    <>
+                      {/* Active Contact Header */}
+                      <div className="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/40">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-8 w-8 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-amber-300 text-xs">
+                            {(selectedAgentThread.user?.fullName || '?').charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-white">
+                                {selectedAgentThread.user?.fullName || selectedAgentThread.lastSenderName}
+                              </span>
+                              <Badge className="bg-amber-500/20 text-amber-300 text-[9px] border-amber-500/30">
+                                {selectedAgentThread.user?.role || 'LISTER'}
+                              </Badge>
+                              {selectedAgentThread.user?.ninVerified || selectedAgentThread.user?.bvnVerified ? (
+                                <Badge className="bg-emerald-500/20 text-emerald-300 text-[9px] border-emerald-500/30">
+                                  Persona Verified
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <span className="text-[10px] text-slate-400">
+                              {selectedAgentThread.user?.email || selectedAgentThread.channelId}
+                            </span>
+                          </div>
+                        </div>
+
+                        {selectedAgentThread.user?.phone && (
+                          <span className="text-xs font-mono text-slate-300">
+                            📞 {selectedAgentThread.user.phone}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Associated Listings & Grade III Physical Upgrade Section */}
+                      {selectedAgentThread.listings && selectedAgentThread.listings.length > 0 && (
+                        <div className="p-3 bg-slate-950/60 border-b border-slate-800/80 space-y-2">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1">
+                              <Building className="h-3.5 w-3.5 text-amber-400" />
+                              Lodge Listings ({selectedAgentThread.listings.length})
+                            </span>
+                            <span className="text-slate-400 text-[10px]">
+                              Verify on-site to upgrade to Grade III
+                            </span>
+                          </div>
+
+                          <div className="flex gap-2 overflow-x-auto pb-1">
+                            {selectedAgentThread.listings.map((l: any) => (
+                              <div
+                                key={l.id}
+                                className="bg-[#090D18] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
+                              >
+                                <div className="font-bold text-white truncate">{l.title || 'Lodge'}</div>
+                                <div className="text-[10px] text-slate-400 truncate">
+                                  {l.area}, {l.city} · {formatNaira(l.annualRent)}/yr
+                                </div>
+                                <div className="flex items-center justify-between pt-1">
+                                  <Badge
+                                    className={`text-[9px] font-bold ${
+                                      l.grade === 'GRADE_III' || l.physicallyVerified
+                                        ? 'bg-amber-400 text-amber-950 border-amber-300'
+                                        : l.grade === 'GRADE_II'
+                                        ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
+                                        : 'bg-stone-500/20 text-stone-300 border-stone-500/30'
+                                    }`}
+                                  >
+                                    {l.grade === 'GRADE_III' || l.physicallyVerified ? '⭐ Grade III' : l.grade === 'GRADE_II' ? 'Grade II' : 'Grade I'}
+                                  </Badge>
+
+                                  {!l.physicallyVerified && l.grade !== 'GRADE_III' && (
+                                    <Button
+                                      size="sm"
+                                      onClick={() => handleUpgradeListingToGradeIII(l.id)}
+                                      disabled={upgradingListingId === l.id}
+                                      className="h-6 px-2 text-[10px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg cursor-pointer shadow-xs"
+                                    >
+                                      {upgradingListingId === l.id ? 'Upgrading…' : 'Upgrade Grade III'}
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Message Thread Body */}
+                      <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#070A12]/40">
+                        {agentChatMessages.map((msg: any) => {
+                          const isAdminSender = msg.senderRole === 'ADMIN'
+                          return (
+                            <div
+                              key={msg.id}
+                              className={`flex flex-col ${isAdminSender ? 'items-end' : 'items-start'}`}
+                            >
+                              <div className="flex items-center gap-1.5 mb-0.5 px-1">
+                                <span className="text-[10px] font-bold text-slate-400">
+                                  {isAdminSender ? 'Admin' : msg.senderName}
+                                </span>
+                                <span className="text-[9px] text-slate-600">
+                                  {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                              <div
+                                className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                                  isAdminSender
+                                    ? 'bg-[#78350F] text-white rounded-br-xs'
+                                    : 'bg-slate-800 text-slate-100 rounded-bl-xs border border-slate-700/60'
+                                }`}
+                              >
+                                <p className="whitespace-pre-wrap">{msg.content}</p>
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+
+                      {/* Reply Input Form */}
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          handleSendAdminReply()
+                        }}
+                        className="p-2.5 bg-slate-900 border-t border-slate-800 flex items-center gap-2"
+                      >
+                        <Input
+                          value={adminReplyText}
+                          onChange={(e) => setAdminReplyText(e.target.value)}
+                          placeholder="Type response to lister regarding inspection or Grade III..."
+                          className="flex-1 h-9 text-xs bg-[#070A12] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
+                        />
+                        <Button
+                          type="submit"
+                          disabled={sendingAdminReply || !adminReplyText.trim()}
+                          className="h-9 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl cursor-pointer"
+                        >
+                          {sendingAdminReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-3.5 w-3.5 mr-1" /> Reply</>}
+                        </Button>
+                      </form>
+                    </>
+                  ) : (
+                    <div className="h-full flex items-center justify-center text-xs text-slate-500">
+                      Select an agent or landlord conversation on the left.
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}

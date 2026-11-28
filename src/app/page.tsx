@@ -493,52 +493,66 @@ export default function Home() {
                   </div>
 
                   {/* Creative High-Visibility View Switcher (Listings vs Map) */}
-                  <div className="inline-flex items-center rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shadow-sm">
-                    <button
-                      type="button"
-                      onClick={() => setView('list')}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        view === 'list'
-                          ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
-                          : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                      }`}
-                      title="Switch to Full Listings Gallery"
-                    >
-                      <LayoutGrid className="h-3.5 w-3.5" />
-                      <span>Listings</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                          view === 'list'
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[#E5DAC8]/60 dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E]'
-                        }`}
+                  <div className="inline-flex items-center gap-1.5">
+                    {Boolean(user && (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT')) && (
+                      <button
+                        type="button"
+                        onClick={() => setListPropertyOpen(true)}
+                        className="inline-flex items-center justify-center gap-1 h-9 px-3 rounded-2xl text-xs font-extrabold transition-all cursor-pointer bg-gradient-to-r from-slate-100 via-slate-200 to-slate-300 hover:from-slate-200 hover:to-slate-400 text-slate-800 border border-slate-300/90 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700 dark:text-slate-100 dark:border-slate-500 shadow-sm hover:shadow-md active:scale-95 shrink-0"
+                        title="Create a new property listing (+ Silver Button)"
                       >
-                        {filtered.length}
-                      </span>
-                    </button>
+                        <Plus className="h-4 w-4 stroke-[2.5] text-slate-700 dark:text-slate-200" />
+                        <span className="hidden sm:inline font-bold text-[11px] tracking-tight">Post Listing</span>
+                      </button>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => setView('map')}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        view === 'map'
-                          ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
-                          : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                      }`}
-                      title="Switch to Full Interactive Map with GPS Tools & Radar Scan"
-                    >
-                      <MapIcon className="h-3.5 w-3.5" />
-                      <span>Map View</span>
-                      <span
-                        className={`text-[9px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold ${
-                          view === 'map'
-                            ? 'bg-amber-400 text-slate-900 shadow-xs'
-                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    <div className="inline-flex items-center rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => setView('list')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          view === 'list'
+                            ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
                         }`}
+                        title="Switch to Full Listings Gallery"
                       >
-                        Live GPS
-                      </span>
-                    </button>
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        <span>Listings</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                            view === 'list'
+                              ? 'bg-white/20 text-white'
+                              : 'bg-[#E5DAC8]/60 dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E]'
+                          }`}
+                        >
+                          {filtered.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setView('map')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          view === 'map'
+                            ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                        }`}
+                        title="Switch to Full Interactive Map with GPS Tools & Radar Scan"
+                      >
+                        <MapIcon className="h-3.5 w-3.5" />
+                        <span>Map View</span>
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold ${
+                            view === 'map'
+                              ? 'bg-amber-400 text-slate-900 shadow-xs'
+                              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          Live GPS
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

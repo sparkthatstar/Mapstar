@@ -22,6 +22,9 @@ import {
   RefreshCw,
   X,
   Plus,
+  MessageSquare,
+  ShieldCheck,
+  Loader2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -102,9 +105,16 @@ export default function CustomerServiceView({
   onOpenListingDetail,
 }: CustomerServiceViewProps) {
   const isAdmin = user?.role === 'ADMIN'
-  const [activeTab, setActiveTab] = useState<'investigate' | 'file' | 'track' | 'faq'>(
+  const isApprovedLister = Boolean(user && (user.role === 'LANDLORD' || user.role === 'AGENT' || user.role === 'ADMIN'))
+  const [activeTab, setActiveTab] = useState<'investigate' | 'file' | 'track' | 'faq' | 'agent_chat'>(
     user?.role === 'ADMIN' ? 'investigate' : 'file'
   )
+
+  // Agent / Landlord Direct Support Chat state
+  const [agentChatMessages, setAgentChatMessages] = useState<any[]>([])
+  const [agentChatInput, setAgentChatInput] = useState('')
+  const [loadingAgentChat, setLoadingAgentChat] = useState(false)
+  const [sendingAgentChat, setSendingAgentChat] = useState(false)
 
   // Form states
   const [category, setCategory] = useState(COMPLAINT_CATEGORIES[0].id)
@@ -250,6 +260,65 @@ export default function CustomerServiceView({
       setSubmitting(false)
     }
   }
+
+  // Agent / Landlord Support Chat Functions
+  async function fetchAgentChat() {
+    if (!user) return
+    setLoadingAgentChat(true)
+    try {
+      const channelId = `agent_support_${user.id}`
+      const res = await fetch(`/api/chat?channelId=${encodeURIComponent(channelId)}`)
+      if (res.ok) {
+        const data = await res.json()
+        setAgentChatMessages(data.messages || [])
+      }
+    } catch (err) {
+      console.warn('[Fetch agent chat error]', err)
+    } finally {
+      setLoadingAgentChat(false)
+    }
+  }
+
+  async function handleSendAgentChat(customText?: string) {
+    if (!user) {
+      onOpenAuth('login')
+      return
+    }
+    const text = (customText || agentChatInput).trim()
+    if (!text) return
+
+    setSendingAgentChat(true)
+    try {
+      const channelId = `agent_support_${user.id}`
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channelId,
+          content: text,
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.message) {
+        setAgentChatMessages((prev) => [...prev, data.message])
+        setAgentChatInput('')
+      } else {
+        toast.error(data.error || 'Failed to send message')
+      }
+    } catch (err: any) {
+      toast.error('Error sending message: ' + err.message)
+    } finally {
+      setSendingAgentChat(false)
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === 'agent_chat' && user) {
+      fetchAgentChat()
+      const interval = setInterval(fetchAgentChat, 5000)
+      return () => clearInterval(interval)
+    }
+  }, [activeTab, user?.id])
 
   // Render status badge
   function renderStatusBadge(status: ComplaintTicket['status']) {
@@ -445,6 +514,23 @@ export default function CustomerServiceView({
               <Scale className="h-3.5 w-3.5" />
               <span>Rights & FAQs</span>
             </button>
+
+            {isApprovedLister && (
+              <button
+                onClick={() => {
+                  setActiveTab('agent_chat')
+                  fetchAgentChat()
+                }}
+                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition border ${
+                  activeTab === 'agent_chat'
+                    ? 'bg-[#78350F] text-white shadow-xs border-[#78350F]'
+                    : 'bg-amber-50/70 text-[#78350F] border-amber-200 hover:bg-amber-100/70'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                <span>Chat with Mapstar Agent</span>
+              </button>
+            )}
           </div>
         )}
       </nav>
@@ -1031,6 +1117,170 @@ export default function CustomerServiceView({
                     </p>
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* =====================================================================
+              TAB 4: CHAT WITH MAPSTAR AGENT (Approved Lister Exclusive)
+             ===================================================================== */}
+          {activeTab === 'agent_chat' && (
+            <div className="space-y-4">
+              {/* Header Banner */}
+              <div className="bg-gradient-to-r from-amber-900 via-[#78350F] to-[#B45309] text-white rounded-2xl p-4 sm:p-5 shadow-sm space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-xl bg-white/10 backdrop-blur-xs flex items-center justify-center border border-white/20">
+                    <Sparkles className="h-5 w-5 text-amber-300" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
+                      Chat with Mapstar Agent
+                      <Badge className="bg-amber-400 text-amber-950 font-black text-[10px] tracking-wide">
+                        APPROVED LISTER DESK
+                      </Badge>
+                    </h2>
+                    <p className="text-xs text-amber-100/90">
+                      Direct line with Mapstar personnel to schedule physical lodge inspections and unlock Grade III status.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Grade System Explainer Banner */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 text-[11px] border-t border-white/15">
+                  <div className="p-2 rounded-xl bg-white/10 backdrop-blur-xs">
+                    <span className="font-extrabold text-stone-300 block">GRADE I · Approved Lister</span>
+                    <span className="text-amber-100 text-[10px]">Unverified identity, active listing privileges</span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white/10 backdrop-blur-xs">
+                    <span className="font-extrabold text-sky-200 block">GRADE II · Identity Verified</span>
+                    <span className="text-amber-100 text-[10px]">Persona verified account, verified badge</span>
+                  </div>
+                  <div className="p-2 rounded-xl bg-amber-400/20 border border-amber-300/40">
+                    <span className="font-black text-amber-300 block">GRADE III · Physically Confirmed</span>
+                    <span className="text-amber-100 text-[10px]">Inspected on-site by Mapstar personnel</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Actions Bar */}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleSendAgentChat("Hello Mapstar Agent, I would like to schedule a physical lodge inspection to upgrade my listing to Grade III.")}
+                  disabled={sendingAgentChat}
+                  className="h-8 text-xs bg-white border-[#E5DAC8] hover:bg-amber-50 text-[#78350F] font-semibold rounded-xl"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
+                  Request Grade III Physical Inspection
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleSendAgentChat("Hello, when will a Mapstar field representative be available in my area?")}
+                  disabled={sendingAgentChat}
+                  className="h-8 text-xs bg-white border-[#E5DAC8] hover:bg-amber-50 text-[#78350F] font-semibold rounded-xl"
+                >
+                  <Clock className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
+                  Ask Field Agent Availability
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleSendAgentChat("I have uploaded new photos and walkthrough video of my lodge for review.")}
+                  disabled={sendingAgentChat}
+                  className="h-8 text-xs bg-white border-[#E5DAC8] hover:bg-amber-50 text-[#78350F] font-semibold rounded-xl"
+                >
+                  <MessageSquare className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
+                  Notify Photos/Video Uploaded
+                </Button>
+              </div>
+
+              {/* Chat Thread Container */}
+              <div className="bg-white border border-[#E5DAC8] rounded-2xl shadow-xs flex flex-col h-[460px] overflow-hidden">
+                {/* Messages Body */}
+                <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAF7F2]/40">
+                  {loadingAgentChat && agentChatMessages.length === 0 ? (
+                    <div className="h-full flex items-center justify-center text-xs text-[#7C6859]">
+                      <Loader2 className="h-5 w-5 animate-spin mr-2 text-[#78350F]" />
+                      Loading messages with Mapstar Agent...
+                    </div>
+                  ) : agentChatMessages.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#7C6859]">
+                      <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-[#78350F] mb-3">
+                        <MessageCircle className="h-6 w-6" />
+                      </div>
+                      <p className="text-sm font-bold text-[#271810]">No messages yet</p>
+                      <p className="text-xs max-w-sm mt-1 text-[#7C6859]">
+                        Send a message or click a prompt above to connect with a Mapstar Agent to coordinate listing verification.
+                      </p>
+                    </div>
+                  ) : (
+                    agentChatMessages.map((msg: any) => {
+                      const isMe = msg.senderId === user?.id
+                      const isAdminMsg = msg.senderRole === 'ADMIN'
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                        >
+                          <div className="flex items-center gap-1.5 mb-1 px-1">
+                            <span className="text-[10px] font-bold text-[#7C6859]">
+                              {isMe ? 'You' : msg.senderName}
+                            </span>
+                            {isAdminMsg && (
+                              <Badge className="bg-[#78350F] text-amber-100 text-[9px] px-1 py-0 font-bold">
+                                Mapstar Admin
+                              </Badge>
+                            )}
+                            <span className="text-[9px] text-[#A8988B]">
+                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </div>
+                          <div
+                            className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${
+                              isMe
+                                ? 'bg-[#78350F] text-white rounded-br-xs'
+                                : 'bg-white text-[#271810] border border-[#E5DAC8] rounded-bl-xs'
+                            }`}
+                          >
+                            <p className="whitespace-pre-wrap">{msg.content}</p>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+
+                {/* Chat Input */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    handleSendAgentChat()
+                  }}
+                  className="p-3 bg-white border-t border-[#E5DAC8] flex items-center gap-2"
+                >
+                  <Input
+                    value={agentChatInput}
+                    onChange={(e) => setAgentChatInput(e.target.value)}
+                    placeholder="Type your message to Mapstar Agent..."
+                    className="flex-1 h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8] focus:border-[#78350F] rounded-xl"
+                  />
+                  <Button
+                    type="submit"
+                    disabled={sendingAgentChat || !agentChatInput.trim()}
+                    className="h-9 px-4 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold rounded-xl cursor-pointer shadow-xs shrink-0"
+                  >
+                    {sendingAgentChat ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <>
+                        <Send className="h-3.5 w-3.5 mr-1.5" />
+                        Send
+                      </>
+                    )}
+                  </Button>
+                </form>
               </div>
             </div>
           )}

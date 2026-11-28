@@ -22,6 +22,12 @@ import {
   Plus,
   MapPin,
   Check,
+  UploadCloud,
+  Image as ImageIcon,
+  Video,
+  Trash2,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react'
 import type { MockListing } from '@/lib/mock-data'
 import type { AuthedUser } from '@/lib/user-auth'
@@ -79,10 +85,83 @@ export default function ListPropertyDialog({
   const [hasWiFi, setHasWiFi] = useState(false)
   const [furnished, setFurnished] = useState(false)
 
+  // Media (Photos & Video stored in Supabase)
+  const [photos, setPhotos] = useState<string[]>([])
+  const [videoUrl, setVideoUrl] = useState<string>('')
+  const [uploadingMedia, setUploadingMedia] = useState(false)
+
   // Status
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+
+  // Classified grade based on user's verification status
+  const isUserIdentityVerified = Boolean(user?.ninVerified || user?.bvnVerified)
+  const classifiedGrade: 'GRADE_I' | 'GRADE_II' = isUserIdentityVerified ? 'GRADE_II' : 'GRADE_I'
+
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+
+    setUploadingMedia(true)
+    setError(null)
+    try {
+      const newUrls: string[] = []
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i]
+        const fd = new FormData()
+        fd.append('file', file)
+        fd.append('type', 'image')
+
+        const res = await fetch('/api/storage/upload', {
+          method: 'POST',
+          body: fd,
+        })
+        const data = await res.json()
+        if (res.ok && data.url) {
+          newUrls.push(data.url)
+        } else {
+          throw new Error(data.error || 'Failed to upload image')
+        }
+      }
+      setPhotos((prev) => [...prev, ...newUrls])
+    } catch (err: any) {
+      setError('Photo upload failed: ' + err.message)
+    } finally {
+      setUploadingMedia(false)
+      // reset file input value
+      e.target.value = ''
+    }
+  }
+
+  async function handleVideoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadingMedia(true)
+    setError(null)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      fd.append('type', 'video')
+
+      const res = await fetch('/api/storage/upload', {
+        method: 'POST',
+        body: fd,
+      })
+      const data = await res.json()
+      if (res.ok && data.url) {
+        setVideoUrl(data.url)
+      } else {
+        throw new Error(data.error || 'Failed to upload video')
+      }
+    } catch (err: any) {
+      setError('Video upload failed: ' + err.message)
+    } finally {
+      setUploadingMedia(false)
+      e.target.value = ''
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -91,6 +170,11 @@ export default function ListPropertyDialog({
     const rentNum = parseInt(annualRent, 10)
     if (isNaN(rentNum) || rentNum <= 0) {
       setError('Please specify a valid annual rent in Naira.')
+      return
+    }
+
+    if (photos.length === 0) {
+      setError('Photos are required. Please upload at least one photo of the lodge/property.')
       return
     }
 
@@ -119,6 +203,8 @@ export default function ListPropertyDialog({
           hasCCTV,
           hasWiFi,
           furnished,
+          photos,
+          videoUrl,
         }),
       })
 
@@ -137,6 +223,8 @@ export default function ListPropertyDialog({
         setCautionFee('')
         setDescription('')
         setAddress('')
+        setPhotos([])
+        setVideoUrl('')
       }, 1800)
     } catch (err: any) {
       setError(err.message || 'Something went wrong while publishing the listing.')
@@ -206,6 +294,34 @@ export default function ListPropertyDialog({
                   <div className="flex-1 leading-snug">{error}</div>
                 </div>
               )}
+
+              {/* LISTING GRADE CLASSIFICATION BANNER */}
+              <div
+                className={`p-3.5 rounded-2xl border flex items-start gap-3 ${
+                  classifiedGrade === 'GRADE_II'
+                    ? 'border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-800 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-200'
+                }`}
+              >
+                <div className="h-8 w-8 rounded-xl bg-white dark:bg-slate-800 border border-current/20 flex items-center justify-center shrink-0 mt-0.5">
+                  <ShieldCheck className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
+                </div>
+                <div className="text-xs space-y-1">
+                  <div className="font-bold flex items-center gap-1.5">
+                    <span>
+                      Listing Classification:{' '}
+                      {classifiedGrade === 'GRADE_II' ? 'Grade II (Verified Identity)' : 'Grade I (Approved Account)'}
+                    </span>
+                    <Sparkles className="h-3 w-3 text-amber-500" />
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                    {classifiedGrade === 'GRADE_II'
+                      ? 'Because your identity is verified via Persona, this listing is automatically classified as Grade II.'
+                      : 'Classified as Grade I (unverified identity). Complete Persona verification under "Me" to earn Grade II.'}{' '}
+                    Mapstar personnel can physically confirm the lodge to upgrade it to <strong>Grade III</strong>.
+                  </p>
+                </div>
+              </div>
 
               {/* ROLE SELECTION */}
               <div className="space-y-2">
@@ -440,6 +556,96 @@ export default function ListPropertyDialog({
                   onChange={(e) => setDescription(e.target.value)}
                   className="text-xs resize-none bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
                 />
+              </div>
+
+              {/* MEDIA: PHOTOS & VIDEO (REQUIRED, STORED IN SUPABASE) */}
+              <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                    5. Photos &amp; Video Walkthrough
+                  </Label>
+                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                    * Photos Required
+                  </span>
+                </div>
+
+                {/* Upload Photos */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#7C6859] dark:text-[#B8A598] font-medium flex items-center gap-1">
+                      <ImageIcon className="h-3.5 w-3.5" /> Lodge Photos ({photos.length} uploaded)
+                    </span>
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#78350F] text-white hover:bg-[#854D0E] dark:bg-[#B45309] cursor-pointer shadow-xs">
+                      <UploadCloud className="h-3.5 w-3.5" />
+                      <span>{uploadingMedia ? 'Uploading...' : 'Upload Photos'}</span>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handlePhotoUpload}
+                        disabled={uploadingMedia}
+                      />
+                    </label>
+                  </div>
+
+                  {photos.length > 0 ? (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
+                      {photos.map((url, idx) => (
+                        <div key={idx} className="relative group rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                            className="absolute top-1 right-1 p-1 rounded-full bg-red-600/90 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-3.5 rounded-xl border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 text-center">
+                      <p className="text-xs text-amber-800 dark:text-amber-300 font-medium">
+                        No photos uploaded yet. Upload at least 1 photo to publish this listing.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Upload Video Walkthrough */}
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#7C6859] dark:text-[#B8A598] font-medium flex items-center gap-1">
+                      <Video className="h-3.5 w-3.5" /> Video Walkthrough (Optional)
+                    </span>
+                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#E5DAC8] dark:border-[#382618] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                      <UploadCloud className="h-3.5 w-3.5 text-slate-500" />
+                      <span>{videoUrl ? 'Replace Video' : 'Upload Video'}</span>
+                      <input
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={handleVideoUpload}
+                        disabled={uploadingMedia}
+                      />
+                    </label>
+                  </div>
+                  {videoUrl && (
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 text-xs text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      <span className="truncate max-w-xs font-mono text-[11px]">Video uploaded to Supabase Storage</span>
+                      <button
+                        type="button"
+                        onClick={() => setVideoUrl('')}
+                        className="text-red-500 hover:text-red-700 text-xs font-bold ml-2 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* SUBMIT BUTTON */}
