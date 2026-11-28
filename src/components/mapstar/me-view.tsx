@@ -225,7 +225,7 @@ export default function MeView({
             Log in to view your profile
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 mb-6 leading-relaxed">
-            Access your saved lodges, direct-from-landlord applications, verified tenancy agreements, and direct landlord contact.
+            Access your saved lodges, applications, and verified tenancy agreements.
           </p>
 
           <div className="space-y-2.5">
@@ -310,11 +310,6 @@ export default function MeView({
                     Get Verified (Boost Credibility)
                   </button>
                 )}
-
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-50 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-slate-500" />
-                  Direct Landlord Contact
-                </div>
               </div>
             </div>
           </div>
