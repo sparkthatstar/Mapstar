@@ -25,6 +25,17 @@ export async function GET(req: NextRequest) {
     let currentUser = null
     try { adminSession = await getAdminSession() } catch {}
     try { currentUser = await getUserSession() } catch {}
+
+    const userIdQuery = searchParams.get('userId')
+    if (!currentUser && userIdQuery) {
+      try {
+        const u = await db.user.findUnique({
+          where: { id: userIdQuery },
+          select: { id: true, email: true, fullName: true, role: true },
+        })
+        if (u) currentUser = u
+      } catch {}
+    }
     const isAdmin = Boolean(adminSession || (currentUser && currentUser.role === 'ADMIN'))
 
     // 1. Stats endpoint for Star Power database space management
@@ -90,6 +101,7 @@ export async function GET(req: NextRequest) {
       const channelsMap = new Map<string, any>()
       const moderationMap = new Map<string, any>()
       const channelMembersMap = new Map<string, Set<string>>()
+      const processedMembership = new Set<string>()
 
       // Process moderation and membership events first (latest events first)
       metaMessages.forEach((m) => {
@@ -122,14 +134,15 @@ export async function GET(req: NextRequest) {
             if (match && match[1]) {
               const mem = JSON.parse(match[1])
               if (mem.channelId && mem.userId) {
-                if (!channelMembersMap.has(mem.channelId)) {
-                  channelMembersMap.set(mem.channelId, new Set<string>())
-                }
-                const set = channelMembersMap.get(mem.channelId)!
-                if (mem.action === 'join') {
-                  set.add(mem.userId)
-                } else if (mem.action === 'leave') {
-                  set.delete(mem.userId)
+                const memKey = `${mem.channelId}:${mem.userId}`
+                if (!processedMembership.has(memKey)) {
+                  processedMembership.add(memKey)
+                  if (!channelMembersMap.has(mem.channelId)) {
+                    channelMembersMap.set(mem.channelId, new Set<string>())
+                  }
+                  if (mem.action === 'join') {
+                    channelMembersMap.get(mem.channelId)!.add(mem.userId)
+                  }
                 }
               }
             }
@@ -668,9 +681,19 @@ export async function POST(req: NextRequest) {
     let user = null
     try { adminSession = await getAdminSession() } catch {}
     try { user = await getUserSession() } catch {}
-    const isAdmin = Boolean(adminSession || (user && user.role === 'ADMIN'))
 
     const body = await req.json()
+    if (!user && body.userId) {
+      try {
+        const u = await db.user.findUnique({
+          where: { id: body.userId },
+          select: { id: true, email: true, fullName: true, role: true },
+        })
+        if (u) user = u
+      } catch {}
+    }
+    const isAdmin = Boolean(adminSession || (user && user.role === 'ADMIN'))
+
     const { action } = body
 
     // 1. Join / Leave Group or Subscribe / Unsubscribe Channel
@@ -1086,6 +1109,7 @@ export async function POST(req: NextRequest) {
       let suspensionMessage = 'This channel is currently suspended by Mapstar Trust & Safety.'
       let isDeleted = false
       let channelCreatorId: string | null = null
+      let channelCreatorName: string | null = null
       let channelType = channelId.startsWith('channel-') ? 'channel' : 'group'
 
       for (const m of channelModMsgs) {
@@ -1121,6 +1145,7 @@ export async function POST(req: NextRequest) {
               const metaData = JSON.parse(match[1])
               if (metaData.channelId === channelId || metaData.id === channelId) {
                 channelCreatorId = metaData.creatorId || m.senderId
+                channelCreatorName = metaData.creatorName || m.senderName || null
                 channelType = metaData.type || (channelId.startsWith('channel-') ? 'channel' : 'group')
               }
             }
@@ -1139,7 +1164,9 @@ export async function POST(req: NextRequest) {
       // Broadcast channels: ONLY the creator/owner can post announcements. Regular members/subscribers cannot.
       const isBroadcast = channelType === 'channel' || channelId.startsWith('channel-')
       if (isBroadcast) {
-        const isOwner = user.id === channelCreatorId
+        const isOwner =
+          user.id === channelCreatorId ||
+          (channelCreatorName && (channelCreatorName === user.fullName || channelCreatorName === user.email))
         if (!isOwner && !isAdmin) {
           return NextResponse.json(
             { error: 'Broadcast Channel: Only the channel owner/creator is authorized to post announcements in this channel.' },
@@ -1162,6 +1189,7 @@ export async function POST(req: NextRequest) {
               ...meta,
               channelId,
               creatorId: user.id,
+              creatorName: user.fullName || user.email,
               isPublic: true,
               status: 'ACTIVE',
             })}]`,

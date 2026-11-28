@@ -42,6 +42,8 @@ import {
   toggleThreadMute,
   dispatchAppNotification,
   registerServiceWorker,
+  requestNotificationPermission,
+  playMessageChime,
 } from '@/lib/notifications'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -202,6 +204,8 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
 
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const knownMessageIdsRef = useRef<Set<string>>(new Set())
+  const isInitialLoadRef = useRef(true)
   const isAdmin = user?.role === 'ADMIN'
 
   // Fetch real users registered on Mapstar to start direct messages
@@ -225,7 +229,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     if (!user) return
     setRefreshingDms(true)
     try {
-      const res = await fetch('/api/chat?action=my-dms')
+      const res = await fetch(`/api/chat?action=my-dms&userId=${encodeURIComponent(user.id)}`)
       if (res.ok) {
         const data = await res.json()
         if (data.dms && Array.isArray(data.dms)) {
@@ -261,14 +265,26 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
   const fetchPublicChannels = useCallback(async () => {
     setRefreshingChannels(true)
     try {
-      const res = await fetch('/api/chat?action=channels')
+      const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
+      const res = await fetch(`/api/chat?action=channels${userIdParam}`)
       if (res.ok) {
         const data = await res.json()
         if (data.channels && Array.isArray(data.channels)) {
+          let localJoined = new Set<string>()
+          try {
+            const stored = JSON.parse(localStorage.getItem('mapstar_joined_groups') || '[]')
+            if (Array.isArray(stored)) localJoined = new Set(stored)
+          } catch {}
+
           const remoteGroups: UserGroup[] = []
           const remoteChannels: UserChannel[] = []
           data.channels.forEach((item: any) => {
             if (item.type === 'group') {
+              const joined = Boolean(
+                item.hasJoined ||
+                localJoined.has(item.id) ||
+                (user && item.creatorId === user.id)
+              )
               remoteGroups.push({
                 id: item.id,
                 name: item.name,
@@ -281,7 +297,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
                 status: item.status || 'ACTIVE',
                 moderationReason: item.moderationReason,
                 moderatedAt: item.moderatedAt,
-                hasJoined: Boolean(item.hasJoined),
+                hasJoined: joined,
               })
             } else if (item.type === 'channel') {
               remoteChannels.push({
@@ -296,12 +312,50 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
                 status: item.status || 'ACTIVE',
                 moderationReason: item.moderationReason,
                 moderatedAt: item.moderatedAt,
-                hasSubscribed: Boolean(item.hasSubscribed),
+                hasSubscribed: Boolean(item.hasSubscribed || (user && item.creatorId === user.id)),
               })
             }
           })
           if (remoteGroups.length > 0) setGroups(remoteGroups)
           if (remoteChannels.length > 0) setChannels(remoteChannels)
+
+          // Live sync active group status without needing page refresh
+          setActiveGroup((prev) => {
+            if (!prev) return null
+            const match = remoteGroups.find((g) => g.id === prev.id)
+            if (match) {
+              if (prev.status !== match.status || prev.moderationReason !== match.moderationReason) {
+                if (match.status === 'BANNED') {
+                  toast.error(`⚠️ Group Banned: "${match.name}" was permanently banned by Trust & Safety.`)
+                } else if (match.status === 'SUSPENDED') {
+                  toast.error(`⚠️ Group Suspended: "${match.name}" has been suspended by Trust & Safety.`)
+                } else if (prev.status !== 'ACTIVE' && match.status === 'ACTIVE') {
+                  toast.success(`🎉 Group Reinstated: "${match.name}" is now active!`)
+                }
+              }
+              return { ...prev, ...match }
+            }
+            return prev
+          })
+
+          // Live sync active broadcast channel status without needing page refresh
+          setActiveBroadcast((prev) => {
+            if (!prev) return null
+            const match = remoteChannels.find((c) => c.id === prev.id)
+            if (match) {
+              if (prev.status !== match.status || prev.moderationReason !== match.moderationReason) {
+                if (match.status === 'BANNED') {
+                  toast.error(`⚠️ Channel Banned: "${match.name}" was permanently banned by Trust & Safety.`)
+                } else if (match.status === 'SUSPENDED') {
+                  toast.error(`⚠️ Channel Suspended: "${match.name}" has been suspended by Trust & Safety.`)
+                } else if (prev.status !== 'ACTIVE' && match.status === 'ACTIVE') {
+                  toast.success(`🎉 Channel Reinstated: "${match.name}" broadcasting restored!`)
+                }
+              }
+              return { ...prev, ...match }
+            }
+            return prev
+          })
         }
       }
     } catch (err) {
@@ -309,16 +363,27 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     } finally {
       setRefreshingChannels(false)
     }
-  }, [])
+  }, [user])
 
-  // Initial load: Fetch public channels, register service worker and user DMs
+  // Initial load: Fetch public channels, prompt notification permissions, register service worker and user DMs
   useEffect(() => {
     fetchPublicChannels()
     registerServiceWorker().catch(() => {})
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      requestNotificationPermission().catch(() => {})
+    }
     if (user) {
       fetchMyDMs()
     }
   }, [fetchPublicChannels, fetchMyDMs, user])
+
+  // Live background polling for public channels & group status changes every 4 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      fetchPublicChannels()
+    }, 4000)
+    return () => clearInterval(timer)
+  }, [fetchPublicChannels])
 
   // Sync mute state when conversation changes
   useEffect(() => {
@@ -357,7 +422,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     }
   }, [dms])
 
-    // Membership actions: Join Group
+  // Membership actions: Join Group
   async function handleJoinGroup() {
     if (!user) {
       onOpenAuth('login')
@@ -368,12 +433,22 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'join', channelId: activeGroup.id }),
+        body: JSON.stringify({ action: 'join', channelId: activeGroup.id, userId: user.id }),
       })
       if (res.ok) {
         toast.success(`Joined ${activeGroup.name}!`)
         setActiveGroup((prev) => prev ? { ...prev, hasJoined: true, membersCount: prev.membersCount + 1 } : null)
         setGroups((prev) => prev.map((g) => g.id === activeGroup.id ? { ...g, hasJoined: true, membersCount: g.membersCount + 1 } : g))
+        try {
+          const joined = JSON.parse(localStorage.getItem('mapstar_joined_groups') || '[]')
+          if (!joined.includes(activeGroup.id)) {
+            joined.push(activeGroup.id)
+            localStorage.setItem('mapstar_joined_groups', JSON.stringify(joined))
+          }
+        } catch {}
+      } else {
+        const data = await res.json().catch(() => ({}))
+        toast.error(data.error || 'Failed to join group')
       }
     } catch {
       toast.error('Failed to join group')
@@ -387,12 +462,20 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'leave', channelId: activeGroup.id }),
+        body: JSON.stringify({ action: 'leave', channelId: activeGroup.id, userId: user.id }),
       })
       if (res.ok) {
         toast.success(`Left ${activeGroup.name}`)
         setActiveGroup((prev) => prev ? { ...prev, hasJoined: false, membersCount: Math.max(1, prev.membersCount - 1) } : null)
         setGroups((prev) => prev.map((g) => g.id === activeGroup.id ? { ...g, hasJoined: false, membersCount: Math.max(1, g.membersCount - 1) } : g))
+        try {
+          const joined = JSON.parse(localStorage.getItem('mapstar_joined_groups') || '[]')
+          const filtered = joined.filter((id: string) => id !== activeGroup.id)
+          localStorage.setItem('mapstar_joined_groups', JSON.stringify(filtered))
+        } catch {}
+      } else {
+        const data = await res.json().catch(() => ({}))
+        toast.error(data.error || 'Failed to leave group')
       }
     } catch {
       toast.error('Failed to leave group')
@@ -412,12 +495,15 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, channelId: activeBroadcast.id }),
+        body: JSON.stringify({ action, channelId: activeBroadcast.id, userId: user.id }),
       })
       if (res.ok) {
         toast.success(isSubscribed ? `Unsubscribed from ${activeBroadcast.name}` : `Subscribed to ${activeBroadcast.name}!`)
         setActiveBroadcast((prev) => prev ? { ...prev, hasSubscribed: !isSubscribed } : null)
         setChannels((prev) => prev.map((c) => c.id === activeBroadcast.id ? { ...c, hasSubscribed: !isSubscribed } : c))
+      } else {
+        const data = await res.json().catch(() => ({}))
+        toast.error(data.error || 'Failed to update channel subscription')
       }
     } catch {
       toast.error('Failed to update channel subscription')
@@ -514,6 +600,41 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     }
   }, [activeTab, activeDM, activeGroup, activeBroadcast])
 
+  // Helper to live sync active group / channel status from server channelMeta without requiring manual refresh
+  const syncActiveModerationStatus = useCallback((channelId: string, meta: any) => {
+    if (!meta || !meta.status) return
+    setActiveGroup((prev) => {
+      if (prev && prev.id === channelId) {
+        if (prev.status !== meta.status || prev.moderationReason !== meta.reason) {
+          if (meta.status === 'BANNED') {
+            toast.error(`⚠️ Group Banned: This group was permanently banned by Trust & Safety.`)
+          } else if (meta.status === 'SUSPENDED') {
+            toast.error(`⚠️ Group Suspended: This group has been suspended by Trust & Safety.`)
+          } else if (prev.status !== 'ACTIVE' && meta.status === 'ACTIVE') {
+            toast.success(`🎉 Group Reinstated: Normal access and messaging have been restored!`)
+          }
+          return { ...prev, status: meta.status, moderationReason: meta.reason, suspendedUntil: meta.suspendedUntil }
+        }
+      }
+      return prev
+    })
+    setActiveBroadcast((prev) => {
+      if (prev && prev.id === channelId) {
+        if (prev.status !== meta.status || prev.moderationReason !== meta.reason) {
+          if (meta.status === 'BANNED') {
+            toast.error(`⚠️ Channel Banned: This channel was permanently banned by Trust & Safety.`)
+          } else if (meta.status === 'SUSPENDED') {
+            toast.error(`⚠️ Channel Suspended: This channel has been suspended by Trust & Safety.`)
+          } else if (prev.status !== 'ACTIVE' && meta.status === 'ACTIVE') {
+            toast.success(`🎉 Channel Reinstated: Normal broadcasting has been restored!`)
+          }
+          return { ...prev, status: meta.status, moderationReason: meta.reason, suspendedUntil: meta.suspendedUntil }
+        }
+      }
+      return prev
+    })
+  }, [])
+
   // Fetch messages from Supabase via /api/chat
   async function fetchMessages(channelId: string, showToast = false) {
     if (!channelId) {
@@ -522,15 +643,20 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     }
     try {
       setLoading(true)
-      const res = await fetch(`/api/chat?channelId=${encodeURIComponent(channelId)}`)
+      const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
+      const res = await fetch(`/api/chat?channelId=${encodeURIComponent(channelId)}${userIdParam}`)
       if (res.ok) {
         const data = await res.json()
         if (data.messages) {
           // Filter out internal metadata messages
           const clean = data.messages.filter((m: ChatMessage) => !m.content.startsWith('[CHANNEL_META:'))
           setMessages(clean)
+          clean.forEach((m: ChatMessage) => knownMessageIdsRef.current.add(m.id))
         } else {
           setMessages([])
+        }
+        if (data.channelMeta) {
+          syncActiveModerationStatus(channelId, data.channelMeta)
         }
         if (showToast) toast.success('Feed refreshed')
       }
@@ -552,22 +678,73 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, currentChannelId])
 
-  // Polling every 10 seconds for real-time updates
+  // Live polling every 2.5 seconds for instant real-time chat, notifications & moderation status
   useEffect(() => {
     if (!currentChannelId) return
     const timer = setInterval(() => {
-      fetch(`/api/chat?channelId=${encodeURIComponent(currentChannelId)}`)
+      const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
+      fetch(`/api/chat?channelId=${encodeURIComponent(currentChannelId)}${userIdParam}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data?.messages) {
             const clean = data.messages.filter((m: ChatMessage) => !m.content.startsWith('[CHANNEL_META:'))
+
+            // Check for new incoming messages for functional notifications (Feature 4)
+            clean.forEach((m: ChatMessage) => {
+              if (!knownMessageIdsRef.current.has(m.id)) {
+                knownMessageIdsRef.current.add(m.id)
+                // If not sent by current user, not during initial load, and not muted
+                if (user && m.senderId !== user.id && !isInitialLoadRef.current && !isThreadMuted(currentChannelId)) {
+                  let notifTitle = 'Mapstar Message'
+                  if (activeTab === 'dms') {
+                    notifTitle = `${m.senderName} sent you a message`
+                  } else if (activeTab === 'groups') {
+                    notifTitle = `${activeGroup?.name || 'Group'}: ${m.senderName}`
+                  } else if (activeTab === 'channels') {
+                    notifTitle = `${activeBroadcast?.name || 'Channel'} announcement`
+                  } else {
+                    notifTitle = `World Square: ${m.senderName}`
+                  }
+
+                  const preview = m.content
+                    .replace(/\[REPLY:.*?\]/g, '')
+                    .replace(/\[.*?\]/g, '')
+                    .trim()
+                    .slice(0, 100) || 'New message received'
+
+                  // 1. Play real sound alert
+                  playMessageChime()
+
+                  // 2. Dispatch real push / browser notification
+                  dispatchAppNotification({
+                    title: notifTitle,
+                    body: preview,
+                    channelId: currentChannelId,
+                    tab: activeTab,
+                  })
+
+                  // 3. Display in-app interactive toast alert
+                  toast(notifTitle, {
+                    description: preview,
+                    duration: 4000,
+                  })
+                }
+              }
+            })
+
+            isInitialLoadRef.current = false
             setMessages(clean)
+          }
+
+          // Live Moderation updates (Feature 2 & 3: no refresh required)
+          if (data?.channelMeta) {
+            syncActiveModerationStatus(currentChannelId, data.channelMeta)
           }
         })
         .catch(() => {})
-    }, 10000)
+    }, 2500)
     return () => clearInterval(timer)
-  }, [currentChannelId])
+  }, [currentChannelId, user, activeTab, activeGroup, activeBroadcast, syncActiveModerationStatus])
 
   // Send message
   async function handleSend(e: React.FormEvent) {
@@ -781,8 +958,11 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
       category: newGroupCategory.trim() || 'General',
       desc: newGroupDesc.trim() || 'Public community group',
       createdBy: user?.fullName || user?.email || 'User',
+      creatorId: user.id,
       createdAt: new Date().toISOString(),
       membersCount: 1,
+      hasJoined: true,
+      status: 'ACTIVE',
     }
 
     setGroups((prev) => [newGroup, ...prev])
@@ -793,6 +973,14 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
     setNewGroupName('')
     setNewGroupDesc('')
 
+    try {
+      const joined = JSON.parse(localStorage.getItem('mapstar_joined_groups') || '[]')
+      if (!joined.includes(groupId)) {
+        joined.push(groupId)
+        localStorage.setItem('mapstar_joined_groups', JSON.stringify(joined))
+      }
+    } catch {}
+
     // Broadcast public group creation via metadata message to Supabase
     try {
       await fetch('/api/chat', {
@@ -800,12 +988,15 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           channelId: groupId,
+          userId: user.id,
           content: `[PUBLIC GROUP CREATED] Welcome to "${newGroup.name}"! This is a public group open to all students, tenants, landlords, and agents on Mapstar.`,
           meta: {
             type: 'group',
             name: newGroup.name,
             category: newGroup.category,
             desc: newGroup.desc,
+            creatorId: user.id,
+            creatorName: user.fullName || user.email,
             isPublic: true,
           },
         }),
@@ -838,8 +1029,11 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
       badgeText: newChannelBadge.trim() || 'BROADCAST',
       desc: newChannelDesc.trim() || 'Official broadcast channel',
       createdBy: user?.fullName || user?.email || 'User',
+      creatorId: user.id,
       createdAt: new Date().toISOString(),
       subscribers: '1 subscriber',
+      hasSubscribed: true,
+      status: 'ACTIVE',
     }
 
     setChannels((prev) => [newChan, ...prev])
@@ -857,12 +1051,15 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           channelId,
+          userId: user.id,
           content: `[PUBLIC BROADCAST CHANNEL] Welcome to "${newChan.name}"! Vacancy drops, inspection alerts, and verified notices will be broadcasted here.`,
           meta: {
             type: 'channel',
             name: newChan.name,
             badgeText: newChan.badgeText,
             desc: newChan.desc,
+            creatorId: user.id,
+            creatorName: user.fullName || user.email,
             isPublic: true,
           },
         }),
@@ -1152,7 +1349,10 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
+              onClick={async () => {
+                if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+                  await requestNotificationPermission().catch(() => {})
+                }
                 const next = toggleThreadMute(currentChannelId)
                 setIsMuted(next)
                 toast.info(next ? 'Notifications muted for this conversation' : 'Notifications unmuted')
@@ -2073,7 +2273,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
                       Join Group
                     </Button>
                   </div>
-                ) : activeTab === 'channels' && activeBroadcast && (!user || (user.role !== 'ADMIN' && activeBroadcast.creatorId !== user.id && activeBroadcast.createdBy !== user.fullName)) ? (
+                ) : activeTab === 'channels' && activeBroadcast && (!user || (user.role !== 'ADMIN' && activeBroadcast.creatorId !== user.id && activeBroadcast.createdBy !== user.fullName && activeBroadcast.createdBy !== user.email)) ? (
                   /* Channel messaging permission restriction: Only creator can post (Feature 1) */
                   <div className="p-3 bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl text-center text-xs text-[#7C6859] font-medium flex items-center justify-center gap-2">
                     <Radio className="h-4 w-4 text-[#78350F]" />
