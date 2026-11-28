@@ -341,8 +341,77 @@ export default function Home() {
     return c
   }, [filters])
 
+  // Ordered tabs available for swiping/sliding gestures
+  const swipeableTabs = useMemo(() => {
+    const list: NavTab[] = ['listings', 'chat', 'support']
+    if (user?.role === 'ADMIN') {
+      list.push('star_power')
+    }
+    list.push('me')
+    return list
+  }, [user?.role])
+
+  const [touchStart, setTouchStart] = useState<{ x: number; y: number; time: number } | null>(null)
+
+  function handleTouchStart(e: React.TouchEvent) {
+    if (e.touches.length === 1) {
+      setTouchStart({
+        x: e.touches[0].clientX,
+        y: e.touches[0].clientY,
+        time: Date.now(),
+      })
+    }
+  }
+
+  function handleTouchEnd(e: React.TouchEvent) {
+    if (!touchStart || e.changedTouches.length === 0) return
+
+    const touchEnd = e.changedTouches[0]
+    const deltaX = touchEnd.clientX - touchStart.x
+    const deltaY = touchEnd.clientY - touchStart.y
+    const elapsed = Date.now() - touchStart.time
+
+    setTouchStart(null)
+
+    // Ignore if vertical swipe was greater than horizontal, or if deltaX is too small, or swipe took too long
+    if (Math.abs(deltaY) > Math.abs(deltaX) * 0.8) return
+    if (Math.abs(deltaX) < 45 || elapsed > 650) return
+
+    // Do not trigger swipe if user was dragging a slider, map canvas, or interactive horizontal scroller
+    const target = touchEnd.target as HTMLElement | null
+    if (
+      target &&
+      (target.closest('[role="slider"]') ||
+        target.closest('.mapboxgl-canvas') ||
+        target.closest('.mapboxgl-map') ||
+        target.closest('input[type="range"]') ||
+        target.closest('[data-no-swipe="true"]'))
+    ) {
+      return
+    }
+
+    const currentIndex = swipeableTabs.indexOf(bottomTab)
+    if (currentIndex === -1) return
+
+    if (deltaX < 0) {
+      // Swiped LEFT -> Move to next tab (e.g. Listings -> Socials -> Support -> Me)
+      if (currentIndex < swipeableTabs.length - 1) {
+        handleTabChange(swipeableTabs[currentIndex + 1])
+      }
+    } else {
+      // Swiped RIGHT -> Move to previous tab
+      if (currentIndex > 0) {
+        handleTabChange(swipeableTabs[currentIndex - 1])
+      }
+    }
+  }
+
   return (
-    <div className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] overflow-hidden transition-colors duration-200">
+    <div
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] overflow-hidden transition-colors duration-200"
+    >
       {/* =========================================================================
           TOP HEADER: Pure, Centered Mapstar Brand Header
           (Search, filters, theme toggle, sign in/login, and list options moved)
