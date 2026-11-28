@@ -6,7 +6,7 @@ import {
   sendPushNotification,
   notifyUsersOutsideApp,
 } from '@/lib/push-service'
-import { getUserSession } from '@/lib/auth'
+import { getUserSession } from '@/lib/user-auth'
 
 export async function GET() {
   return NextResponse.json({

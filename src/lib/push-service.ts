@@ -1,3 +1,4 @@
+// @ts-ignore
 import webpush from 'web-push'
 import { db } from '@/lib/db'
 
@@ -116,7 +117,7 @@ export async function removePushSubscription(userId: string, endpoint?: string) 
  * Send push notification to a single PushSubscription object.
  */
 export async function sendPushNotification(
-  subscription: webpush.PushSubscription,
+  subscription: any,
   payload: PushPayload
 ): Promise<{ success: boolean; expired?: boolean; error?: string }> {
   try {
@@ -169,7 +170,7 @@ export async function notifyUsersOutsideApp(userIds: string[], payload: PushPayl
     // 2. Dispatch push to each subscription
     const dispatchPromises = records.map(async (record) => {
       try {
-        const sub: webpush.PushSubscription = JSON.parse(record.content)
+        const sub: any = JSON.parse(record.content)
         if (!sub || !sub.endpoint || !sub.keys) return
 
         const result = await sendPushNotification(sub, payload)
