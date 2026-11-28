@@ -1685,11 +1685,16 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
             <Button
               size="sm"
               onClick={() => {
+                if (!user) {
+                  onOpenAuth('login')
+                  toast.info('Please sign in to make voice calls.')
+                  return
+                }
                 let targetUserId = activeDM.otherUserId
                 if (!targetUserId) {
                   const clean = activeDM.channelId.replace('dm-', '')
                   const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
-                  targetUserId = parts.find((p) => p !== user?.id) || (parts[0] === user?.id ? parts[1] : parts[0])
+                  targetUserId = parts.find((p) => p !== user.id) || (parts[0] === user.id ? parts[1] : parts[0])
                 }
                 const target: CallTarget = {
                   calleeId: targetUserId || activeDM.id,
@@ -2810,16 +2815,48 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                     </div>
                   </div>
 
-                  <Button
-                    size="sm"
-                    className="h-7 px-2.5 bg-[#78350F] hover:bg-[#854D0E] text-white text-[11px] font-bold rounded-lg shrink-0 cursor-pointer shadow-xs"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleSelectUserToDM(u)
-                    }}
-                  >
-                    <Send className="h-3 w-3 mr-1" /> Chat
-                  </Button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 border-emerald-600 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1"
+                      title="Call this user directly"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (!user) {
+                          onOpenAuth('login')
+                          toast.info('Please sign in to make voice calls.')
+                          return
+                        }
+                        setCreateDMOpen(false)
+                        const ids = [user.id, u.id].sort()
+                        const dmChannelId = `dm-${ids[0]}__${ids[1]}`
+                        const target: CallTarget = {
+                          calleeId: u.id,
+                          calleeName: u.fullName || u.email,
+                          channelId: dmChannelId,
+                          calleeRole: u.role,
+                        }
+                        if (onStartVoiceCall) {
+                          onStartVoiceCall(target)
+                        } else {
+                          setActiveCallTarget(target)
+                        }
+                      }}
+                    >
+                      <Phone className="h-3 w-3 text-emerald-600" /> Call
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-7 px-2.5 bg-[#78350F] hover:bg-[#854D0E] text-white text-[11px] font-bold rounded-lg cursor-pointer shadow-xs"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleSelectUserToDM(u)
+                      }}
+                    >
+                      <Send className="h-3 w-3 mr-1" /> Chat
+                    </Button>
+                  </div>
                 </div>
               ))}
           </div>

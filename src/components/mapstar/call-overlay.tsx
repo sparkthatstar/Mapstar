@@ -47,6 +47,9 @@ const ICE_SERVERS: RTCConfiguration = {
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
+    { urls: 'stun:stun4.l.google.com:19302' },
+    { urls: 'stun:stun.services.mozilla.com' },
   ],
 }
 
@@ -68,6 +71,21 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const incomingPollTimerRef = useRef<any>(null)
   const lastSignalTimestampRef = useRef<number>(0)
   const isEndingRef = useRef<boolean>(false)
+  const candidateQueueRef = useRef<any[]>([])
+
+  // Flush queued ICE candidates after remote description is set
+  const flushCandidateQueue = useCallback(async (pc: RTCPeerConnection) => {
+    while (candidateQueueRef.current.length > 0) {
+      const candidatePayload = candidateQueueRef.current.shift()
+      if (candidatePayload) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(candidatePayload))
+        } catch (e) {
+          console.warn('[WebRTC flush candidate error]', e)
+        }
+      }
+    }
+  }, [])
 
   // --------------------------------------------------------------------------
   // Clean up WebRTC peer connection and streams
@@ -75,6 +93,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const cleanupCall = useCallback(() => {
     ringbackPlayer.stop()
     incomingRingPlayer.stop()
+    candidateQueueRef.current = []
 
     if (timerRef.current) {
       clearInterval(timerRef.current)
@@ -180,6 +199,12 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       peerConnRef.current = pc
 
       // 1. Get microphone audio stream
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast.error('Voice calling is not supported in this browser environment.')
+        handleEndCall(true)
+        throw new Error('getUserMedia not supported')
+      }
+
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: {
@@ -197,13 +222,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         throw err
       }
 
-      // 2. Handle remote audio track
+      // 2. Handle remote audio track (supports both stream and track events)
       pc.ontrack = (event) => {
-        if (event.streams && event.streams[0]) {
-          if (remoteAudioRef.current) {
+        if (remoteAudioRef.current) {
+          if (event.streams && event.streams[0]) {
             remoteAudioRef.current.srcObject = event.streams[0]
-            remoteAudioRef.current.play().catch(() => {})
+          } else if (event.track) {
+            const inboundStream = new MediaStream([event.track])
+            remoteAudioRef.current.srcObject = inboundStream
           }
+          remoteAudioRef.current.play().catch(() => {})
         }
       }
 
@@ -359,6 +387,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         const offerSignal = (pollData.signals || []).find((s: any) => s.type === 'offer')
         if (offerSignal && offerSignal.payload) {
           await pc.setRemoteDescription(new RTCSessionDescription(offerSignal.payload))
+          await flushCandidateQueue(pc)
           const answer = await pc.createAnswer()
           await pc.setLocalDescription(answer)
 
@@ -374,13 +403,14 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               userId: user?.id,
             }),
           })
+          setCallState('CONNECTED')
         }
       }
     } catch (err: any) {
       toast.error('Failed to answer call: ' + (err.message || 'Error'))
       handleEndCall(true)
     }
-  }, [incomingCallData, user, setupPeerConnection, handleEndCall])
+  }, [incomingCallData, user, setupPeerConnection, handleEndCall, flushCandidateQueue])
 
   // --------------------------------------------------------------------------
   // Trigger outgoing call when activeCallTarget changes
@@ -392,10 +422,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   }, [activeCallTarget, callState, startOutgoingCall])
 
   // --------------------------------------------------------------------------
-  // Background polling for incoming calls (every 2s when IDLE)
+  // Background polling for incoming calls (when IDLE or INCOMING_RINGING)
   // --------------------------------------------------------------------------
   useEffect(() => {
-    if (!user || callState !== 'IDLE') return
+    if (!user || (callState !== 'IDLE' && callState !== 'INCOMING_RINGING')) return
 
     const pollIncoming = async () => {
       try {
@@ -409,6 +439,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             setPeerRole('CALLER')
             setCallState('INCOMING_RINGING')
             incomingRingPlayer.start()
+          } else if (!data.incomingCall && callState === 'INCOMING_RINGING') {
+            // Caller hung up before answering
+            incomingRingPlayer.stop()
+            setCallState('ENDED')
+            setTimeout(() => {
+              setCallState('IDLE')
+              setCallId(null)
+              setIncomingCallData(null)
+              onCallClosed()
+            }, 1200)
           }
         }
       } catch {}
@@ -421,7 +461,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         clearInterval(incomingPollTimerRef.current)
       }
     }
-  }, [user, callState])
+  }, [user, callState, onCallClosed])
 
   // --------------------------------------------------------------------------
   // Signaling poll loop during active call (every 1s)
@@ -454,6 +494,13 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             }, 1500)
             return
           }
+          if (data.call.status === 'CONNECTED') {
+            ringbackPlayer.stop()
+            incomingRingPlayer.stop()
+            if (callState === 'OUTGOING_CALLING' || callState === 'CONNECTING' || callState === 'INCOMING_RINGING') {
+              setCallState('CONNECTED')
+            }
+          }
         }
 
         const pc = peerConnRef.current
@@ -466,6 +513,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             if (s.type === 'offer' && (pc.signalingState === 'stable' || pc.signalingState === 'have-remote-offer')) {
               try {
                 await pc.setRemoteDescription(new RTCSessionDescription(s.payload))
+                await flushCandidateQueue(pc)
                 const answer = await pc.createAnswer()
                 await pc.setLocalDescription(answer)
                 await fetch('/api/call', {
@@ -479,17 +527,23 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                     userId: user?.id,
                   }),
                 })
+                setCallState('CONNECTED')
               } catch {}
             } else if (s.type === 'answer' && (pc.signalingState === 'have-local-offer' || pc.signalingState !== 'stable')) {
               try {
                 await pc.setRemoteDescription(new RTCSessionDescription(s.payload))
+                await flushCandidateQueue(pc)
                 ringbackPlayer.stop()
                 setCallState('CONNECTED')
               } catch {}
             } else if (s.type === 'candidate') {
-              try {
-                await pc.addIceCandidate(new RTCIceCandidate(s.payload))
-              } catch {}
+              if (!pc.remoteDescription || !pc.remoteDescription.type) {
+                candidateQueueRef.current.push(s.payload)
+              } else {
+                try {
+                  await pc.addIceCandidate(new RTCIceCandidate(s.payload))
+                } catch {}
+              }
             }
           }
         }

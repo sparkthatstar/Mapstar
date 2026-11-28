@@ -186,11 +186,6 @@ export default function Home() {
           try {
             localStorage.setItem('mapstar_user', JSON.stringify(d.user))
           } catch {}
-        } else {
-          setUser(null)
-          try {
-            localStorage.removeItem('mapstar_user')
-          } catch {}
         }
       })
       .catch(() => {})

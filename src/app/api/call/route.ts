@@ -545,12 +545,32 @@ export async function POST(req: NextRequest) {
         mem.endedAt = now
       }
 
-      // Record call log in chat thread if channelId was provided
-      if (channelId && !channelId.startsWith('call-')) {
+      // Record call log in chat thread
+      let logChannelId = channelId
+      if (!logChannelId || logChannelId.startsWith('call-')) {
+        try {
+          const initMsg = await db.chatMessage.findFirst({
+            where: {
+              channelId: `call-${callId}`,
+              content: { contains: '[CALL_INITIATE:' },
+            },
+            select: { content: true },
+          })
+          if (initMsg) {
+            const match = initMsg.content.match(/\[CALL_INITIATE:(.*?)\]/)
+            if (match && match[1]) {
+              const initData = JSON.parse(match[1])
+              logChannelId = initData.channelId
+            }
+          }
+        } catch {}
+      }
+
+      if (logChannelId && !logChannelId.startsWith('call-')) {
         try {
           await db.chatMessage.create({
             data: {
-              channelId,
+              channelId: logChannelId,
               senderId: user.id,
               senderName: user.fullName || user.email,
               senderRole: user.role,
@@ -595,12 +615,32 @@ export async function POST(req: NextRequest) {
         mem.duration = durationSeconds
       }
 
-      // Record call log in chat thread if channelId was provided
-      if (channelId && !channelId.startsWith('call-')) {
+      // Record call log in chat thread
+      let endLogChannelId = channelId
+      if (!endLogChannelId || endLogChannelId.startsWith('call-')) {
+        try {
+          const initMsg = await db.chatMessage.findFirst({
+            where: {
+              channelId: `call-${callId}`,
+              content: { contains: '[CALL_INITIATE:' },
+            },
+            select: { content: true },
+          })
+          if (initMsg) {
+            const match = initMsg.content.match(/\[CALL_INITIATE:(.*?)\]/)
+            if (match && match[1]) {
+              const initData = JSON.parse(match[1])
+              endLogChannelId = initData.channelId
+            }
+          }
+        } catch {}
+      }
+
+      if (endLogChannelId && !endLogChannelId.startsWith('call-')) {
         try {
           await db.chatMessage.create({
             data: {
-              channelId,
+              channelId: endLogChannelId,
               senderId: user.id,
               senderName: user.fullName || user.email,
               senderRole: user.role,
