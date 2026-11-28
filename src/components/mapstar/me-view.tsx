@@ -16,7 +16,6 @@ import {
   Loader2,
   LogIn,
   BadgeCheck,
-  FileCheck,
   Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -343,39 +342,6 @@ export default function MeView({
             </Button>
           </div>
         </div>
-
-        {/* Verification Status Banner / Application Hub */}
-        {!isIdentityVerified && (
-          <div className="bg-white dark:bg-[#090D18] border border-amber-200/80 dark:border-amber-800/60 rounded-3xl p-6 shadow-sm">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-xl bg-amber-50 dark:bg-amber-950/80 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                    <Shield className="h-4 w-4" />
-                  </div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Get Verified on Mapstar
-                  </h2>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md">
-                  Get verified to build trust, stand out, and appear credible to landlords, lodge owners, and roommates when inquiring or applying for apartments.
-                </p>
-                {pendingApplication && (
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-1">
-                    <Clock className="h-3.5 w-3.5" /> Verification under review
-                  </div>
-                )}
-              </div>
-
-              <Button
-                onClick={() => setIdentityModalOpen(true)}
-                className="w-full sm:w-auto h-10 px-4 bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs shadow-md shadow-amber-600/30 cursor-pointer shrink-0"
-              >
-                <FileCheck className="h-4 w-4 mr-1.5" /> Get Verified
-              </Button>
-            </div>
-          </div>
-        )}
 
         {/* Landlord & Agent Hub - List Property Card (Shown only to approved roles) */}
         {canPostListings && (
