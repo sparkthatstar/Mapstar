@@ -2419,8 +2419,9 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                             </button>
                           ))}
                         </div>
-                      </SwipeableMessageRow>
-                    )
+                      </div>
+                    </SwipeableMessageRow>
+                  )
                   })
                 )}
                 <div ref={messagesEndRef} />
