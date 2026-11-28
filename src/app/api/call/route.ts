@@ -32,7 +32,7 @@ const memCalls: Map<string, ActiveCallSession> =
   ((globalThis as any).__mapstar_active_calls = new Map())
 
 async function resolveUser(req: NextRequest, body?: any) {
-  let user = null
+  let user: any = null
   try {
     user = await getUserSession()
   } catch {}
@@ -41,9 +41,15 @@ async function resolveUser(req: NextRequest, body?: any) {
   const userIdQuery = searchParams.get('userId') || body?.userId
   if (!user && userIdQuery) {
     try {
-      const u = await db.user.findUnique({
-        where: { id: userIdQuery },
-        select: { id: true, email: true, fullName: true, role: true },
+      const u = await db.user.findFirst({
+        where: {
+          OR: [
+            { id: userIdQuery },
+            { email: userIdQuery },
+            { phone: userIdQuery },
+          ],
+        },
+        select: { id: true, email: true, fullName: true, role: true, phone: true },
       })
       if (u) user = u
     } catch {}
@@ -73,57 +79,89 @@ export async function GET(req: NextRequest) {
     if (action === 'incoming') {
       const fortyFiveSecondsAgo = new Date(Date.now() - 45000)
 
+      const targetChannels: string[] = [`user-calls-${user.id}`]
+      if (user.email) {
+        targetChannels.push(`user-calls-${user.email}`)
+        targetChannels.push(`user-calls-${user.email.toLowerCase()}`)
+      }
+      if (user.phone) {
+        targetChannels.push(`user-calls-${user.phone}`)
+      }
+
       // Query database for recent incoming call notifications directed to this user
       const incomingMsgs = await db.chatMessage.findMany({
         where: {
-          channelId: `user-calls-${user.id}`,
+          OR: [
+            { channelId: { in: targetChannels } },
+            {
+              channelId: { startsWith: 'call-' },
+              content: { contains: '[CALL_INITIATE:' },
+            },
+          ],
           createdAt: { gte: fortyFiveSecondsAgo },
         },
         orderBy: { createdAt: 'desc' },
-        take: 10,
-        select: { content: true, createdAt: true },
+        take: 40,
+        select: { content: true, createdAt: true, channelId: true },
       }).catch(() => [])
 
       for (const m of incomingMsgs) {
+        let callData: any = null
         if (m.content.includes('[INCOMING_CALL:')) {
           const match = m.content.match(/\[INCOMING_CALL:(.*?)\]/)
           if (match && match[1]) {
-            try {
-              const callData = JSON.parse(match[1])
-              const targetCallId = callData.callId
+            try { callData = JSON.parse(match[1]) } catch {}
+          }
+        } else if (m.content.includes('[CALL_INITIATE:')) {
+          const match = m.content.match(/\[CALL_INITIATE:(.*?)\]/)
+          if (match && match[1]) {
+            try { callData = JSON.parse(match[1]) } catch {}
+          }
+        }
 
-              // Check if call was already ended, rejected, or answered
-              const statusMsg = await db.chatMessage.findFirst({
-                where: {
-                  channelId: `call-${targetCallId}`,
-                  content: { contains: '[CALL_STATUS:' },
-                },
-                orderBy: { createdAt: 'desc' },
-                select: { content: true },
-              }).catch(() => null)
+        const isTargetUser =
+          callData &&
+          callData.callerId !== user.id &&
+          (callData.calleeId === user.id ||
+            (user.email && callData.calleeId?.toLowerCase() === user.email.toLowerCase()) ||
+            (user.phone && callData.calleeId === user.phone) ||
+            (callData.channelId && callData.channelId.startsWith('dm-') && callData.channelId.includes(user.id)))
 
-              let currentStatus = 'RINGING'
-              if (statusMsg) {
-                const sm = statusMsg.content.match(/\[CALL_STATUS:(.*?)\]/)
-                if (sm && sm[1]) {
-                  const parsed = JSON.parse(sm[1])
-                  currentStatus = parsed.status || 'RINGING'
-                }
-              }
+        if (isTargetUser) {
+          const targetCallId = callData.callId
 
-              if (currentStatus === 'RINGING' && Date.now() - (callData.createdAt || m.createdAt.getTime()) < 45000) {
-                return NextResponse.json({
-                  incomingCall: {
-                    callId: targetCallId,
-                    callerId: callData.callerId,
-                    callerName: callData.callerName,
-                    channelId: callData.channelId,
-                    status: 'RINGING',
-                    createdAt: callData.createdAt || m.createdAt.getTime(),
-                  },
-                })
-              }
-            } catch {}
+          // Check if call was already ended, rejected, or answered
+          const statusMsg = await db.chatMessage.findFirst({
+            where: {
+              channelId: `call-${targetCallId}`,
+              content: { contains: '[CALL_STATUS:' },
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { content: true },
+          }).catch(() => null)
+
+          let currentStatus = 'RINGING'
+          if (statusMsg) {
+            const sm = statusMsg.content.match(/\[CALL_STATUS:(.*?)\]/)
+            if (sm && sm[1]) {
+              try {
+                const parsed = JSON.parse(sm[1])
+                currentStatus = parsed.status || 'RINGING'
+              } catch {}
+            }
+          }
+
+          if (currentStatus === 'RINGING' && Date.now() - (callData.createdAt || m.createdAt.getTime()) < 45000) {
+            return NextResponse.json({
+              incomingCall: {
+                callId: targetCallId,
+                callerId: callData.callerId,
+                callerName: callData.callerName,
+                channelId: callData.channelId,
+                status: 'RINGING',
+                createdAt: callData.createdAt || m.createdAt.getTime(),
+              },
+            })
           }
         }
       }
@@ -131,7 +169,14 @@ export async function GET(req: NextRequest) {
       // Memory cache check as fallback
       const now = Date.now()
       for (const call of memCalls.values()) {
-        if (call.calleeId === user.id && call.status === 'RINGING' && now - call.createdAt < 45000) {
+        const isMemTarget =
+          call.callerId !== user.id &&
+          (call.calleeId === user.id ||
+            (user.email && call.calleeId?.toLowerCase() === user.email.toLowerCase()) ||
+            (user.phone && call.calleeId === user.phone) ||
+            (call.channelId && call.channelId.startsWith('dm-') && call.channelId.includes(user.id)))
+
+        if (isMemTarget && call.status === 'RINGING' && now - call.createdAt < 45000) {
           return NextResponse.json({
             incomingCall: {
               callId: call.callId,
@@ -274,6 +319,48 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Callee ID is required to start a call.' }, { status: 400 })
       }
 
+      // Resolve calleeId to real User id if provided as email, phone, or raw ID
+      let resolvedCalleeId = calleeId
+      let resolvedCalleeName = calleeName || 'User'
+
+      // If calleeId was inadvertently passed as a dm- channel ID (e.g. dm-userA__userB), parse out the target user ID!
+      if (typeof resolvedCalleeId === 'string' && resolvedCalleeId.startsWith('dm-')) {
+        const clean = resolvedCalleeId.replace('dm-', '')
+        const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
+        const other = parts.find((p) => p !== user.id) || (parts[0] === user.id ? parts[1] : parts[0])
+        if (other) {
+          resolvedCalleeId = other
+        }
+      }
+
+      // If resolvedCalleeId is the current user or still invalid, try resolving from channelId
+      if ((!resolvedCalleeId || resolvedCalleeId === user.id) && channelId && channelId.startsWith('dm-')) {
+        const clean = channelId.replace('dm-', '')
+        const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
+        const other = parts.find((p) => p !== user.id)
+        if (other) {
+          resolvedCalleeId = other
+        }
+      }
+
+      let calleeUser: any = null
+      try {
+        calleeUser = await db.user.findFirst({
+          where: {
+            OR: [
+              { id: resolvedCalleeId },
+              { email: resolvedCalleeId },
+              { phone: resolvedCalleeId },
+            ],
+          },
+          select: { id: true, fullName: true, email: true, phone: true },
+        })
+        if (calleeUser) {
+          resolvedCalleeId = calleeUser.id
+          resolvedCalleeName = calleeUser.fullName || calleeUser.email || resolvedCalleeName
+        }
+      } catch {}
+
       const newCallId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
       const now = Date.now()
       const targetChannelId = channelId || `call-${newCallId}`
@@ -282,8 +369,8 @@ export async function POST(req: NextRequest) {
         callId: newCallId,
         callerId: user.id,
         callerName: user.fullName || user.email.split('@')[0],
-        calleeId,
-        calleeName: calleeName || 'User',
+        calleeId: resolvedCalleeId,
+        calleeName: resolvedCalleeName,
         channelId: targetChannelId,
         status: 'RINGING',
         createdAt: now,
@@ -300,16 +387,59 @@ export async function POST(req: NextRequest) {
         },
       })
 
-      // B. Write notification alert to callee's personal call channel
+      // B. Write notification alert to callee's personal call channel (by resolved ID)
       await db.chatMessage.create({
         data: {
-          channelId: `user-calls-${calleeId}`,
+          channelId: `user-calls-${resolvedCalleeId}`,
           senderId: user.id,
           senderName: user.fullName || user.email,
           senderRole: user.role,
           content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
         },
       })
+
+      // C. Also write to callee's email and phone channels for guaranteed multi-device delivery
+      if (calleeUser?.email) {
+        try {
+          await db.chatMessage.create({
+            data: {
+              channelId: `user-calls-${calleeUser.email.toLowerCase()}`,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: user.role,
+              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+            },
+          })
+        } catch {}
+      }
+      if (calleeUser?.phone) {
+        try {
+          await db.chatMessage.create({
+            data: {
+              channelId: `user-calls-${calleeUser.phone}`,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: user.role,
+              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+            },
+          })
+        } catch {}
+      }
+
+      // C. Also write to original calleeId if different
+      if (calleeId !== resolvedCalleeId) {
+        try {
+          await db.chatMessage.create({
+            data: {
+              channelId: `user-calls-${calleeId}`,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: user.role,
+              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+            },
+          })
+        } catch {}
+      }
 
       // Memory cache for rapid same-container lookups
       memCalls.set(newCallId, {

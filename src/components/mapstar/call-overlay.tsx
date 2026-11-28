@@ -415,6 +415,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     }
 
     incomingPollTimerRef.current = setInterval(pollIncoming, 2000)
+    pollIncoming()
     return () => {
       if (incomingPollTimerRef.current) {
         clearInterval(incomingPollTimerRef.current)

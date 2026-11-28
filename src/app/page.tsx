@@ -48,6 +48,7 @@ import StarPowerView from '@/components/mapstar/star-power-view'
 import CustomerServiceView from '@/components/mapstar/customer-service-view'
 import SettingsDialog from '@/components/mapstar/settings-dialog'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
+import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 
 // Interactive Google Maps & Turn-by-Turn Directions Component
@@ -95,6 +96,9 @@ export default function Home() {
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
   const [settingsOpen, setSettingsOpen] = useState(false)
+
+  // In-app voice calling state (Feature 5)
+  const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
 
   // Sync tab with URL search parameter (?tab=chat, ?tab=me, etc.) on initial mount and back/forward
   useEffect(() => {
@@ -382,6 +386,7 @@ export default function Home() {
               setAuthOpen(true)
             }}
             onOpenListingDetail={openListing}
+            onStartVoiceCall={(target) => setActiveCallTarget(target)}
           />
         )}
 
@@ -781,6 +786,13 @@ export default function Home() {
         open={onboardingOpen}
         onOpenChange={setOnboardingOpen}
         onSelectCity={(city) => setActiveCity(city)}
+      />
+
+      {/* Global In-App Voice Calling Overlay - Active across all tabs for instant call signaling (Feature 5) */}
+      <CallOverlay
+        user={user}
+        activeCallTarget={activeCallTarget}
+        onCallClosed={() => setActiveCallTarget(null)}
       />
     </div>
   )

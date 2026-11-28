@@ -114,6 +114,7 @@ export interface UserDM {
   name: string
   role: 'LANDLORD' | 'AGENT' | 'TENANT' | 'ADMIN'
   channelId: string
+  otherUserId?: string
   listingTitle?: string
   listingId?: string
   phone?: string
@@ -126,9 +127,10 @@ interface ChatViewProps {
   user: AuthedUser | null
   onOpenAuth: (mode?: 'login' | 'signup') => void
   onOpenListingDetail?: (listingId: string) => void
+  onStartVoiceCall?: (target: CallTarget) => void
 }
 
-export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: ChatViewProps) {
+export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStartVoiceCall }: ChatViewProps) {
   const [activeTab, setActiveTab] = useState<SocialTab>('world')
 
   // Real dynamic user groups, channels, and DMs (stored in state and synced with localStorage + Supabase)
@@ -241,6 +243,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
                 name: d.name,
                 role: d.role,
                 channelId: d.channelId,
+                otherUserId: d.otherUserId,
                 phone: d.phone,
                 verified: d.verified,
                 lastMessage: d.lastMessage,
@@ -1089,6 +1092,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
       name: targetUser.fullName || targetUser.email,
       role: targetUser.role,
       channelId: dmChannelId,
+      otherUserId: targetUser.id,
       phone: targetUser.phone,
       verified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
       lastMessage: 'Tap to send a direct message',
@@ -1460,14 +1464,23 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
             <Button
               size="sm"
               onClick={() => {
-                const parts = activeDM.channelId.replace('dm-', '').split('__')
-                const targetUserId = parts[0] === user?.id ? parts[1] : parts[0]
-                setActiveCallTarget({
+                let targetUserId = activeDM.otherUserId
+                if (!targetUserId) {
+                  const clean = activeDM.channelId.replace('dm-', '')
+                  const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
+                  targetUserId = parts.find((p) => p !== user?.id) || (parts[0] === user?.id ? parts[1] : parts[0])
+                }
+                const target: CallTarget = {
                   calleeId: targetUserId || activeDM.id,
                   calleeName: activeDM.name,
                   channelId: activeDM.channelId,
                   calleeRole: activeDM.role,
-                })
+                }
+                if (onStartVoiceCall) {
+                  onStartVoiceCall(target)
+                } else {
+                  setActiveCallTarget(target)
+                }
               }}
               className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow-xs flex items-center gap-1"
               title="Start private in-app voice call"
@@ -2908,13 +2921,6 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail }: Chat
           </DialogContent>
         </Dialog>
       )}
-
-      {/* In-App Voice Calling Overlay (Feature 5) */}
-      <CallOverlay
-        user={user}
-        activeCallTarget={activeCallTarget}
-        onCallClosed={() => setActiveCallTarget(null)}
-      />
 
       {/* Channel Reporting Modal (Feature 3) */}
       <Dialog open={reportModalOpen} onOpenChange={setReportModalOpen}>
