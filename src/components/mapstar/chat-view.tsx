@@ -24,6 +24,7 @@ import {
   RefreshCw,
   Lightbulb,
   ChevronRight,
+  ChevronDown,
   Database,
   CheckCircle2,
   Lock,
@@ -403,9 +404,47 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
 
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const messagesContainerRef = useRef<HTMLDivElement>(null)
   const messageInputRef = useRef<HTMLInputElement>(null)
   const knownMessageIdsRef = useRef<Set<string>>(new Set())
   const isInitialLoadRef = useRef(true)
+  const isAtBottomRef = useRef(true)
+  const prevMessagesLengthRef = useRef(0)
+  const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false)
+  const [unreadCountBelow, setUnreadCountBelow] = useState(0)
+
+  // Scroll to bottom smoothly or instantly
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior })
+    } else if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTo({
+        top: messagesContainerRef.current.scrollHeight,
+        behavior,
+      })
+    }
+  }, [])
+
+  // Detect user scroll position to keep position pinned where user left it
+  const handleScroll = useCallback(() => {
+    const el = messagesContainerRef.current
+    if (!el) return
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+    const isBottom = distanceFromBottom <= 80
+    isAtBottomRef.current = isBottom
+    setShowScrollBottomBtn(!isBottom)
+    if (isBottom) {
+      setUnreadCountBelow(0)
+    }
+  }, [])
+
+  // User taps down arrow button to return to latest messages
+  const handleScrollToLatest = useCallback(() => {
+    scrollToBottom('smooth')
+    isAtBottomRef.current = true
+    setShowScrollBottomBtn(false)
+    setUnreadCountBelow(0)
+  }, [scrollToBottom])
   const isAdmin = user?.role === 'ADMIN'
 
   // WhatsApp-Style Swipe-to-Reply handler
@@ -891,16 +930,39 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     }
   }
 
+  // Channel switch: fetch messages and scroll immediately to bottom
   useEffect(() => {
     if (currentChannelId) {
       fetchMessages(currentChannelId)
+      isAtBottomRef.current = true
+      setShowScrollBottomBtn(false)
+      setUnreadCountBelow(0)
+      const t = setTimeout(() => {
+        scrollToBottom('auto')
+      }, 60)
+      return () => clearTimeout(t)
     }
-  }, [currentChannelId])
+  }, [currentChannelId, scrollToBottom])
 
-  // Auto-scroll to bottom
+  // Message list changes: only auto-scroll if user is already at the bottom
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, currentChannelId])
+    const prevLen = prevMessagesLengthRef.current
+    const currLen = messages.length
+    prevMessagesLengthRef.current = currLen
+
+    if (currLen === 0) return
+
+    // If user is at the bottom, maintain smooth pinning to latest message
+    if (isAtBottomRef.current) {
+      scrollToBottom('smooth')
+    } else if (currLen > prevLen && prevLen > 0) {
+      // User is scrolled up viewing older messages!
+      // DO NOT force scroll down. Maintain exact scroll position and notify with badge
+      const diff = currLen - prevLen
+      setUnreadCountBelow((prev) => prev + diff)
+      setShowScrollBottomBtn(true)
+    }
+  }, [messages, scrollToBottom])
 
   // Live polling every 2.5 seconds for instant real-time chat, notifications & moderation status
   useEffect(() => {
@@ -957,7 +1019,16 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
             })
 
             isInitialLoadRef.current = false
-            setMessages(clean)
+            setMessages((prev) => {
+              if (prev.length === clean.length && prev.length > 0) {
+                const lastPrev = prev[prev.length - 1]
+                const lastClean = clean[clean.length - 1]
+                if (lastPrev.id === lastClean.id && lastPrev.content === lastClean.content) {
+                  return prev
+                }
+              }
+              return clean
+            })
           }
 
           // Live Moderation updates (Feature 2 & 3: no refresh required)
@@ -1003,7 +1074,13 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
       createdAt: new Date().toISOString(),
       attachedLodgeId: lodgeToAttach?.id,
     }
+    isAtBottomRef.current = true
+    setShowScrollBottomBtn(false)
+    setUnreadCountBelow(0)
     setMessages((prev) => [...prev, optimisticMsg])
+    setTimeout(() => {
+      scrollToBottom('smooth')
+    }, 40)
 
     const replyingPayload = replyingToMessage
     setReplyingToMessage(null)
@@ -2144,8 +2221,13 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 </div>
               )}
 
-              {/* Messages Feed */}
-              <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
+              {/* Messages Feed Container with Scroll Position Pinning & Floating Down Arrow */}
+              <div className="relative flex-1 min-h-0 flex flex-col">
+                <div
+                  ref={messagesContainerRef}
+                  onScroll={handleScroll}
+                  className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 scroll-smooth"
+                >
                 {/* Active Group / Channel Suspended or Banned Warning & Owner Appeal */}
                 {((activeTab === 'groups' && activeGroup && (activeGroup.status === 'SUSPENDED' || activeGroup.status === 'BANNED')) ||
                   (activeTab === 'channels' && activeBroadcast && (activeBroadcast.status === 'SUSPENDED' || activeBroadcast.status === 'BANNED'))) && (
@@ -2431,6 +2513,24 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 )}
                 <div ref={messagesEndRef} />
               </div>
+
+              {/* Floating Scroll-To-Latest Down Arrow Button */}
+              {showScrollBottomBtn && (
+                <button
+                  onClick={handleScrollToLatest}
+                  className="absolute bottom-3 right-4 z-30 h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white dark:bg-[#1A120B] border-2 border-[#78350F] text-[#78350F] dark:text-[#FAF6F0] shadow-xl hover:bg-[#FAF7F2] hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer animate-in fade-in zoom-in-75 duration-200"
+                  title="Scroll down to latest messages"
+                  aria-label="Scroll down to latest messages"
+                >
+                  <ChevronDown className="h-5 w-5 stroke-[2.5]" />
+                  {unreadCountBelow > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 bg-[#78350F] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full min-w-4 text-center shadow-xs">
+                      {unreadCountBelow > 99 ? '99+' : unreadCountBelow}
+                    </span>
+                  )}
+                </button>
+              )}
+            </div>
 
               {/* =========================================================================
                   COMPACT INPUT BAR
