@@ -35,6 +35,7 @@ import {
   Check,
   Bell,
   Flag,
+  Reply,
 } from 'lucide-react'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import {
@@ -123,6 +124,202 @@ export interface UserDM {
   verified: boolean
 }
 
+// -----------------------------------------------------------------------------
+// WhatsApp-Style Swipe-To-Reply Gesture Component (All Chats: DMs, Groups, Channels)
+// -----------------------------------------------------------------------------
+interface SwipeableMessageRowProps {
+  messageId: string
+  onSwipeReply: () => void
+  disabled?: boolean
+  children: React.ReactNode
+  isMe?: boolean
+}
+
+function SwipeableMessageRow({
+  messageId,
+  onSwipeReply,
+  disabled = false,
+  children,
+  isMe = false,
+}: SwipeableMessageRowProps) {
+  const [translateX, setTranslateX] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const [isTriggered, setIsTriggered] = useState(false)
+  const startXRef = useRef(0)
+  const startYRef = useRef(0)
+  const isHorizontalDragRef = useRef<boolean | null>(null)
+  const hasVibratedRef = useRef(false)
+
+  const SWIPE_THRESHOLD = 45
+  const MAX_DRAG = 70
+
+  // Touch handlers for mobile
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (disabled) return
+    startXRef.current = e.touches[0].clientX
+    startYRef.current = e.touches[0].clientY
+    isHorizontalDragRef.current = null
+    hasVibratedRef.current = false
+    setIsDragging(true)
+  }
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging || disabled) return
+    const currentX = e.touches[0].clientX
+    const currentY = e.touches[0].clientY
+    const deltaX = currentX - startXRef.current
+    const deltaY = currentY - startYRef.current
+
+    if (isHorizontalDragRef.current === null) {
+      if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 8) {
+        isHorizontalDragRef.current = false
+        setTranslateX(0)
+        return
+      }
+      if (deltaX > 8 && deltaX > Math.abs(deltaY)) {
+        isHorizontalDragRef.current = true
+      }
+    }
+
+    if (isHorizontalDragRef.current === false) return
+
+    if (deltaX > 0) {
+      let offset = deltaX
+      if (offset > SWIPE_THRESHOLD) {
+        offset = SWIPE_THRESHOLD + (offset - SWIPE_THRESHOLD) * 0.35
+      }
+      offset = Math.min(offset, MAX_DRAG)
+      setTranslateX(offset)
+
+      if (offset >= SWIPE_THRESHOLD) {
+        if (!hasVibratedRef.current) {
+          try {
+            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+              navigator.vibrate(15)
+            }
+          } catch {}
+          hasVibratedRef.current = true
+        }
+        setIsTriggered(true)
+      } else {
+        setIsTriggered(false)
+        hasVibratedRef.current = false
+      }
+    } else {
+      setTranslateX(0)
+      setIsTriggered(false)
+    }
+  }
+
+  const handleTouchEnd = () => {
+    if (!isDragging) return
+    setIsDragging(false)
+    if (translateX >= SWIPE_THRESHOLD || isTriggered) {
+      onSwipeReply()
+    }
+    setTranslateX(0)
+    setIsTriggered(false)
+    isHorizontalDragRef.current = null
+  }
+
+  // Mouse handlers for desktop
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (disabled || e.button !== 0) return
+    startXRef.current = e.clientX
+    startYRef.current = e.clientY
+    isHorizontalDragRef.current = null
+    hasVibratedRef.current = false
+    setIsDragging(true)
+  }
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || disabled) return
+    const deltaX = e.clientX - startXRef.current
+    const deltaY = e.clientY - startYRef.current
+
+    if (isHorizontalDragRef.current === null) {
+      if (Math.abs(deltaY) > Math.abs(deltaX) && Math.abs(deltaY) > 8) {
+        isHorizontalDragRef.current = false
+        setTranslateX(0)
+        return
+      }
+      if (deltaX > 8 && deltaX > Math.abs(deltaY)) {
+        isHorizontalDragRef.current = true
+      }
+    }
+
+    if (isHorizontalDragRef.current === false) return
+
+    if (deltaX > 0) {
+      let offset = deltaX
+      if (offset > SWIPE_THRESHOLD) {
+        offset = SWIPE_THRESHOLD + (offset - SWIPE_THRESHOLD) * 0.35
+      }
+      offset = Math.min(offset, MAX_DRAG)
+      setTranslateX(offset)
+      setIsTriggered(offset >= SWIPE_THRESHOLD)
+    } else {
+      setTranslateX(0)
+      setIsTriggered(false)
+    }
+  }
+
+  const handleMouseUp = () => {
+    if (!isDragging) return
+    setIsDragging(false)
+    if (translateX >= SWIPE_THRESHOLD || isTriggered) {
+      onSwipeReply()
+    }
+    setTranslateX(0)
+    setIsTriggered(false)
+    isHorizontalDragRef.current = null
+  }
+
+  return (
+    <div
+      className="relative overflow-visible touch-pan-y"
+      style={{ userSelect: isDragging && translateX > 5 ? 'none' : 'auto' }}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={handleTouchEnd}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseUp}
+    >
+      {/* WhatsApp-Style Reply Icon Indicator on the left */}
+      <div
+        className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none z-10 transition-transform duration-75"
+        style={{
+          transform: `translateY(-50%) scale(${Math.min(1.2, Math.max(0.3, translateX / 35))})`,
+          opacity: Math.min(1, Math.max(0, translateX / 25)),
+        }}
+      >
+        <div
+          className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors duration-150 shadow-xs ${
+            isTriggered
+              ? 'bg-[#78350F] text-white shadow-md ring-2 ring-amber-400'
+              : 'bg-amber-100 text-[#78350F] border border-amber-300'
+          }`}
+        >
+          <Reply className="h-3.5 w-3.5" />
+        </div>
+      </div>
+
+      {/* Message row sliding smoothly rightwards */}
+      <div
+        style={{
+          transform: `translateX(${translateX}px)`,
+          transition: isDragging ? 'none' : 'transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
 interface ChatViewProps {
   user: AuthedUser | null
   onOpenAuth: (mode?: 'login' | 'signup') => void
@@ -206,9 +403,33 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
 
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const messageInputRef = useRef<HTMLInputElement>(null)
   const knownMessageIdsRef = useRef<Set<string>>(new Set())
   const isInitialLoadRef = useRef(true)
   const isAdmin = user?.role === 'ADMIN'
+
+  // WhatsApp-Style Swipe-to-Reply handler
+  const handleSwipeReply = useCallback((msg: ChatMessage, cleanText: string) => {
+    const isChannelRestricted =
+      activeTab === 'channels' &&
+      activeBroadcast &&
+      (!user ||
+        (user.role !== 'ADMIN' &&
+          activeBroadcast.creatorId !== user.id &&
+          activeBroadcast.createdBy !== user.fullName &&
+          activeBroadcast.createdBy !== user.email))
+
+    if (isChannelRestricted) {
+      toast.info('Broadcast Channel: Only the channel creator can send messages or replies.')
+      return
+    }
+
+    setReplyingToMessage({ id: msg.id, senderName: msg.senderName, text: cleanText })
+    setTimeout(() => {
+      messageInputRef.current?.focus()
+    }, 50)
+    toast.success(`Replying to ${msg.senderName}`, { duration: 1500 })
+  }, [activeTab, activeBroadcast, user])
 
   // Fetch real users registered on Mapstar to start direct messages
   const fetchUsers = useCallback(async (q: string = '') => {
@@ -2032,13 +2253,18 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                     const attachedListing = lodgeId ? MOCK_LISTINGS.find((l) => l.id === lodgeId) : null
 
                     return (
-                      <div
+                      <SwipeableMessageRow
                         key={msg.id}
-                        id={`msg-${msg.id}`}
-                        className={`flex flex-col group transition-all duration-300 rounded-xl ${isMe ? 'items-end' : 'items-start'} ${
-                          isDeleting ? 'opacity-40 pointer-events-none' : ''
-                        }`}
+                        messageId={msg.id}
+                        isMe={isMe}
+                        onSwipeReply={() => handleSwipeReply(msg, cleanText)}
                       >
+                        <div
+                          id={`msg-${msg.id}`}
+                          className={`flex flex-col group transition-all duration-300 rounded-xl ${isMe ? 'items-end' : 'items-start'} ${
+                            isDeleting ? 'opacity-40 pointer-events-none' : ''
+                          }`}
+                        >
                         {/* Sender info */}
                         <div className="flex items-center gap-1.5 mb-1 px-1">
                           <span className="text-[11px] font-bold text-[#271810]">
@@ -2049,13 +2275,11 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                             {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
 
-                          {/* WhatsApp-Style Reply Action Button (Feature 6) */}
+                          {/* WhatsApp-Style Reply Action Button */}
                           <button
-                            onClick={() => {
-                              setReplyingToMessage({ id: msg.id, senderName: msg.senderName, text: cleanText })
-                            }}
+                            onClick={() => handleSwipeReply(msg, cleanText)}
                             className="opacity-0 group-hover:opacity-100 text-[#7C6859] hover:text-[#78350F] p-0.5 ml-1 transition cursor-pointer"
-                            title="Reply to message"
+                            title="Reply to message (or swipe right)"
                           >
                             <MessageCircle className="h-3 w-3" />
                           </button>
@@ -2195,7 +2419,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                             </button>
                           ))}
                         </div>
-                      </div>
+                      </SwipeableMessageRow>
                     )
                   })
                 )}
@@ -2316,6 +2540,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                   </Button>
 
                   <Input
+                    ref={messageInputRef}
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     placeholder={
