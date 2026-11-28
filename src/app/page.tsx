@@ -423,6 +423,7 @@ export default function Home() {
                 setListPropertyOpen(true)
               }
             }}
+            onUserUpdated={(updatedUser) => updateUser(updatedUser)}
           />
         )}
 

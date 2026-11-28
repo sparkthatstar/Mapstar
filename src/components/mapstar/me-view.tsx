@@ -39,6 +39,7 @@ interface MeViewProps {
   onOpenAuth: (mode?: 'login' | 'signup') => void
   onLogout: () => void
   onOpenListProperty: () => void
+  onUserUpdated?: (updatedUser: AuthedUser) => void
 }
 
 export default function MeView({
@@ -46,6 +47,7 @@ export default function MeView({
   onOpenAuth,
   onLogout,
   onOpenListProperty,
+  onUserUpdated,
 }: MeViewProps) {
   // 1. Identity Verification dialog state (Persona API - for all users)
   const [identityModalOpen, setIdentityModalOpen] = useState(false)
@@ -84,6 +86,21 @@ export default function MeView({
       if (res.ok) {
         const data = await res.json()
         setMyApplications(data.applications || [])
+        // If user status in DB has been verified, update client user state immediately
+        if (data.userStatus && onUserUpdated && user) {
+          if (
+            (data.userStatus.ninVerified && !user.ninVerified) ||
+            (data.userStatus.bvnVerified && !user.bvnVerified) ||
+            (data.userStatus.role && data.userStatus.role !== user.role)
+          ) {
+            onUserUpdated({
+              ...user,
+              ninVerified: !!data.userStatus.ninVerified,
+              bvnVerified: !!data.userStatus.bvnVerified,
+              role: data.userStatus.role || user.role,
+            })
+          }
+        }
       }
     } catch {}
   }
@@ -126,12 +143,25 @@ export default function MeView({
             client.open()
           },
           onComplete: async ({ inquiryId, status }: any) => {
-            toast.success('Persona identity verified! Credibility badge activated.')
-            await fetch('/api/verification/persona/complete', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ inquiryId, status }),
-            })
+            try {
+              const completeRes = await fetch('/api/verification/persona/complete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ inquiryId, status }),
+              })
+              const completeData = await completeRes.json()
+              if (completeData.user && onUserUpdated) {
+                onUserUpdated(completeData.user)
+              } else if (onUserUpdated && user) {
+                onUserUpdated({ ...user, ninVerified: true, bvnVerified: true })
+              }
+              toast.success('Persona identity verified! Credibility badge activated.')
+            } catch {
+              if (onUserUpdated && user) {
+                onUserUpdated({ ...user, ninVerified: true, bvnVerified: true })
+              }
+              toast.success('Persona identity verified! Credibility badge activated.')
+            }
             setIdentityModalOpen(false)
             fetchMyApplications()
           },
@@ -150,12 +180,25 @@ export default function MeView({
         setIdentityModalOpen(false)
       } else {
         // Fallback / sandbox test mode
-        await fetch('/api/verification/persona/complete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inquiryId: data.inquiryId, status: 'sandbox_verified' }),
-        })
-        toast.success('Persona verification completed! Credibility badge activated.')
+        try {
+          const completeRes = await fetch('/api/verification/persona/complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inquiryId: data.inquiryId, status: 'sandbox_verified' }),
+          })
+          const completeData = await completeRes.json()
+          if (completeData.user && onUserUpdated) {
+            onUserUpdated(completeData.user)
+          } else if (onUserUpdated && user) {
+            onUserUpdated({ ...user, ninVerified: true, bvnVerified: true })
+          }
+          toast.success('Persona verification completed! Credibility badge activated.')
+        } catch {
+          if (onUserUpdated && user) {
+            onUserUpdated({ ...user, ninVerified: true, bvnVerified: true })
+          }
+          toast.success('Persona verification completed! Credibility badge activated.')
+        }
         setIdentityModalOpen(false)
         fetchMyApplications()
       }

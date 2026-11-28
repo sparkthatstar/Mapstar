@@ -134,7 +134,41 @@ export async function getUserSession(): Promise<AuthedUser | null> {
   const cookieStore = await cookies()
   const cookie = cookieStore.get(USER_COOKIE_NAME)?.value
   const user = verifyUserSessionCookie(cookie)
-  if (user) return user
+  if (user) {
+    // Re-verify against database so that verifications or role updates take effect immediately
+    try {
+      const dbUser = await db.user.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          phone: true,
+          role: true,
+          ninVerified: true,
+          bvnVerified: true,
+          avatarUrl: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      })
+      if (dbUser) {
+        return {
+          id: dbUser.id,
+          email: dbUser.email,
+          fullName: dbUser.fullName,
+          phone: dbUser.phone,
+          role: dbUser.role as any,
+          ninVerified: !!dbUser.ninVerified,
+          bvnVerified: !!dbUser.bvnVerified,
+          avatarUrl: dbUser.avatarUrl,
+          createdAt: dbUser.createdAt.toISOString(),
+          updatedAt: dbUser.updatedAt.toISOString(),
+        }
+      }
+    } catch {}
+    return user
+  }
 
   // Admin session fallback: allow seamless admin access on main app
   try {
