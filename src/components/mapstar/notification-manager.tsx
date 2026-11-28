@@ -1,0 +1,222 @@
+'use client'
+
+import { useEffect, useRef, useState, useCallback } from 'react'
+import { Bell, MessageSquare, X } from 'lucide-react'
+import { toast } from 'sonner'
+import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
+import {
+  dispatchAppNotification,
+  isThreadMuted,
+  playMessageChime,
+  registerServiceWorker,
+  requestNotificationPermission,
+} from '@/lib/notifications'
+
+interface NotificationManagerProps {
+  user: AuthedUser | null
+  activeChatChannelId?: string | null
+  onNavigateConversation?: (channelId: string, tab?: string) => void
+}
+
+export default function NotificationManager({
+  user,
+  activeChatChannelId,
+  onNavigateConversation,
+}: NotificationManagerProps) {
+  const lastCheckTimeRef = useRef<number>(Date.now() - 10000)
+  const isPollingRef = useRef<boolean>(false)
+  const knownNotifIdsRef = useRef<Set<string>>(new Set())
+  const [permissionState, setPermissionState] = useState<NotificationPermission>('default')
+  const [showPromptBanner, setShowPromptBanner] = useState(false)
+
+  // 1. Initial setup: Register Service Worker and check permissions
+  useEffect(() => {
+    registerServiceWorker().catch(() => {})
+
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setPermissionState(Notification.permission)
+      if (Notification.permission === 'default') {
+        // Show non-intrusive prompt banner after 3 seconds if not asked yet
+        const t = setTimeout(() => {
+          setShowPromptBanner(true)
+        }, 3000)
+        return () => clearTimeout(t)
+      }
+    }
+  }, [])
+
+  // 2. Listen for Service Worker click messages (phone notification tapped)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
+
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data && event.data.type === 'NAVIGATE_CONVERSATION') {
+        const { channelId, tab } = event.data
+        if (channelId && onNavigateConversation) {
+          onNavigateConversation(channelId, tab || 'dms')
+        }
+      }
+    }
+
+    navigator.serviceWorker.addEventListener('message', handleSwMessage)
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage)
+    }
+  }, [onNavigateConversation])
+
+  // 3. User request for notification permission
+  const handleEnableNotifications = async () => {
+    try {
+      const perm = await requestNotificationPermission()
+      setPermissionState(perm)
+      setShowPromptBanner(false)
+      if (perm === 'granted') {
+        toast.success('Phone screen notifications enabled! You will now receive message popups.')
+        // Play sample chime to unlock audio context on mobile
+        playMessageChime()
+      } else if (perm === 'denied') {
+        toast.info('Notifications were blocked. You can enable them in browser site settings.')
+      }
+    } catch {
+      setShowPromptBanner(false)
+    }
+  }
+
+  // 4. Background polling for unseen messages across DMs, Groups, and Channels (every 3s)
+  const pollUnseenNotifications = useCallback(async () => {
+    if (!user || isPollingRef.current) return
+    isPollingRef.current = true
+
+    try {
+      let joinedGroups: string[] = []
+      try {
+        const stored = JSON.parse(localStorage.getItem('mapstar_joined_groups') || '[]')
+        if (Array.isArray(stored)) joinedGroups = stored
+      } catch {}
+
+      const joinedParam = joinedGroups.length > 0 ? `&joined=${encodeURIComponent(joinedGroups.join(','))}` : ''
+      const url = `/api/notifications?action=check-unseen&since=${lastCheckTimeRef.current}&userId=${encodeURIComponent(user.id)}${joinedParam}`
+
+      const res = await fetch(url)
+      if (res.ok) {
+        const data = await res.json()
+        if (data.serverTime) {
+          lastCheckTimeRef.current = data.serverTime - 1000 // overlap 1s
+        }
+
+        if (Array.isArray(data.notifications) && data.notifications.length > 0) {
+          for (const notif of data.notifications) {
+            // Deduplicate
+            if (knownNotifIdsRef.current.has(notif.id)) continue
+            knownNotifIdsRef.current.add(notif.id)
+
+            // If user has muted this thread, skip
+            if (isThreadMuted(notif.channelId)) continue
+
+            // If user is currently looking directly at this active chat thread, don't spam popups
+            const isCurrentlyActiveInChat =
+              activeChatChannelId === notif.channelId &&
+              typeof document !== 'undefined' &&
+              document.visibilityState === 'visible' &&
+              document.hasFocus()
+
+            if (isCurrentlyActiveInChat) {
+              continue
+            }
+
+            // A. Dispatch Mobile System Notification (Pops up on phone screen & lock screen via SW)
+            dispatchAppNotification({
+              title: notif.title,
+              body: notif.body,
+              channelId: notif.channelId,
+              tab: notif.type,
+            })
+
+            // Also post message to Service Worker controller directly
+            try {
+              if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({
+                  type: 'SHOW_NOTIFICATION',
+                  title: notif.title,
+                  options: {
+                    body: notif.body,
+                    data: { url: `/?tab=chat&channelId=${notif.channelId}`, channelId: notif.channelId, tab: notif.type },
+                    tag: `mapstar-${notif.channelId}`,
+                    icon: '/icon.svg',
+                    badge: '/icon.svg',
+                    vibrate: [200, 100, 200],
+                  },
+                })
+              }
+            } catch {}
+
+            // B. Interactive in-app toast for when user is browsing other parts of the app
+            toast(notif.title, {
+              description: notif.body,
+              icon: <MessageSquare className="h-4 w-4 text-[#78350F]" />,
+              duration: 5000,
+              action: onNavigateConversation
+                ? {
+                    label: 'Open',
+                    onClick: () => onNavigateConversation(notif.channelId, notif.type),
+                  }
+                : undefined,
+            })
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[NotificationManager poll error]', e)
+    } finally {
+      isPollingRef.current = false
+    }
+  }, [user, activeChatChannelId, onNavigateConversation])
+
+  useEffect(() => {
+    if (!user) return
+    const timer = setInterval(pollUnseenNotifications, 3500)
+    return () => clearInterval(timer)
+  }, [user, pollUnseenNotifications])
+
+  // Non-intrusive phone screen notification permission banner
+  if (!showPromptBanner || permissionState !== 'default') {
+    return null
+  }
+
+  return (
+    <div className="fixed top-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-50 bg-[#FAF7F2] dark:bg-[#1A120B] border-2 border-[#78350F] text-[#271810] dark:text-[#FAF6F0] rounded-2xl p-3.5 shadow-2xl animate-in slide-in-from-top duration-300">
+      <div className="flex items-start gap-3">
+        <div className="h-9 w-9 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 text-[#78350F] dark:text-amber-400 flex items-center justify-center shrink-0">
+          <Bell className="h-4 w-4 animate-bounce" />
+        </div>
+        <div className="flex-1 min-w-0 pr-1">
+          <h4 className="text-xs font-bold text-[#271810] dark:text-white">Enable Phone Screen Alerts</h4>
+          <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] mt-0.5 leading-snug">
+            Get instant popup notifications on your phone screen when someone messages you or posts an update.
+          </p>
+          <div className="flex items-center gap-2 mt-2.5">
+            <button
+              onClick={handleEnableNotifications}
+              className="px-3 py-1 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold rounded-lg shadow-xs transition cursor-pointer"
+            >
+              Allow Notifications
+            </button>
+            <button
+              onClick={() => setShowPromptBanner(false)}
+              className="px-2.5 py-1 text-xs text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] transition cursor-pointer"
+            >
+              Later
+            </button>
+          </div>
+        </div>
+        <button
+          onClick={() => setShowPromptBanner(false)}
+          className="text-[#7C6859] hover:text-[#271810] p-1 cursor-pointer shrink-0"
+          title="Dismiss"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  )
+}

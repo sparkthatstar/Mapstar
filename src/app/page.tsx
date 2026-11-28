@@ -49,6 +49,7 @@ import CustomerServiceView from '@/components/mapstar/customer-service-view'
 import SettingsDialog from '@/components/mapstar/settings-dialog'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
+import NotificationManager from '@/components/mapstar/notification-manager'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 
 // Interactive Google Maps & Turn-by-Turn Directions Component
@@ -788,6 +789,14 @@ export default function Home() {
         user={user}
         activeCallTarget={activeCallTarget}
         onCallClosed={() => setActiveCallTarget(null)}
+      />
+
+      {/* Global Push & System Notification Manager - Delivers phone screen alerts across app & background (Feature 4) */}
+      <NotificationManager
+        user={user}
+        onNavigateConversation={(channelId, tab) => {
+          setBottomTab('chat')
+        }}
       />
     </div>
   )

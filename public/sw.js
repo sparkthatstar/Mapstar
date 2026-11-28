@@ -46,6 +46,23 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(data.title, options))
 })
 
+// Handle direct system notification requests from page context
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
+    const { title, options } = event.data
+    const notifOptions = {
+      body: options?.body || '',
+      icon: options?.icon || '/icon.svg',
+      badge: options?.badge || '/icon.svg',
+      vibrate: options?.vibrate || [200, 100, 200],
+      data: options?.data || { url: '/' },
+      tag: options?.tag || `mapstar-${Date.now()}`,
+      renotify: true,
+    }
+    event.waitUntil(self.registration.showNotification(title, notifOptions))
+  }
+})
+
 // Handle Notification click: focus existing window or open new one to target conversation
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

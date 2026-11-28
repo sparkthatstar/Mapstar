@@ -284,8 +284,9 @@ export async function dispatchAppNotification({
             body,
             icon,
             badge: icon,
-            data: { url: '/', channelId, tab },
+            data: { url: `/?tab=chat&channelId=${channelId}`, channelId, tab },
             tag: `mapstar-${channelId}`,
+            vibrate: [200, 100, 200],
             renotify: true,
           } as NotificationOptions)
           return
