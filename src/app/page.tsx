@@ -20,7 +20,6 @@ import {
   Sparkles,
   Droplet,
   Zap,
-  ArrowUpDown,
   X,
   HelpCircle,
   Plus,
@@ -80,6 +79,7 @@ export default function Home() {
   const [activeCity, setActiveCity] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [fees, setFees] = useState<any>(null)
+  const [showQuickFilters, setShowQuickFilters] = useState(true)
 
   // Listings state (fetched live from Supabase PostgreSQL database)
   const [listingsData, setListingsData] = useState<MockListing[]>([])
@@ -337,6 +337,16 @@ export default function Home() {
     if (filters.hasInsideToilet) c++
     if (filters.hasCCTV) c++
     if (filters.hasGenerator) c++
+    if (filters.hasWiFi) c++
+    return c
+  }, [filters])
+
+  const activeQuickFilterCount = useMemo(() => {
+    let c = 0
+    if (filters.verifiedOnly) c++
+    if (filters.fairPriceOnly) c++
+    if (filters.hasBorehole) c++
+    if (filters.hasPrepaidMeter) c++
     if (filters.hasWiFi) c++
     return c
   }, [filters])
@@ -646,100 +656,125 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* Sort Row replacing the all cities/Owerri/Enugu row */}
-                <div className="flex items-center justify-between gap-3 pt-1 border-t border-[#E5DAC8]/70 dark:border-[#382618] overflow-x-auto text-xs">
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] font-bold shrink-0 flex items-center gap-1">
-                      <ArrowUpDown className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Sort By:
-                    </span>
-                    <select
-                      value={filters.sort}
-                      onChange={(e) => patchFilters({ sort: e.target.value })}
-                      className="h-8 rounded-xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs text-slate-800 dark:text-slate-300 focus:outline-none focus:border-[#78350F] dark:focus:border-[#B45309] cursor-pointer shadow-2xs font-semibold"
+                {/* Collapsible Quick Filters & Lodge Availability Bar */}
+                <div className="pt-1.5 border-t border-[#E5DAC8]/70 dark:border-[#382618]">
+                  <div className="flex items-center justify-between gap-2 overflow-x-auto text-xs pb-1">
+                    {/* Toggle Button for Quick Filters */}
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickFilters((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#78350F] dark:text-[#E0904E] hover:bg-[#FAF7F2] dark:hover:bg-[#1A120B] border border-[#E5DAC8]/80 dark:border-[#382618] transition-all cursor-pointer shrink-0 shadow-2xs"
+                      title={showQuickFilters ? 'Hide quick filters to save space' : 'Show quick filters'}
                     >
-                      <option value="newest">Newest First</option>
-                      <option value="price_asc">Price: Low to High</option>
-                      <option value="price_desc">Price: High to Low</option>
-                    </select>
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Quick Filters</span>
+                      {activeQuickFilterCount > 0 && (
+                        <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#78350F] text-white dark:bg-[#E0904E] dark:text-[#120C08] text-[9px] font-extrabold">
+                          {activeQuickFilterCount}
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                          showQuickFilters ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {/* Lodge Status Counts */}
+                    <div className="flex items-center gap-2.5 text-[11px] text-[#7C6859] dark:text-[#B8A598] shrink-0">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
+                        <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
+                        <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.comingSoon}</strong> Soon
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-[#78350F] shadow-xs shadow-[#78350F]/40" />
+                        <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.inspection}</strong> In Inspection
+                      </span>
+                      <span className="hidden sm:inline text-slate-400 dark:text-slate-600">·</span>
+                      <span className="shrink-0 hidden sm:inline">
+                        <strong className="text-[#271810] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'lodge' : 'lodges'}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-3 text-[11px] text-[#7C6859] dark:text-[#B8A598] shrink-0">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
-                      <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
-                      <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.comingSoon}</strong> Soon
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#78350F] shadow-xs shadow-[#78350F]/40" />
-                      <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.inspection}</strong> In Inspection
-                    </span>
-                  </div>
-                </div>
-              </div>
+                  {/* Quick Filter Tag Chips (Collapsible to save space) */}
+                  {showQuickFilters && (
+                    <div className="flex items-center justify-between gap-2 pt-2 pb-0.5 border-t border-[#E5DAC8]/50 dark:border-[#382618]/60 overflow-x-auto text-[11px] animate-in fade-in slide-in-from-top-1 duration-150">
+                      <div className="flex items-center gap-1.5 shrink-0 py-0.5">
+                        <button
+                          onClick={() => patchFilters({ verifiedOnly: !filters.verifiedOnly })}
+                          className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
+                            filters.verifiedOnly
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                          }`}
+                        >
+                          🛡️ Verified Only
+                        </button>
+                        <button
+                          onClick={() => patchFilters({ fairPriceOnly: !filters.fairPriceOnly })}
+                          className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
+                            filters.fairPriceOnly
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                          }`}
+                        >
+                          ⚖️ Fair Price
+                        </button>
+                        <button
+                          onClick={() => patchFilters({ hasBorehole: !filters.hasBorehole })}
+                          className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
+                            filters.hasBorehole
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                          }`}
+                        >
+                          💧 Borehole Water
+                        </button>
+                        <button
+                          onClick={() => patchFilters({ hasPrepaidMeter: !filters.hasPrepaidMeter })}
+                          className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
+                            filters.hasPrepaidMeter
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                          }`}
+                        >
+                          ⚡ Prepaid NEPA
+                        </button>
+                        <button
+                          onClick={() => patchFilters({ hasWiFi: !filters.hasWiFi })}
+                          className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
+                            filters.hasWiFi
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                          }`}
+                        >
+                          📶 WiFi Ready
+                        </button>
+                      </div>
 
-              {/* Quick Filter Tag Chips (Visible in both List and Map views) */}
-              <div className="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-[#E5DAC8]/60 dark:border-[#382618]/70 overflow-x-auto text-[11px]">
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="text-[10px] uppercase font-bold text-[#78350F] dark:text-[#E0904E] mr-1 shrink-0 flex items-center gap-1">
-                    <Sparkles className="h-3 w-3" /> Quick filters:
-                  </span>
-                  <button
-                    onClick={() => patchFilters({ verifiedOnly: !filters.verifiedOnly })}
-                    className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
-                      filters.verifiedOnly
-                        ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                        : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
-                    }`}
-                  >
-                    🛡️ Verified Only
-                  </button>
-                  <button
-                    onClick={() => patchFilters({ fairPriceOnly: !filters.fairPriceOnly })}
-                    className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
-                      filters.fairPriceOnly
-                        ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                        : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
-                    }`}
-                  >
-                    ⚖️ Fair Price
-                  </button>
-                  <button
-                    onClick={() => patchFilters({ hasBorehole: !filters.hasBorehole })}
-                    className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
-                      filters.hasBorehole
-                        ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                        : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
-                    }`}
-                  >
-                    💧 Borehole Water
-                  </button>
-                  <button
-                    onClick={() => patchFilters({ hasPrepaidMeter: !filters.hasPrepaidMeter })}
-                    className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
-                      filters.hasPrepaidMeter
-                        ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                        : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
-                    }`}
-                  >
-                    ⚡ Prepaid NEPA
-                  </button>
-                  <button
-                    onClick={() => patchFilters({ hasWiFi: !filters.hasWiFi })}
-                    className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
-                      filters.hasWiFi
-                        ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                        : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
-                    }`}
-                  >
-                    📶 WiFi Ready
-                  </button>
-                </div>
-
-                <div className="shrink-0 text-[11px] text-[#7C6859] dark:text-[#B8A598] hidden sm:block">
-                  Showing <strong className="text-[#271810] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'lodge' : 'lodges'}
+                      {activeQuickFilterCount > 0 && (
+                        <button
+                          onClick={() =>
+                            patchFilters({
+                              verifiedOnly: false,
+                              fairPriceOnly: false,
+                              hasBorehole: false,
+                              hasPrepaidMeter: false,
+                              hasWiFi: false,
+                            })
+                          }
+                          className="text-[11px] text-[#78350F] dark:text-[#E0904E] hover:underline font-semibold shrink-0 cursor-pointer"
+                        >
+                          Reset quick filters
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
