@@ -13,10 +13,10 @@ alter table "Property"
 -- 3. Trigger to keep geom in sync with lat/lng
 create or replace function mapstar_sync_geom()
 returns trigger as $$ begin
-  if new.longitude is not null and new.latitude is not null then
-    new.geom := st_setsrid(st_makepoint(new.longitude, new.latitude), 4326)::geography;
+  if NEW."longitude" is not null and NEW."latitude" is not null then
+    NEW.geom := st_setsrid(st_makepoint(NEW."longitude", NEW."latitude"), 4326)::geography;
   end if;
-  return new;
+  return NEW;
 end;
 $$ language plpgsql;
 
