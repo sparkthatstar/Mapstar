@@ -33,6 +33,13 @@ import {
   Flag,
   Send,
   Loader2,
+  Scale,
+  PauseCircle,
+  Ban,
+  XCircle,
+  Phone,
+  Mail,
+  MessageCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -55,7 +62,7 @@ interface StarPowerViewProps {
   onOpenListingDetail?: (id: string) => void
 }
 
-type StarPowerTab = 'users' | 'verifications' | 'agent_chats' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity'
+type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'agent_chats' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity'
 
 export default function StarPowerView({
   user,
@@ -111,6 +118,22 @@ export default function StarPowerView({
   const [confirmPurgeAllChats, setConfirmPurgeAllChats] = useState(false)
   const [confirmPurgeChannelId, setConfirmPurgeChannelId] = useState<string | null>(null)
 
+  // User Account Moderation (Ban / Suspend) state
+  const [moderatingUser, setModeratingUser] = useState<AuthedUser | null>(null)
+  const [moderationTargetStatus, setModerationTargetStatus] = useState<'ACTIVE' | 'SUSPENDED' | 'BANNED'>('SUSPENDED')
+  const [moderationReasonInput, setModerationReasonInput] = useState('')
+  const [savingUserModeration, setSavingUserModeration] = useState(false)
+
+  // Appeals state
+  const [appealsList, setAppealsList] = useState<any[]>([])
+  const [loadingAppeals, setLoadingAppeals] = useState(false)
+  const [appealFilter, setAppealFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING')
+  const [appealSearch, setAppealSearch] = useState('')
+  const [resolvingAppeal, setResolvingAppeal] = useState<any | null>(null)
+  const [appealDecision, setAppealDecision] = useState<'APPROVE' | 'REJECT'>('APPROVE')
+  const [appealAdminNotes, setAppealAdminNotes] = useState('')
+  const [submittingResolution, setSubmittingResolution] = useState(false)
+
   // Complaints / Customer Service state
   const [complaints, setComplaints] = useState<any[]>([])
   const [loadingComplaints, setLoadingComplaints] = useState(false)
@@ -127,6 +150,7 @@ export default function StarPowerView({
     if (user?.role === 'ADMIN') {
       fetchDbStatus()
       fetchUsers()
+      fetchAppeals()
       fetchVerifications()
       fetchListings()
       fetchChatStats()
@@ -134,6 +158,98 @@ export default function StarPowerView({
       fetchChannelReports()
     }
   }, [user?.role])
+
+  // Fetch Appeals
+  async function fetchAppeals() {
+    setLoadingAppeals(true)
+    try {
+      const res = await fetch('/api/chat?action=appeals')
+      if (res.ok) {
+        const data = await res.json()
+        setAppealsList(data.appeals || [])
+      }
+    } catch {
+      toast.error('Failed to load appeals')
+    } finally {
+      setLoadingAppeals(false)
+    }
+  }
+
+  // Handle User Moderation Action (Ban, Suspend, Reinstate)
+  async function handleModerateUserAccount(userId: string, targetStatus: 'ACTIVE' | 'SUSPENDED' | 'BANNED', reason?: string) {
+    setSavingUserModeration(true)
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: userId,
+          status: targetStatus,
+          suspensionReason: reason || null,
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || `Account status updated to ${targetStatus}.`)
+        setUsersList((prev) =>
+          prev.map((u) =>
+            u.id === userId
+              ? {
+                  ...u,
+                  status: targetStatus,
+                  suspensionReason: reason || null,
+                }
+              : u
+          )
+        )
+        setModeratingUser(null)
+        setModerationReasonInput('')
+      } else {
+        toast.error(data.error || 'Failed to update account status.')
+      }
+    } catch {
+      toast.error('Error updating account status.')
+    } finally {
+      setSavingUserModeration(false)
+    }
+  }
+
+  // Handle Resolve Appeal Submission (Approve / Reject)
+  async function handleResolveAppealSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!resolvingAppeal) return
+    setSubmittingResolution(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'resolve-appeal',
+          appealId: resolvingAppeal.appealId,
+          channelId: resolvingAppeal.channelId,
+          decision: appealDecision,
+          adminNotes: appealAdminNotes.trim(),
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(
+          appealDecision === 'APPROVE'
+            ? `Appeal approved! ${resolvingAppeal.channelName || resolvingAppeal.channelId} has been reinstated.`
+            : `Appeal rejected.`
+        )
+        setResolvingAppeal(null)
+        setAppealAdminNotes('')
+        fetchAppeals()
+      } else {
+        toast.error(data.error || 'Failed to resolve appeal')
+      }
+    } catch (err: any) {
+      toast.error('Error resolving appeal: ' + err.message)
+    } finally {
+      setSubmittingResolution(false)
+    }
+  }
 
   // 1. Fetch Database Health
   async function fetchDbStatus() {
@@ -740,6 +856,29 @@ export default function StarPowerView({
     )
   }, [listings, listingSearch])
 
+  // Appeals counts & filters
+  const pendingAppealsCount = useMemo(() => {
+    return appealsList.filter((a) => (a.status || 'PENDING') === 'PENDING').length
+  }, [appealsList])
+
+  const filteredAppeals = useMemo(() => {
+    return appealsList.filter((a) => {
+      const status = a.status || 'PENDING'
+      if (appealFilter !== 'ALL' && status !== appealFilter) return false
+      if (appealSearch.trim()) {
+        const query = appealSearch.toLowerCase()
+        const matchesName = (a.channelName || '').toLowerCase().includes(query)
+        const matchesOwner = (a.ownerName || '').toLowerCase().includes(query)
+        const matchesEmail = (a.ownerEmail || '').toLowerCase().includes(query)
+        const matchesPhone = (a.ownerPhone || '').toLowerCase().includes(query)
+        const matchesReason = (a.sanctionReason || '').toLowerCase().includes(query)
+        const matchesExplanation = (a.explanation || '').toLowerCase().includes(query)
+        return matchesName || matchesOwner || matchesEmail || matchesPhone || matchesReason || matchesExplanation
+      }
+      return true
+    })
+  }, [appealsList, appealFilter, appealSearch])
+
   if (user?.role !== 'ADMIN') {
     return (
       <div className="flex-1 flex items-center justify-center p-6 bg-[#070A12] text-slate-100">
@@ -858,6 +997,27 @@ export default function StarPowerView({
             <Badge className="bg-slate-800 text-slate-300 text-[10px] ml-1">
               {usersList.length}
             </Badge>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('appeals')}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
+              activeTab === 'appeals'
+                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+            }`}
+          >
+            <Scale className="h-3.5 w-3.5 text-rose-400" />
+            <span>Group &amp; Channel Appeals</span>
+            {pendingAppealsCount > 0 ? (
+              <Badge className="bg-rose-500 text-white font-extrabold text-[10px] ml-1 animate-pulse">
+                {pendingAppealsCount} new
+              </Badge>
+            ) : (
+              <Badge className="bg-slate-800 text-slate-400 text-[10px] ml-1">
+                {appealsList.length}
+              </Badge>
+            )}
           </button>
 
           <button
@@ -1053,6 +1213,17 @@ export default function StarPowerView({
                               >
                                 {u.role}
                               </Badge>
+                              <Badge
+                                className={`text-[10px] font-semibold ${
+                                  u.status === 'BANNED'
+                                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/30 animate-pulse'
+                                    : u.status === 'SUSPENDED'
+                                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30 animate-pulse'
+                                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                }`}
+                              >
+                                {u.status || 'ACTIVE'}
+                              </Badge>
                             </div>
                             <div className="text-xs text-slate-400 truncate mt-0.5">{u.email}</div>
                           </div>
@@ -1075,6 +1246,12 @@ export default function StarPowerView({
                           </span>
                         )}
                       </div>
+
+                      {u.suspensionReason && (
+                        <div className="text-[11px] text-rose-400 bg-rose-950/30 border border-rose-900/40 rounded-lg px-2.5 py-1">
+                          <span className="font-semibold text-rose-300">Sanction:</span> {u.suspensionReason}
+                        </div>
+                      )}
 
                       <Separator className="bg-slate-800/80" />
 
@@ -1139,6 +1316,68 @@ export default function StarPowerView({
                           ID: {u.id.substring(0, 8)}...
                         </span>
                       </div>
+
+                      {/* Personal Account Moderation (Suspend / Ban / Reinstate) */}
+                      {!isMasterAdmin && (
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/60">
+                          <span className="text-[10px] text-slate-500 uppercase font-semibold">Account Moderation:</span>
+                          <div className="flex items-center gap-1.5">
+                            {u.status === 'ACTIVE' || !u.status ? (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    setModeratingUser(u)
+                                    setModerationTargetStatus('SUSPENDED')
+                                    setModerationReasonInput('')
+                                  }}
+                                  className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-amber-950/60 border-amber-800/80 text-amber-300 hover:bg-amber-900"
+                                  title="Temporarily suspend personal user account"
+                                >
+                                  <PauseCircle className="h-3 w-3" />
+                                  Suspend
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setModeratingUser(u)
+                                    setModerationTargetStatus('BANNED')
+                                    setModerationReasonInput('')
+                                  }}
+                                  className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-rose-950/60 border-rose-800/80 text-rose-300 hover:bg-rose-900"
+                                  title="Permanently ban personal user account"
+                                >
+                                  <Ban className="h-3 w-3" />
+                                  Ban
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => handleModerateUserAccount(u.id, 'ACTIVE')}
+                                  className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-emerald-950/60 border-emerald-800/80 text-emerald-300 hover:bg-emerald-900"
+                                  title="Reinstate personal account back to Active"
+                                >
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Reinstate
+                                </button>
+                                {u.status === 'SUSPENDED' && (
+                                  <button
+                                    onClick={() => {
+                                      setModeratingUser(u)
+                                      setModerationTargetStatus('BANNED')
+                                      setModerationReasonInput(u.suspensionReason || '')
+                                    }}
+                                    className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-rose-950/60 border-rose-800/80 text-rose-300 hover:bg-rose-900"
+                                    title="Escalate suspension to permanent ban"
+                                  >
+                                    <Ban className="h-3 w-3" />
+                                    Ban
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -1150,6 +1389,227 @@ export default function StarPowerView({
                   <p className="text-sm font-semibold">No users matching search</p>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* =========================================================================
+              TAB: CREATOR SANCTION APPEALS & ADMIN REVIEW BOARD
+             ========================================================================= */}
+          {activeTab === 'appeals' && (
+            <div className="space-y-5">
+              {/* Toolbar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                  <Input
+                    placeholder="Search appeals by channel name, creator, email, phone..."
+                    value={appealSearch}
+                    onChange={(e) => setAppealSearch(e.target.value)}
+                    className="h-9 pl-10 text-xs bg-slate-900 border-slate-800 text-white rounded-xl focus:border-amber-400"
+                  />
+                  {appealSearch && (
+                    <button
+                      onClick={() => setAppealSearch('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Status Filter Tabs */}
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {(['PENDING', 'ALL', 'APPROVED', 'REJECTED'] as const).map((filter) => {
+                    const count =
+                      filter === 'ALL'
+                        ? appealsList.length
+                        : appealsList.filter((a) => (a.status || 'PENDING') === filter).length
+                    return (
+                      <button
+                        key={filter}
+                        onClick={() => setAppealFilter(filter)}
+                        className={`text-xs px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                          appealFilter === filter
+                            ? 'bg-amber-500 text-slate-950 shadow-sm'
+                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <span>{filter === 'ALL' ? 'All' : filter.charAt(0) + filter.slice(1).toLowerCase()}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                            appealFilter === filter ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    )
+                  })}
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={fetchAppeals}
+                    disabled={loadingAppeals}
+                    className="h-8 border-slate-800 text-slate-400 hover:text-white ml-2"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${loadingAppeals ? 'animate-spin' : ''}`} />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Appeals List Cards */}
+              <div className="space-y-4">
+                {filteredAppeals.map((appeal) => {
+                  const isPending = (appeal.status || 'PENDING') === 'PENDING'
+                  const isApproved = appeal.status === 'APPROVED'
+                  const isRejected = appeal.status === 'REJECTED'
+
+                  return (
+                    <div
+                      key={appeal.appealId}
+                      className="bg-[#090D18] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-5 transition shadow-sm space-y-4"
+                    >
+                      {/* Appeal Card Header */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                            <Scale className="h-5 w-5" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h3 className="text-sm font-bold text-white">
+                                {appeal.channelName || appeal.channelId}
+                              </h3>
+                              <Badge className="bg-slate-800 border-slate-700 text-slate-300 text-[10px]">
+                                {appeal.channelType === 'channel' ? 'Broadcast Channel' : 'Community Group'}
+                              </Badge>
+                              <Badge
+                                className={`text-[10px] font-bold ${
+                                  isPending
+                                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30 animate-pulse'
+                                    : isApproved
+                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                    : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                }`}
+                              >
+                                {isPending ? 'Pending Review' : isApproved ? 'Approved & Reinstated' : 'Appeal Rejected'}
+                              </Badge>
+                            </div>
+                            <span className="text-[11px] text-slate-400 font-mono">
+                              Appeal ID: #{appeal.appealId} · Submitted {appeal.createdAt ? new Date(appeal.createdAt).toLocaleString() : 'Recently'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Quick Action Buttons for Admin */}
+                        {isPending && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setResolvingAppeal(appeal)
+                                setAppealDecision('APPROVE')
+                                setAppealAdminNotes(`Appeal approved after compliance review. Group '${appeal.channelName || appeal.channelId}' has been reinstated.`)
+                              }}
+                              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>Approve &amp; Reinstate</span>
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setResolvingAppeal(appeal)
+                                setAppealDecision('REJECT')
+                                setAppealAdminNotes(`Appeal rejected after review: repeated policy violations on Mapstar Trust & Safety guidelines.`)
+                              }}
+                              className="h-8 px-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              <span>Reject</span>
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Sanction Details Box */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs">
+                        <div>
+                          <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-0.5">
+                            Sanction Reason:
+                          </span>
+                          <span className="text-rose-400 font-medium">
+                            {appeal.sanctionType || 'SUSPENDED'}: {appeal.sanctionReason || 'Terms violation'}
+                          </span>
+                        </div>
+
+                        <div>
+                          <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-0.5">
+                            Creator / Owner:
+                          </span>
+                          <div className="flex items-center gap-2 text-slate-300">
+                            <span className="font-semibold">{appeal.ownerName || 'Creator'}</span>
+                            <span className="text-slate-500">({appeal.ownerEmail})</span>
+                            {appeal.ownerPhone && (
+                              <a
+                                href={`https://wa.me/${appeal.ownerPhone.replace(/[^0-9]/g, '')}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[10px] text-emerald-400 hover:underline inline-flex items-center gap-0.5 ml-1"
+                              >
+                                <Phone className="h-3 w-3" />
+                                <span>WhatsApp</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Explanation Provided by Creator */}
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-slate-400 uppercase font-semibold">
+                          Creator&apos;s Appeal Statement &amp; Corrective Steps:
+                        </span>
+                        <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 text-xs text-slate-200 leading-relaxed italic">
+                          &ldquo;{appeal.explanation}&rdquo;
+                        </div>
+                      </div>
+
+                      {/* Resolution Details (if resolved) */}
+                      {!isPending && (
+                        <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1 text-xs">
+                          <div className="flex items-center justify-between text-slate-400 text-[11px]">
+                            <span className="font-bold text-white">
+                              Admin Decision: {appeal.status}
+                            </span>
+                            <span>
+                              Resolved by {appeal.resolvedBy || 'Mapstar Admin'} on{' '}
+                              {appeal.resolvedAt ? new Date(appeal.resolvedAt).toLocaleString() : 'N/A'}
+                            </span>
+                          </div>
+                          {appeal.adminNotes && (
+                            <p className="text-slate-300 mt-1">
+                              <strong>Admin Response:</strong> {appeal.adminNotes}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+
+                {filteredAppeals.length === 0 && (
+                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400 space-y-2">
+                    <Scale className="h-10 w-10 mx-auto text-slate-600" />
+                    <p className="text-sm font-semibold">No sanction appeals in this category</p>
+                    <p className="text-xs text-slate-500">
+                      When banned or suspended group/channel creators submit an appeal, it will appear here for Admin review.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -2699,6 +3159,216 @@ export default function StarPowerView({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Moderation Dialog: Suspend / Ban / Reinstate Personal User Account */}
+      {moderatingUser && (
+        <Dialog open={Boolean(moderatingUser)} onOpenChange={(open) => !open && setModeratingUser(null)}>
+          <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
+            <DialogHeader>
+              <div className="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-2 mx-auto">
+                {moderationTargetStatus === 'BANNED' ? (
+                  <Ban className="h-6 w-6 text-rose-400" />
+                ) : (
+                  <PauseCircle className="h-6 w-6 text-amber-400" />
+                )}
+              </div>
+              <DialogTitle className="text-center text-lg font-bold text-white">
+                {moderationTargetStatus === 'BANNED'
+                  ? 'Ban Personal Account'
+                  : moderationTargetStatus === 'SUSPENDED'
+                  ? 'Suspend Personal Account'
+                  : 'Reinstate Account'}
+              </DialogTitle>
+              <DialogDescription className="text-center text-xs text-slate-400 mt-1">
+                Sanctioning user: <strong className="text-white">{moderatingUser.fullName || moderatingUser.email}</strong> ({moderatingUser.email})
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 my-2 text-xs">
+              <div>
+                <label className="text-[11px] font-bold text-slate-300 block mb-1.5">Action Status:</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['ACTIVE', 'SUSPENDED', 'BANNED'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setModerationTargetStatus(s)}
+                      className={`p-2 rounded-xl text-xs font-bold border transition cursor-pointer text-center ${
+                        moderationTargetStatus === s
+                          ? s === 'BANNED'
+                            ? 'bg-rose-600 text-white border-rose-500'
+                            : s === 'SUSPENDED'
+                            ? 'bg-amber-600 text-white border-amber-500'
+                            : 'bg-emerald-600 text-white border-emerald-500'
+                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {moderationTargetStatus !== 'ACTIVE' && (
+                <div>
+                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                    Sanction Reason / Public Notice:
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={moderationReasonInput}
+                    onChange={(e) => setModerationReasonInput(e.target.value)}
+                    placeholder="e.g. Commercial spam, fake listings, harassment, violating terms..."
+                    className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:border-amber-400 outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {[
+                      'Commercial spamming',
+                      'Fake lodge scam attempt',
+                      'Harassment in community groups',
+                      'Violating platform safety rules',
+                    ].map((reason) => (
+                      <button
+                        key={reason}
+                        type="button"
+                        onClick={() => setModerationReasonInput(reason)}
+                        className="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer"
+                      >
+                        {reason}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 mt-4">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-slate-800 text-xs"
+                onClick={() => setModeratingUser(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                disabled={savingUserModeration}
+                onClick={() => handleModerateUserAccount(moderatingUser.id, moderationTargetStatus, moderationReasonInput)}
+                className={`text-xs font-bold cursor-pointer ${
+                  moderationTargetStatus === 'BANNED'
+                    ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                    : moderationTargetStatus === 'SUSPENDED'
+                    ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                }`}
+              >
+                {savingUserModeration ? 'Saving…' : `Confirm ${moderationTargetStatus}`}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Resolve Appeal Dialog: Admin Decision & Response */}
+      {resolvingAppeal && (
+        <Dialog open={Boolean(resolvingAppeal)} onOpenChange={(open) => !open && setResolvingAppeal(null)}>
+          <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
+            <DialogHeader>
+              <div className="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-2 mx-auto">
+                <Scale className="h-6 w-6" />
+              </div>
+              <DialogTitle className="text-center text-lg font-bold text-white">
+                Respond to Sanction Appeal
+              </DialogTitle>
+              <DialogDescription className="text-center text-xs text-slate-400 mt-1">
+                Channel: <strong className="text-white">{resolvingAppeal.channelName || resolvingAppeal.channelId}</strong> ({resolvingAppeal.channelType || 'group'})
+              </DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleResolveAppealSubmit} className="space-y-4 my-2 text-xs">
+              <div>
+                <label className="text-[11px] font-bold text-slate-300 block mb-1.5">Official Decision:</label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppealDecision('APPROVE')
+                      if (!appealAdminNotes || appealAdminNotes.includes('rejected')) {
+                        setAppealAdminNotes(`Appeal approved after compliance review. Group '${resolvingAppeal.channelName || resolvingAppeal.channelId}' has been reinstated.`)
+                      }
+                    }}
+                    className={`p-2.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                      appealDecision === 'APPROVE'
+                        ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Approve &amp; Reinstate</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppealDecision('REJECT')
+                      if (!appealAdminNotes || appealAdminNotes.includes('approved')) {
+                        setAppealAdminNotes(`Appeal rejected after review: repeated policy violations on Mapstar Trust & Safety guidelines.`)
+                      }
+                    }}
+                    className={`p-2.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                      appealDecision === 'REJECT'
+                        ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
+                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <XCircle className="h-4 w-4" />
+                    <span>Reject Appeal</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                  Admin Response Note (Sent to Channel Creator):
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={appealAdminNotes}
+                  onChange={(e) => setAppealAdminNotes(e.target.value)}
+                  placeholder="Enter explanation or condition for the decision..."
+                  className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:border-amber-400 outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="border-slate-800 text-xs"
+                  onClick={() => setResolvingAppeal(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={submittingResolution}
+                  className={`text-xs font-bold cursor-pointer ${
+                    appealDecision === 'APPROVE'
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      : 'bg-rose-600 hover:bg-rose-500 text-white'
+                  }`}
+                >
+                  {submittingResolution ? 'Submitting…' : `Submit ${appealDecision === 'APPROVE' ? 'Approval' : 'Rejection'}`}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

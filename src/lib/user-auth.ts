@@ -19,6 +19,8 @@ export interface AuthedUser {
   fullName: string | null
   phone?: string | null
   role: 'TENANT' | 'LANDLORD' | 'AGENT' | 'ADMIN'
+  status?: 'ACTIVE' | 'SUSPENDED' | 'BANNED'
+  suspensionReason?: string | null
   ninVerified?: boolean
   bvnVerified?: boolean
   avatarUrl?: string | null
@@ -145,6 +147,8 @@ export async function getUserSession(): Promise<AuthedUser | null> {
           fullName: true,
           phone: true,
           role: true,
+          status: true,
+          suspensionReason: true,
           ninVerified: true,
           bvnVerified: true,
           avatarUrl: true,
@@ -159,6 +163,8 @@ export async function getUserSession(): Promise<AuthedUser | null> {
           fullName: dbUser.fullName,
           phone: dbUser.phone,
           role: dbUser.role as any,
+          status: ((dbUser as any).status as any) || 'ACTIVE',
+          suspensionReason: (dbUser as any).suspensionReason || null,
           ninVerified: !!dbUser.ninVerified,
           bvnVerified: !!dbUser.bvnVerified,
           avatarUrl: dbUser.avatarUrl,
@@ -210,6 +216,8 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
       fullName: dbUser.fullName,
       phone: dbUser.phone,
       role: dbUser.role as any,
+      status: ((dbUser as any).status as any) || 'ACTIVE',
+      suspensionReason: (dbUser as any).suspensionReason || null,
       ninVerified: dbUser.ninVerified,
       bvnVerified: dbUser.bvnVerified,
       avatarUrl: dbUser.avatarUrl,
@@ -286,6 +294,14 @@ export async function authenticateUser(email: string, password: string): Promise
     return null
   }
 
+  // Check if account is banned or suspended
+  if (user.status === 'BANNED') {
+    throw new Error('This account has been permanently banned by Mapstar Trust & Safety. Contact support for appeal.')
+  }
+  if (user.status === 'SUSPENDED') {
+    throw new Error(`This account has been temporarily suspended by Mapstar Trust & Safety. Reason: ${user.suspensionReason || 'Terms of Service violation'}`)
+  }
+
   const { passwordHash: _, ...authed } = user
   return authed
 }
@@ -302,6 +318,8 @@ export async function listAllUsers(): Promise<AuthedUser[]> {
       fullName: u.fullName,
       phone: u.phone,
       role: u.role as any,
+      status: ((u as any).status as any) || 'ACTIVE',
+      suspensionReason: (u as any).suspensionReason || null,
       ninVerified: u.ninVerified,
       bvnVerified: u.bvnVerified,
       avatarUrl: u.avatarUrl,

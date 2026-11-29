@@ -1095,6 +1095,14 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
       onOpenAuth('login')
       return
     }
+    if (user.status === 'BANNED' || user.status === 'SUSPENDED') {
+      toast.error(
+        user.status === 'BANNED'
+          ? 'Your personal account has been permanently banned by Mapstar Trust & Safety.'
+          : 'Your personal account has been temporarily suspended by Mapstar Trust & Safety.'
+      )
+      return
+    }
     if (!currentChannelId) return
 
     const trimmed = input.trim()
@@ -2881,6 +2889,12 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                       Join Group
                     </Button>
                   </div>
+                ) : user && (user.status === 'BANNED' || user.status === 'SUSPENDED') ? (
+                  /* Personal Account Banned or Suspended Notice */
+                  <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-center text-xs text-rose-900 font-medium flex items-center justify-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0" />
+                    <span>Your personal account has been {user.status.toLowerCase()} ({user.suspensionReason || 'Terms of Service violation'}). Chat messaging is disabled.</span>
+                  </div>
                 ) : activeTab === 'channels' && activeBroadcast && (!user || (user.role !== 'ADMIN' && activeBroadcast.creatorId !== user.id && activeBroadcast.createdBy !== user.fullName && activeBroadcast.createdBy !== user.email)) ? (
                   /* Channel messaging permission restriction: Only creator can post (Feature 1) */
                   <div className="p-3 bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl text-center text-xs text-[#7C6859] font-medium flex items-center justify-center gap-2">
@@ -3387,88 +3401,94 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
         </DialogContent>
       </Dialog>
       {/* =========================================================================
-          MODAL: Submit Group Appeal to Admin Review Board
+          MODAL: Submit Group / Channel Appeal to Admin Review Board
          ========================================================================= */}
-      {appealModalOpen && activeGroup && (
-        <Dialog open={appealModalOpen} onOpenChange={setAppealModalOpen}>
-          <DialogContent className="max-w-md bg-white border-[#E5DAC8] text-[#271810] rounded-2xl p-5 shadow-xl">
-            <DialogHeader>
-              <DialogTitle className="text-sm font-bold flex items-center gap-2">
-                <Scale className="h-4 w-4 text-[#78350F]" />
-                <span>Appeal Sanction for &apos;{activeGroup.name}&apos;</span>
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#7C6859]">
-                Submit your case to the Mapstar Admin Review Board. Reinstatement will be evaluated within 12 to 24 hours.
-              </DialogDescription>
-            </DialogHeader>
+      {appealModalOpen && (activeGroup || activeBroadcast) && (() => {
+        const appealTarget = activeGroup || activeBroadcast
+        if (!appealTarget) return null
+        return (
+          <Dialog open={appealModalOpen} onOpenChange={setAppealModalOpen}>
+            <DialogContent className="max-w-md bg-white border-[#E5DAC8] text-[#271810] rounded-2xl p-5 shadow-xl">
+              <DialogHeader>
+                <DialogTitle className="text-sm font-bold flex items-center gap-2">
+                  <Scale className="h-4 w-4 text-[#78350F]" />
+                  <span>Appeal Sanction for &apos;{appealTarget.name}&apos;</span>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#7C6859]">
+                  Submit your case to the Mapstar Admin Review Board. Reinstatement will be evaluated by Mapstar Trust &amp; Safety.
+                </DialogDescription>
+              </DialogHeader>
 
-            <form onSubmit={handleSubmitAppeal} className="space-y-3.5 mt-2 text-xs">
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
-                <div className="font-bold text-rose-900">Current Sanction: {activeGroup.status}</div>
-                <div className="text-[11px] text-rose-700">
-                  Reason: {activeGroup.moderationReason || 'Policy compliance investigation'}
+              <form onSubmit={handleSubmitAppeal} className="space-y-3.5 mt-2 text-xs">
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+                  <div className="font-bold text-rose-900">
+                    Current Sanction: {appealTarget.status} ({activeGroup ? 'Group' : 'Broadcast Channel'})
+                  </div>
+                  <div className="text-[11px] text-rose-700">
+                    Reason: {appealTarget.moderationReason || 'Policy compliance investigation'}
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="text-xs font-bold text-[#271810] block mb-1">
-                  Appeal Explanation & Corrective Actions Taken:
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={appealExplanation}
-                  onChange={(e) => setAppealExplanation(e.target.value)}
-                  placeholder="Explain why this group should be reinstated, steps taken to resolve violations, or why this sanction was issued in error..."
-                  className="w-full p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs text-[#271810] placeholder:text-[#7C6859] focus:border-[#78350F] outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="text-[11px] font-bold text-[#271810] block mb-1">WhatsApp / Phone:</label>
-                  <Input
-                    value={appealPhone}
-                    onChange={(e) => setAppealPhone(e.target.value)}
-                    placeholder="+234 803 123 4567"
-                    className="h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
+                  <label className="text-xs font-bold text-[#271810] block mb-1">
+                    Appeal Explanation &amp; Corrective Actions Taken:
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={appealExplanation}
+                    onChange={(e) => setAppealExplanation(e.target.value)}
+                    placeholder="Explain why this group or channel should be reinstated, steps taken to resolve violations, or why this sanction was issued in error..."
+                    className="w-full p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs text-[#271810] placeholder:text-[#7C6859] focus:border-[#78350F] outline-none"
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] font-bold text-[#271810] block mb-1">Email Address:</label>
-                  <Input
-                    type="email"
-                    value={appealEmail}
-                    onChange={(e) => setAppealEmail(e.target.value)}
-                    placeholder="owner@gmail.com"
-                    className="h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
-                  />
-                </div>
-              </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setAppealModalOpen(false)}
-                  className="h-8 text-xs cursor-pointer"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={submittingAppeal}
-                  className="h-8 bg-[#78350F] hover:bg-[#854D0E] text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
-                >
-                  {submittingAppeal ? 'Submitting…' : 'Submit Appeal to Admin'}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-      )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-[#271810] block mb-1">WhatsApp / Phone:</label>
+                    <Input
+                      value={appealPhone}
+                      onChange={(e) => setAppealPhone(e.target.value)}
+                      placeholder="+234 803 123 4567"
+                      className="h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[#271810] block mb-1">Email Address:</label>
+                    <Input
+                      type="email"
+                      value={appealEmail}
+                      onChange={(e) => setAppealEmail(e.target.value)}
+                      placeholder="owner@gmail.com"
+                      className="h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAppealModalOpen(false)}
+                    className="h-8 text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={submittingAppeal}
+                    className="h-8 bg-[#78350F] hover:bg-[#854D0E] text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
+                  >
+                    {submittingAppeal ? 'Submitting…' : 'Submit Appeal to Admin'}
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )
+      })()}
 
       {/* =========================================================================
           MODAL: Admin Group & Channel Moderation (Ban / Suspend / Delete / Reinstate)

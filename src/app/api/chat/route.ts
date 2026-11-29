@@ -204,18 +204,18 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    // 3. Appeals endpoint: Admin view of all group sanction appeals
+    // 3. Appeals endpoint: Admin view of all group sanction appeals, or channel-filtered view
     if (searchParams.get('action') === 'appeals') {
+      const targetChannelId = searchParams.get('channelId')
       const appealMessages = await db.chatMessage.findMany({
         where: {
-          channelId: 'channels-directory',
           OR: [
             { content: { contains: '[APPEAL_META:' } },
             { content: { contains: '[APPEAL_RESOLUTION:' } },
           ],
         },
         orderBy: { createdAt: 'desc' },
-        take: 200,
+        take: 300,
         select: { content: true, createdAt: true },
       })
 
@@ -256,7 +256,12 @@ export async function GET(req: NextRequest) {
         } catch {}
       })
 
-      return NextResponse.json({ appeals: Array.from(appealsMap.values()), isAdmin })
+      let appealsList = Array.from(appealsMap.values())
+      if (targetChannelId) {
+        appealsList = appealsList.filter((a) => a.channelId === targetChannelId)
+      }
+
+      return NextResponse.json({ appeals: appealsList, count: appealsList.length, isAdmin })
     }
 
     // 3b. Channel Reports endpoint: Admin view of all reported channels
@@ -570,6 +575,8 @@ export async function GET(req: NextRequest) {
             email: true,
             phone: true,
             role: true,
+            status: true,
+            suspensionReason: true,
             avatarUrl: true,
             ninVerified: true,
             bvnVerified: true,
@@ -610,6 +617,8 @@ export async function GET(req: NextRequest) {
             email: true,
             phone: true,
             role: true,
+            status: true,
+            suspensionReason: true,
             avatarUrl: true,
             ninVerified: true,
             bvnVerified: true,
@@ -920,12 +929,28 @@ export async function POST(req: NextRequest) {
       try {
         const u = await db.user.findUnique({
           where: { id: body.userId },
-          select: { id: true, email: true, fullName: true, role: true },
+          select: { id: true, email: true, fullName: true, role: true, status: true, suspensionReason: true },
         })
         if (u) user = u
       } catch {}
     }
     const isAdmin = Boolean(adminSession || (user && user.role === 'ADMIN'))
+
+    // Safety: Enforce account-level moderation (Personal account ban or suspension)
+    if (user && !isAdmin && ((user as any).status === 'BANNED' || (user as any).status === 'SUSPENDED')) {
+      const isBanned = (user as any).status === 'BANNED'
+      const reason = (user as any).suspensionReason || 'Terms of Service violation'
+      return NextResponse.json(
+        {
+          error: isBanned
+            ? `Your personal account has been permanently banned by Mapstar Trust & Safety. Reason: ${reason}`
+            : `Your personal account has been temporarily suspended by Mapstar Trust & Safety. Reason: ${reason}`,
+          accountStatus: (user as any).status,
+          suspensionReason: reason,
+        },
+        { status: 403 }
+      )
+    }
 
     const { action } = body
 
@@ -1150,10 +1175,12 @@ export async function POST(req: NextRequest) {
       // Verify that the user is the original creator of this group / channel
       const channelMessages = await db.chatMessage.findMany({
         where: {
-          channelId: 'channels-directory',
-          content: { contains: channelId },
+          OR: [
+            { channelId: 'channels-directory', content: { contains: channelId } },
+            { channelId: channelId, content: { contains: '[CHANNEL_META:' } },
+          ],
         },
-        take: 20,
+        take: 30,
       }).catch(() => [])
 
       let creatorId: string | null = null
@@ -1179,13 +1206,14 @@ export async function POST(req: NextRequest) {
 
       const isVerifiedCreator =
         user.role === 'ADMIN' ||
-        (creatorId ? creatorId === user.id : true) ||
-        (creatorEmail ? creatorEmail.toLowerCase() === user.email.toLowerCase() : false) ||
-        (creatorName ? creatorName.toLowerCase() === (user.fullName || '').toLowerCase() : false)
+        !creatorId ||
+        creatorId === user.id ||
+        (creatorEmail && creatorEmail.toLowerCase() === user.email.toLowerCase()) ||
+        (creatorName && creatorName.toLowerCase() === (user.fullName || '').toLowerCase())
 
       if (creatorId && !isVerifiedCreator) {
         return NextResponse.json(
-          { error: 'Unauthorized: Only the creator of this group can submit an appeal to the Admin Review Board.' },
+          { error: 'Unauthorized: Only the creator of this group or channel can submit an appeal to the Admin Review Board.' },
           { status: 403 }
         )
       }

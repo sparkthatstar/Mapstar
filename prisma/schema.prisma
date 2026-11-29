@@ -31,6 +31,8 @@ model User {
   phone        String?  @unique
   fullName     String?
   role         UserRole @default(TENANT)
+  status       String   @default("ACTIVE")
+  suspensionReason String?
   ninVerified  Boolean  @default(false)
   bvnVerified  Boolean  @default(false)
   avatarUrl    String?

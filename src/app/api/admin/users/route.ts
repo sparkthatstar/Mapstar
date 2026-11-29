@@ -7,6 +7,7 @@ import { db } from '@/lib/db'
 export const dynamic = 'force-dynamic'
 
 const ALLOWED_ROLES = ['TENANT', 'LANDLORD', 'AGENT', 'ADMIN'] as const
+const ALLOWED_STATUSES = ['ACTIVE', 'SUSPENDED', 'BANNED'] as const
 
 async function verifyIsAdmin(): Promise<{ isAuthorized: boolean; email?: string }> {
   const session = await getAdminSession()
@@ -54,7 +55,7 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const { id, ninVerified, bvnVerified, role } = body
+    const { id, ninVerified, bvnVerified, role, status, suspensionReason } = body
 
     if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: 'Valid user ID is required' }, { status: 400 })
@@ -73,11 +74,39 @@ export async function PATCH(req: NextRequest) {
       data.role = role
     }
 
+    if (status !== undefined) {
+      if (typeof status !== 'string' || !ALLOWED_STATUSES.includes(status as any)) {
+        return NextResponse.json(
+          { error: `Invalid status. Allowed statuses: ${ALLOWED_STATUSES.join(', ')}` },
+          { status: 400 }
+        )
+      }
+
+      // Check target user to protect administrators from being banned or suspended
+      const targetUser = await db.user.findUnique({ where: { id } })
+      if (!targetUser) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 })
+      }
+      if (targetUser.role === 'ADMIN' && status !== 'ACTIVE') {
+        return NextResponse.json(
+          { error: 'Cannot ban or suspend an administrator account.' },
+          { status: 400 }
+        )
+      }
+
+      data.status = status
+      data.suspensionReason = status === 'ACTIVE' ? null : (suspensionReason || 'Account sanctioned by Mapstar Trust & Safety')
+    }
+
     const updated = await db.user.update({
       where: { id },
       data: data as any,
     })
-    return NextResponse.json({ success: true, user: updated })
+    return NextResponse.json({
+      success: true,
+      user: updated,
+      message: status ? `Account status updated to ${status}.` : 'User updated successfully.',
+    })
   } catch (err: any) {
     console.error('Failed to update user:', err)
     return NextResponse.json(

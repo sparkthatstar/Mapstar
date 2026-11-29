@@ -30,6 +30,8 @@ export interface UserProfileData {
   email?: string
   phone?: string
   role?: string
+  status?: 'ACTIVE' | 'SUSPENDED' | 'BANNED'
+  suspensionReason?: string | null
   avatarUrl?: string | null
   ninVerified?: boolean
   bvnVerified?: boolean
@@ -163,6 +165,15 @@ export default function UserProfileDialog({
             >
               {profileUser.role || 'TENANT'}
             </span>
+            {profileUser.status && profileUser.status !== 'ACTIVE' && (
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                profileUser.status === 'BANNED'
+                  ? 'bg-rose-950/80 text-rose-300 border-rose-600'
+                  : 'bg-amber-950/80 text-amber-300 border-amber-600'
+              }`}>
+                {profileUser.status}
+              </span>
+            )}
             {isVerified && (
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
                 <ShieldCheck className="h-3 w-3" /> Verified
@@ -288,6 +299,92 @@ export default function UserProfileDialog({
             <span>Mapstar Trust & Safety End-to-End Verified</span>
           </div>
         </div>
+
+        {/* Admin Moderation Panel (visible only to Mapstar Admin) */}
+        {currentUser?.role === 'ADMIN' && !isMe && (
+          <div className="p-3.5 bg-slate-900 border-t border-slate-800 text-slate-100 flex items-center justify-between gap-2">
+            <div className="text-xs">
+              <span className="font-bold text-amber-400 block text-[11px]">Admin Moderation</span>
+              <span className="text-[10px] text-slate-400">Account: {profileUser.status || 'ACTIVE'}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {profileUser.status === 'ACTIVE' || !profileUser.status ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      const reason = prompt('Reason for suspension:', 'Community policy review')
+                      if (reason !== null) {
+                        try {
+                          const res = await fetch('/api/admin/users', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: profileUser.id, status: 'SUSPENDED', suspensionReason: reason }),
+                          })
+                          if (res.ok) {
+                            toast.success('User account suspended')
+                            profileUser.status = 'SUSPENDED'
+                            profileUser.suspensionReason = reason
+                          }
+                        } catch {}
+                      }
+                    }}
+                    className="h-7 px-2.5 text-[11px] bg-amber-950/70 border-amber-800 text-amber-300 hover:bg-amber-900 cursor-pointer"
+                  >
+                    Suspend
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      const reason = prompt('Reason for permanent ban:', 'Terms of service violation')
+                      if (reason !== null) {
+                        try {
+                          const res = await fetch('/api/admin/users', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: profileUser.id, status: 'BANNED', suspensionReason: reason }),
+                          })
+                          if (res.ok) {
+                            toast.success('User account banned')
+                            profileUser.status = 'BANNED'
+                            profileUser.suspensionReason = reason
+                          }
+                        } catch {}
+                      }
+                    }}
+                    className="h-7 px-2.5 text-[11px] bg-rose-950/70 border-rose-800 text-rose-300 hover:bg-rose-900 cursor-pointer"
+                  >
+                    Ban
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      const res = await fetch('/api/admin/users', {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: profileUser.id, status: 'ACTIVE' }),
+                      })
+                      if (res.ok) {
+                        toast.success('User account reinstated to Active')
+                        profileUser.status = 'ACTIVE'
+                        profileUser.suspensionReason = null
+                      }
+                    } catch {}
+                  }}
+                  className="h-7 px-2.5 text-[11px] bg-emerald-950/70 border-emerald-800 text-emerald-300 hover:bg-emerald-900 cursor-pointer"
+                >
+                  Reinstate
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Footer Close */}
         <div className="p-3 bg-white dark:bg-[#1A120B] border-t border-[#E5DAC8]/70 dark:border-[#382618] flex justify-end">
