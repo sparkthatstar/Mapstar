@@ -53,19 +53,32 @@ export default function ListingCard({ listing, selected, onSelect }: ListingCard
       <div className="flex gap-3.5">
         {/* Modern Responsive Thumbnail */}
         <div className="relative h-26 w-26 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#FAF7F2] via-[#F3ECE2] to-[#FAF7F2] dark:from-[#120C08] dark:via-[#1F140D] dark:to-[#120C08] border border-[#E5DAC8] dark:border-[#382618] flex items-center justify-center">
-          <Building2 className="h-9 w-9 text-[#78350F]/30 dark:text-[#E0904E]/30 group-hover:text-[#78350F] dark:group-hover:text-[#E0904E] group-hover:scale-105 transition duration-300" />
+          {listing.photoUrls && listing.photoUrls[0] ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={listing.photoUrls[0]}
+              alt={listing.title}
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <Building2 className="h-9 w-9 text-[#78350F]/30 dark:text-[#E0904E]/30 group-hover:text-[#78350F] dark:group-hover:text-[#E0904E] group-hover:scale-105 transition duration-300" />
+          )}
 
           {listing.featured && (
-            <div className="absolute top-1.5 left-1.5 rounded bg-gradient-to-r from-[#78350F] to-[#B45309] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-white shadow-md shadow-[#78350F]/40">
+            <div className="absolute top-1.5 left-1.5 rounded bg-gradient-to-r from-[#78350F] to-[#B45309] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-white shadow-md shadow-[#78350F]/40 z-10">
               FEATURED
             </div>
           )}
 
-          {listing.photoCount > 0 && (
-            <div className="absolute bottom-1.5 right-1.5 rounded-md bg-white/95 text-[#3B2314] dark:bg-black/85 dark:text-amber-100/90 px-1.5 py-0.5 text-[8px] font-mono border border-[#E5DAC8] dark:border-[#382618] shadow-2xs backdrop-blur-xs">
+          {listing.photoUrls && listing.photoUrls.length > 0 ? (
+            <div className="absolute bottom-1.5 right-1.5 rounded-md bg-white/95 text-[#3B2314] dark:bg-black/85 dark:text-amber-100/90 px-1.5 py-0.5 text-[8px] font-mono border border-[#E5DAC8] dark:border-[#382618] shadow-2xs backdrop-blur-xs z-10">
+              {listing.photoUrls.length} {listing.photoUrls.length === 1 ? 'photo' : 'photos'}
+            </div>
+          ) : listing.photoCount > 0 ? (
+            <div className="absolute bottom-1.5 right-1.5 rounded-md bg-white/95 text-[#3B2314] dark:bg-black/85 dark:text-amber-100/90 px-1.5 py-0.5 text-[8px] font-mono border border-[#E5DAC8] dark:border-[#382618] shadow-2xs backdrop-blur-xs z-10">
               {listing.photoCount} photos
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* Card Body */}

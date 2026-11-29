@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles,
   Home, MapPin, FileText, Calendar, CheckCircle2, AlertCircle, Building2, Navigation,
+  ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 
@@ -27,7 +29,11 @@ interface ListingDetailProps {
 }
 
 export default function ListingDetail({ listing, open, onOpenChange, fees }: ListingDetailProps) {
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0)
+
   if (!listing) return null
+
+  const photos = listing.photoUrls && listing.photoUrls.length > 0 ? listing.photoUrls : []
 
   const statusColor = {
     AVAILABLE: 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-800/60',
@@ -42,21 +48,81 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
       <DialogContent className="max-w-3xl max-h-[92vh] p-0 overflow-hidden bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] shadow-2xl transition-colors">
         <ScrollArea className="max-h-[92vh]">
           {/* Photo gallery / Header Banner */}
-          <div className="relative h-60 bg-gradient-to-br from-[#FAF7F2] via-[#F3ECE2] to-[#FAF7F2] dark:from-[#120C08] dark:via-[#1F140D] dark:to-[#120C08] border-b border-[#E5DAC8] dark:border-[#382618] flex items-center justify-center">
-            <Building2 className="h-20 w-20 text-[#78350F]/25 dark:text-[#E0904E]/30" />
+          <div className="relative h-64 sm:h-72 bg-gradient-to-br from-[#FAF7F2] via-[#F3ECE2] to-[#FAF7F2] dark:from-[#120C08] dark:via-[#1F140D] dark:to-[#120C08] border-b border-[#E5DAC8] dark:border-[#382618] overflow-hidden flex items-center justify-center group">
+            {photos.length > 0 ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photos[activePhotoIdx] || photos[0]}
+                  alt={`${listing.title} - photo ${activePhotoIdx + 1}`}
+                  className="w-full h-full object-cover transition-all duration-300"
+                />
+
+                {/* Left & Right Carousel Controls */}
+                {photos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setActivePhotoIdx((prev) => (prev > 0 ? prev - 1 : photos.length - 1))
+                      }}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-md transition cursor-pointer z-20 shadow-md"
+                      title="Previous photo"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setActivePhotoIdx((prev) => (prev < photos.length - 1 ? prev + 1 : 0))
+                      }}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-md transition cursor-pointer z-20 shadow-md"
+                      title="Next photo"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              <Building2 className="h-20 w-20 text-[#78350F]/25 dark:text-[#E0904E]/30" />
+            )}
 
             {listing.featured && (
-              <div className="absolute top-4 left-4 rounded-md bg-gradient-to-r from-[#78350F] to-[#B45309] px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white shadow-lg shadow-[#78350F]/30">
+              <div className="absolute top-4 left-4 rounded-md bg-gradient-to-r from-[#78350F] to-[#B45309] px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white shadow-lg shadow-[#78350F]/30 z-10">
                 FEATURED LODGE
               </div>
             )}
-            <div className={`absolute top-4 right-4 rounded-md px-2.5 py-1 text-xs font-semibold ${statusColor}`}>
+            <div className={`absolute top-4 right-4 rounded-md px-2.5 py-1 text-xs font-semibold ${statusColor} z-10`}>
               {listing.status.replace('_', ' ')}
             </div>
-            <div className="absolute bottom-3 left-4 rounded-md bg-white/95 text-[#3B2314] dark:bg-black/85 dark:text-amber-100/90 px-2.5 py-1 text-[11px] font-mono border border-[#E5DAC8] dark:border-[#382618] shadow-xs backdrop-blur-md">
-              {listing.photoCount} photos · {listing.has360Tour ? '360° tour available' : 'Standard photos'} · {listing.hasVideoWalkthrough ? 'Video walkthrough' : 'No video'}
+            <div className="absolute bottom-3 left-4 rounded-md bg-white/95 text-[#3B2314] dark:bg-black/85 dark:text-amber-100/90 px-2.5 py-1 text-[11px] font-mono border border-[#E5DAC8] dark:border-[#382618] shadow-xs backdrop-blur-md z-10">
+              {photos.length > 0 ? `${activePhotoIdx + 1} / ${photos.length} photos` : `${listing.photoCount} photos`} · {listing.has360Tour ? '360° tour available' : 'Standard photos'} · {listing.hasVideoWalkthrough ? 'Video walkthrough' : 'No video'}
             </div>
           </div>
+
+          {/* Thumbnail preview strip if multiple photos exist */}
+          {photos.length > 1 && (
+            <div className="px-6 pt-3 pb-1 flex items-center gap-2 overflow-x-auto bg-[#FAF7F2]/60 dark:bg-[#150E0A]/60 border-b border-[#E5DAC8]/60 dark:border-[#382618]/60">
+              {photos.map((url, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActivePhotoIdx(idx)}
+                  className={`relative h-12 w-16 sm:h-14 sm:w-20 rounded-md overflow-hidden shrink-0 border-2 transition cursor-pointer ${
+                    activePhotoIdx === idx
+                      ? 'border-[#78350F] dark:border-[#E0904E] shadow-sm scale-102'
+                      : 'border-transparent opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="p-6">
             <DialogHeader className="mb-4">

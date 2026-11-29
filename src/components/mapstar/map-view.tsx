@@ -1070,13 +1070,26 @@ export default function MapView({
                 onSelect(null)
               }}
               title="Close card and view full map"
-              className="absolute top-2.5 right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-lg transition cursor-pointer"
+              className="absolute top-2.5 right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-lg transition cursor-pointer z-20"
             >
               <X className="h-4 w-4" />
             </button>
 
-            <div className="flex-1 min-w-0 pr-6 sm:pr-2">
-              <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-3 flex-1 min-w-0 pr-6 sm:pr-2">
+              {/* Thumbnail image if available */}
+              {activeLodge.photoUrls && activeLodge.photoUrls[0] && (
+                <div className="relative h-14 w-14 sm:h-16 sm:w-16 rounded-xl overflow-hidden shrink-0 border border-[#E5DAC8] dark:border-[#382618]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeLodge.photoUrls[0]}
+                    alt={activeLodge.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
                 {(() => {
                   const state = getPinState(activeLodge.status)
                   const badgeColor =
@@ -1114,6 +1127,7 @@ export default function MapView({
               <p className="text-xs text-[#7C6859] dark:text-[#B8A598] truncate mt-0.5">
                 {PROPERTY_TYPE_LABELS[activeLodge.propertyType]} · {activeLodge.address}, {activeLodge.area}, {activeLodge.city}
               </p>
+            </div>
             </div>
 
             {/* Price & Action Buttons */}
