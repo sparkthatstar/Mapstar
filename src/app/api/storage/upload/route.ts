@@ -7,19 +7,9 @@ export const dynamic = 'force-dynamic'
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://xklwwldxapbxjpnnxbcd.supabase.co'
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 
-function getSupabaseClient() {
-  if (!supabaseUrl || !supabaseKey) return null
-  try {
-    return createClient(supabaseUrl, supabaseKey)
-  } catch (err) {
-    console.warn('Failed to initialize Supabase client:', err)
-    return null
-  }
-}
-
 /**
  * POST /api/storage/upload
- * Uploads photos and videos for property listings to Supabase storage.
+ * Uploads photos and videos for property listings to cloud storage.
  */
 export async function POST(req: NextRequest) {
   const user = await getUserSession()
@@ -43,30 +33,39 @@ export async function POST(req: NextRequest) {
     const fileName = `${type}s/${user.id}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`
     const contentType = file.type || (type === 'video' ? 'video/mp4' : 'image/jpeg')
 
-    const supabase = getSupabaseClient()
-
-    if (supabase) {
-      // Ensure 'listings' bucket exists or upload to public bucket
-      const bucketName = 'listings'
-      const { data, error } = await supabase.storage.from(bucketName).upload(fileName, buffer, {
-        contentType,
-        upsert: true,
-      })
-
-      if (!error && data) {
-        const { data: publicUrlData } = supabase.storage.from(bucketName).getPublicUrl(data.path)
-        return NextResponse.json({
-          success: true,
-          url: publicUrlData.publicUrl,
-          type,
-          name: file.name,
+    // 1. Upload directly to storage endpoint using fetch
+    if (supabaseUrl && supabaseKey) {
+      try {
+        const uploadUrl = `${supabaseUrl}/storage/v1/object/listings/${fileName}`
+        const res = await fetch(uploadUrl, {
+          method: 'POST',
+          headers: {
+            apikey: supabaseKey,
+            Authorization: `Bearer ${supabaseKey}`,
+            'Content-Type': contentType,
+            'x-upsert': 'true',
+          },
+          body: buffer,
         })
-      } else {
-        console.warn('Supabase storage upload error:', error?.message)
+
+        if (res.ok) {
+          const publicUrl = `${supabaseUrl}/storage/v1/object/public/listings/${fileName}`
+          return NextResponse.json({
+            success: true,
+            url: publicUrl,
+            type,
+            name: file.name,
+          })
+        } else {
+          const errText = await res.text()
+          console.warn('Storage upload HTTP response error:', errText)
+        }
+      } catch (uploadErr: any) {
+        console.warn('Storage fetch upload failed:', uploadErr)
       }
     }
 
-    // Fallback: If Supabase Storage keys or bucket are not configured, return base64 data URI
+    // 2. Fallback: If cloud storage connection fails, provide data URI
     const base64Data = buffer.toString('base64')
     const fallbackUrl = `data:${contentType};base64,${base64Data}`
 

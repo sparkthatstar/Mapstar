@@ -217,6 +217,26 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
               </div>
             </section>
 
+            {/* Video Walkthrough Player Section */}
+            {listing.videoUrl && (
+              <section className="mb-6">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-3 flex items-center gap-1.5">
+                  <Video className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Video Walkthrough Tour
+                </h4>
+                <div className="rounded-xl overflow-hidden border border-[#E5DAC8] dark:border-[#382618] bg-black aspect-video max-h-80 shadow-md flex items-center justify-center">
+                  <video
+                    src={listing.videoUrl}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="w-full h-full object-contain"
+                  >
+                    Your browser does not support the video tag.
+                  </video>
+                </div>
+              </section>
+            )}
+
             <Separator className="my-6 bg-[#E5DAC8] dark:bg-[#382618]" />
 
             {/* Fee breakdown */}

@@ -85,10 +85,13 @@ export default function ListPropertyDialog({
   const [hasWiFi, setHasWiFi] = useState(false)
   const [furnished, setFurnished] = useState(false)
 
-  // Media (Photos & Video stored in Supabase)
+  // Media (Photos & Video)
   const [photos, setPhotos] = useState<string[]>([])
   const [videoUrl, setVideoUrl] = useState<string>('')
-  const [uploadingMedia, setUploadingMedia] = useState(false)
+  const [uploadingPhotos, setUploadingPhotos] = useState(false)
+  const [uploadingVideo, setUploadingVideo] = useState(false)
+  const [videoUploadStatus, setVideoUploadStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle')
+  const [videoUploadMsg, setVideoUploadMsg] = useState('')
 
   // Status
   const [loading, setLoading] = useState(false)
@@ -103,7 +106,7 @@ export default function ListPropertyDialog({
     const files = e.target.files
     if (!files || files.length === 0) return
 
-    setUploadingMedia(true)
+    setUploadingPhotos(true)
     setError(null)
     try {
       const newUrls: string[] = []
@@ -121,15 +124,14 @@ export default function ListPropertyDialog({
         if (res.ok && data.url) {
           newUrls.push(data.url)
         } else {
-          throw new Error(data.error || 'Failed to upload image')
+          throw new Error(data.error || 'Failed to upload photo')
         }
       }
       setPhotos((prev) => [...prev, ...newUrls])
     } catch (err: any) {
       setError('Photo upload failed: ' + err.message)
     } finally {
-      setUploadingMedia(false)
-      // reset file input value
+      setUploadingPhotos(false)
       e.target.value = ''
     }
   }
@@ -138,8 +140,19 @@ export default function ListPropertyDialog({
     const file = e.target.files?.[0]
     if (!file) return
 
-    setUploadingMedia(true)
+    // Limit check (e.g. 100MB)
+    if (file.size > 100 * 1024 * 1024) {
+      setVideoUploadStatus('error')
+      setVideoUploadMsg('Video exceeds maximum size limit of 100MB.')
+      e.target.value = ''
+      return
+    }
+
+    setUploadingVideo(true)
+    setVideoUploadStatus('uploading')
+    setVideoUploadMsg(`Uploading ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)...`)
     setError(null)
+
     try {
       const fd = new FormData()
       fd.append('file', file)
@@ -152,13 +165,16 @@ export default function ListPropertyDialog({
       const data = await res.json()
       if (res.ok && data.url) {
         setVideoUrl(data.url)
+        setVideoUploadStatus('success')
+        setVideoUploadMsg('Video uploaded successfully!')
       } else {
         throw new Error(data.error || 'Failed to upload video')
       }
     } catch (err: any) {
-      setError('Video upload failed: ' + err.message)
+      setVideoUploadStatus('error')
+      setVideoUploadMsg(err.message || 'Video upload failed. Please try a different video format or smaller file.')
     } finally {
-      setUploadingMedia(false)
+      setUploadingVideo(false)
       e.target.value = ''
     }
   }
@@ -576,15 +592,15 @@ export default function ListPropertyDialog({
                       <ImageIcon className="h-3.5 w-3.5" /> Lodge Photos ({photos.length} uploaded)
                     </span>
                     <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#78350F] text-white hover:bg-[#854D0E] dark:bg-[#B45309] cursor-pointer shadow-xs">
-                      <UploadCloud className="h-3.5 w-3.5" />
-                      <span>{uploadingMedia ? 'Uploading...' : 'Upload Photos'}</span>
+                      {uploadingPhotos ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
+                      <span>{uploadingPhotos ? 'Uploading...' : 'Upload Photos'}</span>
                       <input
                         type="file"
                         multiple
                         accept="image/*"
                         className="hidden"
                         onChange={handlePhotoUpload}
-                        disabled={uploadingMedia}
+                        disabled={uploadingPhotos || uploadingVideo}
                       />
                     </label>
                   </div>
@@ -616,33 +632,81 @@ export default function ListPropertyDialog({
                 </div>
 
                 {/* Upload Video Walkthrough */}
-                <div className="space-y-1.5 pt-1">
+                <div className="space-y-2 pt-2 border-t border-dashed border-[#E5DAC8]/70 dark:border-[#382618]/70">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#7C6859] dark:text-[#B8A598] font-medium flex items-center gap-1">
                       <Video className="h-3.5 w-3.5" /> Video Walkthrough (Optional)
                     </span>
-                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#E5DAC8] dark:border-[#382618] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
-                      <UploadCloud className="h-3.5 w-3.5 text-slate-500" />
-                      <span>{videoUrl ? 'Replace Video' : 'Upload Video'}</span>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shadow-xs transition">
+                      {uploadingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[#78350F] dark:text-[#E0904E]" /> : <UploadCloud className="h-3.5 w-3.5 text-slate-500" />}
+                      <span>{uploadingVideo ? 'Uploading...' : videoUrl ? 'Change Video' : 'Upload Video'}</span>
                       <input
                         type="file"
                         accept="video/*"
                         className="hidden"
                         onChange={handleVideoUpload}
-                        disabled={uploadingMedia}
+                        disabled={uploadingPhotos || uploadingVideo}
                       />
                     </label>
                   </div>
-                  {videoUrl && (
-                    <div className="flex items-center justify-between p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 text-xs text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      <span className="truncate max-w-xs font-mono text-[11px]">Video uploaded to Supabase Storage</span>
+
+                  {/* Status Banner */}
+                  {uploadingVideo && (
+                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 animate-pulse">
+                      <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="font-semibold">{videoUploadMsg || 'Uploading video walkthrough...'}</p>
+                        <p className="text-[10px] text-amber-700/80 dark:text-amber-400/80">Please keep this dialog open while the video uploads.</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {videoUploadStatus === 'error' && (
+                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-xs text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800/80">
+                      <span className="font-medium">{videoUploadMsg}</span>
                       <button
                         type="button"
-                        onClick={() => setVideoUrl('')}
-                        className="text-red-500 hover:text-red-700 text-xs font-bold ml-2 cursor-pointer"
+                        onClick={() => setVideoUploadStatus('idle')}
+                        className="text-red-600 dark:text-red-400 hover:underline text-[11px] font-bold ml-2 cursor-pointer"
                       >
-                        Remove
+                        Dismiss
                       </button>
+                    </div>
+                  )}
+
+                  {/* Video Player & Success State */}
+                  {videoUrl && (
+                    <div className="space-y-2 p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618]">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Video uploaded successfully
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVideoUrl('')
+                            setVideoUploadStatus('idle')
+                            setVideoUploadMsg('')
+                          }}
+                          className="inline-flex items-center gap-1 text-red-500 hover:text-red-700 text-xs font-semibold cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+
+                      {/* Interactive Video Player */}
+                      <div className="relative rounded-lg overflow-hidden border border-[#E5DAC8] dark:border-[#382618] bg-black aspect-video max-h-52 flex items-center justify-center">
+                        <video
+                          src={videoUrl}
+                          controls
+                          playsInline
+                          preload="metadata"
+                          className="w-full h-full object-contain"
+                        >
+                          Your browser does not support the video tag.
+                        </video>
+                      </div>
                     </div>
                   )}
                 </div>
