@@ -710,7 +710,10 @@ export default function MapView({
     }
   }, [geojson, mapLoaded, isScanning])
 
-  // Auto-center or fit bounds to filtered listings or fly to selected lodge
+  const prevFilterHashRef = useRef<string>('')
+  const prevSelectedIdRef = useRef<string | null>(null)
+
+  // Auto-center or fit bounds ONLY when the user explicitly changes filters, active city, or clicks a listing
   useEffect(() => {
     if (!mapRef.current || !mapLoaded) return
     const map = mapRef.current
@@ -718,22 +721,34 @@ export default function MapView({
     // Trigger map canvas resize to match container
     map.resize()
 
-    // 1. If a specific listing is selected, fly directly to it
+    // 1. If a specific listing is selected (and wasn't already selected), fly directly to it
     if (selectedId) {
-      const selected = listings.find((l) => l.id === selectedId)
-      if (selected?.latitude && selected?.longitude) {
-        map.flyTo({
-          center: [selected.longitude, selected.latitude],
-          zoom: Math.max(map.getZoom(), 15.5),
-          essential: true,
-          duration: 1100,
-        })
-        setCardDismissed(false)
-        return
+      if (selectedId !== prevSelectedIdRef.current) {
+        prevSelectedIdRef.current = selectedId
+        const selected = listings.find((l) => l.id === selectedId)
+        if (selected?.latitude && selected?.longitude) {
+          map.flyTo({
+            center: [selected.longitude, selected.latitude],
+            zoom: Math.max(map.getZoom(), 15.5),
+            essential: true,
+            duration: 1100,
+          })
+          setCardDismissed(false)
+        }
       }
+      return
     }
 
-    // 2. Go to the location of the filtered lodge(s)
+    prevSelectedIdRef.current = null
+
+    // 2. Only re-center or fit bounds if the active city or the set of listing IDs has actually changed
+    // This stops user panning/zooming from getting reset back to default position
+    const currentFilterHash = `${center.join(',')}_${listings.map((l) => l.id).sort().join(',')}`
+    if (prevFilterHashRef.current === currentFilterHash) {
+      return
+    }
+    prevFilterHashRef.current = currentFilterHash
+
     const validListings = listings.filter((l) => Boolean(l.latitude && l.longitude))
 
     if (validListings.length === 1) {

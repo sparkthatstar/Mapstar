@@ -45,7 +45,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[92vh] p-0 overflow-hidden bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] shadow-2xl transition-colors">
+      <DialogContent className="max-w-3xl max-h-[92vh] p-0 overflow-hidden bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] shadow-2xl transition-colors [&>button]:z-30 [&>button]:bg-black/50 [&>button]:hover:bg-black/75 [&>button]:text-white [&>button]:p-1.5 [&>button]:rounded-full [&>button]:shadow-md">
         <ScrollArea className="max-h-[92vh]">
           {/* Photo gallery / Header Banner */}
           <div className="relative h-64 sm:h-72 bg-gradient-to-br from-[#FAF7F2] via-[#F3ECE2] to-[#FAF7F2] dark:from-[#120C08] dark:via-[#1F140D] dark:to-[#120C08] border-b border-[#E5DAC8] dark:border-[#382618] overflow-hidden flex items-center justify-center group">
@@ -95,7 +95,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
                 FEATURED LODGE
               </div>
             )}
-            <div className={`absolute top-4 right-4 rounded-md px-2.5 py-1 text-xs font-semibold ${statusColor} z-10`}>
+            <div className={`absolute top-4 right-14 rounded-md px-2.5 py-1 text-xs font-semibold ${statusColor} z-10 shadow-sm backdrop-blur-xs`}>
               {listing.status.replace('_', ' ')}
             </div>
             <div className="absolute bottom-3 left-4 rounded-md bg-white/95 text-[#3B2314] dark:bg-black/85 dark:text-amber-100/90 px-2.5 py-1 text-[11px] font-mono border border-[#E5DAC8] dark:border-[#382618] shadow-xs backdrop-blur-md z-10">

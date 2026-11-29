@@ -352,56 +352,99 @@ export default function Home() {
   }, [user?.role])
 
   const [touchStart, setTouchStart] = useState<{ x: number; y: number; time: number } | null>(null)
+  const [dragOffset, setDragOffset] = useState<number>(0)
+  const [isDragging, setIsDragging] = useState<boolean>(false)
 
   function handleTouchStart(e: React.TouchEvent) {
     if (e.touches.length === 1) {
+      const target = e.touches[0].target as HTMLElement | null
+      // Do not initiate gesture if touching interactive components
+      if (
+        target &&
+        (target.closest('[role="slider"]') ||
+          target.closest('.mapboxgl-canvas') ||
+          target.closest('.mapboxgl-map') ||
+          target.closest('input[type="range"]') ||
+          target.closest('input') ||
+          target.closest('textarea') ||
+          target.closest('[data-no-swipe="true"]'))
+      ) {
+        return
+      }
+
       setTouchStart({
         x: e.touches[0].clientX,
         y: e.touches[0].clientY,
         time: Date.now(),
       })
+      setDragOffset(0)
+      setIsDragging(false)
     }
   }
 
-  function handleTouchEnd(e: React.TouchEvent) {
-    if (!touchStart || e.changedTouches.length === 0) return
+  function handleTouchMove(e: React.TouchEvent) {
+    if (!touchStart || e.touches.length === 0) return
 
-    const touchEnd = e.changedTouches[0]
-    const deltaX = touchEnd.clientX - touchStart.x
-    const deltaY = touchEnd.clientY - touchStart.y
-    const elapsed = Date.now() - touchStart.time
+    const currentX = e.touches[0].clientX
+    const currentY = e.touches[0].clientY
+    const deltaX = currentX - touchStart.x
+    const deltaY = currentY - touchStart.y
 
-    setTouchStart(null)
-
-    // Ignore if vertical swipe was greater than horizontal, or if deltaX is too small, or swipe took too long
-    if (Math.abs(deltaY) > Math.abs(deltaX) * 0.8) return
-    if (Math.abs(deltaX) < 45 || elapsed > 650) return
-
-    // Do not trigger swipe if user was dragging a slider, map canvas, or interactive horizontal scroller
-    const target = touchEnd.target as HTMLElement | null
-    if (
-      target &&
-      (target.closest('[role="slider"]') ||
-        target.closest('.mapboxgl-canvas') ||
-        target.closest('.mapboxgl-map') ||
-        target.closest('input[type="range"]') ||
-        target.closest('[data-no-swipe="true"]'))
-    ) {
+    // If vertical scrolling is dominant, abort horizontal swipe
+    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.2 && !isDragging) {
+      setTouchStart(null)
+      setDragOffset(0)
+      setIsDragging(false)
       return
     }
 
     const currentIndex = swipeableTabs.indexOf(bottomTab)
     if (currentIndex === -1) return
 
-    if (deltaX < 0) {
-      // Swiped LEFT -> Move to next tab (e.g. Listings -> Socials -> Support -> Me)
-      if (currentIndex < swipeableTabs.length - 1) {
-        handleTabChange(swipeableTabs[currentIndex + 1])
-      }
-    } else {
-      // Swiped RIGHT -> Move to previous tab
-      if (currentIndex > 0) {
-        handleTabChange(swipeableTabs[currentIndex - 1])
+    // Resist dragging beyond boundaries
+    let boundedDeltaX = deltaX
+    if ((currentIndex === 0 && deltaX > 0) || (currentIndex === swipeableTabs.length - 1 && deltaX < 0)) {
+      boundedDeltaX = deltaX * 0.25 // rubber-band resistance
+    }
+
+    if (Math.abs(deltaX) > 10) {
+      setIsDragging(true)
+      setDragOffset(boundedDeltaX)
+    }
+  }
+
+  function handleTouchEnd(e: React.TouchEvent) {
+    if (!touchStart) {
+      setDragOffset(0)
+      setIsDragging(false)
+      return
+    }
+
+    const elapsed = Date.now() - touchStart.time
+    const currentOffset = dragOffset
+    const currentIndex = swipeableTabs.indexOf(bottomTab)
+
+    setTouchStart(null)
+    setDragOffset(0)
+    setIsDragging(false)
+
+    if (currentIndex === -1) return
+
+    // Thresholds: require at least 85px drag OR quick flick with 45px drag within 280ms
+    const isFlick = elapsed < 280 && Math.abs(currentOffset) > 45
+    const isDragPastThreshold = Math.abs(currentOffset) > 85
+
+    if (isFlick || isDragPastThreshold) {
+      if (currentOffset < 0) {
+        // Swiped / pulled LEFT -> Advance to next tab
+        if (currentIndex < swipeableTabs.length - 1) {
+          handleTabChange(swipeableTabs[currentIndex + 1])
+        }
+      } else if (currentOffset > 0) {
+        // Swiped / pulled RIGHT -> Return to previous tab
+        if (currentIndex > 0) {
+          handleTabChange(swipeableTabs[currentIndex - 1])
+        }
       }
     }
   }
@@ -409,6 +452,7 @@ export default function Home() {
   return (
     <div
       onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] overflow-hidden transition-colors duration-200"
     >
@@ -442,7 +486,13 @@ export default function Home() {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16">
+      <main
+        style={{
+          transform: `translateX(${dragOffset}px)`,
+          transition: isDragging ? 'none' : 'transform 0.28s cubic-bezier(0.25, 1, 0.5, 1)',
+        }}
+        className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16 will-change-transform"
+      >
         {/* TAB 1: Real-time Property Socials & Community Hub */}
         {bottomTab === 'chat' && (
           <ChatView
