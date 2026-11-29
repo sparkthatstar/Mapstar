@@ -595,6 +595,150 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ users })
     }
 
+    // 5.5. WhatsApp-Style User Profile fetch for card modal
+    if (searchParams.get('action') === 'user-profile') {
+      const targetUserId = searchParams.get('targetUserId')
+      if (!targetUserId) {
+        return NextResponse.json({ error: 'targetUserId is required' }, { status: 400 })
+      }
+      try {
+        const targetUser = await db.user.findUnique({
+          where: { id: targetUserId },
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            phone: true,
+            role: true,
+            avatarUrl: true,
+            ninVerified: true,
+            bvnVerified: true,
+            createdAt: true,
+          },
+        })
+        if (!targetUser) {
+          return NextResponse.json({ error: 'User not found' }, { status: 404 })
+        }
+
+        const listingsCount = await db.listing.count({
+          where: {
+            property: {
+              OR: [
+                { landlord: { userId: targetUserId } },
+                { agent: { userId: targetUserId } },
+              ],
+            },
+          },
+        }).catch(() => 0)
+
+        return NextResponse.json({
+          user: {
+            ...targetUser,
+            listingsCount,
+          },
+        })
+      } catch (err: any) {
+        return NextResponse.json({ error: err.message }, { status: 500 })
+      }
+    }
+
+    // 5.6. Admin DM Surveillance: View all user direct messages on Mapstar
+    if (searchParams.get('action') === 'dms') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 })
+      }
+
+      try {
+        const dmMessages = await db.chatMessage.findMany({
+          where: {
+            channelId: { startsWith: 'dm-' },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 1000,
+          select: {
+            id: true,
+            channelId: true,
+            senderId: true,
+            senderName: true,
+            senderRole: true,
+            content: true,
+            createdAt: true,
+          },
+        })
+
+        const channelMap = new Map<string, any>()
+        const allUserIds = new Set<string>()
+
+        for (const msg of dmMessages) {
+          if (!channelMap.has(msg.channelId)) {
+            const clean = msg.channelId.replace('dm-', '')
+            const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
+            const user1Id = parts[0]
+            const user2Id = parts[1] || parts[0]
+            if (user1Id) allUserIds.add(user1Id)
+            if (user2Id) allUserIds.add(user2Id)
+
+            channelMap.set(msg.channelId, {
+              channelId: msg.channelId,
+              user1Id,
+              user2Id,
+              latestMessage: msg,
+              count: 1,
+            })
+          } else {
+            const existing = channelMap.get(msg.channelId)
+            existing.count += 1
+          }
+        }
+
+        const usersList = allUserIds.size > 0
+          ? await db.user.findMany({
+              where: { id: { in: Array.from(allUserIds) } },
+              select: {
+                id: true,
+                fullName: true,
+                email: true,
+                phone: true,
+                role: true,
+                avatarUrl: true,
+                ninVerified: true,
+                bvnVerified: true,
+                createdAt: true,
+              },
+            })
+          : []
+
+        const userMap = new Map(usersList.map((u) => [u.id, u]))
+
+        const adminDMs = Array.from(channelMap.values()).map((item) => {
+          const u1 = userMap.get(item.user1Id)
+          const u2 = userMap.get(item.user2Id)
+          const latest = item.latestMessage
+
+          const name1 = u1?.fullName || u1?.email || item.user1Id
+          const name2 = u2?.fullName || u2?.email || item.user2Id
+
+          return {
+            id: item.channelId,
+            channelId: item.channelId,
+            user1: u1 || { id: item.user1Id, fullName: name1, role: 'TENANT' },
+            user2: u2 || { id: item.user2Id, fullName: name2, role: 'TENANT' },
+            title: `${name1} ↔ ${name2}`,
+            lastMessage: latest.content,
+            lastTime: latest.createdAt,
+            messageCount: item.count,
+            senderName: latest.senderName,
+            senderRole: latest.senderRole,
+          }
+        })
+
+        return NextResponse.json({ dms: adminDMs })
+      } catch (err: any) {
+        console.error('[API /api/chat admin dms error]', err)
+        return NextResponse.json({ dms: [] })
+      }
+    }
+
     // 6. Discover logged-in user's direct messages (DMs)
     if (searchParams.get('action') === 'my-dms') {
       if (!currentUser) {

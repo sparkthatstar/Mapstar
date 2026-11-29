@@ -362,7 +362,7 @@ export default function Home() {
   function handleTouchStart(e: React.TouchEvent) {
     if (e.touches.length === 1) {
       const target = e.touches[0].target as HTMLElement | null
-      // Do not initiate gesture if touching interactive components
+      // Do not initiate gesture if touching interactive components, map, inputs, or chat message rows
       if (
         target &&
         (target.closest('[role="slider"]') ||
@@ -371,7 +371,11 @@ export default function Home() {
           target.closest('input[type="range"]') ||
           target.closest('input') ||
           target.closest('textarea') ||
-          target.closest('[data-no-swipe="true"]'))
+          target.closest('[data-no-swipe="true"]') ||
+          target.closest('[data-swipeable-row="true"]') ||
+          target.closest('.chat-message-feed') ||
+          target.closest('[data-chat-feed="true"]') ||
+          (bottomTab === 'chat' && target.closest('.overflow-y-auto')))
       ) {
         return
       }
@@ -493,7 +497,7 @@ export default function Home() {
       <main
         style={{
           transform: `translateX(${dragOffset}px)`,
-          transition: isDragging ? 'none' : 'transform 0.28s cubic-bezier(0.25, 1, 0.5, 1)',
+          transition: isDragging ? 'none' : 'transform 0.34s cubic-bezier(0.32, 0.72, 0, 1)',
         }}
         className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16 will-change-transform"
       >

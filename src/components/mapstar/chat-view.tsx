@@ -59,10 +59,11 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
+import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
 
-export type SocialTab = 'world' | 'dms' | 'groups' | 'channels'
+export type SocialTab = 'world' | 'dms' | 'groups' | 'channels' | 'admin_dms'
 
 export interface ChatMessage {
   id: string
@@ -157,6 +158,7 @@ function SwipeableMessageRow({
   // Touch handlers for mobile
   const handleTouchStart = (e: React.TouchEvent) => {
     if (disabled) return
+    e.stopPropagation()
     startXRef.current = e.touches[0].clientX
     startYRef.current = e.touches[0].clientY
     isHorizontalDragRef.current = null
@@ -179,10 +181,15 @@ function SwipeableMessageRow({
       }
       if (deltaX > 8 && deltaX > Math.abs(deltaY)) {
         isHorizontalDragRef.current = true
+        e.stopPropagation()
       }
     }
 
     if (isHorizontalDragRef.current === false) return
+
+    if (isHorizontalDragRef.current === true) {
+      e.stopPropagation()
+    }
 
     if (deltaX > 0) {
       let offset = deltaX
@@ -278,6 +285,8 @@ function SwipeableMessageRow({
 
   return (
     <div
+      data-no-swipe="true"
+      data-swipeable-row="true"
       className="relative overflow-visible touch-pan-y"
       style={{ userSelect: isDragging && translateX > 5 ? 'none' : 'auto' }}
       onTouchStart={handleTouchStart}
@@ -412,6 +421,21 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
   const prevMessagesLengthRef = useRef(0)
   const [showScrollBottomBtn, setShowScrollBottomBtn] = useState(false)
   const [unreadCountBelow, setUnreadCountBelow] = useState(0)
+
+  // WhatsApp User Profile Modal state
+  const [userProfileModalOpen, setUserProfileModalOpen] = useState(false)
+  const [selectedUserProfile, setSelectedUserProfile] = useState<UserProfileData | null>(null)
+  const [loadingProfile, setLoadingProfile] = useState(false)
+
+  // Admin DM Surveillance state (Socials section for Mapstar Admin only)
+  const [adminDMs, setAdminDMs] = useState<any[]>([])
+  const [loadingAdminDMs, setLoadingAdminDMs] = useState(false)
+  const [adminDMSearchQuery, setAdminDMSearchQuery] = useState('')
+  const [selectedAdminDM, setSelectedAdminDM] = useState<any | null>(null)
+
+  // Instant scroll position state on channel switch (no visual jump from top)
+  const [isChatReady, setIsChatReady] = useState(false)
+  const isChannelSwitchingRef = useRef(true)
 
   // Scroll to bottom smoothly or instantly
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
@@ -930,19 +954,35 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     }
   }
 
-  // Channel switch: fetch messages and scroll immediately to bottom
+  // Channel switch: fetch messages and prepare instant positioning at bottom (no jump from top)
   useEffect(() => {
     if (currentChannelId) {
-      fetchMessages(currentChannelId)
+      isChannelSwitchingRef.current = true
+      setIsChatReady(false)
       isAtBottomRef.current = true
       setShowScrollBottomBtn(false)
       setUnreadCountBelow(0)
-      const t = setTimeout(() => {
-        scrollToBottom('auto')
-      }, 60)
-      return () => clearTimeout(t)
+      fetchMessages(currentChannelId)
     }
-  }, [currentChannelId, scrollToBottom])
+  }, [currentChannelId])
+
+  // Instantly position scroll at the bottom before revealing to user
+  useEffect(() => {
+    if (isChannelSwitchingRef.current && messagesContainerRef.current && messages.length > 0) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight
+      const timer = setTimeout(() => {
+        if (messagesContainerRef.current) {
+          messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight
+        }
+        setIsChatReady(true)
+        isChannelSwitchingRef.current = false
+      }, 40)
+      return () => clearTimeout(timer)
+    } else if (messages.length === 0 && !loading) {
+      setIsChatReady(true)
+      isChannelSwitchingRef.current = false
+    }
+  }, [messages, loading])
 
   // Message list changes: only auto-scroll if user is already at the bottom
   useEffect(() => {
@@ -953,9 +993,9 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     if (currLen === 0) return
 
     // If user is at the bottom, maintain smooth pinning to latest message
-    if (isAtBottomRef.current) {
+    if (isAtBottomRef.current && !isChannelSwitchingRef.current) {
       scrollToBottom('smooth')
-    } else if (currLen > prevLen && prevLen > 0) {
+    } else if (currLen > prevLen && prevLen > 0 && !isChannelSwitchingRef.current) {
       // User is scrolled up viewing older messages!
       // DO NOT force scroll down. Maintain exact scroll position and notify with badge
       const diff = currLen - prevLen
@@ -1415,48 +1455,94 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
   // Admin: Fetch all platform DMs for surveillance and oversight
   const fetchAdminDMs = useCallback(async () => {
     if (!isAdmin) return
+    setLoadingAdminDMs(true)
     try {
       const res = await fetch('/api/chat?action=dms')
       if (res.ok) {
         const data = await res.json()
         if (data.dms && Array.isArray(data.dms)) {
-          setDms((prev) => {
-            const map = new Map<string, UserDM>()
-            // Add discovered DMs
-            data.dms.forEach((d: any) => {
-              map.set(d.channelId, {
-                id: d.channelId,
-                name: d.name || `DM ${d.channelId}`,
-                role: d.role || 'TENANT',
-                channelId: d.channelId,
-                lastMessage: d.lastMessage,
-                lastTime: new Date(d.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              })
-            })
-            // Overlay existing local DMs
-            prev.forEach((d) => map.set(d.channelId, d))
-            return Array.from(map.values())
-          })
+          setAdminDMs(data.dms)
         }
       }
     } catch (e) {
       console.warn('Failed to fetch admin DMs:', e)
+    } finally {
+      setLoadingAdminDMs(false)
     }
   }, [isAdmin])
 
   useEffect(() => {
-    if (isAdmin && activeTab === 'dms') {
+    if (isAdmin && activeTab === 'admin_dms') {
       fetchAdminDMs()
     }
   }, [isAdmin, activeTab, fetchAdminDMs])
 
+  // Open WhatsApp-style User Profile Modal
+  const handleOpenUserProfile = useCallback(async (targetUserId: string, fallbackName: string, fallbackRole?: string) => {
+    if (!targetUserId) return
+    setUserProfileModalOpen(true)
+    setLoadingProfile(true)
+    setSelectedUserProfile({
+      id: targetUserId,
+      fullName: fallbackName,
+      role: fallbackRole || 'TENANT',
+    })
+    try {
+      const res = await fetch(`/api/chat?action=user-profile&targetUserId=${encodeURIComponent(targetUserId)}`)
+      if (res.ok) {
+        const data = await res.json()
+        if (data.user) {
+          setSelectedUserProfile(data.user)
+        }
+      }
+    } catch (e) {
+      console.warn('[Profile fetch error]', e)
+    } finally {
+      setLoadingProfile(false)
+    }
+  }, [])
+
+  // Start DM from User Profile card
+  const handleStartDMFromProfile = useCallback((targetUser: UserProfileData) => {
+    if (!user) {
+      onOpenAuth('login')
+      return
+    }
+    handleStartDM({
+      id: targetUser.id,
+      fullName: targetUser.fullName,
+      role: (targetUser.role as any) || 'TENANT',
+      email: targetUser.email || '',
+      phone: targetUser.phone,
+      ninVerified: targetUser.ninVerified,
+      bvnVerified: targetUser.bvnVerified,
+    })
+  }, [user, onOpenAuth])
+
+  // Start voice call from User Profile card
+  const handleStartCallFromProfile = useCallback((targetUser: UserProfileData) => {
+    if (!user) {
+      onOpenAuth('login')
+      return
+    }
+    const ids = [user.id, targetUser.id].sort()
+    const dmChannelId = `dm-${ids[0]}__${ids[1]}`
+    setActiveCallTarget({
+      id: targetUser.id,
+      name: targetUser.fullName || targetUser.email || 'Mapstar User',
+      role: (targetUser.role as any) || 'TENANT',
+      channelId: dmChannelId,
+    })
+  }, [user, onOpenAuth])
+
   // Admin action: Clear text in the active DM to save storage
-  async function handleClearActiveDMText() {
-    if (!activeDM) return
-    if (!confirm(`Are you sure you want to clear all text in DM #${activeDM.id} with ${activeDM.name} to free up Supabase storage?`)) return
+  async function handleClearActiveDMText(targetChannelId?: string) {
+    const cid = targetChannelId || activeDM?.id || currentChannelId
+    if (!cid) return
+    if (!confirm(`Are you sure you want to permanently clear all text in DM #${cid} to free up Supabase storage?`)) return
     setPurging(true)
     try {
-      const res = await fetch(`/api/chat?channelId=${activeDM.id}&purge=true`, { method: 'DELETE' })
+      const res = await fetch(`/api/chat?channelId=${encodeURIComponent(cid)}&purge=true`, { method: 'DELETE' })
       const data = await res.json()
       if (res.ok && data.success) {
         toast.success(data.message || 'Cleared DM text to preserve database storage')
@@ -1583,11 +1669,14 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     activeTab === 'world' ||
     (activeTab === 'dms' && activeDM !== null) ||
     (activeTab === 'groups' && activeGroup !== null) ||
-    (activeTab === 'channels' && activeBroadcast !== null)
+    (activeTab === 'channels' && activeBroadcast !== null) ||
+    (activeTab === 'admin_dms' && selectedAdminDM !== null)
 
   const conversationTitle =
     activeTab === 'world'
       ? 'World Square'
+      : activeTab === 'admin_dms'
+      ? selectedAdminDM ? `[Admin] ${selectedAdminDM.title}` : 'Admin DM Surveillance'
       : activeTab === 'dms'
       ? activeDM?.name || 'Direct Message'
       : activeTab === 'groups'
@@ -1597,6 +1686,8 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
   const conversationSubtitle =
     activeTab === 'world'
       ? 'All Nigeria Property Socials'
+      : activeTab === 'admin_dms'
+      ? selectedAdminDM ? `${selectedAdminDM.messageCount || 0} messages · Live Surveillance` : 'Platform Oversight'
       : activeTab === 'dms'
       ? activeDM?.listingTitle ? `Regarding: ${activeDM.listingTitle}` : 'Direct Conversation'
       : activeTab === 'groups'
@@ -1616,6 +1707,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 if (activeTab === 'dms') setActiveDM(null)
                 if (activeTab === 'groups') setActiveGroup(null)
                 if (activeTab === 'channels') setActiveBroadcast(null)
+                if (activeTab === 'admin_dms') setSelectedAdminDM(null)
               }}
               className="md:hidden p-1.5 -ml-1 text-[#78350F] hover:bg-[#FAF7F2] rounded-lg transition"
               title="Back to list"
@@ -1892,6 +1984,27 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
             <Radio className="h-3.5 w-3.5" />
             <span>Channels</span>
           </button>
+
+          {isAdmin && (
+            <button
+              onClick={() => {
+                setActiveTab('admin_dms')
+                setActiveDM(null)
+                setActiveGroup(null)
+                setActiveBroadcast(null)
+                fetchAdminDMs()
+              }}
+              className={`flex-1 py-1 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                activeTab === 'admin_dms'
+                  ? 'bg-rose-700 text-white shadow-xs'
+                  : 'text-rose-700 hover:text-rose-900 bg-rose-50 dark:bg-rose-950/40'
+              }`}
+              title="Platform-wide private DM surveillance for Mapstar Admin"
+            >
+              <Shield className="h-3.5 w-3.5" />
+              <span>Admin DMs</span>
+            </button>
+          )}
         </div>
       </nav>
 
@@ -1942,6 +2055,19 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                   title="Refresh public channels and groups"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 ${refreshingChannels ? 'animate-spin' : ''}`} />
+                </Button>
+              )}
+
+              {activeTab === 'admin_dms' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={fetchAdminDMs}
+                  disabled={loadingAdminDMs}
+                  className="h-8 w-8 p-0 border-rose-300 text-rose-700 hover:bg-rose-50 shrink-0 cursor-pointer"
+                  title="Refresh platform DMs"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingAdminDMs ? 'animate-spin' : ''}`} />
                 </Button>
               )}
 
@@ -2185,6 +2311,83 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 )}
               </div>
             )}
+
+            {/* Admin DM Surveillance List (Mapstar Admin Only) */}
+            {activeTab === 'admin_dms' && isAdmin && (
+              <div>
+                {/* Admin Vault Surveillance Banner */}
+                <div className="m-2.5 p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900/60 rounded-xl text-center text-[10px] text-rose-900 dark:text-rose-200 flex items-center justify-between shadow-2xs">
+                  <span className="font-bold flex items-center gap-1.5">
+                    <Shield className="h-3.5 w-3.5 text-rose-600 animate-pulse" />
+                    <span>Admin Oversight Vault ({adminDMs.length} Active DMs)</span>
+                  </span>
+                  <button
+                    onClick={fetchAdminDMs}
+                    className="underline text-rose-700 dark:text-rose-400 hover:text-rose-900 font-semibold cursor-pointer"
+                  >
+                    Sync
+                  </button>
+                </div>
+
+                <div className="divide-y divide-[#E5DAC8]/50">
+                  {adminDMs
+                    .filter((dm) =>
+                      dm.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                      (dm.lastMessage && dm.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()))
+                    )
+                    .map((dm) => {
+                      const isSelected = currentChannelId === dm.channelId
+                      return (
+                        <div
+                          key={dm.id}
+                          onClick={() => {
+                            setSelectedAdminDM(dm)
+                            setCurrentChannelId(dm.channelId)
+                            fetchMessages(dm.channelId)
+                          }}
+                          className={`p-3 cursor-pointer transition flex items-start gap-3 hover:bg-rose-50/40 ${
+                            isSelected ? 'bg-rose-100/70 dark:bg-rose-950/50 border-l-4 border-l-rose-700' : ''
+                          }`}
+                        >
+                          <div className="relative h-10 w-10 rounded-full bg-rose-700 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                            <MessageSquare className="h-4 w-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0] truncate">
+                                {dm.title}
+                              </span>
+                              <span className="text-[10px] text-[#7C6859] shrink-0">
+                                {dm.lastTime ? new Date(dm.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Active'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300">
+                                {dm.messageCount} msgs
+                              </span>
+                              <span className="text-[10px] text-[#78350F] truncate">
+                                {dm.senderName}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#7C6859] truncate mt-1">
+                              {dm.lastMessage || 'Direct inquiry'}
+                            </p>
+                          </div>
+                        </div>
+                      )
+                    })}
+
+                  {adminDMs.length === 0 && (
+                    <div className="p-8 text-center text-[#7C6859]">
+                      <Shield className="h-8 w-8 mx-auto text-rose-700/40 mb-2" />
+                      <p className="text-xs font-semibold">
+                        {loadingAdminDMs ? 'Loading platform DMs...' : 'No private direct messages on platform yet'}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -2221,12 +2424,42 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 </div>
               )}
 
+              {/* Admin DM Surveillance Context Banner */}
+              {activeTab === 'admin_dms' && (
+                <div className="shrink-0 bg-rose-700 text-white px-3.5 py-2 flex items-center justify-between text-xs shadow-xs">
+                  <div className="flex items-center gap-2 truncate">
+                    <Shield className="h-4 w-4 text-amber-300 animate-pulse shrink-0" />
+                    <span className="font-extrabold uppercase tracking-wider text-[10px] bg-rose-900/60 px-1.5 py-0.5 rounded">
+                      ADMIN OVERSIGHT
+                    </span>
+                    <span className="font-medium truncate opacity-95">
+                      {selectedAdminDM?.title || currentChannelId}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => handleClearActiveDMText(currentChannelId)}
+                    className="shrink-0 ml-2 px-2.5 py-1 bg-white/20 hover:bg-white/30 rounded-lg text-[11px] font-bold cursor-pointer transition flex items-center gap-1"
+                    title="Purge all messages in this private DM"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>Purge DM</span>
+                  </button>
+                </div>
+              )}
+
               {/* Messages Feed Container with Scroll Position Pinning & Floating Down Arrow */}
               <div className="relative flex-1 min-h-0 flex flex-col">
+                {!isChatReady && (
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 bg-[#FAF7F2]/60 dark:bg-[#120C08]/60 backdrop-blur-2xs">
+                    <Loader2 className="h-6 w-6 animate-spin text-[#78350F]" />
+                  </div>
+                )}
                 <div
                   ref={messagesContainerRef}
                   onScroll={handleScroll}
-                  className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 scroll-smooth"
+                  className={`flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 scroll-smooth ${
+                    isChatReady ? 'opacity-100' : 'opacity-0'
+                  } transition-opacity duration-100`}
                 >
                 {/* Active Group / Channel Suspended or Banned Warning & Owner Appeal */}
                 {((activeTab === 'groups' && activeGroup && (activeGroup.status === 'SUSPENDED' || activeGroup.status === 'BANNED')) ||
@@ -2352,11 +2585,35 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                             isDeleting ? 'opacity-40 pointer-events-none' : ''
                           }`}
                         >
-                        {/* Sender info */}
+                        {/* Sender info with WhatsApp-Style Avatar & Clickable Profile */}
                         <div className="flex items-center gap-1.5 mb-1 px-1">
-                          <span className="text-[11px] font-bold text-[#271810]">
+                          {!isMe && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
+                              }}
+                              className="h-5 w-5 rounded-full bg-amber-200 dark:bg-amber-900/60 text-[#78350F] dark:text-amber-300 flex items-center justify-center font-bold text-[10px] shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-500 transition shadow-2xs"
+                              title={`View ${msg.senderName}'s Profile`}
+                            >
+                              {msg.senderName.charAt(0).toUpperCase()}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              if (!isMe) {
+                                e.stopPropagation()
+                                handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
+                              }
+                            }}
+                            className={`text-[11px] font-bold text-[#271810] dark:text-[#FAF6F0] ${
+                              !isMe ? 'hover:underline cursor-pointer' : ''
+                            }`}
+                          >
                             {isMe ? 'You' : msg.senderName}
-                          </span>
+                          </button>
                           {renderRoleBadge(msg.senderRole)}
                           <span className="text-[9px] text-[#7C6859]">
                             {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -3359,6 +3616,18 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* WhatsApp-Style User Profile Dialog */}
+      <UserProfileDialog
+        open={userProfileModalOpen}
+        onOpenChange={setUserProfileModalOpen}
+        profileUser={selectedUserProfile}
+        loading={loadingProfile}
+        currentUser={user}
+        onStartDM={handleStartDMFromProfile}
+        onStartCall={handleStartCallFromProfile}
+        onOpenAuth={onOpenAuth}
+      />
 
     </div>
   )
