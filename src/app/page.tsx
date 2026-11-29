@@ -798,26 +798,6 @@ export default function Home() {
                       </div>
                     )}
                   </div>
-
-                  {/* Floating Action Button: Post Listing (Silver Button replacing 'Explore on Live Map') */}
-                  <div className="fixed bottom-20 sm:bottom-18 left-0 right-0 flex justify-center pointer-events-none z-30">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!user) {
-                          setAuthMode('login')
-                          setAuthOpen(true)
-                        } else {
-                          setListPropertyOpen(true)
-                        }
-                      }}
-                      className="pointer-events-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-extrabold cursor-pointer bg-gradient-to-r from-slate-100 via-slate-200 to-slate-300 hover:from-slate-200 hover:to-slate-400 text-slate-800 border border-slate-300/90 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700 dark:text-slate-100 dark:border-slate-500 shadow-xl shadow-slate-900/20 hover:scale-105 active:scale-95 transition-all"
-                      title="Post a new lodge listing"
-                    >
-                      <Plus className="h-4 w-4 stroke-[2.5] text-slate-700 dark:text-slate-200" />
-                      <span className="font-bold tracking-tight">Post Listing</span>
-                    </button>
-                  </div>
                 </div>
               </div>
 
@@ -857,11 +837,19 @@ export default function Home() {
 
       {/* =========================================================================
           BOTTOM LAYER: Persistent Bottom Navigation Bar
-          (Listings · Chat · [Star Power if Admin] · Me · Settings)
+          (Listings · Socials · [Post Listing (+)] · Support · [Star Power if Admin] · Me · Settings)
          ========================================================================= */}
       <BottomNavigation
         currentTab={settingsOpen ? 'settings' : bottomTab}
         onTabChange={handleTabChange}
+        onPostListing={() => {
+          if (!user) {
+            setAuthMode('login')
+            setAuthOpen(true)
+          } else {
+            setListPropertyOpen(true)
+          }
+        }}
         isLoggedIn={Boolean(user)}
         isAdmin={user?.role === 'ADMIN'}
       />
