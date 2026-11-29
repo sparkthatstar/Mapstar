@@ -379,17 +379,21 @@ export default function MeView({
 
           {/* Action buttons */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Button
-              onClick={() => setIdentityModalOpen(true)}
-              className="h-10 bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-semibold text-xs shadow-md shadow-[#78350F]/25 cursor-pointer"
-            >
-              <Shield className="h-4 w-4 mr-2" /> {isIdentityVerified ? 'Verified Credibility Badge' : 'Get Verified on Mapstar'}
-            </Button>
+            {!isIdentityVerified && (
+              <Button
+                onClick={() => setIdentityModalOpen(true)}
+                className="h-10 bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-semibold text-xs shadow-md shadow-[#78350F]/25 cursor-pointer"
+              >
+                <Shield className="h-4 w-4 mr-2" /> Get Verified on Mapstar
+              </Button>
+            )}
 
             <Button
               variant="outline"
               onClick={onLogout}
-              className="h-10 border-slate-200 dark:border-slate-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold cursor-pointer"
+              className={`h-10 border-slate-200 dark:border-slate-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold cursor-pointer ${
+                isIdentityVerified ? 'col-span-full' : ''
+              }`}
             >
               <LogOut className="h-4 w-4 mr-2" /> Sign Out
             </Button>
@@ -413,7 +417,7 @@ export default function MeView({
             <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
               <span>Identity Verification</span>
               <span className={isIdentityVerified ? 'text-emerald-600 font-bold' : 'text-amber-600 font-medium'}>
-                {isIdentityVerified ? 'Verified Credibility' : 'Pending Verification'}
+                {isIdentityVerified ? 'Verified' : 'Pending Verification'}
               </span>
             </div>
             <div className="flex items-center justify-between py-1">
