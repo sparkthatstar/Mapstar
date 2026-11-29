@@ -375,7 +375,8 @@ export default function Home() {
           target.closest('[data-swipeable-row="true"]') ||
           target.closest('.chat-message-feed') ||
           target.closest('[data-chat-feed="true"]') ||
-          (bottomTab === 'chat' && target.closest('.overflow-y-auto')))
+          target.closest('[data-messages-container="true"]') ||
+          (bottomTab === 'chat' && target.closest('[data-chat-feed="true"]')))
       ) {
         return
       }
@@ -399,7 +400,7 @@ export default function Home() {
     const deltaY = currentY - touchStart.y
 
     // If vertical scrolling is dominant, abort horizontal swipe
-    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.2 && !isDragging) {
+    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.15 && !isDragging) {
       setTouchStart(null)
       setDragOffset(0)
       setIsDragging(false)
@@ -412,10 +413,10 @@ export default function Home() {
     // Resist dragging beyond boundaries
     let boundedDeltaX = deltaX
     if ((currentIndex === 0 && deltaX > 0) || (currentIndex === swipeableTabs.length - 1 && deltaX < 0)) {
-      boundedDeltaX = deltaX * 0.25 // rubber-band resistance
+      boundedDeltaX = deltaX * 0.2 // rubber-band resistance
     }
 
-    if (Math.abs(deltaX) > 10) {
+    if (Math.abs(deltaX) > 8) {
       setIsDragging(true)
       setDragOffset(boundedDeltaX)
     }
@@ -438,9 +439,9 @@ export default function Home() {
 
     if (currentIndex === -1) return
 
-    // Thresholds: require at least 85px drag OR quick flick with 45px drag within 280ms
-    const isFlick = elapsed < 280 && Math.abs(currentOffset) > 45
-    const isDragPastThreshold = Math.abs(currentOffset) > 85
+    // Thresholds: quick flick with 35px drag within 320ms OR smooth pull past 55px
+    const isFlick = elapsed < 320 && Math.abs(currentOffset) > 35
+    const isDragPastThreshold = Math.abs(currentOffset) > 55
 
     if (isFlick || isDragPastThreshold) {
       if (currentOffset < 0) {
@@ -456,6 +457,8 @@ export default function Home() {
       }
     }
   }
+
+  const currentTabIndex = Math.max(0, swipeableTabs.indexOf(bottomTab))
 
   return (
     <div
@@ -493,72 +496,80 @@ export default function Home() {
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main
-        style={{
-          transform: `translateX(${dragOffset}px)`,
-          transition: isDragging ? 'none' : 'transform 0.34s cubic-bezier(0.32, 0.72, 0, 1)',
-        }}
-        className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16 will-change-transform"
-      >
-        {/* TAB 1: Real-time Property Socials & Community Hub */}
-        {bottomTab === 'chat' && (
-          <ChatView
-            user={user}
-            onOpenAuth={(mode) => {
-              setAuthMode(mode || 'login')
-              setAuthOpen(true)
-            }}
-            onOpenListingDetail={openListing}
-            onStartVoiceCall={(target) => setActiveCallTarget(target)}
-          />
-        )}
+      {/* Main Content Area: WhatsApp-style Sliding Carousel Track */}
+      <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16">
+        <div
+          className="flex flex-row h-full w-full will-change-transform"
+          style={{
+            transform: `translateX(calc(-${currentTabIndex * 100}% + ${dragOffset}px))`,
+            transition: isDragging ? 'none' : 'transform 0.35s cubic-bezier(0.25, 1, 0.5, 1)',
+            touchAction: 'pan-y',
+          }}
+        >
+          {swipeableTabs.map((tab) => (
+            <div
+              key={tab}
+              className="w-full min-w-full max-w-full h-full flex flex-col overflow-hidden shrink-0"
+              aria-hidden={bottomTab !== tab}
+            >
+              {/* TAB 1: Real-time Property Socials & Community Hub */}
+              {tab === 'chat' && (
+                <ChatView
+                  user={user}
+                  onOpenAuth={(mode) => {
+                    setAuthMode(mode || 'login')
+                    setAuthOpen(true)
+                  }}
+                  onOpenListingDetail={openListing}
+                  onStartVoiceCall={(target) => setActiveCallTarget(target)}
+                />
+              )}
 
-        {/* TAB: Settings & Platform Regulations */}
-        {bottomTab === 'settings' && (
-          <SettingsView
-            user={user}
-            onOpenAuth={(mode) => {
-              setAuthMode(mode || 'login')
-              setAuthOpen(true)
-            }}
-            onLogout={handleLogout}
-            onOpenGuide={() => setOnboardingOpen(true)}
-          />
-        )}
+              {/* TAB: Settings & Platform Regulations */}
+              {tab === 'settings' && (
+                <SettingsView
+                  user={user}
+                  onOpenAuth={(mode) => {
+                    setAuthMode(mode || 'login')
+                    setAuthOpen(true)
+                  }}
+                  onLogout={handleLogout}
+                  onOpenGuide={() => setOnboardingOpen(true)}
+                />
+              )}
 
-        {/* TAB: Administrator Star Power Space */}
-        {bottomTab === 'star_power' && (
-          <StarPowerView
-            user={user}
-            onOpenListingDetail={openListing}
-          />
-        )}
+              {/* TAB: Administrator Star Power Space */}
+              {tab === 'star_power' && (
+                <StarPowerView
+                  user={user}
+                  onOpenListingDetail={openListing}
+                />
+              )}
 
-        {/* TAB 2: User Profile / Me */}
-        {bottomTab === 'me' && (
-          <MeView
-            user={user}
-            onOpenAuth={(mode) => {
-              setAuthMode(mode || 'login')
-              setAuthOpen(true)
-            }}
-            onLogout={handleLogout}
-            onOpenListProperty={() => {
-              if (!user) {
-                setAuthMode('login')
-                setAuthOpen(true)
-              } else {
-                setListPropertyOpen(true)
-              }
-            }}
-            onUserUpdated={(updatedUser) => updateUser(updatedUser)}
-          />
-        )}
+              {/* TAB 2: User Profile / Me */}
+              {tab === 'me' && (
+                <MeView
+                  user={user}
+                  onOpenAuth={(mode) => {
+                    setAuthMode(mode || 'login')
+                    setAuthOpen(true)
+                  }}
+                  onLogout={handleLogout}
+                  onOpenListProperty={() => {
+                    if (!user) {
+                      setAuthMode('login')
+                      setAuthOpen(true)
+                    } else {
+                      setListPropertyOpen(true)
+                    }
+                  }}
+                  onUserUpdated={(updatedUser) => updateUser(updatedUser)}
+                />
+              )}
 
-        {/* TAB 3: Main Listings Feed & Interactive Map */}
-        {bottomTab === 'listings' && (
-          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+              {/* TAB 3: Main Listings Feed & Interactive Map */}
+              {tab === 'listings' && (
+                <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
             {/* =========================================================================
                 MIDDLE ROW: Search + Filter Bar
                ========================================================================= */}
@@ -832,6 +843,9 @@ export default function Home() {
             </div>
           </div>
         )}
+            </div>
+          ))}
+        </div>
       </main>
 
       {/* =========================================================================

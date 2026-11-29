@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react'
 import {
   Users,
   MessageSquare,
@@ -437,15 +437,17 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
   const [isChatReady, setIsChatReady] = useState(false)
   const isChannelSwitchingRef = useRef(true)
 
-  // Scroll to bottom smoothly or instantly
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior })
-    } else if (messagesContainerRef.current) {
-      messagesContainerRef.current.scrollTo({
-        top: messagesContainerRef.current.scrollHeight,
-        behavior,
+  // Scroll to bottom smoothly or instantly (defaults to instant auto to prevent visible scrolling from top)
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
+    const el = messagesContainerRef.current
+    if (!el) return
+    if (behavior === 'smooth') {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: 'smooth',
       })
+    } else {
+      el.scrollTop = el.scrollHeight
     }
   }, [])
 
@@ -966,36 +968,40 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     }
   }, [currentChannelId])
 
-  // Instantly position scroll at the bottom before revealing to user
-  useEffect(() => {
-    if (isChannelSwitchingRef.current && messagesContainerRef.current && messages.length > 0) {
-      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight
-      const timer = setTimeout(() => {
+  // Instantly position scroll at the absolute bottom BEFORE paint (prevents visible scroll down from top)
+  useLayoutEffect(() => {
+    const el = messagesContainerRef.current
+    if (!el) return
+
+    if (isChannelSwitchingRef.current && messages.length > 0) {
+      el.scrollTop = el.scrollHeight
+      const raf = requestAnimationFrame(() => {
         if (messagesContainerRef.current) {
           messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight
         }
         setIsChatReady(true)
         isChannelSwitchingRef.current = false
-      }, 40)
-      return () => clearTimeout(timer)
+      })
+      return () => cancelAnimationFrame(raf)
     } else if (messages.length === 0 && !loading) {
       setIsChatReady(true)
       isChannelSwitchingRef.current = false
     }
   }, [messages, loading])
 
-  // Message list changes: only auto-scroll if user is already at the bottom
+  // Message list changes: maintain bottom position instantly (no visible scroll down from top)
   useEffect(() => {
     const prevLen = prevMessagesLengthRef.current
     const currLen = messages.length
     prevMessagesLengthRef.current = currLen
 
     if (currLen === 0) return
+    if (isChannelSwitchingRef.current) return
 
-    // If user is at the bottom, maintain smooth pinning to latest message
-    if (isAtBottomRef.current && !isChannelSwitchingRef.current) {
-      scrollToBottom('smooth')
-    } else if (currLen > prevLen && prevLen > 0 && !isChannelSwitchingRef.current) {
+    // If user is at the bottom, maintain instant pinning to latest message
+    if (isAtBottomRef.current) {
+      scrollToBottom('auto')
+    } else if (currLen > prevLen && prevLen > 0) {
       // User is scrolled up viewing older messages!
       // DO NOT force scroll down. Maintain exact scroll position and notify with badge
       const diff = currLen - prevLen
@@ -1119,8 +1125,8 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     setUnreadCountBelow(0)
     setMessages((prev) => [...prev, optimisticMsg])
     setTimeout(() => {
-      scrollToBottom('smooth')
-    }, 40)
+      scrollToBottom('auto')
+    }, 10)
 
     const replyingPayload = replyingToMessage
     setReplyingToMessage(null)
@@ -2456,10 +2462,14 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 )}
                 <div
                   ref={messagesContainerRef}
+                  data-messages-container="true"
+                  data-chat-feed="true"
+                  data-no-swipe="true"
                   onScroll={handleScroll}
-                  className={`flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 scroll-smooth ${
-                    isChatReady ? 'opacity-100' : 'opacity-0'
-                  } transition-opacity duration-100`}
+                  className={`flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 ${
+                    isChatReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  } transition-opacity duration-75`}
+                  style={{ overflowAnchor: 'auto' }}
                 >
                 {/* Active Group / Channel Suspended or Banned Warning & Owner Appeal */}
                 {((activeTab === 'groups' && activeGroup && (activeGroup.status === 'SUSPENDED' || activeGroup.status === 'BANNED')) ||
