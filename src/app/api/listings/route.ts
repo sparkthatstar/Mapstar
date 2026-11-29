@@ -85,7 +85,11 @@ export async function GET(req: NextRequest) {
         l.property.landlord?.user?.ninVerified ||
         l.property.landlord?.user?.bvnVerified ||
         l.property.agent?.user?.ninVerified ||
-        l.property.agent?.user?.bvnVerified
+        l.property.agent?.user?.bvnVerified ||
+        l.property.landlord?.verifiedAt ||
+        l.property.agent?.verifiedAt ||
+        l.property.landlord?.user?.role === 'ADMIN' ||
+        l.property.agent?.user?.role === 'ADMIN'
       )
 
       const grade: 'GRADE_I' | 'GRADE_II' | 'GRADE_III' = l.physicallyVerified
@@ -268,8 +272,17 @@ export async function POST(req: NextRequest) {
     const finalLat = Number((baseCoords[0] + jitterLat).toFixed(6))
     const finalLng = Number((baseCoords[1] + jitterLng).toFixed(6))
 
-    // Classify Grade: Grade II if user is identity verified via Persona; Grade I if unverified
-    const isUserIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
+    // Classify Grade: Grade II if user account is verified (NIN/BVN verified or Admin); Grade I if unverified
+    let isUserIdentityVerified = Boolean(user.ninVerified || user.bvnVerified || user.role === 'ADMIN')
+    if (!isUserIdentityVerified) {
+      const dbUser = await db.user.findUnique({
+        where: { id: user.id },
+        select: { ninVerified: true, bvnVerified: true, role: true },
+      })
+      if (dbUser?.ninVerified || dbUser?.bvnVerified || dbUser?.role === 'ADMIN') {
+        isUserIdentityVerified = true
+      }
+    }
     const initialGrade: 'GRADE_I' | 'GRADE_II' = isUserIdentityVerified ? 'GRADE_II' : 'GRADE_I'
 
     const newListing: MockListing = {
@@ -316,10 +329,46 @@ export async function POST(req: NextRequest) {
       grade: initialGrade,
     }
 
+    // Link or create landlord/agent profile so listing ownership verification persists in DB
+    let landlordId: string | undefined = undefined
+    let agentId: string | undefined = undefined
+
+    try {
+      if (assignedRole === 'AGENT') {
+        const agent = await db.agent.upsert({
+          where: { userId: user.id },
+          update: {
+            verifiedAt: isUserIdentityVerified ? new Date() : undefined,
+          },
+          create: {
+            userId: user.id,
+            verifiedAt: isUserIdentityVerified ? new Date() : null,
+          },
+        })
+        agentId = agent.id
+      } else {
+        const landlord = await db.landlord.upsert({
+          where: { userId: user.id },
+          update: {
+            verifiedAt: isUserIdentityVerified ? new Date() : undefined,
+          },
+          create: {
+            userId: user.id,
+            verifiedAt: isUserIdentityVerified ? new Date() : null,
+          },
+        })
+        landlordId = landlord.id
+      }
+    } catch (e) {
+      console.warn('Could not upsert landlord/agent profile:', e)
+    }
+
     // Persist directly to Supabase PostgreSQL via Prisma
     await db.property.create({
       data: {
         id: newListing.propertyId,
+        landlordId,
+        agentId,
         title: newListing.title,
         description: newListing.description,
         propertyType: newListing.propertyType as any,

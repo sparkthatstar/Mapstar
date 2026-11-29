@@ -9,6 +9,7 @@ import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 import { Filter, RotateCcw, X } from 'lucide-react'
 
@@ -146,17 +147,64 @@ export default function FilterPanel({
                 Annual Rent Budget
               </h4>
               <div className="text-xs font-mono font-bold text-[#78350F] dark:text-[#E0904E]">
-                ₦{(filters.minRent / 1000).toFixed(0)}k — ₦{(filters.maxRent / 1000).toFixed(0)}k
+                ₦{Number(filters.minRent || 0).toLocaleString()} — ₦{Number(filters.maxRent || 0).toLocaleString()}
               </div>
             </div>
             <Slider
-              value={[filters.minRent, filters.maxRent]}
+              value={[filters.minRent, Math.min(filters.maxRent, 2000000)]}
               min={0}
               max={2000000}
-              step={50000}
+              step={25000}
               onValueChange={(v) => onChange({ minRent: v[0], maxRent: v[1] })}
               className="my-3"
             />
+            {/* Direct Input for typing in budget */}
+            <div className="grid grid-cols-2 gap-2.5 mt-2">
+              <div>
+                <label className="text-[10px] font-bold text-[#7C6859] dark:text-[#B8A598] uppercase block mb-1">
+                  Min Rent (₦)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#7C6859] dark:text-[#B8A598] pointer-events-none">
+                    ₦
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={filters.minRent === 0 ? '' : filters.minRent}
+                    placeholder="0"
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
+                      onChange({ minRent: val })
+                    }}
+                    className="h-9 pl-7 pr-2 text-xs font-mono bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] rounded-xl focus:border-[#78350F] dark:focus:border-[#B45309]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-[#7C6859] dark:text-[#B8A598] uppercase block mb-1">
+                  Max Rent (₦)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#7C6859] dark:text-[#B8A598] pointer-events-none">
+                    ₦
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={filters.maxRent === 0 ? '' : filters.maxRent}
+                    placeholder="2,000,000"
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
+                      onChange({ maxRent: val })
+                    }}
+                    className="h-9 pl-7 pr-2 text-xs font-mono bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] rounded-xl focus:border-[#78350F] dark:focus:border-[#B45309]"
+                  />
+                </div>
+              </div>
+            </div>
           </section>
 
           <Separator className="my-4 bg-[#E5DAC8] dark:bg-[#382618]" />

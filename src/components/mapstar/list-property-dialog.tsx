@@ -98,8 +98,10 @@ export default function ListPropertyDialog({
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
-  // Classified grade based on user's verification status
-  const isUserIdentityVerified = Boolean(user?.ninVerified || user?.bvnVerified)
+  // Classified grade based on user's verification status:
+  // Listings made by a verified account are automatically Grade II.
+  // Listings made by unverified accounts are automatically Grade I.
+  const isUserIdentityVerified = Boolean(user?.ninVerified || user?.bvnVerified || user?.role === 'ADMIN')
   const classifiedGrade: 'GRADE_I' | 'GRADE_II' = isUserIdentityVerified ? 'GRADE_II' : 'GRADE_I'
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -315,7 +317,7 @@ export default function ListPropertyDialog({
               <div
                 className={`p-3.5 rounded-2xl border flex items-start gap-3 ${
                   classifiedGrade === 'GRADE_II'
-                    ? 'border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200'
+                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-200'
                     : 'border-slate-200 bg-slate-50/70 text-slate-800 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-200'
                 }`}
               >
@@ -326,14 +328,14 @@ export default function ListPropertyDialog({
                   <div className="font-bold flex items-center gap-1.5">
                     <span>
                       Listing Classification:{' '}
-                      {classifiedGrade === 'GRADE_II' ? 'Grade II (Verified Identity)' : 'Grade I (Approved Account)'}
+                      {classifiedGrade === 'GRADE_II' ? 'Grade II (Verified Account)' : 'Grade I (Unverified Account)'}
                     </span>
                     <Sparkles className="h-3 w-3 text-amber-500" />
                   </div>
                   <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
                     {classifiedGrade === 'GRADE_II'
-                      ? 'Because your identity is verified via Persona, this listing is automatically classified as Grade II.'
-                      : 'Classified as Grade I (unverified identity). Complete Persona verification under "Me" to earn Grade II.'}{' '}
+                      ? 'Because your account is verified, this listing is automatically classified as Grade II.'
+                      : 'Listings made by unverified accounts are automatically classified as Grade I. Get verified under "Me" to automatically publish as Grade II.'}{' '}
                     Mapstar personnel can physically confirm the lodge to upgrade it to <strong>Grade III</strong>.
                   </p>
                 </div>

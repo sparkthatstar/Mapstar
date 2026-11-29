@@ -643,15 +643,6 @@ export default function Home() {
                     >
                       <MapIcon className="h-4 w-4" />
                       <span>Map View</span>
-                      <span
-                        className={`text-[9px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold ${
-                          view === 'map'
-                            ? 'bg-amber-400 text-slate-900 shadow-xs'
-                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                        }`}
-                      >
-                        Live GPS
-                      </span>
                     </button>
                   </div>
                 </div>
