@@ -11,6 +11,7 @@ interface BottomNavigationProps {
   unreadChatCount?: number
   isLoggedIn?: boolean
   isAdmin?: boolean
+  canPost?: boolean
 }
 
 export default function BottomNavigation({
@@ -20,6 +21,7 @@ export default function BottomNavigation({
   unreadChatCount = 0,
   isLoggedIn = false,
   isAdmin = false,
+  canPost = false,
 }: BottomNavigationProps) {
   const baseTabs = [
     {
@@ -72,10 +74,14 @@ export default function BottomNavigation({
     },
   ]
 
-  // Construct bottom navigation tabs: Listings · Socials · [Post Listing (+)] · [Star Power if Admin] · Me · Settings
-  const tabs = isAdmin
-    ? [...baseTabs, postListingTab, starPowerTab, ...trailingTabs]
-    : [...baseTabs, postListingTab, ...trailingTabs]
+  // Construct bottom navigation tabs: Listings · Socials · [Post Listing (+) if Admin or Approved] · [Star Power if Admin] · Me · Settings
+  const showPostListing = Boolean(canPost || isAdmin)
+  const tabs = [
+    ...baseTabs,
+    ...(showPostListing ? [postListingTab] : []),
+    ...(isAdmin ? [starPowerTab] : []),
+    ...trailingTabs,
+  ]
 
   return (
     <nav

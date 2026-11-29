@@ -832,7 +832,7 @@ export default function Home() {
 
       {/* =========================================================================
           BOTTOM LAYER: Persistent Bottom Navigation Bar
-          (Listings · Socials · [Post Listing (+)] · [Star Power if Admin] · Me · Settings)
+          (Listings · Socials · [Post Listing (+) if Admin or Approved] · [Star Power if Admin] · Me · Settings)
          ========================================================================= */}
       <BottomNavigation
         currentTab={bottomTab}
@@ -841,12 +841,15 @@ export default function Home() {
           if (!user) {
             setAuthMode('login')
             setAuthOpen(true)
-          } else {
+          } else if (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT') {
             setListPropertyOpen(true)
+          } else {
+            setBottomTab('me')
           }
         }}
         isLoggedIn={Boolean(user)}
         isAdmin={user?.role === 'ADMIN'}
+        canPost={Boolean(user && (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'))}
       />
 
       {/* Drawers & Dialogs */}

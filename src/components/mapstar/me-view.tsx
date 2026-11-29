@@ -65,6 +65,14 @@ export default function MeView({
   const [submittingComplaint, setSubmittingComplaint] = useState(false)
   const [userTickets, setUserTickets] = useState<any[]>([])
 
+  // 3. Apply to List state (for users who aren't approved to list)
+  const [listingModalOpen, setListingModalOpen] = useState(false)
+  const [listingRole, setListingRole] = useState<'LANDLORD' | 'AGENT'>('LANDLORD')
+  const [businessName, setBusinessName] = useState('')
+  const [propertyAddress, setPropertyAddress] = useState('')
+  const [listingNotes, setListingNotes] = useState('')
+  const [submittingListing, setSubmittingListing] = useState(false)
+
   const [myApplications, setMyApplications] = useState<any[]>([])
 
   const fetchTickets = useCallback(async () => {
@@ -274,6 +282,47 @@ export default function MeView({
     }
   }
 
+  async function handleApplyListing(e: React.FormEvent) {
+    e.preventDefault()
+    if (!propertyAddress.trim()) {
+      toast.error('Please provide a property or office address.')
+      return
+    }
+
+    setSubmittingListing(true)
+    try {
+      const res = await fetch('/api/verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: listingRole,
+          businessName: businessName.trim() || undefined,
+          propertyOrOfficeAddress: propertyAddress.trim(),
+          notes: listingNotes.trim() || undefined,
+        }),
+      })
+
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(
+          data.message ||
+            'Application submitted! Mapstar administrators will review and grant listing access.'
+        )
+        setListingModalOpen(false)
+        setBusinessName('')
+        setPropertyAddress('')
+        setListingNotes('')
+        fetchMyApplications()
+      } else {
+        toast.error(data.error || 'Failed to submit listing application.')
+      }
+    } catch {
+      toast.error('Network error submitting application. Please try again.')
+    } finally {
+      setSubmittingListing(false)
+    }
+  }
+
   if (!user) {
     return (
       <div className="flex-1 flex items-center justify-center p-6 bg-[#F8FAFC] dark:bg-[#070A12]">
@@ -321,6 +370,12 @@ export default function MeView({
   const canPostListings = user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
   const pendingApplication = myApplications.find((a) => a.status === 'PENDING')
+  const pendingListingApp = myApplications.find(
+    (a) => (a.type === 'LANDLORD' || a.type === 'AGENT') && a.status === 'PENDING'
+  )
+  const rejectedListingApp = myApplications.find(
+    (a) => (a.type === 'LANDLORD' || a.type === 'AGENT') && a.status === 'REJECTED'
+  )
 
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#F8FAFC] dark:bg-[#070A12]">
@@ -644,6 +699,108 @@ export default function MeView({
             </div>
           )}
         </div>
+
+        {/* Apply to List Properties (Only at the bottom of 'Me' for users not approved to list) */}
+        {!canPostListings && (
+          <div className="bg-white dark:bg-[#090D18] border border-amber-200/80 dark:border-[#523018]/80 rounded-3xl p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-amber-100 dark:border-[#382618] pb-3">
+              <div className="flex items-center gap-2">
+                <Building className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Apply to List Properties
+                </h2>
+              </div>
+              {pendingListingApp ? (
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 flex items-center gap-1">
+                  <Clock className="h-3 w-3 animate-spin text-amber-600" /> Under Admin Review
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                  Landlords &amp; Agents
+                </span>
+              )}
+            </div>
+
+            {pendingListingApp ? (
+              <div className="rounded-2xl bg-amber-50/70 dark:bg-[#1A120B]/80 border border-amber-200/80 dark:border-[#523018] p-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <div className="h-9 w-9 rounded-xl bg-amber-100 dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E] flex items-center justify-center shrink-0 mt-0.5 border border-amber-300/60 dark:border-[#523018]">
+                    <Clock className="h-5 w-5" />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                      Listing Application Under Review
+                    </h4>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                      You applied for <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingListingApp.type === 'AGENT' ? 'Accredited Agent' : 'Property Owner / Landlord'}</span> status. Mapstar administrators are reviewing your submission to verify property ownership or agency credentials.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-amber-200/60 dark:border-[#382618] text-[11px] text-slate-600 dark:text-slate-400 space-y-1">
+                  {pendingListingApp.businessName && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Business / Property:</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingListingApp.businessName}</span>
+                    </div>
+                  )}
+                  {pendingListingApp.propertyOrOfficeAddress && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Address:</span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingListingApp.propertyOrOfficeAddress}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Submitted:</span>
+                    <span>{new Date(pendingListingApp.createdAt).toLocaleDateString()}</span>
+                  </div>
+                </div>
+
+                <div className="bg-white/80 dark:bg-black/30 rounded-xl p-2.5 text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
+                  <span>Once approved by an admin, the silver <strong>&apos;+ Post Listing&apos;</strong> button will automatically unlock in your navigation bar.</span>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Only administrators and verified property owners or accredited agents approved by admin can post lodge listings on Mapstar. Submit your application below to unlock listing privileges.
+                </p>
+
+                {rejectedListingApp && (
+                  <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 p-3 text-xs text-rose-700 dark:text-rose-300">
+                    <p className="font-bold">Previous Application Status: Declined</p>
+                    <p className="text-[11px] mt-0.5">You can update your details and submit a new application below.</p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 py-1 text-[11px] text-slate-600 dark:text-slate-400">
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#120C08] border border-slate-200/80 dark:border-slate-800">
+                    <span className="font-bold block text-slate-800 dark:text-slate-200">1. Admin Review</span>
+                    <span className="text-[10px] text-slate-500">Verified credentials prevent ghost lodges</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#120C08] border border-slate-200/80 dark:border-slate-800">
+                    <span className="font-bold block text-slate-800 dark:text-slate-200">2. Grade II Status</span>
+                    <span className="text-[10px] text-slate-500">Verified lister lodges get Grade II badge</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#120C08] border border-slate-200/80 dark:border-slate-800">
+                    <span className="font-bold block text-slate-800 dark:text-slate-200">3. Direct Inquiries</span>
+                    <span className="text-[10px] text-slate-500">Receive verified student call &amp; chat leads</span>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  onClick={() => setListingModalOpen(true)}
+                  className="w-full h-10 rounded-2xl bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white text-xs font-bold shadow-md shadow-[#78350F]/20 cursor-pointer"
+                >
+                  <Building className="h-4 w-4 mr-2" />
+                  Apply to List Properties
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 1. Identity Verification Modal (Persona API - NO application types) */}
@@ -719,6 +876,123 @@ export default function MeView({
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 2. Apply to List Properties Modal (Landlord / Agent Listing Privileges Application) */}
+      <Dialog open={listingModalOpen} onOpenChange={setListingModalOpen}>
+        <DialogContent className="max-w-md bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-6 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Building className="h-5 w-5 text-[#78350F] dark:text-[#E0904E]" /> Apply to List Properties
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              Submit your property or agency details. Once approved by a Mapstar admin, the &apos;+ Post Listing&apos; button will unlock.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleApplyListing} className="space-y-4 mt-2">
+            <div>
+              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">I am applying as a: *</Label>
+              <div className="grid grid-cols-2 gap-2 mt-1.5">
+                <Button
+                  type="button"
+                  variant={listingRole === 'LANDLORD' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setListingRole('LANDLORD')}
+                  className={`text-xs h-9 cursor-pointer ${
+                    listingRole === 'LANDLORD'
+                      ? 'bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] text-white'
+                      : ''
+                  }`}
+                >
+                  Landlord / Owner
+                </Button>
+                <Button
+                  type="button"
+                  variant={listingRole === 'AGENT' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setListingRole('AGENT')}
+                  className={`text-xs h-9 cursor-pointer ${
+                    listingRole === 'AGENT'
+                      ? 'bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] text-white'
+                      : ''
+                  }`}
+                >
+                  Accredited Agent
+                </Button>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="business-input" className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                {listingRole === 'LANDLORD' ? 'Property / Villa Name (Optional)' : 'Agency Name / CAC Registration'}
+              </Label>
+              <Input
+                id="business-input"
+                placeholder={listingRole === 'LANDLORD' ? 'e.g. Royal Palms Lodge, Eziobodo' : 'e.g. Prime Realty Ventures, Owerri'}
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                className="mt-1 h-9 text-xs rounded-xl"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="address-input" className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                {listingRole === 'LANDLORD' ? 'Property Address / Location *' : 'Office Address / Location *'}
+              </Label>
+              <Input
+                id="address-input"
+                placeholder="e.g. Plot 4, Back of School Gate, Eziobodo, Owerri"
+                value={propertyAddress}
+                onChange={(e) => setPropertyAddress(e.target.value)}
+                className="mt-1 h-9 text-xs rounded-xl"
+                required
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="notes-input" className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Additional Notes or Credentials (Optional)
+              </Label>
+              <Textarea
+                id="notes-input"
+                placeholder="Number of rooms, deed or caretaker details, or license information for faster admin verification..."
+                rows={2}
+                value={listingNotes}
+                onChange={(e) => setListingNotes(e.target.value)}
+                className="mt-1 text-xs rounded-xl resize-none"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setListingModalOpen(false)}
+                className="text-xs h-9 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={submittingListing}
+                className="bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] text-white text-xs h-9 px-4 rounded-xl font-bold cursor-pointer"
+              >
+                {submittingListing ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Submitting...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-3.5 w-3.5 mr-1.5" /> Submit Listing Application
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
