@@ -1,6 +1,6 @@
 'use client'
 
-import { Building2, User, Settings, Users, LifeBuoy, Plus } from 'lucide-react'
+import { Building2, User, Settings, Users, Plus } from 'lucide-react'
 
 export type NavTab = 'listings' | 'chat' | 'support' | 'post_listing' | 'star_power' | 'me' | 'settings'
 
@@ -47,14 +47,6 @@ export default function BottomNavigation({
     isPostListing: true,
   }
 
-  const supportTab = {
-    id: 'support' as NavTab,
-    label: 'Support',
-    icon: LifeBuoy,
-    isStarPower: false,
-    isPostListing: false,
-  }
-
   const starPowerTab = {
     id: 'star_power' as NavTab,
     label: 'Star Power',
@@ -80,10 +72,10 @@ export default function BottomNavigation({
     },
   ]
 
-  // Construct bottom navigation tabs: Listings · Socials · [Post Listing (+)] · Support · [Star Power if Admin] · Me · Settings
+  // Construct bottom navigation tabs: Listings · Socials · [Post Listing (+)] · [Star Power if Admin] · Me · Settings
   const tabs = isAdmin
-    ? [...baseTabs, postListingTab, supportTab, starPowerTab, ...trailingTabs]
-    : [...baseTabs, postListingTab, supportTab, ...trailingTabs]
+    ? [...baseTabs, postListingTab, starPowerTab, ...trailingTabs]
+    : [...baseTabs, postListingTab, ...trailingTabs]
 
   return (
     <nav

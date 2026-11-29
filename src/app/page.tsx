@@ -45,8 +45,7 @@ import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation
 import ChatView from '@/components/mapstar/chat-view'
 import MeView from '@/components/mapstar/me-view'
 import StarPowerView from '@/components/mapstar/star-power-view'
-import CustomerServiceView from '@/components/mapstar/customer-service-view'
-import SettingsDialog from '@/components/mapstar/settings-dialog'
+import SettingsView from '@/components/mapstar/settings-view'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import NotificationManager from '@/components/mapstar/notification-manager'
@@ -97,18 +96,17 @@ export default function Home() {
 
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
-  const [settingsOpen, setSettingsOpen] = useState(false)
 
   // In-app voice calling state (Feature 5)
   const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
 
-  // Sync tab with URL search parameter (?tab=chat, ?tab=me, etc.) on initial mount and back/forward
+  // Sync tab with URL search parameter (?tab=chat, ?tab=me, ?tab=settings, etc.) on initial mount and back/forward
   useEffect(() => {
     function readTabFromUrl() {
       try {
         const params = new URLSearchParams(window.location.search)
         const tabParam = params.get('tab') as NavTab | null
-        if (tabParam && ['listings', 'chat', 'me', 'star_power'].includes(tabParam)) {
+        if (tabParam && ['listings', 'chat', 'me', 'settings', 'star_power'].includes(tabParam)) {
           setBottomTab(tabParam)
         }
       } catch {}
@@ -120,10 +118,6 @@ export default function Home() {
   }, [])
 
   function handleTabChange(tab: NavTab) {
-    if (tab === 'settings') {
-      setSettingsOpen(true)
-      return
-    }
     setBottomTab(tab)
 
     // Update URL query parameter seamlessly without triggering full page reload
@@ -353,11 +347,11 @@ export default function Home() {
 
   // Ordered tabs available for swiping/sliding gestures
   const swipeableTabs = useMemo(() => {
-    const list: NavTab[] = ['listings', 'chat', 'support']
+    const list: NavTab[] = ['listings', 'chat']
     if (user?.role === 'ADMIN') {
       list.push('star_power')
     }
-    list.push('me')
+    list.push('me', 'settings')
     return list
   }, [user?.role])
 
@@ -516,15 +510,16 @@ export default function Home() {
           />
         )}
 
-        {/* TAB: Customer Service & Complaints Center */}
-        {bottomTab === 'support' && (
-          <CustomerServiceView
+        {/* TAB: Settings & Platform Regulations */}
+        {bottomTab === 'settings' && (
+          <SettingsView
             user={user}
             onOpenAuth={(mode) => {
               setAuthMode(mode || 'login')
               setAuthOpen(true)
             }}
-            onOpenListingDetail={openListing}
+            onLogout={handleLogout}
+            onOpenGuide={() => setOnboardingOpen(true)}
           />
         )}
 
@@ -837,10 +832,10 @@ export default function Home() {
 
       {/* =========================================================================
           BOTTOM LAYER: Persistent Bottom Navigation Bar
-          (Listings · Socials · [Post Listing (+)] · Support · [Star Power if Admin] · Me · Settings)
+          (Listings · Socials · [Post Listing (+)] · [Star Power if Admin] · Me · Settings)
          ========================================================================= */}
       <BottomNavigation
-        currentTab={settingsOpen ? 'settings' : bottomTab}
+        currentTab={bottomTab}
         onTabChange={handleTabChange}
         onPostListing={() => {
           if (!user) {
@@ -852,19 +847,6 @@ export default function Home() {
         }}
         isLoggedIn={Boolean(user)}
         isAdmin={user?.role === 'ADMIN'}
-      />
-
-      {/* Settings Dialog (Appearance theme, Login/Signup, Policies, Guide) */}
-      <SettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        user={user}
-        onOpenAuth={(mode) => {
-          setAuthMode(mode || 'login')
-          setAuthOpen(true)
-        }}
-        onLogout={handleLogout}
-        onOpenGuide={() => setOnboardingOpen(true)}
       />
 
       {/* Drawers & Dialogs */}

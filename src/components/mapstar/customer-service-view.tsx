@@ -778,21 +778,6 @@ export default function CustomerServiceView({
              ===================================================================== */}
           {activeTab === 'file' && (
             <div className="space-y-6">
-              {/* Consumer Warning Banner */}
-              <div className="bg-gradient-to-r from-amber-50 via-white to-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 shadow-xs flex items-start gap-3.5">
-                <div className="h-10 w-10 rounded-xl bg-amber-500/20 text-[#78350F] flex items-center justify-center shrink-0">
-                  <ShieldAlert className="h-5 w-5" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-[#78350F]">
-                    Mapstar Zero-Tolerance Protection Guarantee
-                  </h3>
-                  <p className="text-xs text-[#7C6859] leading-relaxed">
-                    Mapstar legally caps all inspection agency fees at a maximum of <strong>5%</strong>. Demanding 10%–20%, double inspection fees, or ghost listings is illegal. All complaints are investigated by certified dispute officers within 24 hours.
-                  </p>
-                </div>
-              </div>
-
               {/* Complaint Submission Form Card */}
               <div className="bg-white border border-[#E5DAC8] rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
                 <div>
