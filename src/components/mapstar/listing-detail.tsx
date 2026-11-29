@@ -29,11 +29,20 @@ interface ListingDetailProps {
 }
 
 export default function ListingDetail({ listing, open, onOpenChange, fees }: ListingDetailProps) {
-  const [activePhotoIdx, setActivePhotoIdx] = useState(0)
+  const [activeMediaIdx, setActiveMediaIdx] = useState(0)
 
   if (!listing) return null
 
-  const photos = listing.photoUrls && listing.photoUrls.length > 0 ? listing.photoUrls : []
+  // Build unified media slides: photos followed by video if available
+  const mediaItems: Array<{ type: 'image' | 'video'; url: string }> = []
+  if (listing.photoUrls && listing.photoUrls.length > 0) {
+    listing.photoUrls.forEach((url) => mediaItems.push({ type: 'image', url }))
+  }
+  if (listing.videoUrl) {
+    mediaItems.push({ type: 'video', url: listing.videoUrl })
+  }
+
+  const currentMedia = mediaItems[activeMediaIdx] || mediaItems[0]
 
   const statusColor = {
     AVAILABLE: 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-800/60',
@@ -47,28 +56,43 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[92vh] p-0 overflow-hidden bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] shadow-2xl transition-colors [&>button]:z-30 [&>button]:bg-black/50 [&>button]:hover:bg-black/75 [&>button]:text-white [&>button]:p-1.5 [&>button]:rounded-full [&>button]:shadow-md">
         <ScrollArea className="max-h-[92vh]">
-          {/* Photo gallery / Header Banner */}
-          <div className="relative h-64 sm:h-72 bg-gradient-to-br from-[#FAF7F2] via-[#F3ECE2] to-[#FAF7F2] dark:from-[#120C08] dark:via-[#1F140D] dark:to-[#120C08] border-b border-[#E5DAC8] dark:border-[#382618] overflow-hidden flex items-center justify-center group">
-            {photos.length > 0 ? (
+          {/* Unified Photo & Video walkthrough carousel / Header Banner */}
+          <div className="relative h-64 sm:h-76 bg-black border-b border-[#E5DAC8] dark:border-[#382618] overflow-hidden flex items-center justify-center group">
+            {mediaItems.length > 0 ? (
               <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photos[activePhotoIdx] || photos[0]}
-                  alt={`${listing.title} - photo ${activePhotoIdx + 1}`}
-                  className="w-full h-full object-cover transition-all duration-300"
-                />
+                {currentMedia.type === 'video' ? (
+                  <div className="w-full h-full flex items-center justify-center bg-black">
+                    <video
+                      key={currentMedia.url}
+                      src={currentMedia.url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="w-full h-full max-h-76 object-contain"
+                    >
+                      Your browser does not support the video tag.
+                    </video>
+                  </div>
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={currentMedia.url}
+                    alt={`${listing.title} - photo ${activeMediaIdx + 1}`}
+                    className="w-full h-full object-cover transition-all duration-300"
+                  />
+                )}
 
                 {/* Left & Right Carousel Controls */}
-                {photos.length > 1 && (
+                {mediaItems.length > 1 && (
                   <>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        setActivePhotoIdx((prev) => (prev > 0 ? prev - 1 : photos.length - 1))
+                        setActiveMediaIdx((prev) => (prev > 0 ? prev - 1 : mediaItems.length - 1))
                       }}
                       className="absolute left-3 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-md transition cursor-pointer z-20 shadow-md"
-                      title="Previous photo"
+                      title="Previous"
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </button>
@@ -76,10 +100,10 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        setActivePhotoIdx((prev) => (prev < photos.length - 1 ? prev + 1 : 0))
+                        setActiveMediaIdx((prev) => (prev < mediaItems.length - 1 ? prev + 1 : 0))
                       }}
                       className="absolute right-3 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center backdrop-blur-md transition cursor-pointer z-20 shadow-md"
-                      title="Next photo"
+                      title="Next"
                     >
                       <ChevronRight className="h-5 w-5" />
                     </button>
@@ -98,27 +122,42 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
             <div className={`absolute top-4 right-14 rounded-md px-2.5 py-1 text-xs font-semibold ${statusColor} z-10 shadow-sm backdrop-blur-xs`}>
               {listing.status.replace('_', ' ')}
             </div>
-            <div className="absolute bottom-3 left-4 rounded-md bg-white/95 text-[#3B2314] dark:bg-black/85 dark:text-amber-100/90 px-2.5 py-1 text-[11px] font-mono border border-[#E5DAC8] dark:border-[#382618] shadow-xs backdrop-blur-md z-10">
-              {photos.length > 0 ? `${activePhotoIdx + 1} / ${photos.length} photos` : `${listing.photoCount} photos`} · {listing.has360Tour ? '360° tour available' : 'Standard photos'} · {listing.hasVideoWalkthrough ? 'Video walkthrough' : 'No video'}
+            <div className="absolute bottom-3 left-4 rounded-md bg-white/95 text-[#3B2314] dark:bg-black/85 dark:text-amber-100/90 px-2.5 py-1 text-[11px] font-mono border border-[#E5DAC8] dark:border-[#382618] shadow-xs backdrop-blur-md z-10 flex items-center gap-1.5">
+              {currentMedia?.type === 'video' ? (
+                <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-bold">
+                  <Video className="h-3.5 w-3.5" /> Video Walkthrough
+                </span>
+              ) : (
+                <span>Photo {activeMediaIdx + 1} of {mediaItems.filter((m) => m.type === 'image').length}</span>
+              )}
+              <span>·</span>
+              <span>{mediaItems.length} media items</span>
             </div>
           </div>
 
-          {/* Thumbnail preview strip if multiple photos exist */}
-          {photos.length > 1 && (
-            <div className="px-6 pt-3 pb-1 flex items-center gap-2 overflow-x-auto bg-[#FAF7F2]/60 dark:bg-[#150E0A]/60 border-b border-[#E5DAC8]/60 dark:border-[#382618]/60">
-              {photos.map((url, idx) => (
+          {/* Thumbnail preview strip if multiple media exist */}
+          {mediaItems.length > 1 && (
+            <div className="px-6 pt-3 pb-2 flex items-center gap-2 overflow-x-auto bg-[#FAF7F2]/80 dark:bg-[#150E0A]/80 border-b border-[#E5DAC8]/60 dark:border-[#382618]/60">
+              {mediaItems.map((item, idx) => (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setActivePhotoIdx(idx)}
-                  className={`relative h-12 w-16 sm:h-14 sm:w-20 rounded-md overflow-hidden shrink-0 border-2 transition cursor-pointer ${
-                    activePhotoIdx === idx
-                      ? 'border-[#78350F] dark:border-[#E0904E] shadow-sm scale-102'
+                  onClick={() => setActiveMediaIdx(idx)}
+                  className={`relative h-12 w-16 sm:h-14 sm:w-20 rounded-md overflow-hidden shrink-0 border-2 transition cursor-pointer bg-slate-900 ${
+                    activeMediaIdx === idx
+                      ? 'border-[#78350F] dark:border-[#E0904E] shadow-sm scale-102 ring-1 ring-amber-400'
                       : 'border-transparent opacity-60 hover:opacity-100'
                   }`}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={url} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                  {item.type === 'video' ? (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-stone-900 text-amber-400">
+                      <Video className="h-4 w-4 mb-0.5" />
+                      <span className="text-[8px] font-bold uppercase tracking-tight">Video</span>
+                    </div>
+                  ) : (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img src={item.url} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                  )}
                 </button>
               ))}
             </div>
@@ -216,26 +255,6 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
                 <Amenity ok={listing.furnished} icon={<Home className="h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />} label="Furnished" />
               </div>
             </section>
-
-            {/* Video Walkthrough Player Section */}
-            {listing.videoUrl && (
-              <section className="mb-6">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-3 flex items-center gap-1.5">
-                  <Video className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Video Walkthrough Tour
-                </h4>
-                <div className="rounded-xl overflow-hidden border border-[#E5DAC8] dark:border-[#382618] bg-black aspect-video max-h-80 shadow-md flex items-center justify-center">
-                  <video
-                    src={listing.videoUrl}
-                    controls
-                    playsInline
-                    preload="metadata"
-                    className="w-full h-full object-contain"
-                  >
-                    Your browser does not support the video tag.
-                  </video>
-                </div>
-              </section>
-            )}
 
             <Separator className="my-6 bg-[#E5DAC8] dark:bg-[#382618]" />
 

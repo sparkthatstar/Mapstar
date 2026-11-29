@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
-import { Filter, RotateCcw } from 'lucide-react'
+import { Filter, RotateCcw, X } from 'lucide-react'
 
 export interface FilterState {
   city: string | null
@@ -91,11 +91,21 @@ export default function FilterPanel({
               <Filter className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
               <SheetTitle className="text-lg font-bold text-[#271810] dark:text-[#FAF6F0]">Filter Lodges</SheetTitle>
             </div>
-            {activeCount > 0 && (
-              <Badge className="bg-amber-100/80 text-amber-900 border border-amber-300 dark:bg-[#2A1810] dark:text-amber-200 dark:border-[#382618] text-xs">
-                {activeCount} active
-              </Badge>
-            )}
+            <div className="flex items-center gap-2 pr-6">
+              {activeCount > 0 && (
+                <Badge className="bg-amber-100/80 text-amber-900 border border-amber-300 dark:bg-[#2A1810] dark:text-amber-200 dark:border-[#382618] text-xs">
+                  {activeCount} active
+                </Badge>
+              )}
+              <button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="p-1 rounded-full text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                title="Close filters"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
           <SheetDescription className="text-xs text-[#7C6859] dark:text-[#B8A598]">
             Refine your lodge search across price, amenities, and trust signals.

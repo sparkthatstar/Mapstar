@@ -551,12 +551,12 @@ export default function Home() {
         {bottomTab === 'listings' && (
           <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
             {/* =========================================================================
-                MIDDLE ROW: Creatively Merged Search + Filter, plus Sorting & View Switcher
+                MIDDLE ROW: Search + Filter Bar
                ========================================================================= */}
             <div className="shrink-0 bg-white dark:bg-[#1A120B] border-b border-[#E5DAC8] dark:border-[#382618] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
-              <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 max-w-full mx-auto">
+              <div className="flex flex-col gap-2.5 max-w-full mx-auto">
                 {/* Unified Search & Filter Command Bar */}
-                <div className="flex-1 flex items-center">
+                <div className="w-full flex items-center">
                   <div className="relative flex-1 flex items-center">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7C6859] dark:text-[#B8A598] pointer-events-none" />
                     <Input
@@ -595,17 +595,67 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* Sorting and View Options in the Same Row */}
-                <div className="flex items-center justify-between lg:justify-end gap-2.5 shrink-0">
-                  {/* Sorting dropdown */}
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] font-medium shrink-0 flex items-center gap-1">
-                      <ArrowUpDown className="h-3 w-3" /> Sort:
+                {/* View Switcher taking the full row */}
+                <div className="w-full">
+                  <div className="flex items-center w-full rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => setView('list')}
+                      className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        view === 'list'
+                          ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
+                          : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                      }`}
+                      title="Switch to Full Listings Gallery"
+                    >
+                      <LayoutGrid className="h-4 w-4" />
+                      <span>Listings</span>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                          view === 'list'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#E5DAC8]/60 dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E]'
+                        }`}
+                      >
+                        {filtered.length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setView('map')}
+                      className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        view === 'map'
+                          ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
+                          : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                      }`}
+                      title="Switch to Full Interactive Map with GPS Tools & Radar Scan"
+                    >
+                      <MapIcon className="h-4 w-4" />
+                      <span>Map View</span>
+                      <span
+                        className={`text-[9px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold ${
+                          view === 'map'
+                            ? 'bg-amber-400 text-slate-900 shadow-xs'
+                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        Live GPS
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sort Row replacing the all cities/Owerri/Enugu row */}
+                <div className="flex items-center justify-between gap-3 pt-1 border-t border-[#E5DAC8]/70 dark:border-[#382618] overflow-x-auto text-xs">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] font-bold shrink-0 flex items-center gap-1">
+                      <ArrowUpDown className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Sort By:
                     </span>
                     <select
                       value={filters.sort}
                       onChange={(e) => patchFilters({ sort: e.target.value })}
-                      className="h-8.5 rounded-xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-2.5 text-xs text-slate-800 dark:text-slate-300 focus:outline-none focus:border-[#78350F] dark:focus:border-[#B45309] cursor-pointer shadow-2xs font-medium"
+                      className="h-8 rounded-xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs text-slate-800 dark:text-slate-300 focus:outline-none focus:border-[#78350F] dark:focus:border-[#B45309] cursor-pointer shadow-2xs font-semibold"
                     >
                       <option value="newest">Newest First</option>
                       <option value="price_asc">Price: Low to High</option>
@@ -613,112 +663,20 @@ export default function Home() {
                     </select>
                   </div>
 
-                  {/* Creative High-Visibility View Switcher (Listings vs Map) */}
-                  <div className="inline-flex items-center gap-1.5">
-                    {Boolean(user && (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT')) && (
-                      <button
-                        type="button"
-                        onClick={() => setListPropertyOpen(true)}
-                        className="inline-flex items-center justify-center gap-1 h-9 px-3 rounded-2xl text-xs font-extrabold transition-all cursor-pointer bg-gradient-to-r from-slate-100 via-slate-200 to-slate-300 hover:from-slate-200 hover:to-slate-400 text-slate-800 border border-slate-300/90 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700 dark:text-slate-100 dark:border-slate-500 shadow-sm hover:shadow-md active:scale-95 shrink-0"
-                        title="Create a new property listing (+ Silver Button)"
-                      >
-                        <Plus className="h-4 w-4 stroke-[2.5] text-slate-700 dark:text-slate-200" />
-                        <span className="hidden sm:inline font-bold text-[11px] tracking-tight">Post Listing</span>
-                      </button>
-                    )}
-
-                    <div className="inline-flex items-center rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shadow-sm">
-                      <button
-                        type="button"
-                        onClick={() => setView('list')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          view === 'list'
-                            ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
-                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                        }`}
-                        title="Switch to Full Listings Gallery"
-                      >
-                        <LayoutGrid className="h-3.5 w-3.5" />
-                        <span>Listings</span>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                            view === 'list'
-                              ? 'bg-white/20 text-white'
-                              : 'bg-[#E5DAC8]/60 dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E]'
-                          }`}
-                        >
-                          {filtered.length}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setView('map')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          view === 'map'
-                            ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
-                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                        }`}
-                        title="Switch to Full Interactive Map with GPS Tools & Radar Scan"
-                      >
-                        <MapIcon className="h-3.5 w-3.5" />
-                        <span>Map View</span>
-                        <span
-                          className={`text-[9px] px-1.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold ${
-                            view === 'map'
-                              ? 'bg-amber-400 text-slate-900 shadow-xs'
-                              : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          }`}
-                        >
-                          Live GPS
-                        </span>
-                      </button>
-                    </div>
+                  <div className="flex items-center gap-3 text-[11px] text-[#7C6859] dark:text-[#B8A598] shrink-0">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
+                      <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
+                      <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.comingSoon}</strong> Soon
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#78350F] shadow-xs shadow-[#78350F]/40" />
+                      <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.inspection}</strong> In Inspection
+                    </span>
                   </div>
-                </div>
-              </div>
-
-              {/* City Filter & Availability Status Bar */}
-              <div className="flex items-center justify-between gap-3 mt-2.5 pt-2 border-t border-[#E5DAC8]/70 dark:border-[#382618] overflow-x-auto text-xs">
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={() => setActiveCity(null)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                      activeCity === null
-                        ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309] font-semibold'
-                        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-[#070A12] dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800/80'
-                    }`}
-                  >
-                    All Cities
-                  </button>
-                  {CITIES.map((c) => (
-                    <button
-                      key={c.id}
-                      onClick={() => setActiveCity(c.id)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
-                        activeCity === c.id
-                          ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309] font-semibold'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-[#070A12] dark:text-slate-400 dark:hover:text-slate-200 dark:border-slate-800/80'
-                      }`}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-3 text-[11px] text-[#7C6859] dark:text-[#B8A598] shrink-0">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
-                    <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
-                    <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.comingSoon}</strong> Soon
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#78350F] shadow-xs shadow-[#78350F]/40" />
-                    <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.inspection}</strong> In Inspection
-                  </span>
                 </div>
               </div>
 
@@ -815,15 +773,23 @@ export default function Home() {
                     )}
                   </div>
 
-                  {/* Floating Action Pill to Switch to Map */}
+                  {/* Floating Action Button: Post Listing (Silver Button replacing 'Explore on Live Map') */}
                   <div className="fixed bottom-20 sm:bottom-18 left-0 right-0 flex justify-center pointer-events-none z-30">
                     <button
                       type="button"
-                      onClick={() => setView('map')}
-                      className="pointer-events-auto flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white text-xs font-bold shadow-xl shadow-[#78350F]/35 hover:scale-105 active:scale-95 transition-all cursor-pointer border border-amber-300/30"
+                      onClick={() => {
+                        if (!user) {
+                          setAuthMode('login')
+                          setAuthOpen(true)
+                        } else {
+                          setListPropertyOpen(true)
+                        }
+                      }}
+                      className="pointer-events-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-extrabold cursor-pointer bg-gradient-to-r from-slate-100 via-slate-200 to-slate-300 hover:from-slate-200 hover:to-slate-400 text-slate-800 border border-slate-300/90 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700 dark:text-slate-100 dark:border-slate-500 shadow-xl shadow-slate-900/20 hover:scale-105 active:scale-95 transition-all"
+                      title="Post a new lodge listing"
                     >
-                      <MapIcon className="h-4 w-4 text-amber-200" />
-                      <span>Explore on Live Map ({filtered.length})</span>
+                      <Plus className="h-4 w-4 stroke-[2.5] text-slate-700 dark:text-slate-200" />
+                      <span className="font-bold tracking-tight">Post Listing</span>
                     </button>
                   </div>
                 </div>
