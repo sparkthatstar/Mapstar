@@ -973,16 +973,19 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     const el = messagesContainerRef.current
     if (!el) return
 
-    if (isChannelSwitchingRef.current && messages.length > 0) {
+    if (messages.length > 0) {
       el.scrollTop = el.scrollHeight
-      const raf = requestAnimationFrame(() => {
+      const timer = setTimeout(() => {
         if (messagesContainerRef.current) {
           messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight
         }
+        if (messagesEndRef.current) {
+          messagesEndRef.current.scrollIntoView({ block: 'end' })
+        }
         setIsChatReady(true)
         isChannelSwitchingRef.current = false
-      })
-      return () => cancelAnimationFrame(raf)
+      }, 0)
+      return () => clearTimeout(timer)
     } else if (messages.length === 0 && !loading) {
       setIsChatReady(true)
       isChannelSwitchingRef.current = false
