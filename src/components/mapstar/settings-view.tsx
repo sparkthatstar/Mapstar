@@ -21,6 +21,8 @@ import {
   ExternalLink,
   Sparkles,
   Info,
+  Mic,
+  MicOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -77,9 +79,11 @@ export default function SettingsView({
   // Device & App Permissions state
   const [locationStatus, setLocationStatus] = useState<'granted' | 'prompt' | 'denied' | 'loading'>('loading')
   const [notificationStatus, setNotificationStatus] = useState<'granted' | 'default' | 'denied' | 'unsupported'>('default')
+  const [micStatus, setMicStatus] = useState<'granted' | 'prompt' | 'denied' | 'loading'>('loading')
   const [permissionNotice, setPermissionNotice] = useState<string | null>(null)
   const [showLocationHelp, setShowLocationHelp] = useState(false)
   const [showNotificationHelp, setShowNotificationHelp] = useState(false)
+  const [showMicHelp, setShowMicHelp] = useState(false)
 
   // Expanded FAQ items state
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null)
@@ -113,6 +117,27 @@ export default function SettingsView({
       if (current === 'granted') setShowNotificationHelp(false)
     } else {
       setNotificationStatus('unsupported')
+    }
+
+    // 3. Microphone check
+    if (typeof window !== 'undefined' && 'navigator' in window) {
+      if ('permissions' in navigator && navigator.permissions?.query) {
+        try {
+          const res = await navigator.permissions.query({ name: 'microphone' as any })
+          setMicStatus(res.state as 'granted' | 'prompt' | 'denied')
+          if (res.state === 'granted') setShowMicHelp(false)
+          res.onchange = () => {
+            setMicStatus(res.state as 'granted' | 'prompt' | 'denied')
+            if (res.state === 'granted') setShowMicHelp(false)
+          }
+        } catch {
+          setMicStatus('prompt')
+        }
+      } else {
+        setMicStatus('prompt')
+      }
+    } else {
+      setMicStatus('denied')
     }
   }, [])
 
@@ -180,6 +205,32 @@ export default function SettingsView({
     } catch {
       setPermissionNotice('Could not request notification permission.')
       setTimeout(() => setPermissionNotice(null), 4000)
+    }
+  }
+
+  const requestMicrophone = async () => {
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setPermissionNotice('Microphone is not supported by your browser.')
+      return
+    }
+    setPermissionNotice('Requesting microphone access...')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      setMicStatus('granted')
+      setShowMicHelp(false)
+      setPermissionNotice('Microphone access granted! In-app voice calling is ready.')
+      // Release test audio tracks immediately
+      stream.getTracks().forEach((track) => track.stop())
+      setTimeout(() => setPermissionNotice(null), 4000)
+    } catch (err: any) {
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        setMicStatus('denied')
+        setShowMicHelp(true)
+        setPermissionNotice('Microphone was blocked. Please tap "Unblock in Browser" below.')
+      } else {
+        setPermissionNotice('Could not access microphone: ' + err.message)
+      }
+      setTimeout(() => setPermissionNotice(null), 6000)
     }
   }
 
@@ -367,6 +418,73 @@ export default function SettingsView({
                     className="w-full h-8 text-xs font-semibold bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] text-white rounded-lg cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-check & Enable Notifications
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Microphone Permission Row */}
+            <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="p-2 rounded-xl bg-cyan-100/70 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-400 shrink-0 mt-0.5">
+                    <Mic className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0]">
+                        Microphone Hardware Access
+                      </span>
+                      {micStatus === 'granted' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3 w-3" /> Enabled
+                        </span>
+                      )}
+                      {micStatus === 'denied' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                          <AlertCircle className="h-3 w-3" /> Blocked
+                        </span>
+                      )}
+                      {micStatus === 'prompt' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                          Permission Needed
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-tight mt-0.5">
+                      Required to place and receive encrypted voice calls with verified landlords, agents, and tenants.
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={requestMicrophone}
+                  className={`h-8 px-3 text-xs font-semibold shrink-0 rounded-xl cursor-pointer transition ${
+                    micStatus === 'granted'
+                      ? 'border-emerald-200 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
+                      : 'border-[#E5DAC8] dark:border-[#382618] text-[#78350F] dark:text-[#E0904E] hover:bg-white dark:hover:bg-[#1A120B]'
+                  }`}
+                >
+                  {micStatus === 'granted' ? 'Mic Ready' : 'Enable Mic'}
+                </Button>
+              </div>
+
+              {showMicHelp && micStatus === 'denied' && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-[#251710] border border-amber-300 dark:border-amber-900/60 text-xs text-[#78350F] dark:text-[#E0904E] space-y-2">
+                  <p className="text-[11px] leading-relaxed">
+                    <strong>To unblock in your phone or browser:</strong> Tap the lock or tune icon in your browser address bar (or on mobile: Phone Settings &gt; Apps &gt; Browser &gt; Permissions &gt; Microphone), set to <strong>Allow</strong>, then tap Re-check below.
+                  </p>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      checkPermissions()
+                      requestMicrophone()
+                    }}
+                    className="w-full h-8 text-xs font-semibold bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] text-white rounded-lg cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-check & Enable Microphone
                   </Button>
                 </div>
               )}

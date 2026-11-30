@@ -187,7 +187,8 @@ export default function StarPowerView({
   async function fetchCallHistory() {
     setLoadingCalls(true)
     try {
-      const res = await fetch('/api/call?action=history')
+      const adminParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : '&userId=admin'
+      const res = await fetch(`/api/call?action=history${adminParam}`)
       if (res.ok) {
         const data = await res.json()
         setCallHistory(data.calls || [])
@@ -206,7 +207,8 @@ export default function StarPowerView({
   async function handleDeleteCall(callId: string) {
     setDeletingCallId(callId)
     try {
-      const res = await fetch(`/api/call?callId=${encodeURIComponent(callId)}`, {
+      const adminParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : '&userId=admin'
+      const res = await fetch(`/api/call?callId=${encodeURIComponent(callId)}${adminParam}`, {
         method: 'DELETE',
       })
       if (res.ok) {
@@ -226,7 +228,8 @@ export default function StarPowerView({
   async function handleClearAllCalls() {
     setClearingCalls(true)
     try {
-      const res = await fetch('/api/call?all=true', { method: 'DELETE' })
+      const adminParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : '&userId=admin'
+      const res = await fetch(`/api/call?all=true${adminParam}`, { method: 'DELETE' })
       if (res.ok) {
         toast.success('All call history cleared')
         setCallHistory([])

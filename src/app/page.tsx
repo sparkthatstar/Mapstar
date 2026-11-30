@@ -49,6 +49,7 @@ import SettingsView from '@/components/mapstar/settings-view'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import NotificationManager from '@/components/mapstar/notification-manager'
+import PermissionDialog from '@/components/mapstar/permission-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 
 // Interactive Google Maps & Turn-by-Turn Directions Component
@@ -93,6 +94,9 @@ export default function Home() {
 
   // Interactive Onboarding & User Guide Modal state
   const [onboardingOpen, setOnboardingOpen] = useState(false)
+
+  // Hardware Permissions Request Modal state
+  const [permissionPromptOpen, setPermissionPromptOpen] = useState(false)
 
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
@@ -141,6 +145,20 @@ export default function Home() {
         const timer = setTimeout(() => {
           setOnboardingOpen(true)
         }, 750)
+        return () => clearTimeout(timer)
+      }
+    } catch {}
+  }, [])
+
+  // Prompt user for Location and Microphone permissions on first visits
+  useEffect(() => {
+    try {
+      const hasSeenPerm = localStorage.getItem('mapstar_has_seen_perm_prompt')
+      if (!hasSeenPerm) {
+        const timer = setTimeout(() => {
+          setPermissionPromptOpen(true)
+          localStorage.setItem('mapstar_has_seen_perm_prompt', 'true')
+        }, 3000)
         return () => clearTimeout(timer)
       }
     } catch {}
@@ -916,6 +934,16 @@ export default function Home() {
         onNavigateConversation={(channelId, tab) => {
           setBottomTab('chat')
         }}
+      />
+
+      {/* Global Hardware Permissions Prompt (Location & Microphone) */}
+      <PermissionDialog
+        open={permissionPromptOpen}
+        onOpenChange={setPermissionPromptOpen}
+        onOpenSettings={() => {
+          setBottomTab('settings')
+        }}
+        userId={user?.id}
       />
     </div>
   )

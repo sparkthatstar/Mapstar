@@ -223,7 +223,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         stream.getTracks().forEach((track) => pc.addTrack(track, stream))
       } catch (err: any) {
         console.warn('[WebRTC getUserMedia error]', err)
-        toast.error('Microphone permission required for in-app voice call.')
+        toast.error('Microphone permission required for calls. Please grant microphone access in Settings or your browser.')
         handleEndCall(true)
         throw err
       }
@@ -304,8 +304,17 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   // --------------------------------------------------------------------------
   const startOutgoingCall = useCallback(
     async (target: CallTarget) => {
-      if (!user) {
+      let activeUser = user
+      if (!activeUser && typeof window !== 'undefined') {
+        try {
+          const cached = localStorage.getItem('mapstar_user')
+          if (cached) activeUser = JSON.parse(cached)
+        } catch {}
+      }
+
+      if (!activeUser) {
         toast.info('Please sign in to make voice calls.')
+        onCallClosed()
         return
       }
 
@@ -324,7 +333,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             calleeId: target.calleeId,
             calleeName: target.calleeName,
             channelId: target.channelId,
-            userId: user.id,
+            userId: activeUser.id,
+            userName: activeUser.fullName || activeUser.email,
+            userEmail: activeUser.email,
+            userRole: activeUser.role,
           }),
         })
 
@@ -364,7 +376,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             callId: activeId,
             type: 'offer',
             payload: offer,
-            userId: user.id,
+            userId: activeUser.id,
           }),
         })
       } catch (err: any) {
