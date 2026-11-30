@@ -381,6 +381,72 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
   const [refreshingDms, setRefreshingDms] = useState(false)
   const [refreshingChannels, setRefreshingChannels] = useState(false)
 
+  // Social layout & mobile master-detail navigation states
+  const [activeChatOpen, setActiveChatOpen] = useState(false)
+  const [chatFilter, setChatFilter] = useState<'all' | 'dms' | 'groups' | 'channels' | 'admin_dms'>('all')
+  const [fabOpen, setFabOpen] = useState(false)
+
+  // Default to open on desktop screens
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setActiveChatOpen(true)
+    }
+  }, [])
+
+  const openWorldChat = useCallback(() => {
+    setActiveTab('world')
+    setActiveDM(null)
+    setActiveGroup(null)
+    setActiveBroadcast(null)
+    setSelectedAdminDM(null)
+    setCurrentChannelId('world-square')
+    setActiveChatOpen(true)
+  }, [])
+
+  const openDMChat = useCallback((dm: UserDM) => {
+    setActiveTab('dms')
+    setActiveDM(dm)
+    setActiveGroup(null)
+    setActiveBroadcast(null)
+    setSelectedAdminDM(null)
+    setCurrentChannelId(dm.channelId)
+    setActiveChatOpen(true)
+  }, [])
+
+  const openGroupChat = useCallback((grp: UserGroup) => {
+    setActiveTab('groups')
+    setActiveGroup(grp)
+    setActiveDM(null)
+    setActiveBroadcast(null)
+    setSelectedAdminDM(null)
+    setCurrentChannelId(grp.id)
+    setActiveChatOpen(true)
+  }, [])
+
+  const openChannelChat = useCallback((chan: UserChannel) => {
+    setActiveTab('channels')
+    setActiveBroadcast(chan)
+    setActiveDM(null)
+    setActiveGroup(null)
+    setSelectedAdminDM(null)
+    setCurrentChannelId(chan.id)
+    setActiveChatOpen(true)
+  }, [])
+
+  const openAdminDMChat = useCallback((dm: any) => {
+    setActiveTab('admin_dms')
+    setSelectedAdminDM(dm)
+    setActiveDM(null)
+    setActiveGroup(null)
+    setActiveBroadcast(null)
+    setCurrentChannelId(dm.channelId)
+    setActiveChatOpen(true)
+  }, [])
+
+  const handleBackToList = useCallback(() => {
+    setActiveChatOpen(false)
+  }, [])
+
   // Star Power / Admin cleanup modal state
   const [starPowerCleanOpen, setStarPowerCleanOpen] = useState(false)
   const [purging, setPurging] = useState(false)
@@ -1342,6 +1408,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
         setActiveGroup(createdGroup)
         setCurrentChannelId(groupId)
         setActiveTab('groups')
+        setActiveChatOpen(true)
         setCreateGroupOpen(false)
         setNewGroupName('')
         setNewGroupDesc('')
@@ -1412,6 +1479,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
         setActiveBroadcast(createdChannel)
         setCurrentChannelId(channelId)
         setActiveTab('channels')
+        setActiveChatOpen(true)
         setCreateChannelOpen(false)
         setNewChannelName('')
         setNewChannelDesc('')
@@ -1463,6 +1531,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     setActiveDM(newDM)
     setCurrentChannelId(dmChannelId)
     setActiveTab('dms')
+    setActiveChatOpen(true)
     setCreateDMOpen(false)
     setSearchUserQuery('')
     fetchMessages(dmChannelId)
@@ -1687,12 +1756,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     }
   }
 
-  const isInConversation =
-    activeTab === 'world' ||
-    (activeTab === 'dms' && activeDM !== null) ||
-    (activeTab === 'groups' && activeGroup !== null) ||
-    (activeTab === 'channels' && activeBroadcast !== null) ||
-    (activeTab === 'admin_dms' && selectedAdminDM !== null)
+  const isInConversation = activeChatOpen
 
   const conversationTitle =
     activeTab === 'world'
@@ -1707,7 +1771,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
 
   const conversationSubtitle =
     activeTab === 'world'
-      ? 'All Nigeria Property Socials'
+      ? 'Live Public Campus Square · All Nigeria'
       : activeTab === 'admin_dms'
       ? selectedAdminDM ? `${selectedAdminDM.messageCount || 0} messages · Live Surveillance` : 'Platform Oversight'
       : activeTab === 'dms'
@@ -1723,34 +1787,39 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
          ========================================================================= */}
       <header className="shrink-0 bg-white border-b border-[#E5DAC8] px-3 sm:px-4 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-2 min-w-0">
-          {activeTab !== 'world' && isInConversation && (
+          {activeChatOpen && (
             <button
-              onClick={() => {
-                if (activeTab === 'dms') setActiveDM(null)
-                if (activeTab === 'groups') setActiveGroup(null)
-                if (activeTab === 'channels') setActiveBroadcast(null)
-                if (activeTab === 'admin_dms') setSelectedAdminDM(null)
-              }}
-              className="md:hidden p-1.5 -ml-1 text-[#78350F] hover:bg-[#FAF7F2] rounded-lg transition"
-              title="Back to list"
+              onClick={handleBackToList}
+              className="md:hidden p-1.5 -ml-1 text-[#78350F] hover:bg-[#FAF7F2] rounded-xl transition cursor-pointer"
+              title="Back to all chats"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-5 w-5" />
             </button>
           )}
 
           <div className="flex items-center gap-2">
-            <div className="h-7 w-7 rounded-lg bg-[#78350F] flex items-center justify-center text-white shrink-0">
-              <Users className="h-4 w-4 text-amber-200" />
+            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#78350F] to-[#854D0E] flex items-center justify-center text-white shrink-0 shadow-xs">
+              {activeChatOpen && activeTab === 'world' ? (
+                <Globe className="h-4.5 w-4.5 text-amber-200" />
+              ) : activeChatOpen && activeTab === 'dms' ? (
+                <MessageSquare className="h-4.5 w-4.5 text-amber-200" />
+              ) : activeChatOpen && activeTab === 'groups' ? (
+                <Users className="h-4.5 w-4.5 text-amber-200" />
+              ) : activeChatOpen && activeTab === 'channels' ? (
+                <Radio className="h-4.5 w-4.5 text-amber-200" />
+              ) : (
+                <Users className="h-4.5 w-4.5 text-amber-200" />
+              )}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h1 className="text-sm font-bold text-[#271810] truncate">
-                  {isInConversation && activeTab !== 'world' ? conversationTitle : 'Mapstar Socials'}
+                  {activeChatOpen ? conversationTitle : 'Mapstar Socials'}
                 </h1>
-                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" title="Live Connection" />
+                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" title="Live Connection" />
               </div>
               <p className="text-[10px] text-[#7C6859] truncate">
-                {isInConversation && activeTab !== 'world' ? conversationSubtitle : 'Real-time property connections'}
+                {activeChatOpen ? conversationSubtitle : 'Chats, Groups & Communities'}
               </p>
             </div>
           </div>
@@ -1949,235 +2018,255 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
       </header>
 
       {/* =========================================================================
-          TAB NAVIGATION: 4 Simple Pills (World / DMs / Groups / Channels)
-         ========================================================================= */}
-      <nav className="shrink-0 bg-white border-b border-[#E5DAC8] px-3 py-1.5">
-        <div className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl">
-          <button
-            onClick={() => {
-              setActiveTab('world')
-              setActiveDM(null)
-              setActiveGroup(null)
-              setActiveBroadcast(null)
-            }}
-            className={`flex-1 py-1 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
-              activeTab === 'world'
-                ? 'bg-[#78350F] text-white shadow-xs'
-                : 'text-[#7C6859] hover:text-[#271810]'
-            }`}
-          >
-            <Globe className="h-3.5 w-3.5" />
-            <span>World</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('dms')}
-            className={`flex-1 py-1 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
-              activeTab === 'dms'
-                ? 'bg-[#78350F] text-white shadow-xs'
-                : 'text-[#7C6859] hover:text-[#271810]'
-            }`}
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            <span>DMs</span>
-            {dms.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('groups')}
-            className={`flex-1 py-1 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
-              activeTab === 'groups'
-                ? 'bg-[#78350F] text-white shadow-xs'
-                : 'text-[#7C6859] hover:text-[#271810]'
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            <span>Groups</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('channels')}
-            className={`flex-1 py-1 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
-              activeTab === 'channels'
-                ? 'bg-[#78350F] text-white shadow-xs'
-                : 'text-[#7C6859] hover:text-[#271810]'
-            }`}
-          >
-            <Radio className="h-3.5 w-3.5" />
-            <span>Channels</span>
-          </button>
-
-          {isAdmin && (
-            <button
-              onClick={() => {
-                setActiveTab('admin_dms')
-                setActiveDM(null)
-                setActiveGroup(null)
-                setActiveBroadcast(null)
-                fetchAdminDMs()
-              }}
-              className={`flex-1 py-1 px-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
-                activeTab === 'admin_dms'
-                  ? 'bg-rose-700 text-white shadow-xs'
-                  : 'text-rose-700 hover:text-rose-900 bg-rose-50 dark:bg-rose-950/40'
-              }`}
-              title="Platform-wide private DM surveillance for Mapstar Admin"
-            >
-              <Shield className="h-3.5 w-3.5" />
-              <span>Admin DMs</span>
-            </button>
-          )}
-        </div>
-      </nav>
-
-      {/* =========================================================================
-          MAIN CONTENT AREA
+          MAIN CONTENT AREA: Dual-pane Socials Feed & Messaging View
          ========================================================================= */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* LIST VIEW for DMs, Groups, and Channels */}
-        {activeTab !== 'world' && (
-          <div
-            className={`w-full md:w-80 md:shrink-0 md:border-r md:border-[#E5DAC8] bg-white flex flex-col overflow-y-auto ${
-              isInConversation ? 'hidden md:flex' : 'flex'
-            }`}
-          >
-            {/* Header with Search and Create Action */}
-            <div className="p-2 border-b border-[#E5DAC8] flex items-center gap-2">
+        {/* =======================================================================
+            LEFT PANE: Unified Conversations List (Pinned World Chat + Row-by-Row Chats + FAB)
+           ======================================================================= */}
+        <div
+          className={`w-full md:w-80 lg:w-96 md:shrink-0 md:border-r md:border-[#E5DAC8] bg-white flex flex-col relative overflow-hidden ${
+            activeChatOpen ? 'hidden md:flex' : 'flex'
+          }`}
+        >
+          {/* Header Search & Quick Refresh */}
+          <div className="p-2.5 border-b border-[#E5DAC8] space-y-2 bg-white shrink-0">
+            <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859]" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={`Search ${activeTab}...`}
-                  className="pl-8 h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-lg"
+                  placeholder="Search chats, groups, DMs..."
+                  className="pl-8 pr-7 h-8.5 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl focus-visible:ring-1 focus-visible:ring-[#78350F]"
                 />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
 
               {/* Refresh Sync Button */}
-              {activeTab === 'dms' && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={fetchMyDMs}
-                  disabled={refreshingDms}
-                  className="h-8 w-8 p-0 border-[#E5DAC8] text-[#78350F] hover:bg-[#FAF7F2] shrink-0 cursor-pointer"
-                  title="Refresh direct messages"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${refreshingDms ? 'animate-spin' : ''}`} />
-                </Button>
-              )}
-
-              {(activeTab === 'groups' || activeTab === 'channels') && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={fetchPublicChannels}
-                  disabled={refreshingChannels}
-                  className="h-8 w-8 p-0 border-[#E5DAC8] text-[#78350F] hover:bg-[#FAF7F2] shrink-0 cursor-pointer"
-                  title="Refresh public channels and groups"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${refreshingChannels ? 'animate-spin' : ''}`} />
-                </Button>
-              )}
-
-              {activeTab === 'admin_dms' && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={fetchAdminDMs}
-                  disabled={loadingAdminDMs}
-                  className="h-8 w-8 p-0 border-rose-300 text-rose-700 hover:bg-rose-50 shrink-0 cursor-pointer"
-                  title="Refresh platform DMs"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 ${loadingAdminDMs ? 'animate-spin' : ''}`} />
-                </Button>
-              )}
-
-              {/* Action Button: Create Group / Channel / DM */}
-              {activeTab === 'groups' && (
-                <Button
-                  size="sm"
-                  onClick={() => setCreateGroupOpen(true)}
-                  className="h-8 px-2.5 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-semibold rounded-lg shrink-0 cursor-pointer"
-                  title="Create a new public group"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" /> Group
-                </Button>
-              )}
-
-              {activeTab === 'channels' && (
-                <Button
-                  size="sm"
-                  onClick={() => setCreateChannelOpen(true)}
-                  className="h-8 px-2.5 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-semibold rounded-lg shrink-0 cursor-pointer"
-                  title="Create an announcement channel"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" /> Channel
-                </Button>
-              )}
-
-              {activeTab === 'dms' && (
-                <Button
-                  size="sm"
-                  onClick={() => setCreateDMOpen(true)}
-                  className="h-8 px-2.5 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-semibold rounded-lg shrink-0 cursor-pointer"
-                  title="Start a direct conversation"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" /> DM
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  fetchPublicChannels()
+                  if (user) fetchMyDMs()
+                  if (isAdmin) fetchAdminDMs()
+                }}
+                disabled={refreshingDms || refreshingChannels}
+                className="h-8.5 w-8.5 p-0 border-[#E5DAC8] text-[#78350F] hover:bg-[#FAF7F2] rounded-xl shrink-0 cursor-pointer"
+                title="Refresh chats and groups"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${refreshingDms || refreshingChannels ? 'animate-spin' : ''}`} />
+              </Button>
             </div>
 
-            {/* DMs List */}
-            {activeTab === 'dms' && (
-              <div>
-                {/* User-facing End-to-End Encryption Banner */}
-                <div className="m-2.5 p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-center text-[10px] text-[#78350F] flex items-center justify-center gap-1.5 shadow-2xs">
-                  <Lock className="h-3 w-3 text-emerald-600 shrink-0" />
-                  <span><strong>End-to-End Encrypted</strong> · Messages in direct chats are private and secure</span>
+            {/* Filter Pills (All / DMs / Groups / Channels / Admin Vault) */}
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar text-xs">
+              <button
+                type="button"
+                onClick={() => setChatFilter('all')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                  chatFilter === 'all'
+                    ? 'bg-[#78350F] text-white shadow-xs'
+                    : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
+                }`}
+              >
+                All Chats
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setChatFilter('dms')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
+                  chatFilter === 'dms'
+                    ? 'bg-[#78350F] text-white shadow-xs'
+                    : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
+                }`}
+              >
+                <MessageSquare className="h-3 w-3" />
+                <span>DMs</span>
+                {dms.length > 0 && (
+                  <span className={`text-[9px] px-1 rounded-full font-bold ${
+                    chatFilter === 'dms' ? 'bg-amber-200 text-amber-950' : 'bg-[#E5DAC8] text-[#78350F]'
+                  }`}>
+                    {dms.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setChatFilter('groups')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
+                  chatFilter === 'groups'
+                    ? 'bg-[#78350F] text-white shadow-xs'
+                    : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
+                }`}
+              >
+                <Users className="h-3 w-3" />
+                <span>Groups</span>
+                {groups.length > 0 && (
+                  <span className={`text-[9px] px-1 rounded-full font-bold ${
+                    chatFilter === 'groups' ? 'bg-amber-200 text-amber-950' : 'bg-[#E5DAC8] text-[#78350F]'
+                  }`}>
+                    {groups.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setChatFilter('channels')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
+                  chatFilter === 'channels'
+                    ? 'bg-[#78350F] text-white shadow-xs'
+                    : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
+                }`}
+              >
+                <Radio className="h-3 w-3" />
+                <span>Channels</span>
+                {channels.length > 0 && (
+                  <span className={`text-[9px] px-1 rounded-full font-bold ${
+                    chatFilter === 'channels' ? 'bg-amber-200 text-amber-950' : 'bg-[#E5DAC8] text-[#78350F]'
+                  }`}>
+                    {channels.length}
+                  </span>
+                )}
+              </button>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatFilter('admin_dms')
+                    fetchAdminDMs()
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
+                    chatFilter === 'admin_dms'
+                      ? 'bg-rose-700 text-white shadow-xs'
+                      : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                  }`}
+                  title="Platform-wide private DM surveillance for Mapstar Admin"
+                >
+                  <Shield className="h-3 w-3" />
+                  <span>Admin DMs</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Scrollable Conversations List */}
+          <div className="flex-1 overflow-y-auto divide-y divide-[#E5DAC8]/60 pb-24 md:pb-20">
+            {/* User-facing End-to-End Encryption Banner (Shown when in DMs filter) */}
+            {chatFilter === 'dms' && (
+              <div className="m-2.5 p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-center text-[10px] text-[#78350F] flex items-center justify-center gap-1.5 shadow-2xs">
+                <Lock className="h-3 w-3 text-emerald-600 shrink-0" />
+                <span><strong>End-to-End Encrypted</strong> · Messages in direct chats are private and secure</span>
+              </div>
+            )}
+
+            {/* Pinned World Chat Header / Row (Fixed up at top) */}
+            {(chatFilter === 'all' || chatFilter === 'groups') && (
+              <div
+                onClick={openWorldChat}
+                className={`p-3 sm:p-3.5 cursor-pointer transition-all flex items-start gap-3 border-b-2 border-[#E5DAC8] ${
+                  activeChatOpen && activeTab === 'world'
+                    ? 'bg-amber-100/70 border-l-4 border-l-[#78350F]'
+                    : 'bg-gradient-to-r from-amber-50/90 via-white to-amber-50/40 hover:bg-amber-50'
+                }`}
+              >
+                <div className="relative shrink-0">
+                  <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#78350F] via-[#854D0E] to-[#451A03] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#78350F]/20">
+                    <Globe className="h-5 w-5 text-amber-200" />
+                  </div>
+                  <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-white animate-pulse" title="Live Global Feed" />
                 </div>
 
-                {/* Admin Vault Surveillance Indicator */}
-                {isAdmin && (
-                  <div className="mx-2.5 mb-2 px-2.5 py-1 bg-[#2A1810] border border-[#523018] rounded-lg text-[9px] text-amber-300 flex items-center justify-between">
-                    <span className="font-bold flex items-center gap-1">
-                      <Shield className="h-3 w-3 text-amber-400" /> Admin Vault Active ({dms.length} DMs)
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-extrabold text-[#271810] truncate">World Square</span>
+                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-amber-200/90 text-amber-950 flex items-center gap-0.5 shrink-0">
+                        📌 Pinned
+                      </span>
+                    </div>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full shrink-0">
+                      Live
                     </span>
-                    <button
-                      onClick={fetchAdminDMs}
-                      className="underline text-amber-400 hover:text-white cursor-pointer"
-                    >
-                      Sync All
-                    </button>
                   </div>
-                )}
 
-                <div className="divide-y divide-[#E5DAC8]/50">
-                {dms.filter((dm) =>
+                  <p className="text-[11px] text-[#7C6859] truncate mt-0.5">
+                    Public Campus Square · Live for all students, landlords &amp; agents
+                  </p>
+
+                  <div className="flex items-center gap-1.5 text-[10px] text-[#78350F] mt-1 font-medium">
+                    <Radio className="h-2.5 w-2.5 text-emerald-600 animate-pulse" />
+                    <span>All Universities &amp; Lodges</span>
+                    <span className="text-[#7C6859]">· Nigeria</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Admin Vault Indicator */}
+            {isAdmin && (chatFilter === 'all' || chatFilter === 'admin_dms') && (
+              <div className="mx-2.5 my-2 px-2.5 py-1.5 bg-[#2A1810] border border-[#523018] rounded-xl text-[10px] text-amber-300 flex items-center justify-between shadow-xs">
+                <span className="font-bold flex items-center gap-1.5">
+                  <Shield className="h-3.5 w-3.5 text-amber-400" /> Admin Vault Active ({dms.length} DMs)
+                </span>
+                <button
+                  type="button"
+                  onClick={fetchAdminDMs}
+                  className="underline text-amber-400 hover:text-white cursor-pointer text-[10px]"
+                >
+                  Sync Platform DMs
+                </button>
+              </div>
+            )}
+
+            {/* DMs List (Shown in 'all' or 'dms' filters) */}
+            {(chatFilter === 'all' || chatFilter === 'dms') &&
+              dms
+                .filter((dm) =>
                   dm.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                   (dm.lastMessage && dm.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()))
-                ).map((dm) => {
-                  const isSelected = activeDM?.id === dm.id
+                )
+                .map((dm) => {
+                  const isSelected = activeChatOpen && activeTab === 'dms' && activeDM?.id === dm.id
                   return (
                     <div
                       key={dm.id}
-                      onClick={() => setActiveDM(dm)}
-                      className={`p-3 cursor-pointer transition flex items-start gap-3 hover:bg-[#FAF7F2] ${
+                      onClick={() => openDMChat(dm)}
+                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#FAF7F2] ${
                         isSelected ? 'bg-[#FAF7F2] border-l-4 border-l-[#78350F]' : ''
                       }`}
                     >
-                      <div className="relative h-10 w-10 rounded-full bg-[#78350F] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#78350F] to-[#9A4B1A] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                         {dm.name.substring(0, 2).toUpperCase()}
                         {dm.verified && (
-                          <CheckCircle2 className="h-3 w-3 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#78350F] rounded-full" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#78350F] rounded-full ring-1 ring-white" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-1">
                           <span className="text-xs font-bold text-[#271810] truncate">{dm.name}</span>
-                          <span className="text-[10px] text-[#7C6859] shrink-0">{dm.lastTime || 'Active'}</span>
+                          <span className="text-[10px] text-[#7C6859] shrink-0 font-medium">{dm.lastTime || 'Active'}</span>
                         </div>
-                        <div className="mt-0.5">{renderRoleBadge(dm.role)}</div>
+                        <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          {renderRoleBadge(dm.role)}
+                          {dm.listingTitle && (
+                            <span className="text-[9px] text-[#78350F] truncate max-w-[140px] font-medium bg-amber-50 px-1 rounded">
+                              {dm.listingTitle}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-[#7C6859] truncate mt-1">
                           {dm.lastMessage || 'Direct inquiry'}
                         </p>
@@ -2186,158 +2275,123 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                   )
                 })}
 
-                {dms.length === 0 && (
-                  <div className="p-8 text-center text-[#7C6859]">
-                    <MessageSquare className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
-                    <p className="text-xs font-semibold">No direct messages yet</p>
-                    <p className="text-[11px] text-[#7C6859] mt-1">
-                      Start a direct chat with a landlord, agent, or tenant.
-                    </p>
-                    <Button
-                      size="sm"
-                      onClick={() => setCreateDMOpen(true)}
-                      className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Start Direct Message
-                    </Button>
-                  </div>
-                )}
-                </div>
-              </div>
-            )}
-
-            {/* Groups List */}
-            {activeTab === 'groups' && (
-              <div className="divide-y divide-[#E5DAC8]/50">
-                {groups.filter((g) =>
-                  g.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  g.category.toLowerCase().includes(searchQuery.toLowerCase())
-                ).map((grp) => {
-                  const isSelected = activeGroup?.id === grp.id
+            {/* Groups List (Shown in 'all' or 'groups' filters) */}
+            {(chatFilter === 'all' || chatFilter === 'groups') &&
+              groups
+                .filter((grp) =>
+                  grp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  grp.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  (grp.desc && grp.desc.toLowerCase().includes(searchQuery.toLowerCase())) ||
+                  (grp.lastMessage && grp.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()))
+                )
+                .map((grp) => {
+                  const isSelected = activeChatOpen && activeTab === 'groups' && activeGroup?.id === grp.id
                   return (
                     <div
                       key={grp.id}
-                      onClick={() => setActiveGroup(grp)}
-                      className={`p-3 cursor-pointer transition flex items-start justify-between gap-2 hover:bg-[#FAF7F2] ${
+                      onClick={() => openGroupChat(grp)}
+                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#FAF7F2] ${
                         isSelected ? 'bg-[#FAF7F2] border-l-4 border-l-[#78350F]' : ''
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h4 className="text-xs font-bold text-[#271810] truncate">{grp.name}</h4>
+                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-800 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                        <Users className="h-5 w-5 text-emerald-200" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-bold text-[#271810] truncate">{grp.name}</span>
+                          <span className="text-[10px] text-[#7C6859] shrink-0 font-medium">{grp.lastTime || 'Active'}</span>
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#78350F]">
+                            {grp.category}
+                          </span>
+                          <span className="text-[9px] text-[#7C6859]">
+                            {grp.membersCount} members
+                          </span>
                           {grp.status === 'SUSPENDED' ? (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-0.5">
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 flex items-center gap-0.5">
                               <AlertTriangle className="h-2.5 w-2.5 text-amber-600" /> Suspended
                             </span>
                           ) : grp.status === 'BANNED' ? (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 flex items-center gap-0.5">
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-900 flex items-center gap-0.5">
                               <ShieldAlert className="h-2.5 w-2.5 text-rose-600" /> Banned
                             </span>
                           ) : grp.hasJoined ? (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 flex items-center gap-0.5">
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 flex items-center gap-0.5">
                               <Check className="h-2.5 w-2.5 text-emerald-600" /> Joined
                             </span>
                           ) : (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 flex items-center gap-0.5">
-                              <Globe className="h-2.5 w-2.5" /> Public
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700">
+                              Public Group
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-[#78350F] mt-0.5">
-                          <span className="font-semibold">{grp.category}</span>
-                          <span className="text-[#7C6859]">· {grp.membersCount} members</span>
-                        </div>
-                        <p className="text-[11px] text-[#7C6859] truncate mt-1">{grp.desc}</p>
+                        <p className="text-[11px] text-[#7C6859] truncate mt-1">
+                          {grp.lastMessage || grp.desc}
+                        </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-[#7C6859] shrink-0 mt-1" />
                     </div>
                   )
                 })}
 
-                {groups.length === 0 && (
-                  <div className="p-8 text-center text-[#7C6859]">
-                    <Users className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
-                    <p className="text-xs font-semibold">No groups yet</p>
-                    <p className="text-[11px] text-[#7C6859] mt-1">
-                      Create the first campus or lodge community group!
-                    </p>
-                    <Button
-                      size="sm"
-                      onClick={() => setCreateGroupOpen(true)}
-                      className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Create Group
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Channels List */}
-            {activeTab === 'channels' && (
-              <div className="divide-y divide-[#E5DAC8]/50">
-                {channels.filter((c) =>
-                  c.name.toLowerCase().includes(searchQuery.toLowerCase())
-                ).map((chan) => {
-                  const isSelected = activeBroadcast?.id === chan.id
+            {/* Channels List (Shown in 'all' or 'channels' filters) */}
+            {(chatFilter === 'all' || chatFilter === 'channels') &&
+              channels
+                .filter((chan) =>
+                  chan.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  (chan.desc && chan.desc.toLowerCase().includes(searchQuery.toLowerCase())) ||
+                  (chan.lastMessage && chan.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()))
+                )
+                .map((chan) => {
+                  const isSelected = activeChatOpen && activeTab === 'channels' && activeBroadcast?.id === chan.id
                   return (
                     <div
                       key={chan.id}
-                      onClick={() => setActiveBroadcast(chan)}
-                      className={`p-3 cursor-pointer transition flex items-start justify-between gap-2 hover:bg-[#FAF7F2] ${
+                      onClick={() => openChannelChat(chan)}
+                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#FAF7F2] ${
                         isSelected ? 'bg-[#FAF7F2] border-l-4 border-l-[#78350F]' : ''
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h4 className="text-xs font-bold text-[#271810] truncate">{chan.name}</h4>
+                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                        <Radio className="h-5 w-5 text-amber-200" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-bold text-[#271810] truncate">{chan.name}</span>
+                          <span className="text-[10px] text-[#7C6859] shrink-0 font-medium">{chan.lastTime || 'Active'}</span>
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#78350F]">
                             {chan.badgeText}
                           </span>
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 flex items-center gap-0.5">
-                            <Globe className="h-2.5 w-2.5" /> Public
-                          </span>
                           {chan.status === 'SUSPENDED' && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">Suspended</span>
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900">
+                              Suspended
+                            </span>
                           )}
                           {chan.status === 'BANNED' && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-900">Banned</span>
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-900">
+                              Banned
+                            </span>
                           )}
                           {chan.hasSubscribed && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">Subscribed ✓</span>
+                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
+                              Subscribed ✓
+                            </span>
                           )}
                         </div>
-                        <p className="text-[10px] text-[#7C6859] mt-0.5">{chan.subscribers}</p>
-                        <p className="text-[11px] text-[#7C6859] truncate mt-1">{chan.desc}</p>
+                        <p className="text-[11px] text-[#7C6859] truncate mt-1">
+                          {chan.lastMessage || chan.desc}
+                        </p>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-[#7C6859] shrink-0 mt-1" />
                     </div>
                   )
                 })}
 
-                {channels.length === 0 && (
-                  <div className="p-8 text-center text-[#7C6859]">
-                    <Radio className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
-                    <p className="text-xs font-semibold">No channels yet</p>
-                    <p className="text-[11px] text-[#7C6859] mt-1">
-                      Create an official channel to broadcast property vacancies and inspection alerts.
-                    </p>
-                    <Button
-                      size="sm"
-                      onClick={() => setCreateChannelOpen(true)}
-                      className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Create Channel
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Admin DM Surveillance List (Mapstar Admin Only) */}
-            {activeTab === 'admin_dms' && isAdmin && (
+            {/* Admin DM Surveillance List (Shown only in 'admin_dms' filter) */}
+            {isAdmin && chatFilter === 'admin_dms' && (
               <div>
-                {/* Admin Vault Surveillance Banner */}
                 <div className="m-2.5 p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900/60 rounded-xl text-center text-[10px] text-rose-900 dark:text-rose-200 flex items-center justify-between shadow-2xs">
                   <span className="font-bold flex items-center gap-1.5">
                     <Shield className="h-3.5 w-3.5 text-rose-600 animate-pulse" />
@@ -2358,17 +2412,13 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                       (dm.lastMessage && dm.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()))
                     )
                     .map((dm) => {
-                      const isSelected = currentChannelId === dm.channelId
+                      const isSelected = activeChatOpen && activeTab === 'admin_dms' && currentChannelId === dm.channelId
                       return (
                         <div
                           key={dm.id}
-                          onClick={() => {
-                            setSelectedAdminDM(dm)
-                            setCurrentChannelId(dm.channelId)
-                            fetchMessages(dm.channelId)
-                          }}
+                          onClick={() => openAdminDMChat(dm)}
                           className={`p-3 cursor-pointer transition flex items-start gap-3 hover:bg-rose-50/40 ${
-                            isSelected ? 'bg-rose-100/70 dark:bg-rose-950/50 border-l-4 border-l-rose-700' : ''
+                            isSelected ? 'bg-rose-100/70 border-l-4 border-l-rose-700' : ''
                           }`}
                         >
                           <div className="relative h-10 w-10 rounded-full bg-rose-700 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
@@ -2376,7 +2426,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0] truncate">
+                              <span className="text-xs font-bold text-[#271810] truncate">
                                 {dm.title}
                               </span>
                               <span className="text-[10px] text-[#7C6859] shrink-0">
@@ -2384,7 +2434,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300">
+                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800">
                                 {dm.messageCount} msgs
                               </span>
                               <span className="text-[10px] text-[#78350F] truncate">
@@ -2410,19 +2460,167 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 </div>
               </div>
             )}
-          </div>
-        )}
 
-        {/* CHAT THREAD CONVERSATION AREA */}
+            {/* Empty States when filtering specifically */}
+            {chatFilter === 'all' && dms.length === 0 && groups.length === 0 && channels.length === 0 && (
+              <div className="p-8 text-center text-[#7C6859]">
+                <MessageSquare className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
+                <p className="text-xs font-semibold">No direct messages or groups yet</p>
+                <p className="text-[11px] text-[#7C6859] mt-1">
+                  Use the floating button (+) at the bottom right to start a DM or create a group!
+                </p>
+              </div>
+            )}
+
+            {chatFilter === 'dms' && dms.length === 0 && (
+              <div className="p-8 text-center text-[#7C6859]">
+                <MessageSquare className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
+                <p className="text-xs font-semibold">No direct messages yet</p>
+                <p className="text-[11px] text-[#7C6859] mt-1">
+                  Start a direct chat with a landlord, agent, or tenant.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => setCreateDMOpen(true)}
+                  className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Start Direct Message
+                </Button>
+              </div>
+            )}
+
+            {chatFilter === 'groups' && groups.length === 0 && (
+              <div className="p-8 text-center text-[#7C6859]">
+                <Users className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
+                <p className="text-xs font-semibold">No groups yet</p>
+                <p className="text-[11px] text-[#7C6859] mt-1">
+                  Create the first campus or lodge community group!
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => setCreateGroupOpen(true)}
+                  className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Create Group
+                </Button>
+              </div>
+            )}
+
+            {chatFilter === 'channels' && channels.length === 0 && (
+              <div className="p-8 text-center text-[#7C6859]">
+                <Radio className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
+                <p className="text-xs font-semibold">No channels yet</p>
+                <p className="text-[11px] text-[#7C6859] mt-1">
+                  Create an official channel to broadcast property vacancies and inspection alerts.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => setCreateChannelOpen(true)}
+                  className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Create Channel
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Floating Action Button (FAB) for creating new DMs, Groups, or Channels */}
+          <div className="fixed md:absolute bottom-20 md:bottom-6 right-4 md:right-6 z-40">
+            {/* Speed Dial Options Menu */}
+            {fabOpen && (
+              <div className="mb-3 space-y-2.5 flex flex-col items-end animate-in fade-in slide-in-from-bottom-3 duration-200">
+                {/* Option 1: New DM */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFabOpen(false)
+                    setCreateDMOpen(true)
+                  }}
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#E5DAC8] text-[#271810] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                >
+                  <span className="text-[11px] font-bold text-[#78350F]">
+                    New Direct Message
+                  </span>
+                  <div className="h-8 w-8 rounded-xl bg-amber-100 text-[#78350F] flex items-center justify-center shadow-xs">
+                    <MessageSquare className="h-4 w-4" />
+                  </div>
+                </button>
+
+                {/* Option 2: New Group */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFabOpen(false)
+                    setCreateGroupOpen(true)
+                  }}
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#E5DAC8] text-[#271810] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                >
+                  <span className="text-[11px] font-bold text-[#78350F]">
+                    New Community Group
+                  </span>
+                  <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-xs">
+                    <Users className="h-4 w-4" />
+                  </div>
+                </button>
+
+                {/* Option 3: New Channel */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFabOpen(false)
+                    setCreateChannelOpen(true)
+                  }}
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#E5DAC8] text-[#271810] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                >
+                  <span className="text-[11px] font-bold text-[#78350F]">
+                    New Broadcast Channel
+                  </span>
+                  <div className="h-8 w-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shadow-xs">
+                    <Radio className="h-4 w-4" />
+                  </div>
+                </button>
+              </div>
+            )}
+
+            {/* Main Floating Trigger Button */}
+            <button
+              type="button"
+              onClick={() => setFabOpen(!fabOpen)}
+              className={`h-13 w-13 sm:h-14 sm:w-14 rounded-full bg-gradient-to-tr from-[#78350F] via-[#854D0E] to-[#9A4B1A] text-white shadow-2xl shadow-[#78350F]/50 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none ring-4 ring-amber-400/30 ${
+                fabOpen ? 'rotate-45 bg-[#451A03]' : ''
+              }`}
+              title="Create new DM, Group, or Channel"
+            >
+              <Plus className="h-6 w-6 stroke-[2.5]" />
+            </button>
+          </div>
+
+          {/* Backdrop to dismiss speed dial when tapped outside */}
+          {fabOpen && (
+            <div
+              onClick={() => setFabOpen(false)}
+              className="fixed inset-0 z-30 bg-black/20 backdrop-blur-2xs cursor-pointer"
+            />
+          )}
+        </div>
+
+        {/* =======================================================================
+            RIGHT PANE: Active Conversation Area
+           ======================================================================= */}
         <div
           className={`flex-1 flex flex-col min-w-0 bg-[#FAF7F2] ${
-            !isInConversation && activeTab !== 'world' ? 'hidden md:flex items-center justify-center' : 'flex'
+            !activeChatOpen ? 'hidden md:flex items-center justify-center' : 'flex'
           }`}
         >
-          {!isInConversation && activeTab !== 'world' ? (
-            <div className="text-center p-8 text-[#7C6859]">
-              <MessageSquare className="h-10 w-10 mx-auto text-[#78350F]/40 mb-2" />
-              <p className="text-xs font-semibold">Select or create a conversation to start chatting</p>
+          {!activeChatOpen ? (
+            <div className="text-center p-8 text-[#7C6859] max-w-sm mx-auto">
+              <div className="h-16 w-16 mx-auto rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center mb-3 text-[#78350F] shadow-xs">
+                <MessageSquare className="h-8 w-8" />
+              </div>
+              <h3 className="text-sm font-bold text-[#271810]">Mapstar Socials</h3>
+              <p className="text-xs text-[#7C6859] mt-1">
+                Select a direct message or group from the list, or tap the pinned World Square to start chatting.
+              </p>
             </div>
           ) : (
             <>
