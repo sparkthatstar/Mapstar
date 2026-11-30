@@ -69,7 +69,24 @@ const ICE_SERVERS: RTCConfiguration = {
     { urls: 'stun:stun3.l.google.com:19302' },
     { urls: 'stun:stun4.l.google.com:19302' },
     { urls: 'stun:stun.services.mozilla.com' },
+    // TURN relay servers — critical for symmetric NAT (mobile carriers like MTN, Airtel, Glo)
+    {
+      urls: 'turn:openrelay.metered.ca:80',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
+    {
+      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+      username: 'openrelayproject',
+      credential: 'openrelayproject',
+    },
   ],
+  iceCandidatePoolSize: 10,
 }
 
 export default function CallOverlay({ user, activeCallTarget, onCallClosed }: CallOverlayProps) {
@@ -239,7 +256,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           },
         })
         localStreamRef.current = stream
-        stream.getTracks().forEach((track) => pc.addTrack(track, stream))
+        stream.getTracks().forEach((track) => {
+          track.enabled = true  // Ensure audio track is enabled (not muted)
+          pc.addTrack(track, stream)
+        })
       } catch (err: any) {
         console.warn('[WebRTC getUserMedia error]', err)
         toast.error('Microphone permission required for calls. Please grant microphone access in Settings or your browser.')
@@ -248,15 +268,36 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       }
 
       // 2. Handle remote audio track (supports both stream and track events)
+      // Robust autoplay handling: prime audio on user gesture, retry on block
       pc.ontrack = (event) => {
-        if (remoteAudioRef.current) {
-          if (event.streams && event.streams[0]) {
-            remoteAudioRef.current.srcObject = event.streams[0]
-          } else if (event.track) {
-            const inboundStream = new MediaStream([event.track])
-            remoteAudioRef.current.srcObject = inboundStream
-          }
-          remoteAudioRef.current.play().catch(() => {})
+        const audioEl = remoteAudioRef.current
+        if (!audioEl) return
+
+        // Assign the remote stream/track to the audio element
+        if (event.streams && event.streams[0]) {
+          audioEl.srcObject = event.streams[0]
+        } else if (event.track) {
+          audioEl.srcObject = new MediaStream([event.track])
+        }
+
+        // Ensure the element is unmuted at full volume
+        audioEl.muted = false
+        audioEl.volume = 1.0
+
+        // Attempt playback — may succeed because we pre-primed during user gesture
+        const playPromise = audioEl.play()
+        if (playPromise !== undefined) {
+          playPromise.catch((e) => {
+            console.warn('[Remote Audio play blocked, will retry on user interaction]', e)
+            // If autoplay was blocked despite priming, retry on the next user touch/click
+            const unlock = () => {
+              audioEl.play().catch(() => {})
+              window.removeEventListener('click', unlock)
+              window.removeEventListener('touchstart', unlock)
+            }
+            window.addEventListener('click', unlock)
+            window.addEventListener('touchstart', unlock)
+          })
         }
       }
 
@@ -282,6 +323,12 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           ringbackPlayer.stop()
           incomingRingPlayer.stop()
           setCallState('CONNECTED')
+          // Double-ensure remote audio is playing when WebRTC media connection is established
+          if (remoteAudioRef.current && remoteAudioRef.current.srcObject) {
+            remoteAudioRef.current.muted = false
+            remoteAudioRef.current.volume = 1.0
+            remoteAudioRef.current.play().catch(() => {})
+          }
         } else if (
           pc.connectionState === 'disconnected' ||
           pc.connectionState === 'failed' ||
@@ -343,6 +390,15 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         setPeerRole(target.calleeRole || 'USER')
         ringbackPlayer.start()
 
+        // *** AUTOPLAY UNLOCK: Prime the remote audio element synchronously during
+        // this user-initiated click so the browser marks it as gesture-activated.
+        // When ontrack fires later (asynchronously), play() will succeed. ***
+        if (remoteAudioRef.current) {
+          remoteAudioRef.current.muted = false
+          remoteAudioRef.current.volume = 1.0
+          remoteAudioRef.current.play().catch(() => {})
+        }
+
         // 1. Initiate call on backend
         const res = await fetch('/api/call', {
           method: 'POST',
@@ -382,8 +438,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         // 2. Setup WebRTC PeerConnection
         const pc = await setupPeerConnection(activeId)
 
-        // 3. Create SDP Offer
-        const offer = await pc.createOffer()
+        // 3. Create SDP Offer (explicitly request inbound audio)
+        const offer = await pc.createOffer({ offerToReceiveAudio: true })
         await pc.setLocalDescription(offer)
 
         // 4. Send SDP Offer
@@ -424,6 +480,15 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       setCallState('CONNECTING')
       setCallId(activeId)
 
+      // *** AUTOPLAY UNLOCK: Prime the remote audio element synchronously during
+      // this user-initiated click so the browser marks it as gesture-activated.
+      // When ontrack fires later (asynchronously), play() will succeed. ***
+      if (remoteAudioRef.current) {
+        remoteAudioRef.current.muted = false
+        remoteAudioRef.current.volume = 1.0
+        remoteAudioRef.current.play().catch(() => {})
+      }
+
       try {
         // 1. Tell backend we accepted
         await fetch('/api/call', {
@@ -451,6 +516,17 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             if (offerSignal && offerSignal.payload) {
               await pc.setRemoteDescription(new RTCSessionDescription(offerSignal.payload))
               await flushCandidateQueue(pc)
+
+              // Also apply any ICE candidates that arrived in this same poll response
+              const candidateSignals = (pollData.signals || []).filter(
+                (s: any) => s.type === 'candidate' && s.payload
+              )
+              for (const cs of candidateSignals) {
+                try {
+                  await pc.addIceCandidate(new RTCIceCandidate(cs.payload))
+                } catch {}
+              }
+
               const answer = await pc.createAnswer()
               await pc.setLocalDescription(answer)
 
@@ -708,6 +784,12 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                 await flushCandidateQueue(pc)
                 ringbackPlayer.stop()
                 setCallState('CONNECTED')
+                // Ensure remote audio is playing after answer is processed (caller side)
+                if (remoteAudioRef.current && remoteAudioRef.current.srcObject) {
+                  remoteAudioRef.current.muted = false
+                  remoteAudioRef.current.volume = 1.0
+                  remoteAudioRef.current.play().catch(() => {})
+                }
               } catch {}
             } else if (s.type === 'candidate') {
               if (!pc.remoteDescription || !pc.remoteDescription.type) {
