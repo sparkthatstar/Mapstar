@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
-import { notifyUsersOutsideApp } from '@/lib/push-service'
+import { notifyUsersOutsideApp, dismissCallNotificationOnDevices } from '@/lib/push-service'
 
 export const dynamic = 'force-dynamic'
 
@@ -689,11 +689,14 @@ export async function POST(req: NextRequest) {
 
       // F. Send Web Push Notification to Callee so their phone rings even when backgrounded / screen locked
       notifyUsersOutsideApp([resolvedCalleeId, calleeId], {
-        title: `Incoming Voice Call from ${user.fullName || user.email || 'Mapstar User'}`,
-        body: 'Tap to open Mapstar and answer.',
+        title: `📞 Incoming Call from ${user.fullName || user.email || 'Mapstar User'}`,
+        body: 'Tap Answer to speak or Decline.',
         url: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(newCallId)}`,
         channelId: targetChannelId,
         tab: 'dms',
+        isCall: true,
+        callId: newCallId,
+        callerName: user.fullName || user.email || 'Mapstar User',
       }).catch(() => {})
 
       return NextResponse.json({
@@ -819,6 +822,10 @@ export async function POST(req: NextRequest) {
 
       // Record call log in chat thread
       let logChannelId = channelId
+      let rejectPartyIds: string[] = [user.id]
+      if (mem?.callerId) rejectPartyIds.push(mem.callerId)
+      if (mem?.calleeId) rejectPartyIds.push(mem.calleeId)
+
       if (!logChannelId || logChannelId.startsWith('call-')) {
         try {
           const initMsg = await db.chatMessage.findFirst({
@@ -833,10 +840,15 @@ export async function POST(req: NextRequest) {
             if (match && match[1]) {
               const initData = JSON.parse(match[1])
               logChannelId = initData.channelId
+              if (initData.callerId) rejectPartyIds.push(initData.callerId)
+              if (initData.calleeId) rejectPartyIds.push(initData.calleeId)
             }
           }
         } catch {}
       }
+
+      // Automatically dismiss ringing banner on receiver and caller devices
+      dismissCallNotificationOnDevices(rejectPartyIds, callId).catch(() => {})
 
       if (logChannelId && !logChannelId.startsWith('call-')) {
         try {
@@ -914,6 +926,10 @@ export async function POST(req: NextRequest) {
 
       // Record call log in chat thread
       let endLogChannelId = channelId
+      let endPartyIds: string[] = [user.id]
+      if (mem?.callerId) endPartyIds.push(mem.callerId)
+      if (mem?.calleeId) endPartyIds.push(mem.calleeId)
+
       if (!endLogChannelId || endLogChannelId.startsWith('call-')) {
         try {
           const initMsg = await db.chatMessage.findFirst({
@@ -928,10 +944,15 @@ export async function POST(req: NextRequest) {
             if (match && match[1]) {
               const initData = JSON.parse(match[1])
               endLogChannelId = initData.channelId
+              if (initData.callerId) endPartyIds.push(initData.callerId)
+              if (initData.calleeId) endPartyIds.push(initData.calleeId)
             }
           }
         } catch {}
       }
+
+      // Automatically dismiss active ringing banner from both phone screens
+      dismissCallNotificationOnDevices(endPartyIds, callId).catch(() => {})
 
       if (endLogChannelId && !endLogChannelId.startsWith('call-')) {
         try {

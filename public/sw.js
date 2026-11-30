@@ -1,5 +1,5 @@
 // Mapstar Service Worker for Push & In-App Notifications
-const CACHE_NAME = 'mapstar-sw-v1'
+const CACHE_NAME = 'mapstar-sw-v2'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -29,6 +29,83 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  // 1. Silent call dismissal (when caller hangs up before recipient answers)
+  if (data.type === 'DISMISS_CALL' || data.type === 'CALL_ENDED') {
+    const targetTag = data.callId ? `incoming-call-${data.callId}` : null
+    event.waitUntil(
+      self.registration.getNotifications().then((notifications) => {
+        notifications.forEach((notif) => {
+          if (!targetTag || notif.tag === targetTag || notif.tag.startsWith('incoming-call-')) {
+            notif.close()
+          }
+        })
+      })
+    )
+    // Also notify any open/backgrounded client tabs to stop ringing immediately
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        client.postMessage({
+          type: 'DISMISS_CALL',
+          callId: data.callId,
+        })
+      }
+    })
+    return
+  }
+
+  // 2. Incoming voice call: Full heads-up ringing alert with Answer / Decline buttons
+  const isVoiceCall = data.isCall || data.type === 'INCOMING_CALL' || (data.callId && data.callId.startsWith('call_'))
+
+  if (isVoiceCall) {
+    const callerName = data.callerName || 'User'
+    const targetCallId = data.callId || `call_${Date.now()}`
+    const targetChannelId = data.channelId || ''
+
+    const callOptions = {
+      body: data.body || `Incoming voice call from ${callerName}. Tap Answer to speak.`,
+      icon: data.icon || '/icon.svg',
+      badge: data.badge || '/icon.svg',
+      tag: `incoming-call-${targetCallId}`,
+      renotify: true,
+      requireInteraction: true, // Keeps the incoming call pinned on the phone screen & lock screen!
+      silent: false,
+      vibrate: [600, 250, 600, 250, 600, 250, 600, 250, 600, 250, 600],
+      data: {
+        isCall: true,
+        callId: targetCallId,
+        callerName,
+        channelId: targetChannelId,
+        url: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(targetCallId)}`,
+        answerUrl: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(targetCallId)}&autoAnswer=true`,
+      },
+      actions: [
+        { action: 'answer', title: '📞 Answer' },
+        { action: 'decline', title: '❌ Decline' },
+      ],
+    }
+
+    // Broadcast to any open or backgrounded Mapstar window so call UI pops up immediately
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        client.postMessage({
+          type: 'INCOMING_CALL_ALERT',
+          callId: targetCallId,
+          callerName,
+          channelId: targetChannelId,
+        })
+      }
+    })
+
+    event.waitUntil(
+      self.registration.showNotification(
+        data.title || `📞 Incoming Call: ${callerName}`,
+        callOptions
+      )
+    )
+    return
+  }
+
+  // 3. Regular chat or system notification
   const options = {
     body: data.body,
     icon: data.icon || '/icon.svg',
@@ -61,7 +138,7 @@ self.addEventListener('message', (event) => {
       data: options?.data || { url: '/?tab=chat' },
       tag: options?.tag || `mapstar-${Date.now()}`,
       renotify: true,
-      actions: [
+      actions: options?.actions || [
         { action: 'open', title: 'Open Message' }
       ],
     }
@@ -69,33 +146,54 @@ self.addEventListener('message', (event) => {
   }
 })
 
-// Handle Notification click: focus existing window or open new one to target conversation
+// Handle Notification click (Tapping notification or action buttons on phone screen)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
 
-  const targetUrl = event.notification.data?.url || '/?tab=chat'
-  const targetChannelId = event.notification.data?.channelId
+  const notifData = event.notification.data || {}
+  const isCall = notifData.isCall || Boolean(notifData.callId)
+
+  // A. User tapped "Decline" directly from phone notification
+  if (event.action === 'decline' && notifData.callId) {
+    event.waitUntil(
+      fetch('/api/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'reject',
+          callId: notifData.callId,
+        }),
+      }).catch(() => {})
+    )
+    return
+  }
+
+  // B. User tapped "Answer" or tapped the notification banner directly
+  const targetUrl = event.action === 'answer'
+    ? (notifData.answerUrl || notifData.url || '/?tab=chat')
+    : (notifData.url || '/?tab=chat')
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // If a window is already open, focus it and navigate to target conversation
+      // If a window is already open, focus it and bring call directly to foreground
       for (const client of clientList) {
         if ('focus' in client) {
           client.focus()
           if ('navigate' in client && targetUrl) {
             client.navigate(targetUrl)
           }
-          if (targetChannelId) {
-            client.postMessage({
-              type: 'NAVIGATE_CONVERSATION',
-              channelId: targetChannelId,
-              tab: event.notification.data?.tab || 'dms',
-            })
-          }
+          client.postMessage({
+            type: isCall ? 'INCOMING_CALL_ALERT' : 'NAVIGATE_CONVERSATION',
+            callId: notifData.callId,
+            callerName: notifData.callerName,
+            channelId: notifData.channelId,
+            autoAnswer: event.action === 'answer',
+            tab: notifData.tab || 'dms',
+          })
           return
         }
       }
-      // If no window is open, open a new window to the chat
+      // If no window is open, launch a new window directly to the call screen
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl)
       }

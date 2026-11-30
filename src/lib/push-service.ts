@@ -28,6 +28,10 @@ export interface PushPayload {
   tab?: string
   icon?: string
   badge?: string
+  type?: string
+  isCall?: boolean
+  callId?: string
+  callerName?: string
 }
 
 /**
@@ -129,6 +133,10 @@ export async function sendPushNotification(
       tab: payload.tab || 'dms',
       icon: payload.icon || '/icon.svg',
       badge: payload.badge || '/icon.svg',
+      type: payload.type || (payload.isCall ? 'INCOMING_CALL' : 'NOTIFICATION'),
+      isCall: Boolean(payload.isCall),
+      callId: payload.callId,
+      callerName: payload.callerName,
     })
 
     await webpush.sendNotification(subscription, dataString, {
@@ -187,4 +195,17 @@ export async function notifyUsersOutsideApp(userIds: string[], payload: PushPayl
   } catch (err) {
     console.warn('[PushService] notifyUsersOutsideApp error:', err)
   }
+}
+
+/**
+ * Automatically dismiss the active incoming call banner/notification from devices when a call ends or is rejected.
+ */
+export async function dismissCallNotificationOnDevices(userIds: string[], callId: string) {
+  if (!userIds || userIds.length === 0 || !callId) return
+  await notifyUsersOutsideApp(userIds, {
+    title: 'Call Ended',
+    body: 'Call ended.',
+    type: 'DISMISS_CALL',
+    callId,
+  }).catch(() => {})
 }

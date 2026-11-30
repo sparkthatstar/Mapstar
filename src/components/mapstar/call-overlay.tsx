@@ -383,68 +383,154 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   // --------------------------------------------------------------------------
   // Accept incoming call
   // --------------------------------------------------------------------------
-  const handleAcceptCall = useCallback(async () => {
-    if (!incomingCallData || !incomingCallData.callId) return
-    incomingRingPlayer.stop()
-    setCallState('CONNECTING')
+  const handleAcceptCall = useCallback(
+    async (overrideCallId?: string) => {
+      const activeId = overrideCallId || incomingCallData?.callId || callId
+      if (!activeId) return
+      incomingRingPlayer.stop()
+      setCallState('CONNECTING')
+      setCallId(activeId)
 
-    const activeId = incomingCallData.callId
-    setCallId(activeId)
+      try {
+        // 1. Tell backend we accepted
+        await fetch('/api/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'accept',
+            callId: activeId,
+            userId: user?.id,
+          }),
+        })
 
-    try {
-      // 1. Tell backend we accepted
-      await fetch('/api/call', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'accept',
-          callId: activeId,
-          userId: user?.id,
-        }),
-      })
+        // 2. Setup PeerConnection
+        const pc = await setupPeerConnection(activeId)
 
-      // 2. Setup PeerConnection
-      const pc = await setupPeerConnection(activeId)
+        // 3. Poll to receive the caller's offer (with retry to avoid race conditions)
+        let offerProcessed = false
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const pollRes = await fetch(
+            `/api/call?action=poll&callId=${activeId}&since=0&userId=${encodeURIComponent(user?.id || '')}`
+          )
+          if (pollRes.ok) {
+            const pollData = await pollRes.json()
+            const offerSignal = (pollData.signals || []).find((s: any) => s.type === 'offer')
+            if (offerSignal && offerSignal.payload) {
+              await pc.setRemoteDescription(new RTCSessionDescription(offerSignal.payload))
+              await flushCandidateQueue(pc)
+              const answer = await pc.createAnswer()
+              await pc.setLocalDescription(answer)
 
-      // 3. Poll to receive the caller's offer (with retry to avoid race conditions)
-      let offerProcessed = false
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const pollRes = await fetch(`/api/call?action=poll&callId=${activeId}&since=0&userId=${encodeURIComponent(user?.id || '')}`)
-        if (pollRes.ok) {
-          const pollData = await pollRes.json()
-          const offerSignal = (pollData.signals || []).find((s: any) => s.type === 'offer')
-          if (offerSignal && offerSignal.payload) {
-            await pc.setRemoteDescription(new RTCSessionDescription(offerSignal.payload))
-            await flushCandidateQueue(pc)
-            const answer = await pc.createAnswer()
-            await pc.setLocalDescription(answer)
-
-            // Send answer back to caller
-            await fetch('/api/call', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'signal',
-                callId: activeId,
-                type: 'answer',
-                payload: answer,
-                userId: user?.id,
-              }),
-            })
-            setCallState('CONNECTED')
-            offerProcessed = true
-            break
+              // Send answer back to caller
+              await fetch('/api/call', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'signal',
+                  callId: activeId,
+                  type: 'answer',
+                  payload: answer,
+                  userId: user?.id,
+                }),
+              })
+              setCallState('CONNECTED')
+              offerProcessed = true
+              break
+            }
+          }
+          if (!offerProcessed && attempt < 4) {
+            await new Promise((r) => setTimeout(r, 600))
           }
         }
-        if (!offerProcessed && attempt < 4) {
-          await new Promise((r) => setTimeout(r, 600))
+      } catch (err: any) {
+        toast.error('Failed to answer call: ' + (err.message || 'Error'))
+        handleEndCall(true)
+      }
+    },
+    [incomingCallData, callId, user, setupPeerConnection, handleEndCall, flushCandidateQueue]
+  )
+
+  // --------------------------------------------------------------------------
+  // Check URL params for deep-linked incoming call or auto-answer
+  // --------------------------------------------------------------------------
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const urlCallId = params.get('callId')
+      const shouldAutoAnswer = params.get('autoAnswer') === 'true'
+
+      if (urlCallId && callState === 'IDLE') {
+        fetch(`/api/call?action=poll&callId=${encodeURIComponent(urlCallId)}`)
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.call && (data.call.status === 'RINGING' || data.call.status === 'CONNECTED')) {
+              setCallId(urlCallId)
+              setPeerName(data.call.callerName || 'Caller')
+              setPeerRole('CALLER')
+              setIncomingCallData(data.call)
+
+              if (shouldAutoAnswer) {
+                handleAcceptCall(urlCallId)
+              } else {
+                setCallState('INCOMING_RINGING')
+                incomingRingPlayer.start()
+              }
+            }
+          })
+          .catch(() => {})
+      }
+    } catch {}
+  }, [callState, handleAcceptCall])
+
+  // --------------------------------------------------------------------------
+  // Listen for Service Worker incoming call alerts (background push wakeup)
+  // --------------------------------------------------------------------------
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
+
+    const handleSwMessage = (event: MessageEvent) => {
+      if (!event.data) return
+
+      if (event.data.type === 'INCOMING_CALL_ALERT') {
+        const { callId: alertId, callerName: alertName, channelId: alertChannel, autoAnswer } = event.data
+        if (alertId && (callStateRef.current === 'IDLE' || callStateRef.current === 'INCOMING_RINGING')) {
+          setCallId(alertId)
+          setPeerName(alertName || 'Caller')
+          setPeerRole('CALLER')
+          setIncomingCallData({
+            callId: alertId,
+            callerName: alertName,
+            channelId: alertChannel,
+            status: 'RINGING',
+          })
+
+          if (autoAnswer) {
+            handleAcceptCall(alertId)
+          } else {
+            setCallState('INCOMING_RINGING')
+            incomingRingPlayer.start()
+          }
+        }
+      } else if (event.data.type === 'DISMISS_CALL') {
+        if (callStateRef.current === 'INCOMING_RINGING') {
+          incomingRingPlayer.stop()
+          setCallState('ENDED')
+          setTimeout(() => {
+            setCallState('IDLE')
+            setCallId(null)
+            setIncomingCallData(null)
+            onCallClosed()
+          }, 1000)
         }
       }
-    } catch (err: any) {
-      toast.error('Failed to answer call: ' + (err.message || 'Error'))
-      handleEndCall(true)
     }
-  }, [incomingCallData, user, setupPeerConnection, handleEndCall, flushCandidateQueue])
+
+    navigator.serviceWorker.addEventListener('message', handleSwMessage)
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage)
+    }
+  }, [handleAcceptCall, onCallClosed])
 
   // --------------------------------------------------------------------------
   // Trigger outgoing call when activeCallTarget changes
