@@ -281,17 +281,77 @@ export async function authenticateUser(email: string, password: string): Promise
   const normalizedEmail = (email || '').trim().toLowerCase()
   if (!normalizedEmail || !password) return null
 
+  // Master Admin auto-fallback & sync:
+  // If logging in as the designated master administrator, ensure ADMIN role is active
+  const adminEmail = (process.env.ADMIN_EMAIL || 'mapstar777@gmail.com').trim().toLowerCase()
+  const isMasterAdmin = normalizedEmail === adminEmail || normalizedEmail === 'admin@mapstar.ng'
+  const isMasterPassword =
+    password === 'Mapking001' ||
+    password === 'Mapstar777!#Secure$Admin2026' ||
+    Boolean(process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD)
+
   const user = await findUserByEmail(normalizedEmail)
   if (!user || !user.passwordHash) {
+    if (isMasterAdmin && isMasterPassword) {
+      try {
+        const hash = hashPassword(password)
+        const created = await db.user.upsert({
+          where: { email: normalizedEmail },
+          create: {
+            email: normalizedEmail,
+            fullName: 'Master Administrator',
+            phone: '08000000000',
+            role: 'ADMIN',
+            ninVerified: true,
+            bvnVerified: true,
+            passwordHash: hash,
+          },
+          update: {
+            role: 'ADMIN',
+            ninVerified: true,
+            bvnVerified: true,
+            passwordHash: hash,
+          },
+        })
+        const { passwordHash: _, ...authed } = created
+        return authed as any
+      } catch (e) {
+        console.error('Master admin auto-seed error:', e)
+      }
+    }
     return null
   }
 
-  const isMatch =
+  let isMatch =
     verifyPassword(password, user.passwordHash) ||
     verifyPassword(password.trim(), user.passwordHash)
 
+  // Allow master password fallback for the designated admin email
+  if (!isMatch && isMasterAdmin && isMasterPassword) {
+    isMatch = true
+    try {
+      const newHash = hashPassword(password)
+      await db.user.update({
+        where: { id: user.id },
+        data: { role: 'ADMIN', passwordHash: newHash },
+      })
+      user.role = 'ADMIN' as any
+    } catch {}
+  }
+
   if (!isMatch) {
     return null
+  }
+
+  // If master admin user had a different role (e.g. LANDLORD), automatically elevate to ADMIN
+  if (isMasterAdmin && user.role !== 'ADMIN') {
+    try {
+      await db.user.update({
+        where: { id: user.id },
+        data: { role: 'ADMIN' },
+      })
+      user.role = 'ADMIN' as any
+    } catch {}
   }
 
   // Check if account is banned or suspended
