@@ -73,6 +73,11 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const isEndingRef = useRef<boolean>(false)
   const candidateQueueRef = useRef<any[]>([])
   const emptyIncomingCountRef = useRef<number>(0)
+  const callStateRef = useRef<CallState>(callState)
+
+  useEffect(() => {
+    callStateRef.current = callState
+  }, [callState])
 
   // Flush queued ICE candidates after remote description is set
   const flushCandidateQueue = useCallback(async (pc: RTCPeerConnection) => {
@@ -263,7 +268,27 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           pc.connectionState === 'failed' ||
           pc.connectionState === 'closed'
         ) {
-          if (callState === 'CONNECTED') {
+          if (
+            callStateRef.current === 'CONNECTED' ||
+            callStateRef.current === 'CONNECTING' ||
+            callStateRef.current === 'OUTGOING_CALLING'
+          ) {
+            handleEndCall(false)
+          }
+        }
+      }
+
+      pc.oniceconnectionstatechange = () => {
+        if (
+          pc.iceConnectionState === 'disconnected' ||
+          pc.iceConnectionState === 'failed' ||
+          pc.iceConnectionState === 'closed'
+        ) {
+          if (
+            callStateRef.current === 'CONNECTED' ||
+            callStateRef.current === 'CONNECTING' ||
+            callStateRef.current === 'OUTGOING_CALLING'
+          ) {
             handleEndCall(false)
           }
         }
@@ -271,7 +296,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
       return pc
     },
-    [callState, handleEndCall]
+    [handleEndCall]
   )
 
   // --------------------------------------------------------------------------
@@ -453,8 +478,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             emptyIncomingCountRef.current = 0
           } else if (!data.incomingCall && callState === 'INCOMING_RINGING') {
             emptyIncomingCountRef.current += 1
-            // Tolerate transient network or query drops: only end if 3 consecutive checks confirm no call
-            if (emptyIncomingCountRef.current >= 3) {
+            // Tolerate transient network or query drops: end if 2 consecutive checks confirm no active call
+            if (emptyIncomingCountRef.current >= 2) {
               emptyIncomingCountRef.current = 0
               incomingRingPlayer.stop()
               setCallState('ENDED')
@@ -496,18 +521,22 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
         if (data.call) {
           if (data.call.status === 'ENDED' || data.call.status === 'MISSED') {
-            if (callState !== 'ENDED') {
+            if (callStateRef.current !== 'ENDED' && callStateRef.current !== 'IDLE') {
               handleEndCall(false)
             }
             return
           }
           if (data.call.status === 'REJECTED') {
             ringbackPlayer.stop()
+            incomingRingPlayer.stop()
             setCallState('REJECTED')
+            cleanupCall()
             setTimeout(() => {
               setCallState('IDLE')
+              setCallId(null)
+              setIncomingCallData(null)
               onCallClosed()
-            }, 1500)
+            }, 1200)
             return
           }
           if (data.call.status === 'CONNECTED') {
@@ -520,11 +549,20 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         }
 
         const pc = peerConnRef.current
-        if (data.signals && data.signals.length > 0 && pc) {
+        if (data.signals && data.signals.length > 0) {
           for (const s of data.signals) {
             if (s.timestamp > lastSignalTimestampRef.current) {
               lastSignalTimestampRef.current = s.timestamp
             }
+
+            if (s.type === 'end') {
+              if (callStateRef.current !== 'ENDED' && callStateRef.current !== 'IDLE') {
+                handleEndCall(false)
+              }
+              return
+            }
+
+            if (!pc) continue
 
             if (s.type === 'offer' && (pc.signalingState === 'stable' || pc.signalingState === 'have-remote-offer')) {
               try {

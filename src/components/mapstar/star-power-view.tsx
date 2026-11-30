@@ -38,6 +38,11 @@ import {
   Ban,
   XCircle,
   Phone,
+  PhoneCall,
+  PhoneIncoming,
+  PhoneOff,
+  PhoneMissed,
+  ArrowRight,
   Mail,
   MessageCircle,
 } from 'lucide-react'
@@ -62,7 +67,7 @@ interface StarPowerViewProps {
   onOpenListingDetail?: (id: string) => void
 }
 
-type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'agent_chats' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity'
+type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'agent_chats' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity' | 'calls'
 
 export default function StarPowerView({
   user,
@@ -145,6 +150,24 @@ export default function StarPowerView({
   const [moderationSubTab, setModerationSubTab] = useState<'complaints' | 'channels'>('channels')
   const [resolvingReportId, setResolvingReportId] = useState<string | null>(null)
 
+  // Voice Call History Tracker state
+  const [callHistory, setCallHistory] = useState<any[]>([])
+  const [callStats, setCallStats] = useState<any>({
+    totalCalls: 0,
+    completedCalls: 0,
+    missedCalls: 0,
+    declinedCalls: 0,
+    activeCalls: 0,
+    totalDuration: 0,
+    avgDuration: 0,
+  })
+  const [loadingCalls, setLoadingCalls] = useState(false)
+  const [callSearch, setCallSearch] = useState('')
+  const [callFilter, setCallFilter] = useState<'ALL' | 'COMPLETED' | 'MISSED' | 'DECLINED' | 'IN_PROGRESS'>('ALL')
+  const [deletingCallId, setDeletingCallId] = useState<string | null>(null)
+  const [clearingCalls, setClearingCalls] = useState(false)
+  const [confirmClearCallsModal, setConfirmClearCallsModal] = useState(false)
+
   // Fetch initial data when user is ADMIN
   useEffect(() => {
     if (user?.role === 'ADMIN') {
@@ -156,8 +179,104 @@ export default function StarPowerView({
       fetchChatStats()
       fetchComplaints()
       fetchChannelReports()
+      fetchCallHistory()
     }
   }, [user?.role])
+
+  // Fetch Call History from backend
+  async function fetchCallHistory() {
+    setLoadingCalls(true)
+    try {
+      const res = await fetch('/api/call?action=history')
+      if (res.ok) {
+        const data = await res.json()
+        setCallHistory(data.calls || [])
+        if (data.stats) setCallStats(data.stats)
+      } else {
+        toast.error('Failed to load call history')
+      }
+    } catch {
+      toast.error('Network error loading call history')
+    } finally {
+      setLoadingCalls(false)
+    }
+  }
+
+  // Delete a single call log
+  async function handleDeleteCall(callId: string) {
+    setDeletingCallId(callId)
+    try {
+      const res = await fetch(`/api/call?callId=${encodeURIComponent(callId)}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        toast.success('Call log deleted')
+        setCallHistory((prev) => prev.filter((c) => c.callId !== callId))
+      } else {
+        toast.error('Failed to delete call log')
+      }
+    } catch {
+      toast.error('Error deleting call log')
+    } finally {
+      setDeletingCallId(null)
+    }
+  }
+
+  // Clear all call records from database
+  async function handleClearAllCalls() {
+    setClearingCalls(true)
+    try {
+      const res = await fetch('/api/call?all=true', { method: 'DELETE' })
+      if (res.ok) {
+        toast.success('All call history cleared')
+        setCallHistory([])
+        setCallStats({
+          totalCalls: 0,
+          completedCalls: 0,
+          missedCalls: 0,
+          declinedCalls: 0,
+          activeCalls: 0,
+          totalDuration: 0,
+          avgDuration: 0,
+        })
+        setConfirmClearCallsModal(false)
+      } else {
+        toast.error('Failed to clear call history')
+      }
+    } catch {
+      toast.error('Error clearing call history')
+    } finally {
+      setClearingCalls(false)
+    }
+  }
+
+  function formatCallDuration(seconds: number) {
+    if (!seconds || seconds <= 0) return '0s'
+    const m = Math.floor(seconds / 60)
+    const s = seconds % 60
+    if (m === 0) return `${s}s`
+    return `${m}m ${s.toString().padStart(2, '0')}s`
+  }
+
+  const filteredCalls = useMemo(() => {
+    return callHistory.filter((c) => {
+      if (callFilter !== 'ALL') {
+        if (callFilter === 'COMPLETED' && c.status !== 'COMPLETED') return false
+        if (callFilter === 'MISSED' && c.status !== 'MISSED') return false
+        if (callFilter === 'DECLINED' && c.status !== 'DECLINED') return false
+        if (callFilter === 'IN_PROGRESS' && c.status !== 'IN_PROGRESS' && c.status !== 'RINGING') return false
+      }
+      if (callSearch.trim()) {
+        const q = callSearch.toLowerCase().trim()
+        const matchCaller = (c.callerName || '').toLowerCase().includes(q) || (c.callerEmail || '').toLowerCase().includes(q)
+        const matchCallee = (c.calleeName || '').toLowerCase().includes(q) || (c.calleeEmail || '').toLowerCase().includes(q)
+        const matchId = (c.callId || '').toLowerCase().includes(q)
+        const matchChannel = (c.channelId || '').toLowerCase().includes(q)
+        if (!matchCaller && !matchCallee && !matchId && !matchChannel) return false
+      }
+      return true
+    })
+  }, [callHistory, callFilter, callSearch])
 
   // Fetch Appeals
   async function fetchAppeals() {
@@ -1137,6 +1256,24 @@ export default function StarPowerView({
             <span>Audit Stream</span>
             <Badge className="bg-emerald-950 text-emerald-300 border border-emerald-800/60 text-[10px] ml-1">
               {loginActivity.length}
+            </Badge>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveTab('calls')
+              fetchCallHistory()
+            }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
+              activeTab === 'calls'
+                ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-sm shadow-cyan-500/20'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+            }`}
+          >
+            <Phone className="h-3.5 w-3.5 text-cyan-400" />
+            <span>Call History Tracker</span>
+            <Badge className="bg-cyan-950 text-cyan-300 border border-cyan-800/60 text-[10px] ml-1">
+              {callHistory.length}
             </Badge>
           </button>
         </div>
@@ -2946,6 +3083,321 @@ export default function StarPowerView({
             </div>
           )}
 
+          {/* =========================================================================
+              TAB 10: VOICE CALL HISTORY TRACKER & SIGNALING AUDIT
+              ========================================================================= */}
+          {activeTab === 'calls' && (
+            <div className="space-y-6">
+              {/* Header Banner */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#0C1527] via-[#0E1B33] to-[#0A1120] border border-cyan-500/20 shadow-xl">
+                <div>
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <div className="h-8 w-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                      <Phone className="h-4 w-4" />
+                    </div>
+                    <h2 className="text-lg font-bold text-white tracking-wide">
+                      Live Voice Call History Tracker
+                    </h2>
+                    <Badge className="bg-cyan-500/20 text-cyan-300 border-cyan-500/30 text-[10px] font-mono">
+                      WebRTC P2P
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-slate-400 max-w-2xl leading-relaxed">
+                    Audits all peer-to-peer audio calls across Mapstar in real-time, including caller &amp; receiver identity, durations, timestamps, and call completion metrics.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={fetchCallHistory}
+                    disabled={loadingCalls}
+                    className="border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-xs font-semibold text-slate-300 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 mr-1.5 text-cyan-400 ${loadingCalls ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </Button>
+                  {callHistory.length > 0 && (
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setConfirmClearCallsModal(true)}
+                      className="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 mr-1.5 text-rose-400" />
+                      Clear History
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* 4 Stat Overview Cards */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                {/* Total Calls */}
+                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Calls</span>
+                    <div className="h-7 w-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+                      <Phone className="h-3.5 w-3.5" />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-black text-white">{callStats.totalCalls || 0}</div>
+                  <div className="text-[10px] text-slate-500 mt-1">Platform voice connections</div>
+                </div>
+
+                {/* Completed Calls */}
+                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Completed</span>
+                    <div className="h-7 w-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-black text-emerald-400">{callStats.completedCalls || 0}</div>
+                  <div className="text-[10px] text-emerald-500/80 mt-1">
+                    {callStats.totalCalls > 0
+                      ? `${Math.round((callStats.completedCalls / callStats.totalCalls) * 100)}% answer rate`
+                      : 'No calls yet'}
+                  </div>
+                </div>
+
+                {/* Missed / Declined */}
+                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unanswered</span>
+                    <div className="h-7 w-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
+                      <PhoneMissed className="h-3.5 w-3.5" />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-black text-amber-400">
+                    {(callStats.missedCalls || 0) + (callStats.declinedCalls || 0)}
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-1">
+                    {callStats.missedCalls || 0} missed · {callStats.declinedCalls || 0} declined
+                  </div>
+                </div>
+
+                {/* Talk Time */}
+                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Talk Time</span>
+                    <div className="h-7 w-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+                      <Clock className="h-3.5 w-3.5" />
+                    </div>
+                  </div>
+                  <div className="text-2xl font-black text-purple-300">
+                    {formatCallDuration(callStats.totalDuration || 0)}
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-1">
+                    Avg: {formatCallDuration(callStats.avgDuration || 0)} / call
+                  </div>
+                </div>
+              </div>
+
+              {/* Filters and Search Bar */}
+              <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80 space-y-3">
+                <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                  {/* Search */}
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
+                    <Input
+                      value={callSearch}
+                      onChange={(e) => setCallSearch(e.target.value)}
+                      placeholder="Search caller, callee, email, channel or call ID..."
+                      className="pl-9 bg-slate-900/80 border-slate-800 text-xs text-white placeholder:text-slate-500 rounded-xl focus:border-cyan-500 h-9"
+                    />
+                    {callSearch && (
+                      <button
+                        onClick={() => setCallSearch('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Status Filters */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                    {[
+                      { id: 'ALL', label: `All (${callHistory.length})` },
+                      { id: 'COMPLETED', label: `Completed (${callStats.completedCalls || 0})` },
+                      { id: 'MISSED', label: `Missed (${callStats.missedCalls || 0})` },
+                      { id: 'DECLINED', label: `Declined (${callStats.declinedCalls || 0})` },
+                      { id: 'IN_PROGRESS', label: `Active (${callStats.activeCalls || 0})` },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        onClick={() => setCallFilter(f.id as any)}
+                        className={`text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition whitespace-nowrap cursor-pointer ${
+                          callFilter === f.id
+                            ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                            : 'bg-slate-900/60 text-slate-400 border border-slate-800/80 hover:text-slate-200'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Call Records Stream */}
+              <div className="space-y-3">
+                {loadingCalls && callHistory.length === 0 ? (
+                  <div className="p-12 text-center rounded-3xl bg-[#090D18] border border-slate-800">
+                    <Loader2 className="h-6 w-6 text-cyan-400 animate-spin mx-auto mb-2" />
+                    <p className="text-xs text-slate-400">Loading call history logs...</p>
+                  </div>
+                ) : filteredCalls.length === 0 ? (
+                  <div className="p-12 text-center rounded-3xl bg-[#090D18] border border-slate-800">
+                    <Phone className="h-8 w-8 text-slate-600 mx-auto mb-2.5" />
+                    <h3 className="text-sm font-bold text-white mb-1">No call records found</h3>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                      {callSearch || callFilter !== 'ALL'
+                        ? 'No calls match your active filter criteria. Try clearing search or selecting All.'
+                        : 'No voice calls have been made on the platform yet. When users call each other, records will appear here in real time.'}
+                    </p>
+                  </div>
+                ) : (
+                  filteredCalls.map((call) => (
+                    <div
+                      key={call.callId}
+                      className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80 hover:border-cyan-500/30 transition shadow-sm"
+                    >
+                      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3.5">
+                        {/* Participants (Caller -> Callee) */}
+                        <div className="flex flex-wrap items-center gap-3">
+                          {/* Caller */}
+                          <div className="flex items-center gap-2.5 min-w-[160px]">
+                            <div className="h-9 w-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                              <User className="h-4 w-4" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-white">{call.callerName}</span>
+                                <Badge className="text-[9px] px-1 py-0 bg-slate-800 text-slate-300 border-slate-700">
+                                  {call.callerRole || 'USER'}
+                                </Badge>
+                              </div>
+                              <p className="text-[10px] text-slate-400 font-mono">
+                                {call.callerEmail || call.callerId.slice(0, 10)}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Direction Arrow */}
+                          <div className="flex items-center justify-center px-1 text-cyan-400 shrink-0">
+                            <ArrowRight className="h-4 w-4" />
+                          </div>
+
+                          {/* Callee */}
+                          <div className="flex items-center gap-2.5 min-w-[160px]">
+                            <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                              <User className="h-4 w-4" />
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-white">{call.calleeName}</span>
+                                <Badge className="text-[9px] px-1 py-0 bg-slate-800 text-slate-300 border-slate-700">
+                                  {call.calleeRole || 'USER'}
+                                </Badge>
+                              </div>
+                              <p className="text-[10px] text-slate-400 font-mono">
+                                {call.calleeEmail || call.calleeId.slice(0, 10)}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Status, Duration, Time & Actions */}
+                        <div className="flex flex-wrap items-center gap-2.5 self-end md:self-center shrink-0">
+                          {/* Status Badge */}
+                          {call.status === 'COMPLETED' && (
+                            <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold flex items-center gap-1 py-1">
+                              <CheckCircle2 className="h-3 w-3" />
+                              <span>Completed</span>
+                            </Badge>
+                          )}
+                          {call.status === 'MISSED' && (
+                            <Badge className="bg-amber-500/15 text-amber-400 border border-amber-500/30 text-[10px] font-semibold flex items-center gap-1 py-1">
+                              <PhoneMissed className="h-3 w-3" />
+                              <span>Missed</span>
+                            </Badge>
+                          )}
+                          {call.status === 'DECLINED' && (
+                            <Badge className="bg-rose-500/15 text-rose-400 border border-rose-500/30 text-[10px] font-semibold flex items-center gap-1 py-1">
+                              <PhoneOff className="h-3 w-3" />
+                              <span>Declined</span>
+                            </Badge>
+                          )}
+                          {(call.status === 'IN_PROGRESS' || call.status === 'RINGING') && (
+                            <Badge className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[10px] font-semibold flex items-center gap-1 py-1 animate-pulse">
+                              <PhoneCall className="h-3 w-3" />
+                              <span>{call.status === 'RINGING' ? 'Ringing...' : 'In Progress'}</span>
+                            </Badge>
+                          )}
+
+                          {/* Duration */}
+                          {call.duration > 0 ? (
+                            <div className="flex items-center gap-1 text-[11px] font-mono text-slate-300 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
+                              <Clock className="h-3 w-3 text-slate-500" />
+                              <span>{formatCallDuration(call.duration)}</span>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] font-mono text-slate-500 bg-slate-900/60 px-2 py-1 rounded-lg border border-slate-800/60">
+                              0s
+                            </div>
+                          )}
+
+                          {/* Date & Time */}
+                          <div className="text-right">
+                            <div className="text-[11px] text-slate-300 font-medium">
+                              {new Date(call.createdAt).toLocaleDateString([], {
+                                month: 'short',
+                                day: 'numeric',
+                              })}
+                            </div>
+                            <div className="text-[10px] text-slate-500 font-mono">
+                              {new Date(call.createdAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </div>
+                          </div>
+
+                          {/* Delete Action */}
+                          <button
+                            onClick={() => handleDeleteCall(call.callId)}
+                            disabled={deletingCallId === call.callId}
+                            title="Delete call record"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                          >
+                            {deletingCallId === call.callId ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Call details subline */}
+                      <div className="mt-2.5 pt-2 border-t border-slate-800/60 flex flex-wrap items-center justify-between text-[10px] text-slate-500 font-mono">
+                        <span className="truncate max-w-xs">ID: {call.callId}</span>
+                        {call.channelId && (
+                          <span className="truncate max-w-xs text-slate-400">
+                            Channel: {call.channelId}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
         </div>
       </div>
 
@@ -3369,6 +3821,42 @@ export default function StarPowerView({
           </DialogContent>
         </Dialog>
       )}
+      {/* Confirmation Dialog: Clear All Voice Call History */}
+      <Dialog open={confirmClearCallsModal} onOpenChange={setConfirmClearCallsModal}>
+        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/30 text-slate-100 rounded-3xl p-6 shadow-2xl">
+          <DialogHeader>
+            <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
+              <Trash2 className="h-6 w-6" />
+            </div>
+            <DialogTitle className="text-center text-lg font-bold text-white">
+              Clear All Voice Call History?
+            </DialogTitle>
+            <DialogDescription className="text-center text-xs text-slate-400 mt-1.5 leading-relaxed">
+              This will permanently purge all voice call session records, durations, and connection logs from Supabase. Active ringing calls will also be terminated.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center justify-end gap-2.5 mt-4">
+            <Button
+              variant="outline"
+              size="sm"
+              className="border-slate-800 text-xs"
+              onClick={() => setConfirmClearCallsModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              className="bg-rose-600 hover:bg-rose-500 text-xs font-bold shadow-md shadow-rose-600/30"
+              onClick={handleClearAllCalls}
+              disabled={clearingCalls}
+            >
+              {clearingCalls ? 'Clearing...' : 'Yes, Clear Call History'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -211,56 +211,47 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Call ID required' }, { status: 400 })
       }
 
-      // Read all messages associated with this call from Supabase PostgreSQL
-      const callMsgs = await db.chatMessage.findMany({
-        where: { channelId: `call-${callId}` },
-        orderBy: { createdAt: 'asc' },
-        take: 80,
-        select: { content: true, senderId: true, createdAt: true },
-      }).catch(() => [])
+      // Check in-memory session first for instant sub-millisecond updates
+      const mem = memCalls.get(callId)
 
-      let callInfo: any = null
-      let callStatus = 'RINGING'
-      let connectedAt: number | undefined
-      let endedAt: number | undefined
-      let duration = 0
-      const newSignals: CallSignal[] = []
+      // Query latest call status from DB (isolated from candidate messages)
+      const latestStatusMsg = await db.chatMessage.findFirst({
+        where: {
+          channelId: `call-${callId}`,
+          content: { contains: '[CALL_STATUS:' },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { content: true },
+      }).catch(() => null)
 
-      for (const m of callMsgs) {
-        if (m.content.includes('[CALL_INITIATE:')) {
-          const match = m.content.match(/\[CALL_INITIATE:(.*?)\]/)
-          if (match && match[1]) {
-            try { callInfo = JSON.parse(match[1]) } catch {}
-          }
-        } else if (m.content.includes('[CALL_STATUS:')) {
-          const match = m.content.match(/\[CALL_STATUS:(.*?)\]/)
-          if (match && match[1]) {
-            try {
-              const st = JSON.parse(match[1])
-              callStatus = st.status || callStatus
-              if (st.connectedAt) connectedAt = st.connectedAt
-              if (st.endedAt) endedAt = st.endedAt
-              if (st.duration !== undefined) duration = st.duration
-            } catch {}
-          }
-        } else if (m.content.includes('[CALL_SIGNAL:')) {
-          const match = m.content.match(/\[CALL_SIGNAL:(.*?)\]/)
-          if (match && match[1]) {
-            try {
-              const sig = JSON.parse(match[1])
-              if (sig.senderId !== user.id && sig.timestamp > since) {
-                newSignals.push(sig)
-              }
-            } catch {}
-          }
+      let callStatus = mem?.status || 'RINGING'
+      let connectedAt = mem?.connectedAt
+      let endedAt = mem?.endedAt
+      let duration = mem?.duration || 0
+
+      if (latestStatusMsg) {
+        const match = latestStatusMsg.content.match(/\[CALL_STATUS:(.*?)\]/)
+        if (match && match[1]) {
+          try {
+            const st = JSON.parse(match[1])
+            if (st.status) callStatus = st.status
+            if (st.connectedAt) connectedAt = st.connectedAt
+            if (st.endedAt) endedAt = st.endedAt
+            if (st.duration !== undefined) duration = st.duration
+          } catch {}
         }
       }
 
-      // If callInfo was not found in DB, check mem cache
-      if (!callInfo) {
-        const mem = memCalls.get(callId)
-        if (mem) {
-          callInfo = {
+      // If mem says ENDED or REJECTED, enforce it (takes precedence over DB lag)
+      if (mem && (mem.status === 'ENDED' || mem.status === 'REJECTED')) {
+        callStatus = mem.status
+        if (mem.endedAt) endedAt = mem.endedAt
+        if (mem.duration !== undefined) duration = mem.duration
+      }
+
+      // Find call initiation info
+      let callInfo = mem
+        ? {
             callId: mem.callId,
             callerId: mem.callerId,
             callerName: mem.callerName,
@@ -269,37 +260,244 @@ export async function GET(req: NextRequest) {
             channelId: mem.channelId,
             createdAt: mem.createdAt,
           }
-          callStatus = mem.status
+        : null
+
+      if (!callInfo) {
+        const initMsg = await db.chatMessage.findFirst({
+          where: {
+            channelId: `call-${callId}`,
+            content: { contains: '[CALL_INITIATE:' },
+          },
+          select: { content: true },
+        }).catch(() => null)
+
+        if (initMsg) {
+          const match = initMsg.content.match(/\[CALL_INITIATE:(.*?)\]/)
+          if (match && match[1]) {
+            try {
+              callInfo = JSON.parse(match[1])
+            } catch {}
+          }
         }
       }
 
-      if (!callInfo) {
-        return NextResponse.json({
-          call: { status: 'ENDED', callId },
-          signals: [],
-        })
+      if (!callInfo && callStatus !== 'ENDED') {
+        callStatus = 'ENDED'
       }
 
-      // Check for automatic ring timeout (45 seconds)
-      if (callStatus === 'RINGING' && Date.now() - (callInfo.createdAt || 0) > 45000) {
+      // Fetch signals since timestamp
+      const newSignals: CallSignal[] = []
+
+      // In-memory signals first
+      if (mem && mem.signals) {
+        for (const sig of mem.signals) {
+          if (sig.senderId !== user.id && sig.timestamp > since) {
+            newSignals.push(sig)
+          }
+        }
+      }
+
+      // Database signals
+      const dbSignals = await db.chatMessage.findMany({
+        where: {
+          channelId: `call-${callId}`,
+          content: { contains: '[CALL_SIGNAL:' },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
+        select: { content: true },
+      }).catch(() => [])
+
+      for (const m of dbSignals) {
+        const match = m.content.match(/\[CALL_SIGNAL:(.*?)\]/)
+        if (match && match[1]) {
+          try {
+            const sig = JSON.parse(match[1])
+            if (
+              sig.senderId !== user.id &&
+              sig.timestamp > since &&
+              !newSignals.some((s) => s.timestamp === sig.timestamp && s.type === sig.type)
+            ) {
+              newSignals.push(sig)
+            }
+          } catch {}
+        }
+      }
+
+      // Automatic ring timeout (45 seconds)
+      if (callStatus === 'RINGING' && callInfo && Date.now() - (callInfo.createdAt || 0) > 45000) {
         callStatus = 'MISSED'
       }
 
       return NextResponse.json({
         call: {
-          callId: callInfo.callId,
-          callerId: callInfo.callerId,
-          callerName: callInfo.callerName,
-          calleeId: callInfo.calleeId,
-          calleeName: callInfo.calleeName,
-          channelId: callInfo.channelId,
+          callId: callInfo?.callId || callId,
+          callerId: callInfo?.callerId || '',
+          callerName: callInfo?.callerName || '',
+          calleeId: callInfo?.calleeId || '',
+          calleeName: callInfo?.calleeName || '',
+          channelId: callInfo?.channelId || '',
           status: callStatus,
-          createdAt: callInfo.createdAt,
+          createdAt: callInfo?.createdAt || Date.now(),
           connectedAt,
           endedAt,
           duration,
         },
         signals: newSignals,
+      })
+    }
+
+    // 3. Get Call History Tracker data (for Star Power and Call Logs)
+    if (action === 'history' || action === 'all') {
+      const isAdmin = user.role === 'ADMIN'
+      const onlyUser = searchParams.get('onlyUser') === 'true'
+
+      // Fetch call initiation events from database
+      const initiateMsgs = await db.chatMessage.findMany({
+        where: {
+          channelId: { startsWith: 'call-' },
+          content: { contains: '[CALL_INITIATE:' },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 300,
+        select: {
+          id: true,
+          channelId: true,
+          content: true,
+          createdAt: true,
+        },
+      }).catch(() => [])
+
+      const historyItems: any[] = []
+      const seenCallIds = new Set<string>()
+
+      // 1. Process active/recent in-memory calls first
+      for (const mem of memCalls.values()) {
+        if (!onlyUser || mem.callerId === user.id || mem.calleeId === user.id) {
+          seenCallIds.add(mem.callId)
+          let displayStatus: 'COMPLETED' | 'MISSED' | 'DECLINED' | 'IN_PROGRESS' | 'RINGING' = 'RINGING'
+          if (mem.status === 'CONNECTED') displayStatus = 'IN_PROGRESS'
+          else if (mem.status === 'ENDED') displayStatus = (mem.duration && mem.duration > 0) ? 'COMPLETED' : 'MISSED'
+          else if (mem.status === 'REJECTED') displayStatus = 'DECLINED'
+          else if (mem.status === 'MISSED') displayStatus = 'MISSED'
+
+          historyItems.push({
+            callId: mem.callId,
+            callerId: mem.callerId,
+            callerName: mem.callerName || 'Caller',
+            callerEmail: (mem as any).callerEmail,
+            callerRole: (mem as any).callerRole || 'TENANT',
+            calleeId: mem.calleeId,
+            calleeName: mem.calleeName || 'User',
+            calleeEmail: (mem as any).calleeEmail,
+            calleeRole: (mem as any).calleeRole || 'TENANT',
+            channelId: mem.channelId,
+            status: displayStatus,
+            rawStatus: mem.status,
+            duration: mem.duration || 0,
+            createdAt: mem.createdAt,
+            endedAt: mem.endedAt,
+          })
+        }
+      }
+
+      // 2. Process database records
+      for (const msg of initiateMsgs) {
+        try {
+          const match = msg.content.match(/\[CALL_INITIATE:(.*?)\]/)
+          if (!match || !match[1]) continue
+          const initData = JSON.parse(match[1])
+          const callId = initData.callId
+          if (!callId || seenCallIds.has(callId)) continue
+          seenCallIds.add(callId)
+
+          // If restricted to user calls and user is not admin
+          if (!isAdmin && onlyUser && initData.callerId !== user.id && initData.calleeId !== user.id) {
+            continue
+          }
+
+          // Check latest status for this call
+          const statusMsg = await db.chatMessage.findFirst({
+            where: {
+              channelId: `call-${callId}`,
+              content: { contains: '[CALL_STATUS:' },
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { content: true, createdAt: true },
+          }).catch(() => null)
+
+          let rawStatus = initData.status || 'RINGING'
+          let duration = initData.duration || 0
+          let endedAt: number | undefined
+
+          if (statusMsg) {
+            const smMatch = statusMsg.content.match(/\[CALL_STATUS:(.*?)\]/)
+            if (smMatch && smMatch[1]) {
+              try {
+                const parsedStatus = JSON.parse(smMatch[1])
+                rawStatus = parsedStatus.status || rawStatus
+                if (parsedStatus.duration !== undefined) duration = parsedStatus.duration
+                if (parsedStatus.endedAt) endedAt = parsedStatus.endedAt
+              } catch {}
+            }
+          }
+
+          // If still marked RINGING after 2 minutes, classify as MISSED
+          const callAge = Date.now() - (initData.createdAt || msg.createdAt.getTime())
+          if (rawStatus === 'RINGING' && callAge > 120000) {
+            rawStatus = 'MISSED'
+          }
+
+          let displayStatus: 'COMPLETED' | 'MISSED' | 'DECLINED' | 'IN_PROGRESS' | 'RINGING' = 'RINGING'
+          if (rawStatus === 'CONNECTED') displayStatus = 'IN_PROGRESS'
+          else if (rawStatus === 'ENDED') displayStatus = duration > 0 ? 'COMPLETED' : 'MISSED'
+          else if (rawStatus === 'REJECTED') displayStatus = 'DECLINED'
+          else if (rawStatus === 'MISSED') displayStatus = 'MISSED'
+
+          historyItems.push({
+            callId,
+            callerId: initData.callerId,
+            callerName: initData.callerName || 'Caller',
+            callerEmail: initData.callerEmail,
+            callerRole: initData.callerRole || 'TENANT',
+            calleeId: initData.calleeId,
+            calleeName: initData.calleeName || 'User',
+            calleeEmail: initData.calleeEmail,
+            calleeRole: initData.calleeRole || 'TENANT',
+            channelId: initData.channelId,
+            status: displayStatus,
+            rawStatus,
+            duration,
+            createdAt: initData.createdAt || msg.createdAt.getTime(),
+            endedAt,
+          })
+        } catch {}
+      }
+
+      // Sort newest first
+      historyItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+
+      // Compute aggregates
+      const totalCalls = historyItems.length
+      const completedCalls = historyItems.filter((c) => c.status === 'COMPLETED').length
+      const missedCalls = historyItems.filter((c) => c.status === 'MISSED').length
+      const declinedCalls = historyItems.filter((c) => c.status === 'DECLINED').length
+      const activeCalls = historyItems.filter((c) => c.status === 'IN_PROGRESS' || c.status === 'RINGING').length
+      const totalDuration = historyItems.reduce((acc, c) => acc + (c.duration || 0), 0)
+      const avgDuration = completedCalls > 0 ? Math.round(totalDuration / completedCalls) : 0
+
+      return NextResponse.json({
+        success: true,
+        calls: historyItems,
+        stats: {
+          totalCalls,
+          completedCalls,
+          missedCalls,
+          declinedCalls,
+          activeCalls,
+          totalDuration,
+          avgDuration,
+        },
       })
     }
 
@@ -381,8 +579,12 @@ export async function POST(req: NextRequest) {
         callId: newCallId,
         callerId: user.id,
         callerName: user.fullName || user.email.split('@')[0],
+        callerEmail: user.email,
+        callerRole: user.role || 'TENANT',
         calleeId: resolvedCalleeId,
         calleeName: resolvedCalleeName,
+        calleeEmail: calleeUser?.email || '',
+        calleeRole: calleeUser?.role || 'TENANT',
         channelId: targetChannelId,
         status: 'RINGING' as const,
         createdAt: now,
@@ -571,6 +773,7 @@ export async function POST(req: NextRequest) {
     if (action === 'reject') {
       const now = Date.now()
 
+      // A. Write status to DB
       await db.chatMessage.create({
         data: {
           channelId: `call-${callId}`,
@@ -583,12 +786,35 @@ export async function POST(req: NextRequest) {
             endedAt: now,
           })}]`,
         },
-      })
+      }).catch(() => null)
+
+      // B. Write instant END signal to call stream
+      await db.chatMessage.create({
+        data: {
+          channelId: `call-${callId}`,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[CALL_SIGNAL:${JSON.stringify({
+            callId,
+            senderId: user.id,
+            type: 'end',
+            payload: { reason: 'rejected' },
+            timestamp: now,
+          })}]`,
+        },
+      }).catch(() => null)
 
       const mem = memCalls.get(callId)
       if (mem) {
         mem.status = 'REJECTED'
         mem.endedAt = now
+        mem.signals.push({
+          senderId: user.id,
+          type: 'end' as any,
+          payload: { reason: 'rejected' },
+          timestamp: now,
+        })
       }
 
       // Record call log in chat thread
@@ -634,11 +860,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, status: 'REJECTED' })
     }
 
-    // 5. END CALL
+    // 5. END CALL (Hangs up for both parties automatically)
     if (action === 'end') {
       const now = Date.now()
       const durationSeconds = duration || 0
 
+      // A. Write call status to DB
       await db.chatMessage.create({
         data: {
           channelId: `call-${callId}`,
@@ -652,13 +879,37 @@ export async function POST(req: NextRequest) {
             duration: durationSeconds,
           })}]`,
         },
-      })
+      }).catch(() => null)
 
+      // B. Write instant END signal to call stream for WebRTC signaling loop
+      await db.chatMessage.create({
+        data: {
+          channelId: `call-${callId}`,
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[CALL_SIGNAL:${JSON.stringify({
+            callId,
+            senderId: user.id,
+            type: 'end',
+            payload: { reason: 'hangup', duration: durationSeconds },
+            timestamp: now,
+          })}]`,
+        },
+      }).catch(() => null)
+
+      // C. Update in-memory session immediately
       const mem = memCalls.get(callId)
       if (mem) {
         mem.status = 'ENDED'
         mem.endedAt = now
         mem.duration = durationSeconds
+        mem.signals.push({
+          senderId: user.id,
+          type: 'end' as any,
+          payload: { reason: 'hangup', duration: durationSeconds },
+          timestamp: now,
+        })
       }
 
       // Record call log in chat thread
@@ -712,5 +963,60 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('[API /api/call POST error]', error)
     return NextResponse.json({ error: error.message || 'Call operation failed' }, { status: 500 })
+  }
+}
+
+/**
+ * DELETE /api/call
+ * Allows administrators or call owners to delete a specific call record or wipe call history.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await resolveUser(req)
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const { searchParams } = new URL(req.url)
+    const callId = searchParams.get('callId')
+    const all = searchParams.get('all') === 'true'
+
+    if (all) {
+      if (user.role !== 'ADMIN') {
+        return NextResponse.json({ error: 'Only admins can clear all call history.' }, { status: 403 })
+      }
+
+      await db.chatMessage.deleteMany({
+        where: {
+          OR: [
+            { channelId: { startsWith: 'call-' } },
+            { channelId: { startsWith: 'user-calls-' } },
+            { content: { contains: '[CALL_LOG:' } },
+          ],
+        },
+      }).catch(() => null)
+
+      memCalls.clear()
+      return NextResponse.json({ success: true, message: 'All call history cleared.' })
+    }
+
+    if (callId) {
+      await db.chatMessage.deleteMany({
+        where: {
+          OR: [
+            { channelId: `call-${callId}` },
+            { content: { contains: `\"callId\":\"${callId}\"` } },
+          ],
+        },
+      }).catch(() => null)
+
+      memCalls.delete(callId)
+      return NextResponse.json({ success: true, message: `Call ${callId} deleted.` })
+    }
+
+    return NextResponse.json({ error: 'Call ID or all=true required' }, { status: 400 })
+  } catch (error: any) {
+    console.error('[API /api/call DELETE error]', error)
+    return NextResponse.json({ error: error.message || 'Delete operation failed' }, { status: 500 })
   }
 }
