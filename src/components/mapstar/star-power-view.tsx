@@ -1021,7 +1021,7 @@ export default function StarPowerView({
   // MAIN STAR POWER DASHBOARD: ACTIVE WHEN USER IS ADMIN
   // =========================================================================
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-[#070A12] text-slate-100 overflow-hidden">
+    <div data-star-power="true" data-no-swipe="true" className="flex-1 flex flex-col min-h-0 bg-[#070A12] text-slate-100 overflow-hidden">
       {/* Top Glassy Star Power Banner */}
       <div className="shrink-0 bg-gradient-to-r from-[#090D18] via-[#10182E] to-[#090D18] border-b border-amber-500/20 px-4 py-3 sm:px-6 relative overflow-hidden shadow-lg">
         {/* Ambient gold glow */}

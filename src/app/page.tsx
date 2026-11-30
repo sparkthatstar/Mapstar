@@ -379,6 +379,11 @@ export default function Home() {
   const [isDragging, setIsDragging] = useState<boolean>(false)
 
   function handleTouchStart(e: React.TouchEvent) {
+    // Strictly disable swiping between tabs when user is inside Star Power
+    if (bottomTab === 'star_power') {
+      return
+    }
+
     if (e.touches.length === 1) {
       const target = e.touches[0].target as HTMLElement | null
       // Do not initiate gesture if touching interactive components, map, inputs, or chat message rows
@@ -395,6 +400,7 @@ export default function Home() {
           target.closest('.chat-message-feed') ||
           target.closest('[data-chat-feed="true"]') ||
           target.closest('[data-messages-container="true"]') ||
+          target.closest('[data-star-power="true"]') ||
           (bottomTab === 'chat' && target.closest('[data-chat-feed="true"]')))
       ) {
         return
@@ -411,6 +417,11 @@ export default function Home() {
   }
 
   function handleTouchMove(e: React.TouchEvent) {
+    // Strictly disable swiping between tabs when user is inside Star Power
+    if (bottomTab === 'star_power') {
+      return
+    }
+
     if (!touchStart || e.touches.length === 0) return
 
     const currentX = e.touches[0].clientX
