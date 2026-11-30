@@ -72,6 +72,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const lastSignalTimestampRef = useRef<number>(0)
   const isEndingRef = useRef<boolean>(false)
   const candidateQueueRef = useRef<any[]>([])
+  const emptyIncomingCountRef = useRef<number>(0)
 
   // Flush queued ICE candidates after remote description is set
   const flushCandidateQueue = useCallback(async (pc: RTCPeerConnection) => {
@@ -380,30 +381,38 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       // 2. Setup PeerConnection
       const pc = await setupPeerConnection(activeId)
 
-      // 3. Poll to receive the caller's offer
-      const pollRes = await fetch(`/api/call?action=poll&callId=${activeId}&since=0&userId=${encodeURIComponent(user?.id || '')}`)
-      if (pollRes.ok) {
-        const pollData = await pollRes.json()
-        const offerSignal = (pollData.signals || []).find((s: any) => s.type === 'offer')
-        if (offerSignal && offerSignal.payload) {
-          await pc.setRemoteDescription(new RTCSessionDescription(offerSignal.payload))
-          await flushCandidateQueue(pc)
-          const answer = await pc.createAnswer()
-          await pc.setLocalDescription(answer)
+      // 3. Poll to receive the caller's offer (with retry to avoid race conditions)
+      let offerProcessed = false
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const pollRes = await fetch(`/api/call?action=poll&callId=${activeId}&since=0&userId=${encodeURIComponent(user?.id || '')}`)
+        if (pollRes.ok) {
+          const pollData = await pollRes.json()
+          const offerSignal = (pollData.signals || []).find((s: any) => s.type === 'offer')
+          if (offerSignal && offerSignal.payload) {
+            await pc.setRemoteDescription(new RTCSessionDescription(offerSignal.payload))
+            await flushCandidateQueue(pc)
+            const answer = await pc.createAnswer()
+            await pc.setLocalDescription(answer)
 
-          // Send answer back to caller
-          await fetch('/api/call', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'signal',
-              callId: activeId,
-              type: 'answer',
-              payload: answer,
-              userId: user?.id,
-            }),
-          })
-          setCallState('CONNECTED')
+            // Send answer back to caller
+            await fetch('/api/call', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'signal',
+                callId: activeId,
+                type: 'answer',
+                payload: answer,
+                userId: user?.id,
+              }),
+            })
+            setCallState('CONNECTED')
+            offerProcessed = true
+            break
+          }
+        }
+        if (!offerProcessed && attempt < 4) {
+          await new Promise((r) => setTimeout(r, 600))
         }
       }
     } catch (err: any) {
@@ -433,22 +442,29 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         if (res.ok) {
           const data = await res.json()
           if (data.incomingCall && callState === 'IDLE') {
+            emptyIncomingCountRef.current = 0
             setIncomingCallData(data.incomingCall)
             setCallId(data.incomingCall.callId)
             setPeerName(data.incomingCall.callerName)
             setPeerRole('CALLER')
             setCallState('INCOMING_RINGING')
             incomingRingPlayer.start()
+          } else if (data.incomingCall && callState === 'INCOMING_RINGING') {
+            emptyIncomingCountRef.current = 0
           } else if (!data.incomingCall && callState === 'INCOMING_RINGING') {
-            // Caller hung up before answering
-            incomingRingPlayer.stop()
-            setCallState('ENDED')
-            setTimeout(() => {
-              setCallState('IDLE')
-              setCallId(null)
-              setIncomingCallData(null)
-              onCallClosed()
-            }, 1200)
+            emptyIncomingCountRef.current += 1
+            // Tolerate transient network or query drops: only end if 3 consecutive checks confirm no call
+            if (emptyIncomingCountRef.current >= 3) {
+              emptyIncomingCountRef.current = 0
+              incomingRingPlayer.stop()
+              setCallState('ENDED')
+              setTimeout(() => {
+                setCallState('IDLE')
+                setCallId(null)
+                setIncomingCallData(null)
+                onCallClosed()
+              }, 1200)
+            }
           }
         }
       } catch {}

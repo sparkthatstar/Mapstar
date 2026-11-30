@@ -1541,13 +1541,18 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     }
     const ids = [user.id, targetUser.id].sort()
     const dmChannelId = `dm-${ids[0]}__${ids[1]}`
-    setActiveCallTarget({
-      id: targetUser.id,
-      name: targetUser.fullName || targetUser.email || 'Mapstar User',
-      role: (targetUser.role as any) || 'TENANT',
+    const target: CallTarget = {
+      calleeId: targetUser.id,
+      calleeName: targetUser.fullName || targetUser.email || 'Mapstar User',
+      calleeRole: (targetUser.role as any) || 'TENANT',
       channelId: dmChannelId,
-    })
-  }, [user, onOpenAuth])
+    }
+    if (onStartVoiceCall) {
+      onStartVoiceCall(target)
+    } else {
+      setActiveCallTarget(target)
+    }
+  }, [user, onOpenAuth, onStartVoiceCall])
 
   // Admin action: Clear text in the active DM to save storage
   async function handleClearActiveDMText(targetChannelId?: string) {
@@ -3658,6 +3663,15 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
         onStartCall={handleStartCallFromProfile}
         onOpenAuth={onOpenAuth}
       />
+
+      {/* Fallback Call Overlay if ChatView is rendered standalone without parent onStartVoiceCall */}
+      {!onStartVoiceCall && (
+        <CallOverlay
+          user={user}
+          activeCallTarget={activeCallTarget}
+          onCallClosed={() => setActiveCallTarget(null)}
+        />
+      )}
 
     </div>
   )

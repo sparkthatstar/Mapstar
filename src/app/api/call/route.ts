@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
+import { notifyUsersOutsideApp } from '@/lib/push-service'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,14 +33,12 @@ const memCalls: Map<string, ActiveCallSession> =
   ((globalThis as any).__mapstar_active_calls = new Map())
 
 async function resolveUser(req: NextRequest, body?: any) {
-  let user: any = null
-  try {
-    user = await getUserSession()
-  } catch {}
-
   const { searchParams } = new URL(req.url)
   const userIdQuery = searchParams.get('userId') || body?.userId
-  if (!user && userIdQuery) {
+
+  // If explicit userId was supplied by the client, prioritize finding that user first
+  // (Prevents cross-contamination when testing caller and receiver in different tabs/windows)
+  if (userIdQuery) {
     try {
       const u = await db.user.findFirst({
         where: {
@@ -51,10 +50,17 @@ async function resolveUser(req: NextRequest, body?: any) {
         },
         select: { id: true, email: true, fullName: true, role: true, phone: true },
       })
-      if (u) user = u
+      if (u) return u
     } catch {}
   }
-  return user
+
+  // Fallback to cookie session
+  try {
+    const sessionUser = await getUserSession()
+    if (sessionUser) return sessionUser
+  } catch {}
+
+  return null
 }
 
 /**
@@ -77,7 +83,32 @@ export async function GET(req: NextRequest) {
 
     // 1. Check for incoming ringing calls for the current user
     if (action === 'incoming') {
-      const fortyFiveSecondsAgo = new Date(Date.now() - 45000)
+      const now = Date.now()
+
+      // Quick check: In-memory cache first for instant sub-millisecond signaling
+      for (const call of memCalls.values()) {
+        const isMemTarget =
+          call.callerId !== user.id &&
+          (call.calleeId === user.id ||
+            (user.email && call.calleeId?.toLowerCase() === user.email.toLowerCase()) ||
+            (user.phone && call.calleeId === user.phone) ||
+            (call.channelId && call.channelId.startsWith('dm-') && call.channelId.includes(user.id)))
+
+        if (isMemTarget && call.status === 'RINGING' && now - call.createdAt < 60000) {
+          return NextResponse.json({
+            incomingCall: {
+              callId: call.callId,
+              callerId: call.callerId,
+              callerName: call.callerName,
+              channelId: call.channelId,
+              status: call.status,
+              createdAt: call.createdAt,
+            },
+          })
+        }
+      }
+
+      const sixtySecondsAgo = new Date(Date.now() - 60000)
 
       const targetChannels: string[] = [`user-calls-${user.id}`]
       if (user.email) {
@@ -97,11 +128,15 @@ export async function GET(req: NextRequest) {
               channelId: { startsWith: 'call-' },
               content: { contains: '[CALL_INITIATE:' },
             },
+            {
+              channelId: { startsWith: 'dm-', contains: user.id },
+              content: { contains: '[INCOMING_CALL:' },
+            },
           ],
-          createdAt: { gte: fortyFiveSecondsAgo },
+          createdAt: { gte: sixtySecondsAgo },
         },
         orderBy: { createdAt: 'desc' },
-        take: 40,
+        take: 50,
         select: { content: true, createdAt: true, channelId: true },
       }).catch(() => [])
 
@@ -151,7 +186,8 @@ export async function GET(req: NextRequest) {
             }
           }
 
-          if (currentStatus === 'RINGING' && Date.now() - (callData.createdAt || m.createdAt.getTime()) < 45000) {
+          const callAge = Date.now() - (callData.createdAt || m.createdAt.getTime())
+          if (currentStatus === 'RINGING' && callAge < 60000 && callAge > -15000) {
             return NextResponse.json({
               incomingCall: {
                 callId: targetCallId,
@@ -163,30 +199,6 @@ export async function GET(req: NextRequest) {
               },
             })
           }
-        }
-      }
-
-      // Memory cache check as fallback
-      const now = Date.now()
-      for (const call of memCalls.values()) {
-        const isMemTarget =
-          call.callerId !== user.id &&
-          (call.calleeId === user.id ||
-            (user.email && call.calleeId?.toLowerCase() === user.email.toLowerCase()) ||
-            (user.phone && call.calleeId === user.phone) ||
-            (call.channelId && call.channelId.startsWith('dm-') && call.channelId.includes(user.id)))
-
-        if (isMemTarget && call.status === 'RINGING' && now - call.createdAt < 45000) {
-          return NextResponse.json({
-            incomingCall: {
-              callId: call.callId,
-              callerId: call.callerId,
-              callerName: call.callerName,
-              channelId: call.channelId,
-              status: call.status,
-              createdAt: call.createdAt,
-            },
-          })
         }
       }
 
@@ -372,31 +384,48 @@ export async function POST(req: NextRequest) {
         calleeId: resolvedCalleeId,
         calleeName: resolvedCalleeName,
         channelId: targetChannelId,
-        status: 'RINGING',
+        status: 'RINGING' as const,
         createdAt: now,
       }
 
-      // A. Write initiation event to call stream
-      await db.chatMessage.create({
-        data: {
-          channelId: `call-${newCallId}`,
-          senderId: user.id,
-          senderName: user.fullName || user.email,
-          senderRole: user.role,
-          content: `[CALL_INITIATE:${JSON.stringify(callData)}]`,
-        },
+      // Memory cache immediately for instantaneous same-container lookups
+      memCalls.set(newCallId, {
+        ...callData,
+        status: 'RINGING',
+        signals: [],
       })
 
+      const safeSenderRole = (user.role as any) || 'TENANT'
+
+      // A. Write initiation event to call stream in DB
+      try {
+        await db.chatMessage.create({
+          data: {
+            channelId: `call-${newCallId}`,
+            senderId: user.id,
+            senderName: user.fullName || user.email,
+            senderRole: safeSenderRole,
+            content: `[CALL_INITIATE:${JSON.stringify(callData)}]`,
+          },
+        })
+      } catch (err) {
+        console.warn('[Call Initiate stream write warning]', err)
+      }
+
       // B. Write notification alert to callee's personal call channel (by resolved ID)
-      await db.chatMessage.create({
-        data: {
-          channelId: `user-calls-${resolvedCalleeId}`,
-          senderId: user.id,
-          senderName: user.fullName || user.email,
-          senderRole: user.role,
-          content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
-        },
-      })
+      try {
+        await db.chatMessage.create({
+          data: {
+            channelId: `user-calls-${resolvedCalleeId}`,
+            senderId: user.id,
+            senderName: user.fullName || user.email,
+            senderRole: safeSenderRole,
+            content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+          },
+        })
+      } catch (err) {
+        console.warn('[Call Initiate user-channel write warning]', err)
+      }
 
       // C. Also write to callee's email and phone channels for guaranteed multi-device delivery
       if (calleeUser?.email) {
@@ -406,7 +435,7 @@ export async function POST(req: NextRequest) {
               channelId: `user-calls-${calleeUser.email.toLowerCase()}`,
               senderId: user.id,
               senderName: user.fullName || user.email,
-              senderRole: user.role,
+              senderRole: safeSenderRole,
               content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
             },
           })
@@ -419,14 +448,14 @@ export async function POST(req: NextRequest) {
               channelId: `user-calls-${calleeUser.phone}`,
               senderId: user.id,
               senderName: user.fullName || user.email,
-              senderRole: user.role,
+              senderRole: safeSenderRole,
               content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
             },
           })
         } catch {}
       }
 
-      // C. Also write to original calleeId if different
+      // D. Also write to original calleeId if different
       if (calleeId !== resolvedCalleeId) {
         try {
           await db.chatMessage.create({
@@ -434,19 +463,36 @@ export async function POST(req: NextRequest) {
               channelId: `user-calls-${calleeId}`,
               senderId: user.id,
               senderName: user.fullName || user.email,
-              senderRole: user.role,
+              senderRole: safeSenderRole,
               content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
             },
           })
         } catch {}
       }
 
-      // Memory cache for rapid same-container lookups
-      memCalls.set(newCallId, {
-        ...callData,
-        status: 'RINGING',
-        signals: [],
-      })
+      // E. Write alert directly to DM channel so recipient's DM stream catches it
+      if (targetChannelId.startsWith('dm-')) {
+        try {
+          await db.chatMessage.create({
+            data: {
+              channelId: targetChannelId,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: safeSenderRole,
+              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+            },
+          })
+        } catch {}
+      }
+
+      // F. Send Web Push Notification to Callee so their phone rings even when backgrounded / screen locked
+      notifyUsersOutsideApp([resolvedCalleeId, calleeId], {
+        title: `Incoming Voice Call from ${user.fullName || user.email || 'Mapstar User'}`,
+        body: 'Tap to open Mapstar and answer.',
+        url: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(newCallId)}`,
+        channelId: targetChannelId,
+        tab: 'dms',
+      }).catch(() => {})
 
       return NextResponse.json({
         success: true,

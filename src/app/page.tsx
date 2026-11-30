@@ -99,6 +99,7 @@ export default function Home() {
 
   // In-app voice calling state (Feature 5)
   const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
+  const handleCallClosed = useCallback(() => setActiveCallTarget(null), [])
 
   // Sync tab with URL search parameter (?tab=chat, ?tab=me, ?tab=settings, etc.) on initial mount and back/forward
   useEffect(() => {
@@ -906,7 +907,7 @@ export default function Home() {
       <CallOverlay
         user={user}
         activeCallTarget={activeCallTarget}
-        onCallClosed={() => setActiveCallTarget(null)}
+        onCallClosed={handleCallClosed}
       />
 
       {/* Global Push & System Notification Manager - Delivers phone screen alerts across app & background (Feature 4) */}

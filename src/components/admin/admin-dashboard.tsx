@@ -24,6 +24,8 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
+import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
+import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { DEFAULT_FEES, FeeConfig } from '@/lib/fees'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 import { MOCK_LISTINGS } from '@/lib/mock-data'
@@ -39,6 +41,35 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
   const [openComplaintsCount, setOpenComplaintsCount] = useState<number>(0)
   const [pendingAppealsCount, setPendingAppealsCount] = useState<number>(0)
   const [pendingListingAppsCount, setPendingListingAppsCount] = useState<number>(0)
+  const [adminUser, setAdminUser] = useState<AuthedUser | null>(null)
+  const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
+
+  useEffect(() => {
+    fetch('/api/auth/me')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.user) {
+          setAdminUser(d.user)
+        } else if (adminEmail) {
+          setAdminUser({
+            id: 'cmwxgqxc00000x7w0usndp6qa',
+            email: adminEmail,
+            fullName: 'Admin',
+            role: 'ADMIN',
+          })
+        }
+      })
+      .catch(() => {
+        if (adminEmail) {
+          setAdminUser({
+            id: 'cmwxgqxc00000x7w0usndp6qa',
+            email: adminEmail,
+            fullName: 'Admin',
+            role: 'ADMIN',
+          })
+        }
+      })
+  }, [adminEmail])
 
   const loadListingAppsCount = useCallback(() => {
     fetch('/api/admin/verifications')
@@ -3389,6 +3420,13 @@ function OmniChatVaultTab() {
           </DialogContent>
         </Dialog>
       )}
+
+      {/* Global In-App Voice Calling Overlay for Admin */}
+      <CallOverlay
+        user={adminUser}
+        activeCallTarget={activeCallTarget}
+        onCallClosed={() => setActiveCallTarget(null)}
+      />
     </div>
   )
 }
