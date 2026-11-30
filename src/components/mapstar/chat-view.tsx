@@ -2571,7 +2571,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 )}
                 {loading && messages.length === 0 ? (
                   <div className="text-center py-12 text-xs text-[#7C6859]">
-                    Loading messages from database…
+                    Loading...
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="text-center py-12 text-xs text-[#7C6859] space-y-1">
