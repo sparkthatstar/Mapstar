@@ -9,7 +9,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles,
   Home, MapPin, FileText, Calendar, CheckCircle2, AlertCircle, Building2, Navigation,
-  ChevronLeft, ChevronRight,
+  ChevronLeft, ChevronRight, Bookmark,
 } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 
@@ -17,6 +17,8 @@ interface ListingDetailProps {
   listing: MockListing | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  isSaved?: boolean
+  onToggleSave?: (id: string) => void
   fees?: {
     successFee: number
     agentFeeCap: number
@@ -28,7 +30,7 @@ interface ListingDetailProps {
   } | null
 }
 
-export default function ListingDetail({ listing, open, onOpenChange, fees }: ListingDetailProps) {
+export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave }: ListingDetailProps) {
   const [activeMediaIdx, setActiveMediaIdx] = useState(0)
 
   if (!listing) return null
@@ -333,9 +335,17 @@ export default function ListingDetail({ listing, open, onOpenChange, fees }: Lis
               </a>
               <Button
                 variant="outline"
-                className="h-11 px-4 border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] text-[#3B2314] dark:text-[#FAF6F0] hover:bg-[#F3ECE2] dark:hover:bg-[#24160E] hover:text-[#271810] dark:hover:text-white cursor-pointer shadow-xs"
+                type="button"
+                onClick={() => onToggleSave && onToggleSave(listing.id)}
+                className={`h-11 px-4 border text-xs font-bold rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5 ${
+                  isSaved
+                    ? 'border-amber-400 bg-amber-100/90 text-[#78350F] dark:bg-[#2A1810] dark:border-amber-600 dark:text-amber-300 ring-1 ring-amber-400/50'
+                    : 'border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] text-[#3B2314] dark:text-[#FAF6F0] hover:bg-[#F3ECE2] dark:hover:bg-[#24160E] hover:text-[#271810] dark:hover:text-white'
+                }`}
+                title={isSaved ? 'Remove from saved lodges' : 'Save this lodge'}
               >
-                Save
+                <Bookmark className={`h-4 w-4 transition-transform ${isSaved ? 'fill-[#78350F] text-[#78350F] dark:fill-amber-400 dark:text-amber-400 scale-110' : ''}`} />
+                <span>{isSaved ? 'Saved' : 'Save'}</span>
               </Button>
             </div>
             <p className="text-[10px] text-[#7C6859] dark:text-[#B8A598] mt-3 text-center">

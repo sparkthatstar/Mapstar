@@ -1,13 +1,15 @@
 'use client'
 
 import { Badge } from '@/components/ui/badge'
-import { Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles, Building2, ChevronRight } from 'lucide-react'
+import { Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles, Building2, ChevronRight, Bookmark } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 
 interface ListingCardProps {
   listing: MockListing
   selected: boolean
   onSelect: (id: string) => void
+  isSaved?: boolean
+  onToggleSave?: (id: string) => void
 }
 
 const STATUS_LABEL: Record<string, { label: string; color: string; dot: string }> = {
@@ -38,7 +40,7 @@ const STATUS_LABEL: Record<string, { label: string; color: string; dot: string }
   },
 }
 
-export default function ListingCard({ listing, selected, onSelect }: ListingCardProps) {
+export default function ListingCard({ listing, selected, onSelect, isSaved = false, onToggleSave }: ListingCardProps) {
   const status = STATUS_LABEL[listing.status] ?? STATUS_LABEL.AVAILABLE
 
   return (
@@ -68,6 +70,25 @@ export default function ListingCard({ listing, selected, onSelect }: ListingCard
             <div className="absolute top-1.5 left-1.5 rounded bg-gradient-to-r from-[#78350F] to-[#B45309] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-white shadow-md shadow-[#78350F]/40 z-10">
               FEATURED
             </div>
+          )}
+
+          {/* Save / Bookmark Button directly on Thumbnail */}
+          {onToggleSave && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSave(listing.id)
+              }}
+              className={`absolute top-1.5 right-1.5 p-1 rounded-md transition-all duration-150 backdrop-blur-xs z-10 cursor-pointer ${
+                isSaved
+                  ? 'bg-amber-100 text-[#78350F] dark:bg-[#2A1810] dark:text-amber-400 shadow-sm opacity-100 scale-105'
+                  : 'bg-white/80 dark:bg-black/60 text-slate-500 hover:text-[#78350F] dark:hover:text-amber-400 opacity-75 hover:opacity-100'
+              }`}
+              title={isSaved ? 'Remove from saved lodges' : 'Save lodge'}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${isSaved ? 'fill-[#78350F] dark:fill-amber-400' : ''}`} />
+            </button>
           )}
 
           {listing.photoUrls && listing.photoUrls.length > 0 ? (

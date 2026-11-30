@@ -23,6 +23,7 @@ import {
   X,
   HelpCircle,
   Plus,
+  Bookmark,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -36,6 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import ListingCard from '@/components/mapstar/listing-card'
 import ListingDetail from '@/components/mapstar/listing-detail'
+import SavedListingsSheet from '@/components/mapstar/saved-listings-sheet'
 import FilterPanel, { DEFAULT_FILTERS, FilterState } from '@/components/mapstar/filter-panel'
 import LoginSignupDialog, { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import ListPropertyDialog from '@/components/mapstar/list-property-dialog'
@@ -51,6 +53,7 @@ import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import NotificationManager from '@/components/mapstar/notification-manager'
 import PermissionDialog from '@/components/mapstar/permission-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
+import { toast } from 'sonner'
 
 // Interactive Google Maps & Turn-by-Turn Directions Component
 const MapView = dynamic(() => import('@/components/mapstar/map-view'), {
@@ -104,6 +107,47 @@ export default function Home() {
   // In-app voice calling state (Feature 5)
   const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
   const handleCallClosed = useCallback(() => setActiveCallTarget(null), [])
+
+  // Functional saved / bookmarked listings state
+  const [savedListingIds, setSavedListingIds] = useState<string[]>([])
+  const [savedSheetOpen, setSavedSheetOpen] = useState(false)
+
+  // Load saved listings from localStorage on mount
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem('mapstar_saved_listings')
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (Array.isArray(parsed)) {
+          setSavedListingIds(parsed)
+        }
+      }
+    } catch {}
+  }, [])
+
+  function toggleSaveListing(id: string) {
+    setSavedListingIds((prev) => {
+      const exists = prev.includes(id)
+      const next = exists ? prev.filter((item) => item !== id) : [...prev, id]
+      try {
+        localStorage.setItem('mapstar_saved_listings', JSON.stringify(next))
+      } catch {}
+      if (exists) {
+        toast.info('Lodge removed from saved list')
+      } else {
+        toast.success('Lodge saved! Access anytime from the floating Saved label on bottom left.')
+      }
+      return next
+    })
+  }
+
+  function clearAllSaved() {
+    setSavedListingIds([])
+    try {
+      localStorage.removeItem('mapstar_saved_listings')
+    } catch {}
+    toast.info('All saved lodges cleared')
+  }
 
   // Sync tab with URL search parameter (?tab=chat, ?tab=me, ?tab=settings, etc.) on initial mount and back/forward
   useEffect(() => {
@@ -833,6 +877,8 @@ export default function Home() {
                             listing={l}
                             selected={selectedId === l.id}
                             onSelect={openListing}
+                            isSaved={savedListingIds.includes(l.id)}
+                            onToggleSave={toggleSaveListing}
                           />
                         ))}
                       </div>
@@ -879,6 +925,35 @@ export default function Home() {
       </main>
 
       {/* =========================================================================
+          FLOATING SAVE LABEL-LIKE ICON ON BOTTOM LEFT IN 'listings' TAB
+         ========================================================================= */}
+      {bottomTab === 'listings' && (
+        <div className="fixed bottom-20 sm:bottom-22 left-3 sm:left-6 z-40 pointer-events-auto animate-in fade-in duration-200">
+          <button
+            type="button"
+            onClick={() => setSavedSheetOpen(true)}
+            className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#1A120B]/95 hover:bg-[#FAF7F2] dark:hover:bg-[#251710] text-[#78350F] dark:text-[#FAF6F0] text-xs font-bold shadow-xl border border-[#E5DAC8] dark:border-[#382618] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md shadow-[#78350F]/20 ring-1 ring-amber-400/20"
+            title="View saved lodge listings"
+          >
+            <div className="relative">
+              <Bookmark className={`h-4 w-4 ${savedListingIds.length > 0 ? 'fill-[#78350F] text-[#78350F] dark:fill-[#E0904E] dark:text-[#E0904E]' : 'text-[#78350F] dark:text-[#E0904E]'} transition-transform group-hover:scale-110`} />
+              {savedListingIds.length > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#78350F] dark:bg-[#B45309] text-white text-[8px] font-bold ring-1 ring-white dark:ring-[#1A120B]">
+                  {savedListingIds.length}
+                </span>
+              )}
+            </div>
+            <span className="font-extrabold tracking-tight">Saved</span>
+            {savedListingIds.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-100 dark:bg-amber-950/60 text-[#78350F] dark:text-amber-300 text-[10px] font-bold">
+                {savedListingIds.length}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* =========================================================================
           BOTTOM LAYER: Persistent Bottom Navigation Bar
           (Listings · Socials · [Post Listing (+) if Admin or Approved] · [Star Power if Admin] · Me · Settings)
          ========================================================================= */}
@@ -913,6 +988,19 @@ export default function Home() {
         open={detailOpen}
         onOpenChange={setDetailOpen}
         fees={computedFees}
+        isSaved={selected ? savedListingIds.includes(selected.id) : false}
+        onToggleSave={toggleSaveListing}
+      />
+      <SavedListingsSheet
+        open={savedSheetOpen}
+        onOpenChange={setSavedSheetOpen}
+        savedListings={listingsData.filter((l) => savedListingIds.includes(l.id))}
+        onSelectListing={(id) => {
+          setSavedSheetOpen(false)
+          openListing(id)
+        }}
+        onRemoveSaved={toggleSaveListing}
+        onClearAll={clearAllSaved}
       />
       <LoginSignupDialog
         open={authOpen}
