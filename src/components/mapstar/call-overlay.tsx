@@ -26,6 +26,25 @@ export interface CallTarget {
   calleeRole?: string
 }
 
+// Helper to serialize WebRTC objects (RTCSessionDescription & RTCIceCandidate) safely to plain JSON
+function serializeSessionDescription(desc: RTCSessionDescriptionInit | RTCSessionDescription | null | undefined) {
+  if (!desc) return null
+  return {
+    type: desc.type,
+    sdp: desc.sdp,
+  }
+}
+
+function serializeCandidate(cand: RTCIceCandidateInit | RTCIceCandidate | null | undefined) {
+  if (!cand) return null
+  return {
+    candidate: cand.candidate,
+    sdpMid: cand.sdpMid,
+    sdpMLineIndex: cand.sdpMLineIndex,
+    usernameFragment: cand.usernameFragment,
+  }
+}
+
 interface CallOverlayProps {
   user: AuthedUser | null
   activeCallTarget: CallTarget | null
@@ -251,7 +270,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               action: 'signal',
               callId: activeId,
               type: 'candidate',
-              payload: event.candidate,
+              payload: serializeCandidate(event.candidate),
               userId: user?.id,
             }),
           }).catch(() => {})
@@ -375,7 +394,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             action: 'signal',
             callId: activeId,
             type: 'offer',
-            payload: offer,
+            payload: serializeSessionDescription(offer),
             userId: activeUser.id,
           }),
         })
@@ -396,8 +415,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   // Accept incoming call
   // --------------------------------------------------------------------------
   const handleAcceptCall = useCallback(
-    async (overrideCallId?: string) => {
-      const activeId = overrideCallId || incomingCallData?.callId || callId
+    async (overrideCallId?: string | React.MouseEvent | unknown) => {
+      // Guard against React SyntheticEvent being passed when called from onClick={handleAcceptCall}
+      const safeId = typeof overrideCallId === 'string' ? overrideCallId : undefined
+      const activeId = safeId || incomingCallData?.callId || callId
       if (!activeId) return
       incomingRingPlayer.stop()
       setCallState('CONNECTING')
@@ -441,7 +462,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                   action: 'signal',
                   callId: activeId,
                   type: 'answer',
-                  payload: answer,
+                  payload: serializeSessionDescription(answer),
                   userId: user?.id,
                 }),
               })
@@ -675,7 +696,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                     action: 'signal',
                     callId,
                     type: 'answer',
-                    payload: answer,
+                    payload: serializeSessionDescription(answer),
                     userId: user?.id,
                   }),
                 })
@@ -846,7 +867,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
                 {/* Accept Button (Green) */}
                 <button
-                  onClick={handleAcceptCall}
+                  type="button"
+                  onClick={() => handleAcceptCall()}
                   className="flex flex-col items-center gap-1.5 group transition"
                   title="Accept Call"
                 >
