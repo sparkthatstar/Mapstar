@@ -996,6 +996,13 @@ export default function Home() {
           if (!user) {
             setAuthMode('login')
             setAuthOpen(true)
+          } else if (user.status === 'BANNED' || user.status === 'SUSPENDED') {
+            toast.error(
+              user.status === 'BANNED'
+                ? 'Your account is permanently banned and cannot post listings.'
+                : 'Your account is suspended and cannot post listings.'
+            )
+            setAccountAppealOpen(true)
           } else if (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT') {
             setListPropertyOpen(true)
           } else {
@@ -1004,7 +1011,12 @@ export default function Home() {
         }}
         isLoggedIn={Boolean(user)}
         isAdmin={user?.role === 'ADMIN'}
-        canPost={Boolean(user && (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'))}
+        canPost={Boolean(
+          user &&
+          user.status !== 'BANNED' &&
+          user.status !== 'SUSPENDED' &&
+          (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT')
+        )}
       />
 
       {/* Drawers & Dialogs */}

@@ -209,6 +209,20 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Block banned or suspended accounts from posting listings
+    if (user.status === 'BANNED' || user.status === 'SUSPENDED') {
+      const isBanned = user.status === 'BANNED'
+      const reason = user.suspensionReason || 'Terms of Service violation'
+      return NextResponse.json(
+        {
+          error: isBanned
+            ? `Your account has been permanently banned (${reason}). You cannot post listings.`
+            : `Your account has been temporarily suspended (${reason}). You cannot post listings while suspended.`,
+        },
+        { status: 403 }
+      )
+    }
+
     // Enforce listing permission: only Admin, Landlord, or Agent can post listings
     const isAuthorized = user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'
     if (!isAuthorized) {

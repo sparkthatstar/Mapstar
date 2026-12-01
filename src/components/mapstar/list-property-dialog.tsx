@@ -185,6 +185,15 @@ export default function ListPropertyDialog({
     e.preventDefault()
     setError(null)
 
+    if (user && (user.status === 'BANNED' || user.status === 'SUSPENDED')) {
+      setError(
+        user.status === 'BANNED'
+          ? 'Your account has been permanently banned and cannot post listings.'
+          : 'Your account has been temporarily suspended and cannot post listings.'
+      )
+      return
+    }
+
     const rentNum = parseInt(annualRent, 10)
     if (isNaN(rentNum) || rentNum <= 0) {
       setError('Please specify a valid annual rent in Naira.')
@@ -251,7 +260,12 @@ export default function ListPropertyDialog({
     }
   }
 
-  const canPost = Boolean(user && (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'))
+  const isSanctioned = Boolean(user && (user.status === 'BANNED' || user.status === 'SUSPENDED'))
+  const canPost = Boolean(
+    user &&
+    !isSanctioned &&
+    (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT')
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -271,7 +285,29 @@ export default function ListPropertyDialog({
         </div>
 
         <div className="p-6">
-          {!canPost ? (
+          {isSanctioned ? (
+            <div className="py-6 text-center space-y-4">
+              <div className="mx-auto h-14 w-14 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex items-center justify-center">
+                <AlertCircle className="h-7 w-7 text-rose-600 dark:text-rose-400" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-rose-700 dark:text-rose-300">
+                  {user?.status === 'BANNED' ? 'Account Permanently Banned' : 'Account Temporarily Suspended'}
+                </h3>
+                <p className="text-xs text-[#7C6859] dark:text-[#B8A598] max-w-sm mx-auto leading-relaxed">
+                  You cannot post property listings while your account is {user?.status === 'BANNED' ? 'banned' : 'suspended'}.
+                  {user?.suspensionReason ? ` Reason: ${user.suspensionReason}` : ''}
+                </p>
+              </div>
+              <Button
+                type="button"
+                onClick={() => onOpenChange(false)}
+                className="bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-semibold px-6 cursor-pointer"
+              >
+                Close
+              </Button>
+            </div>
+          ) : !canPost ? (
             <div className="py-6 text-center space-y-4">
               <div className="mx-auto h-14 w-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
                 <Building className="h-7 w-7" />
