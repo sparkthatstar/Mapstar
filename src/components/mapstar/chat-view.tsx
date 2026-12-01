@@ -2022,13 +2022,44 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
          ========================================================================= */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
         {/* =======================================================================
-            LEFT PANE: Unified Conversations List (Pinned World Chat + Row-by-Row Chats + FAB)
+            LEFT PANE: World Square, Search, and Conversations List with Socials FAB
            ======================================================================= */}
         <div
           className={`w-full md:w-80 lg:w-96 md:shrink-0 md:border-r md:border-[#E5DAC8] bg-white flex flex-col relative overflow-hidden ${
             activeChatOpen ? 'hidden md:flex' : 'flex'
           }`}
         >
+          {/* World Square, immediately below Mapstar Socials header */}
+          {(chatFilter === 'all' || chatFilter === 'groups') && (
+            <div
+              onClick={openWorldChat}
+              className={`p-3 sm:p-3.5 cursor-pointer transition-all flex items-start gap-3 border-b border-[#E5DAC8] shrink-0 ${
+                activeChatOpen && activeTab === 'world'
+                  ? 'bg-amber-100/70 border-l-4 border-l-[#78350F]' 
+                  : 'bg-gradient-to-r from-amber-50/90 via-white to-amber-50/40 hover:bg-amber-50'
+              }`}
+            >
+              <div className="relative shrink-0">
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#78350F] via-[#854D0E] to-[#451A03] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#78350F]/20">
+                  <Globe className="h-5 w-5 text-amber-200" />
+                </div>
+                <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-white animate-pulse" title="Live Global Feed" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-extrabold text-[#271810] truncate">World Square</span>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full shrink-0">Live</span>
+                </div>
+                <p className="text-[11px] text-[#7C6859] truncate mt-0.5">Public Campus Square · Live for all students, landlords &amp; agents</p>
+                <div className="flex items-center gap-1.5 text-[10px] text-[#78350F] mt-1 font-medium">
+                  <Radio className="h-2.5 w-2.5 text-emerald-600 animate-pulse" />
+                  <span>All Universities &amp; Lodges</span>
+                  <span className="text-[#7C6859]">· Nigeria</span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Header Search & Quick Refresh */}
           <div className="p-2.5 border-b border-[#E5DAC8] space-y-2 bg-white shrink-0">
             <div className="flex items-center gap-2">
@@ -2169,49 +2200,6 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
               <div className="m-2.5 p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-center text-[10px] text-[#78350F] flex items-center justify-center gap-1.5 shadow-2xs">
                 <Lock className="h-3 w-3 text-emerald-600 shrink-0" />
                 <span><strong>End-to-End Encrypted</strong> · Messages in direct chats are private and secure</span>
-              </div>
-            )}
-
-            {/* Pinned World Chat Header / Row (Fixed up at top) */}
-            {(chatFilter === 'all' || chatFilter === 'groups') && (
-              <div
-                onClick={openWorldChat}
-                className={`p-3 sm:p-3.5 cursor-pointer transition-all flex items-start gap-3 border-b-2 border-[#E5DAC8] ${
-                  activeChatOpen && activeTab === 'world'
-                    ? 'bg-amber-100/70 border-l-4 border-l-[#78350F]'
-                    : 'bg-gradient-to-r from-amber-50/90 via-white to-amber-50/40 hover:bg-amber-50'
-                }`}
-              >
-                <div className="relative shrink-0">
-                  <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#78350F] via-[#854D0E] to-[#451A03] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#78350F]/20">
-                    <Globe className="h-5 w-5 text-amber-200" />
-                  </div>
-                  <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-white animate-pulse" title="Live Global Feed" />
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-xs font-extrabold text-[#271810] truncate">World Square</span>
-                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-amber-200/90 text-amber-950 flex items-center gap-0.5 shrink-0">
-                        📌 Pinned
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full shrink-0">
-                      Live
-                    </span>
-                  </div>
-
-                  <p className="text-[11px] text-[#7C6859] truncate mt-0.5">
-                    Public Campus Square · Live for all students, landlords &amp; agents
-                  </p>
-
-                  <div className="flex items-center gap-1.5 text-[10px] text-[#78350F] mt-1 font-medium">
-                    <Radio className="h-2.5 w-2.5 text-emerald-600 animate-pulse" />
-                    <span>All Universities &amp; Lodges</span>
-                    <span className="text-[#7C6859]">· Nigeria</span>
-                  </div>
-                </div>
               </div>
             )}
 
@@ -2467,7 +2455,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
                 <MessageSquare className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
                 <p className="text-xs font-semibold">No direct messages or groups yet</p>
                 <p className="text-[11px] text-[#7C6859] mt-1">
-                  Use the floating button (+) at the bottom right to start a DM or create a group!
+                  Use the floating message button at the bottom right to start a DM or create a group!
                 </p>
               </div>
             )}
@@ -2587,11 +2575,11 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
               type="button"
               onClick={() => setFabOpen(!fabOpen)}
               className={`h-13 w-13 sm:h-14 sm:w-14 rounded-full bg-gradient-to-tr from-[#78350F] via-[#854D0E] to-[#9A4B1A] text-white shadow-2xl shadow-[#78350F]/50 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none ring-4 ring-amber-400/30 ${
-                fabOpen ? 'rotate-45 bg-[#451A03]' : ''
+                fabOpen ? 'bg-[#451A03]' : ''
               }`}
               title="Create new DM, Group, or Channel"
             >
-              <Plus className="h-6 w-6 stroke-[2.5]" />
+              <MessageSquare className="h-6 w-6 stroke-[2.5]" />
             </button>
           </div>
 
@@ -2619,7 +2607,7 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
               </div>
               <h3 className="text-sm font-bold text-[#271810]">Mapstar Socials</h3>
               <p className="text-xs text-[#7C6859] mt-1">
-                Select a direct message or group from the list, or tap the pinned World Square to start chatting.
+                Select a direct message or group from the list, or tap World Square to start chatting.
               </p>
             </div>
           ) : (
