@@ -51,7 +51,6 @@ import SettingsView from '@/components/mapstar/settings-view'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import NotificationManager from '@/components/mapstar/notification-manager'
-import PermissionDialog from '@/components/mapstar/permission-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
 
@@ -98,9 +97,6 @@ export default function Home() {
   // Interactive Onboarding & User Guide Modal state
   const [onboardingOpen, setOnboardingOpen] = useState(false)
 
-  // Hardware Permissions Request Modal state
-  const [permissionPromptOpen, setPermissionPromptOpen] = useState(false)
-
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
 
@@ -108,43 +104,53 @@ export default function Home() {
   const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
   const handleCallClosed = useCallback(() => setActiveCallTarget(null), [])
 
-  // Functional saved / bookmarked listings state
+  // Functional saved / bookmarked listings state (isolated per authenticated user)
   const [savedListingIds, setSavedListingIds] = useState<string[]>([])
   const [savedSheetOpen, setSavedSheetOpen] = useState(false)
 
-  // Load saved listings from localStorage on mount
   useEffect(() => {
+    if (!user) {
+      setSavedListingIds([])
+      return
+    }
+
     try {
-      const stored = localStorage.getItem('mapstar_saved_listings')
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        if (Array.isArray(parsed)) {
-          setSavedListingIds(parsed)
-        }
-      }
-    } catch {}
-  }, [])
+      const stored = localStorage.getItem(`mapstar_saved_listings:${user.id}`)
+      const parsed = stored ? JSON.parse(stored) : []
+      setSavedListingIds(Array.isArray(parsed) ? parsed : [])
+    } catch {
+      setSavedListingIds([])
+    }
+  }, [user?.id])
 
   function toggleSaveListing(id: string) {
+    if (!user) {
+      setAuthMode('login')
+      setAuthOpen(true)
+      toast.info('Log in to save listings')
+      return
+    }
+
     setSavedListingIds((prev) => {
       const exists = prev.includes(id)
       const next = exists ? prev.filter((item) => item !== id) : [...prev, id]
       try {
-        localStorage.setItem('mapstar_saved_listings', JSON.stringify(next))
+        localStorage.setItem(`mapstar_saved_listings:${user.id}`, JSON.stringify(next))
       } catch {}
       if (exists) {
         toast.info('Lodge removed from saved list')
       } else {
-        toast.success('Lodge saved! Access anytime from the floating Saved label on bottom left.')
+        toast.success('Lodge saved to your account')
       }
       return next
     })
   }
 
   function clearAllSaved() {
+    if (!user) return
     setSavedListingIds([])
     try {
-      localStorage.removeItem('mapstar_saved_listings')
+      localStorage.removeItem(`mapstar_saved_listings:${user.id}`)
     } catch {}
     toast.info('All saved lodges cleared')
   }
@@ -189,20 +195,6 @@ export default function Home() {
         const timer = setTimeout(() => {
           setOnboardingOpen(true)
         }, 750)
-        return () => clearTimeout(timer)
-      }
-    } catch {}
-  }, [])
-
-  // Prompt user for Location and Microphone permissions on first visits
-  useEffect(() => {
-    try {
-      const hasSeenPerm = localStorage.getItem('mapstar_has_seen_perm_prompt')
-      if (!hasSeenPerm) {
-        const timer = setTimeout(() => {
-          setPermissionPromptOpen(true)
-          localStorage.setItem('mapstar_has_seen_perm_prompt', 'true')
-        }, 3000)
         return () => clearTimeout(timer)
       }
     } catch {}
@@ -1035,15 +1027,6 @@ export default function Home() {
         }}
       />
 
-      {/* Global Hardware Permissions Prompt (Location & Microphone) */}
-      <PermissionDialog
-        open={permissionPromptOpen}
-        onOpenChange={setPermissionPromptOpen}
-        onOpenSettings={() => {
-          setBottomTab('settings')
-        }}
-        userId={user?.id}
-      />
     </div>
   )
 }
