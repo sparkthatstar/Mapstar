@@ -582,6 +582,7 @@ export default function Home() {
               {tab === 'chat' && (
                 <ChatView
                   user={user}
+                  active={bottomTab === 'chat'}
                   onOpenAuth={(mode) => {
                     setAuthMode(mode || 'login')
                     setAuthOpen(true)

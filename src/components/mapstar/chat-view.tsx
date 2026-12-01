@@ -332,12 +332,13 @@ function SwipeableMessageRow({
 
 interface ChatViewProps {
   user: AuthedUser | null
+  active?: boolean
   onOpenAuth: (mode?: 'login' | 'signup') => void
   onOpenListingDetail?: (listingId: string) => void
   onStartVoiceCall?: (target: CallTarget) => void
 }
 
-export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStartVoiceCall }: ChatViewProps) {
+export default function ChatView({ user, active = true, onOpenAuth, onOpenListingDetail, onStartVoiceCall }: ChatViewProps) {
   const [activeTab, setActiveTab] = useState<SocialTab>('world')
 
   // Real dynamic user groups, channels, and DMs (stored in state and synced with localStorage + Supabase)
@@ -2512,8 +2513,8 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
             )}
           </div>
 
-          {/* Floating Action Button (FAB) for creating new DMs, Groups, or Channels */}
-          <div className="fixed md:absolute bottom-20 md:bottom-6 right-4 md:right-6 z-40">
+          {/* Floating Action Button (FAB) for creating new DMs, Groups, or Channels — Socials only */}
+          {active && <div className="absolute bottom-6 right-4 md:right-6 z-40">
             {/* Speed Dial Options Menu */}
             {fabOpen && (
               <div className="mb-3 space-y-2.5 flex flex-col items-end animate-in fade-in slide-in-from-bottom-3 duration-200">
@@ -2581,10 +2582,10 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
             >
               <MessageSquare className="h-6 w-6 stroke-[2.5]" />
             </button>
-          </div>
+          </div>}
 
           {/* Backdrop to dismiss speed dial when tapped outside */}
-          {fabOpen && (
+          {active && fabOpen && (
             <div
               onClick={() => setFabOpen(false)}
               className="fixed inset-0 z-30 bg-black/20 backdrop-blur-2xs cursor-pointer"
