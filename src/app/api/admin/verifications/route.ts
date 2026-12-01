@@ -120,10 +120,32 @@ export async function POST(req: NextRequest) {
           where: { id: applicationId },
           data: { status: 'REVOKED', reviewedAt: new Date(), reviewedBy: auth.email },
         })
+      } else {
+        await db.verificationApplication.updateMany({
+          where: {
+            userId,
+            type: { in: ['LANDLORD', 'AGENT'] },
+            status: 'APPROVED',
+          },
+          data: { status: 'REVOKED', reviewedAt: new Date(), reviewedBy: auth.email },
+        })
       }
       return NextResponse.json({
         success: true,
         message: 'Listing privileges revoked. User reverted to Tenant.',
+      })
+    }
+
+    if (action === 'GRANT_USER' && userId) {
+      const targetRole = body.role === 'AGENT' ? 'AGENT' : 'LANDLORD'
+      await db.user.update({
+        where: { id: userId },
+        data: { role: targetRole },
+      })
+      return NextResponse.json({
+        success: true,
+        role: targetRole,
+        message: `Listing privileges granted as ${targetRole}.`,
       })
     }
 

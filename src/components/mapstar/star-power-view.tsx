@@ -491,6 +491,7 @@ export default function StarPowerView({
       const data = await res.json()
       if (res.ok && data.success) {
         toast.success(data.message || 'Listing privileges revoked.')
+        setUsersList((prev) => prev.map((u) => (u.id === userId ? { ...u, role: 'TENANT' } : u)))
         fetchVerifications()
         fetchUsers()
       } else {
@@ -498,6 +499,31 @@ export default function StarPowerView({
       }
     } catch {
       toast.error('Error revoking privileges.')
+    } finally {
+      setRevokingUserId(null)
+    }
+  }
+
+  // Action: Grant listing privilege directly (Landlord or Agent)
+  async function handleGrantListingPrivilege(userId: string, targetRole: 'LANDLORD' | 'AGENT') {
+    setRevokingUserId(userId)
+    try {
+      const res = await fetch('/api/admin/verifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'GRANT_USER', userId, role: targetRole }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || `Listing privileges granted as ${targetRole}.`)
+        setUsersList((prev) => prev.map((u) => (u.id === userId ? { ...u, role: targetRole } : u)))
+        fetchVerifications()
+        fetchUsers()
+      } else {
+        toast.error(data.error || 'Failed to grant listing privileges.')
+      }
+    } catch {
+      toast.error('Error granting listing privileges.')
     } finally {
       setRevokingUserId(null)
     }
@@ -1602,8 +1628,47 @@ export default function StarPowerView({
 
                       {/* Personal Account Moderation (Suspend / Ban / Reinstate) */}
                       {!isMasterAdmin && (
-                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/60">
-                          <span className="text-[10px] text-slate-500 uppercase font-semibold">Account Moderation:</span>
+                        <div className="space-y-2 pt-2 border-t border-slate-800/60">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-slate-500 uppercase font-semibold">Listing Ability:</span>
+                            <div className="flex items-center gap-1.5">
+                              {u.role === 'LANDLORD' || u.role === 'AGENT' ? (
+                                <button
+                                  onClick={() => handleRevokeListingPrivilege(u.id)}
+                                  disabled={revokingUserId === u.id}
+                                  className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-rose-950/60 border-rose-800/80 text-rose-300 hover:bg-rose-900 disabled:opacity-50"
+                                  title="Revoke ability to post property listings (reverts user to Tenant)"
+                                >
+                                  <Building className="h-3 w-3" />
+                                  {revokingUserId === u.id ? 'Revoking…' : 'Revoke Listing'}
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => handleGrantListingPrivilege(u.id, 'LANDLORD')}
+                                    disabled={revokingUserId === u.id}
+                                    className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-emerald-950/60 border-emerald-800/80 text-emerald-300 hover:bg-emerald-900 disabled:opacity-50"
+                                    title="Grant Landlord listing ability"
+                                  >
+                                    <Building className="h-3 w-3" />
+                                    Grant Landlord
+                                  </button>
+                                  <button
+                                    onClick={() => handleGrantListingPrivilege(u.id, 'AGENT')}
+                                    disabled={revokingUserId === u.id}
+                                    className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-purple-950/60 border-purple-800/80 text-purple-300 hover:bg-purple-900 disabled:opacity-50"
+                                    title="Grant Agent listing ability"
+                                  >
+                                    <Building className="h-3 w-3" />
+                                    Grant Agent
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-slate-500 uppercase font-semibold">Account Moderation:</span>
                           <div className="flex items-center gap-1.5">
                             {u.status === 'ACTIVE' || !u.status ? (
                               <>
@@ -1658,6 +1723,7 @@ export default function StarPowerView({
                                 )}
                               </>
                             )}
+                          </div>
                           </div>
                         </div>
                       )}
