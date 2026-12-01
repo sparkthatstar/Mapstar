@@ -73,7 +73,7 @@ export default function StarPowerView({
   user,
   onOpenListingDetail,
 }: StarPowerViewProps) {
-  const [activeTab, setActiveTab] = useState<StarPowerTab>('users')
+  const [activeTab, setActiveTab] = useState<StarPowerTab | null>(null)
 
   // Database status state
   const [dbStatus, setDbStatus] = useState<any>(null)
@@ -1103,7 +1103,8 @@ export default function StarPowerView({
         </div>
       </div>
 
-      {/* Navigation Sub-Tabs */}
+      {/* Active module navigation */}
+      {activeTab !== null && (
       <div className="shrink-0 bg-[#090D18] border-b border-slate-800/80 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex items-center gap-1 sm:gap-2 overflow-x-auto py-2">
           <button
@@ -1281,10 +1282,82 @@ export default function StarPowerView({
           </button>
         </div>
       </div>
+      )}
 
       {/* Main Content Body */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
         <div className="max-w-7xl mx-auto space-y-6">
+
+          {activeTab === null && (
+            <section className="min-h-full flex flex-col items-center justify-center py-6 sm:py-10">
+              <div className="text-center mb-7 sm:mb-9">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-amber-400/30 bg-amber-400/10 text-amber-300 text-[10px] font-bold tracking-[0.18em] uppercase mb-3">
+                  <Star className="h-3 w-3 fill-amber-300" /> Star Power Command
+                </div>
+                <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
+                  My Lord, which star power do you wish to use today?
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 w-full max-w-5xl">
+                {[
+                  { id: 'users' as const, title: 'Users & Login Activity', icon: Users, count: usersList.length, color: 'from-amber-400 via-orange-500 to-amber-700', shape: 'rounded-[28%_36%_26%_34%]' },
+                  { id: 'appeals' as const, title: 'Group & Channel Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
+                  { id: 'verifications' as const, title: 'Applications to List Properties', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
+                  { id: 'agent_chats' as const, title: 'Agent/Landlord Chats', icon: Sparkles, count: agentChatThreads.length, color: 'from-yellow-200 via-amber-500 to-orange-800', shape: 'rounded-[36%_28%_38%_24%]' },
+                  { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
+                  { id: 'database' as const, title: 'Database Hub', icon: Database, count: 0, color: 'from-violet-300 via-purple-600 to-slate-950', shape: 'rounded-[42%_24%_36%_26%]' },
+                  { id: 'chats' as const, title: 'Chat Storage & Space', icon: MessageSquare, count: chatStats?.totalCount || 0, color: 'from-cyan-300 via-sky-600 to-blue-950', shape: 'rounded-[30%_38%_24%_34%]' },
+                  { id: 'complaints' as const, title: 'Complaints & Moderation', icon: ShieldAlert, count: complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length, color: 'from-red-300 via-red-600 to-rose-950', shape: 'rounded-[38%_26%_40%_22%]' },
+                  { id: 'activity' as const, title: 'Audit Stream', icon: Activity, count: loginActivity.length, color: 'from-lime-300 via-emerald-600 to-green-950', shape: 'rounded-[26%_34%_38%_30%]' },
+                  { id: 'calls' as const, title: 'Call History Tracker', icon: Phone, count: callHistory.length, color: 'from-slate-200 via-cyan-500 to-teal-950', shape: 'rounded-[34%_30%_24%_42%]' },
+                ].map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id)
+                        if (item.id === 'agent_chats') fetchAgentChatThreads()
+                        if (item.id === 'chats') fetchChatStats()
+                        if (item.id === 'complaints') {
+                          fetchComplaints()
+                          fetchChannelReports()
+                        }
+                        if (item.id === 'calls') fetchCallHistory()
+                      }}
+                      className="group flex flex-col items-center gap-3 text-center cursor-pointer"
+                    >
+                      <div className={`relative h-24 w-24 sm:h-28 sm:w-28 ${item.shape} bg-gradient-to-br ${item.color} p-[2px] shadow-xl shadow-black/40 transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-105 group-active:scale-95`}>
+                        <div className={`h-full w-full ${item.shape} bg-[#0B1020]/65 backdrop-blur-sm border border-white/20 flex items-center justify-center`}>
+                          <Icon className="h-9 w-9 sm:h-10 sm:w-10 text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.8)]" />
+                        </div>
+                        {item.count > 0 && (
+                          <span className="absolute -top-1 -right-1 min-w-6 h-6 px-1.5 rounded-full bg-white text-[#271810] border-2 border-[#070A12] text-[10px] font-black flex items-center justify-center shadow-lg">
+                            {item.count}
+                          </span>
+                        )}
+                      </div>
+                      <span className="max-w-28 text-[11px] sm:text-xs font-bold text-slate-200 leading-tight group-hover:text-amber-300 transition-colors">
+                        {item.title}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+
+          {activeTab !== null && (
+            <button
+              type="button"
+              onClick={() => setActiveTab(null)}
+              className="mb-1 inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900/80 text-xs font-bold text-slate-200 hover:text-amber-300 hover:border-amber-500/40 transition cursor-pointer"
+            >
+              ← Star Power Command
+            </button>
+          )}
 
           {/* =========================================================================
               TAB 1: USERS & LOGIN ACTIVITY
