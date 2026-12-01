@@ -28,6 +28,15 @@ export interface AuthedUser {
   updatedAt?: string
 }
 
+export class AccountSanctionedError extends Error {
+  user: AuthedUser
+  constructor(message: string, user: AuthedUser) {
+    super(message)
+    this.name = 'AccountSanctionedError'
+    this.user = user
+  }
+}
+
 interface StoredUser extends AuthedUser {
   passwordHash: string
   createdAt: string
@@ -127,6 +136,40 @@ export function verifyUserSessionCookie(cookieValue: string | undefined): Authed
     const data = JSON.parse(raw)
     if (!data || !data.exp || Date.now() > data.exp) return null
     return data.u as AuthedUser
+  } catch {
+    return null
+  }
+}
+
+const APPEAL_TOKEN_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours
+
+export function createAppealToken(user: { id: string; email: string }): string {
+  const payload = {
+    uid: user.id,
+    email: user.email.toLowerCase(),
+    purpose: 'account-appeal',
+    exp: Date.now() + APPEAL_TOKEN_TTL_MS,
+  }
+  const serialized = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  const sig = sign(`appeal:${serialized}`)
+  return `${serialized}.${sig}`
+}
+
+export function verifyAppealToken(token: string | null | undefined): { userId: string; email: string } | null {
+  if (!token) return null
+  const parts = token.split('.')
+  if (parts.length !== 2) return null
+  const [serialized, sig] = parts
+  const expectedSig = sign(`appeal:${serialized}`)
+  try {
+    const ok = timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))
+    if (!ok) return null
+    const raw = Buffer.from(serialized, 'base64url').toString('utf8')
+    const data = JSON.parse(raw)
+    if (!data || data.purpose !== 'account-appeal' || !data.uid || !data.exp || Date.now() > data.exp) {
+      return null
+    }
+    return { userId: String(data.uid), email: String(data.email || '') }
   } catch {
     return null
   }
@@ -355,14 +398,20 @@ export async function authenticateUser(email: string, password: string): Promise
   }
 
   // Check if account is banned or suspended
+  const { passwordHash: _, ...authed } = user
   if (user.status === 'BANNED') {
-    throw new Error('This account has been permanently banned by Mapstar Trust & Safety. Contact support for appeal.')
+    throw new AccountSanctionedError(
+      `This account has been permanently banned by Mapstar Trust & Safety. Reason: ${user.suspensionReason || 'Terms of Service violation'}`,
+      authed
+    )
   }
   if (user.status === 'SUSPENDED') {
-    throw new Error(`This account has been temporarily suspended by Mapstar Trust & Safety. Reason: ${user.suspensionReason || 'Terms of Service violation'}`)
+    throw new AccountSanctionedError(
+      `This account has been temporarily suspended by Mapstar Trust & Safety. Reason: ${user.suspensionReason || 'Terms of Service violation'}`,
+      authed
+    )
   }
 
-  const { passwordHash: _, ...authed } = user
   return authed
 }
 

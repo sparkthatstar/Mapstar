@@ -60,6 +60,7 @@ import {
 } from '@/components/ui/dialog'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
+import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
 
@@ -457,6 +458,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
   const [appealPhone, setAppealPhone] = useState('')
   const [appealEmail, setAppealEmail] = useState('')
   const [submittingAppeal, setSubmittingAppeal] = useState(false)
+  const [activeChannelAppeals, setActiveChannelAppeals] = useState<AppealRecord[]>([])
+  const [accountAppealModalOpen, setAccountAppealModalOpen] = useState(false)
 
   const [adminModModalOpen, setAdminModModalOpen] = useState(false)
   const [adminModStatus, setAdminModStatus] = useState<'ACTIVE' | 'SUSPENDED' | 'BANNED' | 'DELETED'>('SUSPENDED')
@@ -866,6 +869,38 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
     }
   }
 
+  const fetchChannelAppeals = useCallback(async (channelId: string) => {
+    try {
+      const res = await fetch(`/api/chat?action=appeals&channelId=${encodeURIComponent(channelId)}`, {
+        cache: 'no-store',
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setActiveChannelAppeals(data.appeals || [])
+      }
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    const sanctionedTarget =
+      (activeTab === 'groups' && activeGroup && (activeGroup.status === 'SUSPENDED' || activeGroup.status === 'BANNED'))
+        ? activeGroup.id
+        : (activeTab === 'channels' && activeBroadcast && (activeBroadcast.status === 'SUSPENDED' || activeBroadcast.status === 'BANNED'))
+        ? activeBroadcast.id
+        : null
+
+    if (!sanctionedTarget) {
+      setActiveChannelAppeals([])
+      return
+    }
+
+    fetchChannelAppeals(sanctionedTarget)
+    const timer = setInterval(() => {
+      fetchChannelAppeals(sanctionedTarget)
+    }, 6000)
+    return () => clearInterval(timer)
+  }, [activeTab, activeGroup?.id, activeGroup?.status, activeBroadcast?.id, activeBroadcast?.status, fetchChannelAppeals])
+
   // Owner action: Submit appeal for banned or suspended group / channel
   async function handleSubmitAppeal(e: React.FormEvent) {
     e.preventDefault()
@@ -881,6 +916,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'submit-appeal',
+          appealType: 'CHANNEL',
           channelId: target.id,
           channelName: target.name,
           channelType: activeGroup ? 'group' : 'channel',
@@ -896,6 +932,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
         toast.success('Appeal submitted successfully to the Admin Review Board!')
         setAppealModalOpen(false)
         setAppealExplanation('')
+        fetchChannelAppeals(target.id)
       } else {
         toast.error(data.error || 'Failed to submit appeal')
       }
@@ -2715,10 +2752,43 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
 
                       if (isCreator) {
                         return (
-                          <div className="pt-2.5 mt-1 border-t border-rose-200 space-y-2">
+                          <div className="pt-2.5 mt-1 border-t border-rose-200 space-y-2.5">
                             <p className="text-[11px] text-rose-700 font-medium">
                               You are recognized as the creator of this {activeGroup ? 'group' : 'channel'}. You can submit an official appeal to the Admin Review Board to have this sanction lifted.
                             </p>
+
+                            {activeChannelAppeals.length > 0 && (
+                              <div className="space-y-2 text-left">
+                                {activeChannelAppeals.map((appeal) => (
+                                  <div
+                                    key={appeal.appealId}
+                                    className="rounded-xl bg-white/95 border border-rose-200 p-2.5 space-y-2"
+                                  >
+                                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                                      <span className="font-mono font-bold text-rose-800">
+                                        Appeal #{appeal.appealId}
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.5 rounded-full font-bold ${
+                                          appeal.status === 'APPROVED'
+                                            ? 'bg-emerald-100 text-emerald-800'
+                                            : appeal.status === 'REJECTED'
+                                            ? 'bg-rose-100 text-rose-800'
+                                            : 'bg-amber-100 text-amber-800'
+                                        }`}
+                                      >
+                                        {appeal.status || 'PENDING'}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-slate-700 italic">
+                                      &ldquo;{appeal.explanation}&rdquo;
+                                    </p>
+                                    <AppealResponsesList appeal={appeal} />
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
                             <Button
                               size="sm"
                               onClick={() => {
@@ -2730,7 +2800,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                               className="h-8 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                             >
                               <Scale className="h-3.5 w-3.5" />
-                              <span>Submit Creator Appeal</span>
+                              <span>{activeChannelAppeals.length > 0 ? 'Submit Follow-Up Appeal' : 'Submit Creator Appeal'}</span>
                             </Button>
                           </div>
                         )
@@ -3086,9 +3156,20 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   </div>
                 ) : user && (user.status === 'BANNED' || user.status === 'SUSPENDED') ? (
                   /* Personal Account Banned or Suspended Notice */
-                  <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-center text-xs text-rose-900 font-medium flex items-center justify-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0" />
-                    <span>Your personal account has been {user.status.toLowerCase()} ({user.suspensionReason || 'Terms of Service violation'}). Chat messaging is disabled.</span>
+                  <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-900 font-medium flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 text-center sm:text-left">
+                      <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0" />
+                      <span>Your personal account has been {user.status.toLowerCase()} ({user.suspensionReason || 'Terms of Service violation'}). Chat messaging is disabled.</span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setAccountAppealModalOpen(true)}
+                      className="h-7 px-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] rounded-lg shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Scale className="h-3 w-3" />
+                      <span>Appeal / View Response</span>
+                    </Button>
                   </div>
                 ) : activeTab === 'channels' && activeBroadcast && (!user || (user.role !== 'ADMIN' && activeBroadcast.creatorId !== user.id && activeBroadcast.createdBy !== user.fullName && activeBroadcast.createdBy !== user.email)) ? (
                   /* Channel messaging permission restriction: Only creator can post (Feature 1) */
@@ -3595,6 +3676,37 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           </div>
         </DialogContent>
       </Dialog>
+      {/* Account Ban / Suspension Appeal Modal */}
+      {user && accountAppealModalOpen && (
+        <Dialog open={accountAppealModalOpen} onOpenChange={setAccountAppealModalOpen}>
+          <DialogContent className="max-w-lg bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] rounded-2xl p-5 shadow-xl max-h-[85vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-sm font-bold flex items-center gap-2">
+                <Scale className="h-4 w-4 text-rose-600" />
+                <span>Account Sanction &amp; Appeal Center</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#7C6859] dark:text-[#B8A598]">
+                Submit an appeal to Mapstar Star Power Admin Review or check responses from the administrator.
+              </DialogDescription>
+            </DialogHeader>
+            <AccountAppealPortal
+              sanctionedUser={{
+                id: user.id,
+                email: user.email,
+                fullName: user.fullName,
+                phone: user.phone,
+                status: user.status,
+                suspensionReason: user.suspensionReason,
+              }}
+              onReinstated={() => {
+                setAccountAppealModalOpen(false)
+                window.location.reload()
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
       {/* =========================================================================
           MODAL: Submit Group / Channel Appeal to Admin Review Board
          ========================================================================= */}

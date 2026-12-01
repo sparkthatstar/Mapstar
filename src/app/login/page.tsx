@@ -17,6 +17,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
+import AccountAppealPortal, { SanctionedUserInfo } from '@/components/mapstar/account-appeal-portal'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -25,6 +26,10 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [sanctionedInfo, setSanctionedInfo] = useState<{
+    user: SanctionedUserInfo
+    appealToken: string
+  } | null>(null)
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
@@ -41,6 +46,13 @@ export default function LoginPage() {
       const data = await res.json()
 
       if (!res.ok) {
+        if (data.accountSanctioned && data.sanctionedUser && data.appealToken) {
+          setSanctionedInfo({
+            user: data.sanctionedUser,
+            appealToken: data.appealToken,
+          })
+          return
+        }
         throw new Error(data.error || 'Invalid email or password')
       }
 
@@ -48,6 +60,31 @@ export default function LoginPage() {
       router.refresh()
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check your credentials.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleReinstatedSignIn() {
+    if (!email || !password) {
+      setSanctionedInfo(null)
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+      if (res.ok) {
+        router.push('/')
+        router.refresh()
+      } else {
+        setSanctionedInfo(null)
+      }
+    } catch {
+      setSanctionedInfo(null)
     } finally {
       setLoading(false)
     }
@@ -83,7 +120,19 @@ export default function LoginPage() {
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white dark:bg-[#1A120B] py-8 px-4 shadow-2xl sm:rounded-2xl sm:px-10 border border-[#E5DAC8] dark:border-[#382618]">
+        <div className="bg-white dark:bg-[#1A120B] py-8 px-4 shadow-2xl sm:rounded-2xl sm:px-8 border border-[#E5DAC8] dark:border-[#382618]">
+          {sanctionedInfo ? (
+            <AccountAppealPortal
+              sanctionedUser={sanctionedInfo.user}
+              appealToken={sanctionedInfo.appealToken}
+              onBackToLogin={() => {
+                setSanctionedInfo(null)
+                setError(null)
+              }}
+              onReinstated={handleReinstatedSignIn}
+            />
+          ) : (
+          <>
           {error && (
             <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/40 p-3 text-xs dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 text-red-500 dark:text-red-400 mt-0.5" />
@@ -165,6 +214,8 @@ export default function LoginPage() {
               )}
             </Button>
           </form>
+          </>
+          )}
         </div>
       </div>
     </div>

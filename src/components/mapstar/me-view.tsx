@@ -20,6 +20,9 @@ import {
   LifeBuoy,
   AlertTriangle,
   X,
+  Scale,
+  ShieldAlert,
+  RefreshCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -36,6 +39,7 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
+import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
 
 interface MeViewProps {
   user: AuthedUser | null
@@ -74,6 +78,28 @@ export default function MeView({
   const [submittingListing, setSubmittingListing] = useState(false)
 
   const [myApplications, setMyApplications] = useState<any[]>([])
+  const [myAppeals, setMyAppeals] = useState<AppealRecord[]>([])
+  const [loadingAppeals, setLoadingAppeals] = useState(false)
+
+  const fetchMyAppeals = useCallback(async () => {
+    setLoadingAppeals(true)
+    try {
+      const res = await fetch('/api/chat?action=my-appeals', { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        setMyAppeals(data.appeals || [])
+        if (data.accountStatus && user && data.accountStatus !== user.status && onUserUpdated) {
+          onUserUpdated({
+            ...user,
+            status: data.accountStatus,
+            suspensionReason: data.suspensionReason || null,
+          })
+        }
+      }
+    } catch {} finally {
+      setLoadingAppeals(false)
+    }
+  }, [user?.id, user?.status, onUserUpdated])
 
   const fetchTickets = useCallback(async () => {
     try {
@@ -89,8 +115,9 @@ export default function MeView({
     if (user) {
       fetchMyApplications()
       fetchTickets()
+      fetchMyAppeals()
     }
-  }, [user?.id, fetchTickets])
+  }, [user?.id, fetchTickets, fetchMyAppeals])
 
   // Dynamically inject Persona Embedded SDK script if not already present
   useEffect(() => {
@@ -380,6 +407,36 @@ export default function MeView({
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#F8FAFC] dark:bg-[#070A12]">
       <div className="max-w-2xl mx-auto space-y-6">
+        {/* Account Sanction Appeal Portal (Shown prominently if account is BANNED or SUSPENDED) */}
+        {(user.status === 'BANNED' || user.status === 'SUSPENDED') && (
+          <div className="bg-white dark:bg-[#090D18] border-2 border-rose-300 dark:border-rose-800/70 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <div className="flex items-center gap-2 mb-3">
+              <ShieldAlert className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+              <h2 className="text-base font-extrabold text-rose-800 dark:text-rose-300">
+                Account Sanction &amp; Appeal Center
+              </h2>
+            </div>
+            <AccountAppealPortal
+              sanctionedUser={{
+                id: user.id,
+                email: user.email,
+                fullName: user.fullName,
+                phone: user.phone,
+                status: user.status,
+                suspensionReason: user.suspensionReason,
+              }}
+              onReinstated={async () => {
+                try {
+                  const res = await fetch('/api/auth/me', { cache: 'no-store' })
+                  const d = await res.json()
+                  if (d.user && onUserUpdated) onUserUpdated(d.user)
+                } catch {}
+                fetchMyAppeals()
+              }}
+            />
+          </div>
+        )}
+
         {/* Profile Card */}
         <div className="bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
@@ -481,6 +538,70 @@ export default function MeView({
             </div>
           </div>
         </div>
+
+        {/* My Sanction Appeals & Admin Responses (for any past/active Account or Group/Channel appeals) */}
+        {myAppeals.length > 0 && user.status !== 'BANNED' && user.status !== 'SUSPENDED' && (
+          <div className="bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
+              <div className="flex items-center gap-2">
+                <Scale className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  My Sanction Appeals &amp; Admin Responses ({myAppeals.length})
+                </h2>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={fetchMyAppeals}
+                disabled={loadingAppeals}
+                className="h-7 px-2 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loadingAppeals ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            </div>
+
+            <div className="space-y-3">
+              {myAppeals.map((appeal) => {
+                const isPending = (appeal.status || 'PENDING') === 'PENDING'
+                const isApproved = appeal.status === 'APPROVED'
+                return (
+                  <div
+                    key={appeal.appealId}
+                    className="rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618] p-3.5 space-y-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[#271810] dark:text-[#FAF6F0]">
+                          {appeal.appealType === 'ACCOUNT'
+                            ? 'Personal Account Appeal'
+                            : `${appeal.channelType === 'channel' ? 'Channel' : 'Group'}: ${appeal.channelName || appeal.channelId}`}
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-500">#{appeal.appealId}</span>
+                      </div>
+                      <Badge
+                        className={`text-[10px] font-bold ${
+                          isPending
+                            ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300'
+                            : isApproved
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300'
+                        }`}
+                      >
+                        {isPending ? 'Pending Review' : isApproved ? 'Approved' : 'Rejected'}
+                      </Badge>
+                    </div>
+                    <div className="text-[11px] text-slate-700 dark:text-slate-300 bg-white dark:bg-[#1A120B] border border-slate-200/80 dark:border-slate-800 rounded-xl p-2.5 italic">
+                      &ldquo;{appeal.explanation}&rdquo;
+                    </div>
+                    <AppealResponsesList appeal={appeal} />
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Help & Support (Simplified, very effective, embedded under Me) */}
         <div className="bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">

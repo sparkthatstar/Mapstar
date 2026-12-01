@@ -197,7 +197,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
               },
               {
                 id: 'appeals',
-                label: 'Group Appeals',
+                label: 'Account & Group Appeals',
                 icon: Scale,
                 badge: pendingAppealsCount > 0 ? pendingAppealsCount : null,
               },
@@ -2606,9 +2606,11 @@ function AnalyticsTab() {
 
 interface GroupAppealItem {
   appealId: string
-  channelId: string
-  channelName: string
-  channelType: 'group' | 'channel'
+  appealType?: 'ACCOUNT' | 'CHANNEL'
+  channelId?: string
+  channelName?: string
+  channelType?: 'group' | 'channel'
+  userId?: string
   ownerId: string
   ownerName: string
   ownerEmail: string
@@ -2621,6 +2623,7 @@ interface GroupAppealItem {
   resolvedAt?: string
   resolvedBy?: string
   createdAt: string
+  responses?: Array<{ responseId?: string; message: string; respondedBy?: string; respondedByName?: string; respondedAt?: string }>
 }
 
 function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void }) {
@@ -2674,7 +2677,8 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
       })
       const data = await res.json()
       if (res.ok && data.success) {
-        toast.success(decision === 'APPROVE' ? `Appeal approved: ${selectedAppeal.channelName} reinstated to Active!` : 'Appeal rejected.')
+        const targetTitle = selectedAppeal.channelName || selectedAppeal.ownerName || selectedAppeal.ownerEmail
+        toast.success(decision === 'APPROVE' ? `Appeal approved: ${targetTitle} reinstated to Active!` : 'Appeal rejected.')
         setResolvingAction(null)
         setSelectedAppeal(null)
         setResolutionNotes('')
@@ -2694,11 +2698,11 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
     if (!searchQuery.trim()) return true
     const q = searchQuery.toLowerCase()
     return (
-      a.channelName.toLowerCase().includes(q) ||
-      a.ownerName.toLowerCase().includes(q) ||
-      a.ownerEmail.toLowerCase().includes(q) ||
+      (a.channelName || '').toLowerCase().includes(q) ||
+      (a.ownerName || '').toLowerCase().includes(q) ||
+      (a.ownerEmail || '').toLowerCase().includes(q) ||
       (a.ownerPhone && a.ownerPhone.includes(q)) ||
-      a.explanation.toLowerCase().includes(q)
+      (a.explanation || '').toLowerCase().includes(q)
     )
   })
 
@@ -2709,10 +2713,10 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
         <div>
           <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
             <Scale className="h-5 w-5 text-amber-500" />
-            Group & Channel Sanction Appeals
+            Account &amp; Group Sanction Appeals
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Review appeals filed by group and broadcast channel owners whose channels were banned or suspended.
+            Review appeals filed by banned/suspended account owners and group or broadcast channel creators.
           </p>
         </div>
         <Button
@@ -2813,9 +2817,17 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-400 text-[11px]">Sanctioned Group:</span>
-                  <div className="font-bold text-slate-100 text-sm">{appeal.channelName}</div>
-                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">ID: {appeal.channelId}</div>
+                  <span className="text-slate-400 text-[11px]">
+                    {appeal.appealType === 'ACCOUNT' || !appeal.channelId ? 'Sanctioned Account:' : 'Sanctioned Group:'}
+                  </span>
+                  <div className="font-bold text-slate-100 text-sm">
+                    {appeal.appealType === 'ACCOUNT' || !appeal.channelId
+                      ? appeal.ownerName || appeal.ownerEmail
+                      : appeal.channelName}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                    ID: {appeal.channelId || appeal.userId || appeal.ownerId}
+                  </div>
                   <div className="text-[11px] text-rose-400 mt-1">
                     Sanction Reason: <span className="font-semibold text-rose-300">{appeal.sanctionReason}</span>
                   </div>
@@ -2835,6 +2847,23 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
                 <span className="font-bold text-slate-200 block mb-1">Owner Appeal Statement:</span>
                 {appeal.explanation}
               </div>
+
+              {/* Admin Responses */}
+              {Array.isArray(appeal.responses) && appeal.responses.length > 0 && (
+                <div className="space-y-1.5">
+                  {appeal.responses.map((resp, idx) => (
+                    <div
+                      key={resp.responseId || `${appeal.appealId}-resp-${idx}`}
+                      className="p-2.5 rounded-lg bg-sky-950/30 border border-sky-800/60 text-xs text-sky-200"
+                    >
+                      <span className="font-bold block mb-0.5 text-sky-300">
+                        Admin Response ({resp.respondedByName || resp.respondedBy || 'Admin'}):
+                      </span>
+                      {resp.message}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Admin notes if resolved */}
               {appeal.adminNotes && (
@@ -2872,7 +2901,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
                     className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm cursor-pointer flex items-center gap-1.5"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Approve & Reinstate Group
+                    Approve &amp; Reinstate
                   </Button>
                 </div>
               )}
@@ -2898,12 +2927,12 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
                 {resolvingAction === 'APPROVE' ? (
                   <>
                     <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                    <span>Approve Appeal & Reinstate &apos;{selectedAppeal.channelName}&apos;</span>
+                    <span>Approve Appeal & Reinstate &apos;{selectedAppeal.channelName || selectedAppeal.ownerName || selectedAppeal.ownerEmail}&apos;</span>
                   </>
                 ) : (
                   <>
                     <X className="h-4 w-4 text-rose-500" />
-                    <span>Reject Appeal for &apos;{selectedAppeal.channelName}&apos;</span>
+                    <span>Reject Appeal for &apos;{selectedAppeal.channelName || selectedAppeal.ownerName || selectedAppeal.ownerEmail}&apos;</span>
                   </>
                 )}
               </DialogTitle>

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   authenticateUser,
+  AccountSanctionedError,
+  createAppealToken,
   createUserSessionCookie,
   USER_COOKIE_NAME,
   USER_COOKIE_OPTIONS,
@@ -87,6 +89,36 @@ export async function POST(req: NextRequest) {
 
     return response
   } catch (error: any) {
+    if (error instanceof AccountSanctionedError) {
+      const sanctioned = error.user
+      recordLoginActivity({
+        userId: sanctioned.id,
+        email: sanctioned.email,
+        fullName: sanctioned.fullName || undefined,
+        role: sanctioned.role,
+        status: 'FAILED',
+        details: `Account ${sanctioned.status || 'SANCTIONED'} — directed to appeal portal`,
+      })
+      return NextResponse.json(
+        {
+          error: error.message,
+          accountSanctioned: true,
+          accountStatus: sanctioned.status || 'BANNED',
+          suspensionReason: sanctioned.suspensionReason || 'Terms of Service violation',
+          appealToken: createAppealToken({ id: sanctioned.id, email: sanctioned.email }),
+          sanctionedUser: {
+            id: sanctioned.id,
+            email: sanctioned.email,
+            fullName: sanctioned.fullName,
+            phone: sanctioned.phone || null,
+            role: sanctioned.role,
+            status: sanctioned.status || 'BANNED',
+            suspensionReason: sanctioned.suspensionReason || null,
+          },
+        },
+        { status: 403 }
+      )
+    }
     console.error('Login error:', error)
     return NextResponse.json(
       { error: error.message || 'Login failed' },

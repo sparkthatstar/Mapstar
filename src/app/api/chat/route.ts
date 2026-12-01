@@ -1,10 +1,112 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getUserSession } from '@/lib/user-auth'
+import { getUserSession, verifyAppealToken } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
 import { notifyUsersOutsideApp } from '@/lib/push-service'
 
 export const dynamic = 'force-dynamic'
+
+function extractBracketJson(content: string, tag: string): any | null {
+  const prefix = `[${tag}:`
+  const start = content.indexOf(prefix)
+  if (start === -1) return null
+  const end = content.lastIndexOf(']')
+  if (end <= start + prefix.length) return null
+  const jsonStr = content.slice(start + prefix.length, end)
+  try {
+    return JSON.parse(jsonStr)
+  } catch {
+    const match = content.match(new RegExp(`\\[${tag}:(\\{.*?\\})\\]`))
+    if (match?.[1]) {
+      try {
+        return JSON.parse(match[1])
+      } catch {}
+    }
+    return null
+  }
+}
+
+async function resolveValidAdminSenderId(user: any): Promise<string> {
+  if (user?.id) return user.id
+  const admin = await db.user.findFirst({
+    where: { role: 'ADMIN' },
+    select: { id: true },
+  })
+  if (admin) return admin.id
+  const anyUser = await db.user.findFirst({ select: { id: true } })
+  if (anyUser) return anyUser.id
+  const created = await db.user.create({
+    data: {
+      email: 'trust-safety@mapstar.ng',
+      fullName: 'Mapstar Trust & Safety',
+      role: 'ADMIN',
+    },
+    select: { id: true },
+  })
+  return created.id
+}
+
+async function loadAllAppeals() {
+  const appealMessages = await db.chatMessage.findMany({
+    where: {
+      OR: [
+        { content: { contains: '[APPEAL_META:' } },
+        { content: { contains: '[APPEAL_RESOLUTION:' } },
+        { content: { contains: '[APPEAL_RESPONSE:' } },
+      ],
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 500,
+    select: { content: true, createdAt: true },
+  })
+
+  const resolutions = new Map<string, any>()
+  const responsesMap = new Map<string, any[]>()
+
+  appealMessages.forEach((m) => {
+    if (m.content.includes('[APPEAL_RESOLUTION:')) {
+      const res = extractBracketJson(m.content, 'APPEAL_RESOLUTION')
+      if (res?.appealId && !resolutions.has(res.appealId)) {
+        resolutions.set(res.appealId, res)
+      }
+    } else if (m.content.includes('[APPEAL_RESPONSE:')) {
+      const resp = extractBracketJson(m.content, 'APPEAL_RESPONSE')
+      if (resp?.appealId) {
+        const list = responsesMap.get(resp.appealId) || []
+        list.push(resp)
+        responsesMap.set(resp.appealId, list)
+      }
+    }
+  })
+
+  // Sort each appeal's admin responses chronologically (oldest -> newest)
+  responsesMap.forEach((list, id) => {
+    list.sort((a, b) => new Date(a.respondedAt || 0).getTime() - new Date(b.respondedAt || 0).getTime())
+    responsesMap.set(id, list)
+  })
+
+  const appealsMap = new Map<string, any>()
+  appealMessages.forEach((m) => {
+    if (m.content.includes('[APPEAL_META:')) {
+      const appeal = extractBracketJson(m.content, 'APPEAL_META')
+      if (appeal?.appealId && !appealsMap.has(appeal.appealId)) {
+        const res = resolutions.get(appeal.appealId)
+        const responses = responsesMap.get(appeal.appealId) || []
+        appealsMap.set(appeal.appealId, {
+          ...appeal,
+          appealType: appeal.appealType || (appeal.channelId ? 'CHANNEL' : 'ACCOUNT'),
+          status: res ? res.decision : appeal.status || 'PENDING',
+          adminNotes: res?.adminNotes || null,
+          resolvedAt: res?.resolvedAt || null,
+          resolvedBy: res?.resolvedBy || null,
+          responses,
+        })
+      }
+    }
+  })
+
+  return Array.from(appealsMap.values())
+}
 
 /**
  * GET /api/chat
@@ -204,64 +306,64 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    // 3. Appeals endpoint: Admin view of all group sanction appeals, or channel-filtered view
+    // 3. Appeals endpoint: Admin view of all appeals (Account Bans + Group/Channel Sanctions), or user/channel-filtered view
     if (searchParams.get('action') === 'appeals') {
       const targetChannelId = searchParams.get('channelId')
-      const appealMessages = await db.chatMessage.findMany({
-        where: {
-          OR: [
-            { content: { contains: '[APPEAL_META:' } },
-            { content: { contains: '[APPEAL_RESOLUTION:' } },
-          ],
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 300,
-        select: { content: true, createdAt: true },
-      })
+      let appealsList = await loadAllAppeals()
 
-      const resolutions = new Map<string, any>()
-      appealMessages.forEach((m) => {
-        try {
-          if (m.content.includes('[APPEAL_RESOLUTION:')) {
-            const match = m.content.match(/\[APPEAL_RESOLUTION:(.*?)\]/)
-            if (match && match[1]) {
-              const res = JSON.parse(match[1])
-              if (res.appealId && !resolutions.has(res.appealId)) {
-                resolutions.set(res.appealId, res)
-              }
-            }
-          }
-        } catch {}
-      })
-
-      const appealsMap = new Map<string, any>()
-      appealMessages.forEach((m) => {
-        try {
-          if (m.content.includes('[APPEAL_META:')) {
-            const match = m.content.match(/\[APPEAL_META:(.*?)\]/)
-            if (match && match[1]) {
-              const appeal = JSON.parse(match[1])
-              if (appeal.appealId && !appealsMap.has(appeal.appealId)) {
-                const res = resolutions.get(appeal.appealId)
-                appealsMap.set(appeal.appealId, {
-                  ...appeal,
-                  status: res ? res.decision : appeal.status || 'PENDING',
-                  adminNotes: res?.adminNotes || null,
-                  resolvedAt: res?.resolvedAt || null,
-                  resolvedBy: res?.resolvedBy || null,
-                })
-              }
-            }
-          }
-        } catch {}
-      })
-
-      let appealsList = Array.from(appealsMap.values())
       if (targetChannelId) {
         appealsList = appealsList.filter((a) => a.channelId === targetChannelId)
+      } else if (!isAdmin) {
+        const appealToken = req.headers.get('x-appeal-token')
+        const tokenUser = verifyAppealToken(appealToken)
+        const scopedUserId = currentUser?.id || tokenUser?.userId
+        appealsList = scopedUserId
+          ? appealsList.filter((a) => a.userId === scopedUserId || a.ownerId === scopedUserId)
+          : []
       }
 
       return NextResponse.json({ appeals: appealsList, count: appealsList.length, isAdmin })
+    }
+
+    // 3a. Personal appeals endpoint (for signed-in users OR banned users authenticated via x-appeal-token)
+    if (searchParams.get('action') === 'my-appeals') {
+      const appealToken = req.headers.get('x-appeal-token')
+      const tokenData = verifyAppealToken(appealToken)
+
+      let targetUser: any = currentUser
+      if (!targetUser && tokenData?.userId) {
+        targetUser = await db.user.findUnique({
+          where: { id: tokenData.userId },
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            phone: true,
+            role: true,
+            status: true,
+            suspensionReason: true,
+          },
+        }).catch(() => null)
+      }
+
+      if (!targetUser) {
+        return NextResponse.json({ error: 'Authentication required to view appeals.' }, { status: 401 })
+      }
+
+      const allAppeals = await loadAllAppeals()
+      const myAppeals = allAppeals.filter(
+        (a) =>
+          a.userId === targetUser.id ||
+          a.ownerId === targetUser.id ||
+          (targetUser.email && a.ownerEmail && a.ownerEmail.toLowerCase() === targetUser.email.toLowerCase() && a.appealType === 'ACCOUNT')
+      )
+
+      return NextResponse.json({
+        appeals: myAppeals,
+        count: myAppeals.length,
+        accountStatus: (targetUser as any).status || 'ACTIVE',
+        suspensionReason: (targetUser as any).suspensionReason || null,
+      })
     }
 
     // 3b. Channel Reports endpoint: Admin view of all reported channels
@@ -384,7 +486,7 @@ export async function GET(req: NextRequest) {
 
       for (const item of channelCounts) {
         const cid = item.channelId
-        if (cid === 'channels-directory') continue
+        if (cid === 'channels-directory' || cid === 'account-appeals') continue
 
         const latestMsg = await db.chatMessage.findFirst({
           where: { channelId: cid },
@@ -925,11 +1027,27 @@ export async function POST(req: NextRequest) {
     try { user = await getUserSession() } catch {}
 
     const body = await req.json()
+    const { action } = body
+
+    if (!user && action === 'submit-appeal') {
+      const appealToken = req.headers.get('x-appeal-token')
+      const tokenData = verifyAppealToken(appealToken)
+      if (tokenData?.userId) {
+        try {
+          const u = await db.user.findUnique({
+            where: { id: tokenData.userId },
+            select: { id: true, email: true, fullName: true, phone: true, role: true, status: true, suspensionReason: true },
+          })
+          if (u) user = u
+        } catch {}
+      }
+    }
+
     if (!user && body.userId) {
       try {
         const u = await db.user.findUnique({
           where: { id: body.userId },
-          select: { id: true, email: true, fullName: true, role: true, status: true, suspensionReason: true },
+          select: { id: true, email: true, fullName: true, phone: true, role: true, status: true, suspensionReason: true },
         })
         if (u) user = u
       } catch {}
@@ -937,7 +1055,8 @@ export async function POST(req: NextRequest) {
     const isAdmin = Boolean(adminSession || (user && user.role === 'ADMIN'))
 
     // Safety: Enforce account-level moderation (Personal account ban or suspension)
-    if (user && !isAdmin && ((user as any).status === 'BANNED' || (user as any).status === 'SUSPENDED')) {
+    // Exception: sanctioned users MUST be able to submit an appeal!
+    if (action !== 'submit-appeal' && user && !isAdmin && ((user as any).status === 'BANNED' || (user as any).status === 'SUSPENDED')) {
       const isBanned = (user as any).status === 'BANNED'
       const reason = (user as any).suspensionReason || 'Terms of Service violation'
       return NextResponse.json(
@@ -951,8 +1070,6 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       )
     }
-
-    const { action } = body
 
     // 0. Create Announcement Channel or Community Group
     if (action === 'create-channel' || action === 'create-group') {
@@ -1130,10 +1247,11 @@ export async function POST(req: NextRequest) {
         finalSuspendedUntil = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString()
       }
 
+      const adminSenderId = await resolveValidAdminSenderId(user)
       await db.chatMessage.create({
         data: {
           channelId: 'channels-directory',
-          senderId: user?.id || 'admin-system',
+          senderId: adminSenderId,
           senderName: user?.fullName || 'Mapstar Trust & Safety',
           senderRole: 'ADMIN',
           content: `[MODERATION_META:${JSON.stringify({
@@ -1162,13 +1280,81 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // 3. Creator Appeals: Only the creator of the group can submit an appeal
+    // 3. Creator & Personal Account Appeals
     if (action === 'submit-appeal') {
       if (!user) {
-        return NextResponse.json({ error: 'You must be signed in to submit an appeal.' }, { status: 401 })
+        return NextResponse.json({ error: 'You must be signed in (or verified via login) to submit an appeal.' }, { status: 401 })
       }
-      const { channelId, channelName, channelType, explanation, contactPhone, contactEmail, sanctionType, sanctionReason } = body
-      if (!channelId || !explanation || !explanation.trim()) {
+      const {
+        appealType,
+        channelId,
+        channelName,
+        channelType,
+        explanation,
+        contactPhone,
+        contactEmail,
+        sanctionType,
+        sanctionReason,
+      } = body
+
+      if (!explanation || !explanation.trim()) {
+        return NextResponse.json({ error: 'Appeal explanation is required.' }, { status: 400 })
+      }
+
+      // 3a. Personal Account Ban / Suspension Appeal
+      if (appealType === 'ACCOUNT') {
+        const dbUser = await db.user.findUnique({
+          where: { id: user.id },
+          select: { id: true, email: true, fullName: true, phone: true, role: true, status: true, suspensionReason: true },
+        })
+        if (!dbUser) {
+          return NextResponse.json({ error: 'Account record not found.' }, { status: 404 })
+        }
+        const currentStatus = ((dbUser as any).status || 'ACTIVE') as string
+        if (currentStatus !== 'BANNED' && currentStatus !== 'SUSPENDED') {
+          return NextResponse.json(
+            { error: 'Your account is currently active and does not require an appeal.' },
+            { status: 400 }
+          )
+        }
+
+        const appealId = `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
+        const now = new Date().toISOString()
+        await db.chatMessage.create({
+          data: {
+            channelId: 'account-appeals',
+            senderId: dbUser.id,
+            senderName: dbUser.fullName || dbUser.email,
+            senderRole: dbUser.role,
+            content: `[APPEAL_META:${JSON.stringify({
+              appealId,
+              appealType: 'ACCOUNT',
+              userId: dbUser.id,
+              userRole: dbUser.role,
+              ownerId: dbUser.id,
+              ownerName: dbUser.fullName || dbUser.email,
+              ownerEmail: (contactEmail || dbUser.email || '').trim(),
+              ownerPhone: (contactPhone || dbUser.phone || '').trim(),
+              sanctionType: currentStatus === 'SUSPENDED' ? 'SUSPENDED' : 'BANNED',
+              sanctionReason: (dbUser as any).suspensionReason || sanctionReason || 'Terms of Service violation',
+              explanation: explanation.trim(),
+              status: 'PENDING',
+              createdAt: now,
+              updatedAt: now,
+            })}]`,
+          },
+        })
+
+        return NextResponse.json({
+          success: true,
+          appealId,
+          appealType: 'ACCOUNT',
+          message: 'Your account appeal has been received in Star Power for Admin review.',
+        })
+      }
+
+      // 3b. Group / Channel Appeal
+      if (!channelId) {
         return NextResponse.json({ error: 'Channel ID and appeal explanation are required.' }, { status: 400 })
       }
 
@@ -1227,6 +1413,7 @@ export async function POST(req: NextRequest) {
           senderRole: user.role,
           content: `[APPEAL_META:${JSON.stringify({
             appealId,
+            appealType: 'CHANNEL',
             channelId,
             channelName: channelName || channelId,
             channelType: channelType || 'group',
@@ -1247,11 +1434,57 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         appealId,
+        appealType: 'CHANNEL',
         message: 'Your appeal has been submitted to the Admin Review Board.',
       })
     }
 
-    // 4. Admin Resolve Appeal: Approve or Reject an appeal
+    // 3c. Admin Respond to Appeal (send a visible response message to the user without necessarily closing the appeal)
+    if (action === 'respond-appeal') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required to respond to appeals.' }, { status: 403 })
+      }
+      const { appealId, message } = body
+      if (!appealId || !message || !message.trim()) {
+        return NextResponse.json({ error: 'Appeal ID and response message are required.' }, { status: 400 })
+      }
+
+      const appealRecord = await db.chatMessage.findFirst({
+        where: {
+          content: { contains: `"appealId":"${appealId}"` },
+        },
+        select: { channelId: true, content: true },
+      }).catch(() => null)
+
+      const senderId = await resolveValidAdminSenderId(user)
+      const responseId = `resp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
+      const responseObj = {
+        responseId,
+        appealId,
+        message: message.trim(),
+        respondedBy: adminSession?.email || user?.email || 'admin',
+        respondedByName: user?.fullName || 'Mapstar Trust & Safety',
+        respondedAt: new Date().toISOString(),
+      }
+
+      await db.chatMessage.create({
+        data: {
+          channelId: appealRecord?.channelId || 'channels-directory',
+          senderId,
+          senderName: responseObj.respondedByName,
+          senderRole: 'ADMIN',
+          content: `[APPEAL_RESPONSE:${JSON.stringify(responseObj)}]`,
+        },
+      })
+
+      return NextResponse.json({
+        success: true,
+        response: responseObj,
+        message: 'Response sent to user.',
+      })
+    }
+
+    // 4. Admin Resolve Appeal: Approve or Reject an appeal (supports both Account Bans & Group/Channel Appeals)
     if (action === 'resolve-appeal') {
       if (!isAdmin) {
         return NextResponse.json({ error: 'Unauthorized: Admin privileges required to resolve appeals.' }, { status: 403 })
@@ -1261,48 +1494,90 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Appeal ID and decision (APPROVE/REJECT) are required' }, { status: 400 })
       }
 
+      const appealRecord = await db.chatMessage.findFirst({
+        where: {
+          AND: [
+            { content: { contains: '[APPEAL_META:' } },
+            { content: { contains: `"appealId":"${appealId}"` } },
+          ],
+        },
+        select: { channelId: true, content: true },
+      }).catch(() => null)
+
+      const meta = appealRecord ? extractBracketJson(appealRecord.content, 'APPEAL_META') : null
+      const appealType = meta?.appealType || (channelId || meta?.channelId ? 'CHANNEL' : 'ACCOUNT')
+      const targetChannelId = channelId || meta?.channelId
+      const targetUserId = meta?.userId || meta?.ownerId
+
+      const senderId = await resolveValidAdminSenderId(user)
+      const resolvedBy = adminSession?.email || user?.email || 'admin'
+      const defaultNotes =
+        decision === 'APPROVE'
+          ? appealType === 'ACCOUNT'
+            ? 'Appeal approved and your Mapstar account has been reinstated.'
+            : 'Appeal approved and group reinstated.'
+          : 'Appeal rejected after Trust & Safety review.'
+
       // Record appeal resolution
       await db.chatMessage.create({
         data: {
-          channelId: 'channels-directory',
-          senderId: user?.id || 'admin-system',
+          channelId: appealRecord?.channelId || 'channels-directory',
+          senderId,
           senderName: user?.fullName || 'Mapstar Trust & Safety',
           senderRole: 'ADMIN',
           content: `[APPEAL_RESOLUTION:${JSON.stringify({
             appealId,
-            channelId,
+            appealType,
+            channelId: targetChannelId || null,
+            userId: targetUserId || null,
             decision: decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
-            adminNotes: adminNotes || (decision === 'APPROVE' ? 'Appeal approved and group reinstated.' : 'Appeal rejected.'),
-            resolvedBy: user?.email || 'admin',
+            adminNotes: (adminNotes && adminNotes.trim()) || defaultNotes,
+            resolvedBy,
             resolvedAt: new Date().toISOString(),
           })}]`,
         },
       })
 
-      // If approved, automatically reinstate the channel back to ACTIVE
-      if (decision === 'APPROVE' && channelId) {
-        await db.chatMessage.create({
-          data: {
-            channelId: 'channels-directory',
-            senderId: user?.id || 'admin-system',
-            senderName: user?.fullName || 'Mapstar Trust & Safety',
-            senderRole: 'ADMIN',
-            content: `[MODERATION_META:${JSON.stringify({
-              channelId,
+      // If approved, automatically reinstate the account OR channel back to ACTIVE
+      if (decision === 'APPROVE') {
+        if (appealType === 'ACCOUNT' && targetUserId) {
+          await db.user.update({
+            where: { id: targetUserId },
+            data: {
               status: 'ACTIVE',
-              reason: `Reinstated following approved appeal #${appealId}`,
-              moderatedBy: user?.email || 'admin',
-              moderatedAt: new Date().toISOString(),
-            })}]`,
-          },
-        })
+              suspensionReason: null,
+            },
+          })
+        } else if (targetChannelId) {
+          await db.chatMessage.create({
+            data: {
+              channelId: 'channels-directory',
+              senderId,
+              senderName: user?.fullName || 'Mapstar Trust & Safety',
+              senderRole: 'ADMIN',
+              content: `[MODERATION_META:${JSON.stringify({
+                channelId: targetChannelId,
+                status: 'ACTIVE',
+                reason: `Reinstated following approved appeal #${appealId}`,
+                moderatedBy: resolvedBy,
+                moderatedAt: new Date().toISOString(),
+              })}]`,
+            },
+          })
+        }
       }
 
       return NextResponse.json({
         success: true,
         appealId,
+        appealType,
         decision,
-        message: `Appeal ${appealId} ${decision === 'APPROVE' ? 'approved and group reinstated' : 'rejected'}.`,
+        message:
+          decision === 'APPROVE'
+            ? appealType === 'ACCOUNT'
+              ? `Appeal ${appealId} approved and user account reinstated.`
+              : `Appeal ${appealId} approved and group reinstated.`
+            : `Appeal ${appealId} rejected.`,
       })
     }
 
@@ -1387,10 +1662,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Report ID and resolution are required.' }, { status: 400 })
       }
 
+      const adminSenderId = await resolveValidAdminSenderId(user)
       await db.chatMessage.create({
         data: {
           channelId: 'channels-directory',
-          senderId: user?.id || 'admin-system',
+          senderId: adminSenderId,
           senderName: user?.fullName || 'Mapstar Trust & Safety',
           senderRole: 'ADMIN',
           content: `[REPORT_RESOLUTION:${JSON.stringify({

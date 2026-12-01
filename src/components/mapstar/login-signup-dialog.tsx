@@ -28,6 +28,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
+import AccountAppealPortal, { SanctionedUserInfo } from '@/components/mapstar/account-appeal-portal'
 import type { AuthedUser } from '@/lib/user-auth'
 
 export type { AuthedUser }
@@ -74,11 +75,18 @@ export default function LoginSignupDialog({
   const [error, setError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
+  // Sanctioned account appeal state
+  const [sanctionedInfo, setSanctionedInfo] = useState<{
+    user: SanctionedUserInfo
+    appealToken: string
+  } | null>(null)
+
   useEffect(() => {
     if (open) {
       setTab(defaultMode)
       setError(null)
       setSuccessMessage(null)
+      setSanctionedInfo(null)
     }
   }, [open, defaultMode])
 
@@ -95,7 +103,16 @@ export default function LoginSignupDialog({
       })
 
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Login failed')
+      if (!res.ok) {
+        if (data.accountSanctioned && data.sanctionedUser && data.appealToken) {
+          setSanctionedInfo({
+            user: data.sanctionedUser,
+            appealToken: data.appealToken,
+          })
+          return
+        }
+        throw new Error(data.error || 'Login failed')
+      }
 
       onAuthed(data.user)
       onOpenChange(false)
@@ -103,6 +120,35 @@ export default function LoginSignupDialog({
       setLoginPassword('')
     } catch (err: any) {
       setError(err.message || 'Login failed. Please check your credentials.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleReinstatedSignIn() {
+    if (!loginEmail || !loginPassword) {
+      setSanctionedInfo(null)
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      })
+      const data = await res.json()
+      if (res.ok && data.user) {
+        onAuthed(data.user)
+        onOpenChange(false)
+        setSanctionedInfo(null)
+        setLoginEmail('')
+        setLoginPassword('')
+      } else {
+        setSanctionedInfo(null)
+      }
+    } catch {
+      setSanctionedInfo(null)
     } finally {
       setLoading(false)
     }
@@ -228,19 +274,38 @@ export default function LoginSignupDialog({
           </div>
 
           <DialogTitle className="text-xl font-semibold text-white">
-            {tab === 'login' && 'Welcome Back'}
-            {tab === 'signup' && 'Create an Account'}
-            {tab === 'forgot' && 'Reset Password'}
+            {sanctionedInfo
+              ? 'Account Sanction & Appeal'
+              : tab === 'login'
+              ? 'Welcome Back'
+              : tab === 'signup'
+              ? 'Create an Account'
+              : 'Reset Password'}
           </DialogTitle>
           <DialogDescription className="text-amber-100/80 text-xs mt-1">
-            {tab === 'login' && 'Sign in to access verified lodge listings and saved searches.'}
-            {tab === 'signup' && 'Join Mapstar to find or list verified lodges across Imo & Enugu.'}
-            {tab === 'forgot' && 'Recover access to your Mapstar account via verification code.'}
+            {sanctionedInfo
+              ? 'Submit an appeal to Star Power or view responses from Mapstar Trust & Safety.'
+              : tab === 'login'
+              ? 'Sign in to access verified lodge listings and saved searches.'
+              : tab === 'signup'
+              ? 'Join Mapstar to find or list verified lodges across Imo & Enugu.'
+              : 'Recover access to your Mapstar account via verification code.'}
           </DialogDescription>
         </div>
 
-        <div className="p-6">
-          {tab !== 'forgot' ? (
+        <div className="p-6 max-h-[75vh] overflow-y-auto">
+          {sanctionedInfo ? (
+            <AccountAppealPortal
+              sanctionedUser={sanctionedInfo.user}
+              appealToken={sanctionedInfo.appealToken}
+              onBackToLogin={() => {
+                setSanctionedInfo(null)
+                setError(null)
+              }}
+              onReinstated={handleReinstatedSignIn}
+              compact
+            />
+          ) : tab !== 'forgot' ? (
             <Tabs value={tab} onValueChange={(v) => { setTab(v as 'login' | 'signup'); setError(null) }} className="w-full">
               <TabsList className="grid w-full grid-cols-2 mb-4 bg-[#FAF7F2] dark:bg-[#120C08] p-1 border border-[#E5DAC8] dark:border-[#382618] rounded-lg">
                 <TabsTrigger value="login" className="text-xs data-[state=active]:bg-[#78350F] data-[state=active]:text-white dark:data-[state=active]:bg-[#B45309] text-[#7C6859] dark:text-[#B8A598] cursor-pointer">

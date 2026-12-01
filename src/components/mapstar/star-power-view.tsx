@@ -45,6 +45,7 @@ import {
   ArrowRight,
   Mail,
   MessageCircle,
+  MessageSquareReply,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -147,11 +148,15 @@ export default function StarPowerView({
   const [appealsList, setAppealsList] = useState<any[]>([])
   const [loadingAppeals, setLoadingAppeals] = useState(false)
   const [appealFilter, setAppealFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING')
+  const [appealTypeFilter, setAppealTypeFilter] = useState<'ALL' | 'ACCOUNT' | 'CHANNEL'>('ALL')
   const [appealSearch, setAppealSearch] = useState('')
   const [resolvingAppeal, setResolvingAppeal] = useState<any | null>(null)
   const [appealDecision, setAppealDecision] = useState<'APPROVE' | 'REJECT'>('APPROVE')
   const [appealAdminNotes, setAppealAdminNotes] = useState('')
   const [submittingResolution, setSubmittingResolution] = useState(false)
+  const [replyingAppeal, setReplyingAppeal] = useState<any | null>(null)
+  const [appealReplyMessage, setAppealReplyMessage] = useState('')
+  const [submittingReply, setSubmittingReply] = useState(false)
 
   // Complaints / Customer Service state
   const [complaints, setComplaints] = useState<any[]>([])
@@ -355,6 +360,7 @@ export default function StarPowerView({
     e.preventDefault()
     if (!resolvingAppeal) return
     setSubmittingResolution(true)
+    const isAccountAppeal = resolvingAppeal.appealType === 'ACCOUNT' || !resolvingAppeal.channelId
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -371,12 +377,17 @@ export default function StarPowerView({
       if (res.ok && data.success) {
         toast.success(
           appealDecision === 'APPROVE'
-            ? `Appeal approved! ${resolvingAppeal.channelName || resolvingAppeal.channelId} has been reinstated.`
+            ? isAccountAppeal
+              ? `Appeal approved! ${resolvingAppeal.ownerName || resolvingAppeal.ownerEmail}'s account has been reinstated.`
+              : `Appeal approved! ${resolvingAppeal.channelName || resolvingAppeal.channelId} has been reinstated.`
             : `Appeal rejected.`
         )
         setResolvingAppeal(null)
         setAppealAdminNotes('')
         fetchAppeals()
+        if (isAccountAppeal && appealDecision === 'APPROVE') {
+          fetchUsers()
+        }
       } else {
         toast.error(data.error || 'Failed to resolve appeal')
       }
@@ -384,6 +395,37 @@ export default function StarPowerView({
       toast.error('Error resolving appeal: ' + err.message)
     } finally {
       setSubmittingResolution(false)
+    }
+  }
+
+  // Handle Send Direct Admin Response to Appeal
+  async function handleRespondAppealSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!replyingAppeal || !appealReplyMessage.trim()) return
+    setSubmittingReply(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'respond-appeal',
+          appealId: replyingAppeal.appealId,
+          message: appealReplyMessage.trim(),
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success('Response sent! The user can now see your message.')
+        setReplyingAppeal(null)
+        setAppealReplyMessage('')
+        fetchAppeals()
+      } else {
+        toast.error(data.error || 'Failed to send response')
+      }
+    } catch (err: any) {
+      toast.error('Error sending response: ' + err.message)
+    } finally {
+      setSubmittingReply(false)
     }
   }
 
@@ -1000,20 +1042,23 @@ export default function StarPowerView({
   const filteredAppeals = useMemo(() => {
     return appealsList.filter((a) => {
       const status = a.status || 'PENDING'
+      const type = a.appealType || (a.channelId ? 'CHANNEL' : 'ACCOUNT')
+      if (appealTypeFilter !== 'ALL' && type !== appealTypeFilter) return false
       if (appealFilter !== 'ALL' && status !== appealFilter) return false
       if (appealSearch.trim()) {
         const query = appealSearch.toLowerCase()
+        const matchesId = (a.appealId || '').toLowerCase().includes(query)
         const matchesName = (a.channelName || '').toLowerCase().includes(query)
         const matchesOwner = (a.ownerName || '').toLowerCase().includes(query)
         const matchesEmail = (a.ownerEmail || '').toLowerCase().includes(query)
         const matchesPhone = (a.ownerPhone || '').toLowerCase().includes(query)
         const matchesReason = (a.sanctionReason || '').toLowerCase().includes(query)
         const matchesExplanation = (a.explanation || '').toLowerCase().includes(query)
-        return matchesName || matchesOwner || matchesEmail || matchesPhone || matchesReason || matchesExplanation
+        return matchesId || matchesName || matchesOwner || matchesEmail || matchesPhone || matchesReason || matchesExplanation
       }
       return true
     })
-  }, [appealsList, appealFilter, appealSearch])
+  }, [appealsList, appealTypeFilter, appealFilter, appealSearch])
 
   if (user?.role !== 'ADMIN') {
     return (
@@ -1101,6 +1146,7 @@ export default function StarPowerView({
                 fetchListings()
                 fetchChatStats()
                 fetchComplaints()
+                fetchAppeals()
                 toast.success('Database state synchronized!')
               }}
               disabled={loadingDb || loadingUsers || loadingListings}
@@ -1155,7 +1201,7 @@ export default function StarPowerView({
             }`}
           >
             <Scale className="h-3.5 w-3.5 text-rose-400" />
-            <span>Group &amp; Channel Appeals</span>
+            <span>Account &amp; Group Appeals</span>
             {pendingAppealsCount > 0 ? (
               <Badge className="bg-rose-500 text-white font-extrabold text-[10px] ml-1 animate-pulse">
                 {pendingAppealsCount} new
@@ -1326,7 +1372,7 @@ export default function StarPowerView({
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 w-full max-w-5xl">
                 {[
                   { id: 'users' as const, title: 'Users & Login Activity', icon: Users, count: usersList.length, color: 'from-amber-400 via-orange-500 to-amber-700', shape: 'rounded-[28%_36%_26%_34%]' },
-                  { id: 'appeals' as const, title: 'Group & Channel Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
+                  { id: 'appeals' as const, title: 'Account & Group Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
                   { id: 'verifications' as const, title: 'Applications to List Properties', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
                   { id: 'agent_chats' as const, title: 'Agent/Landlord Chats', icon: Sparkles, count: agentChatThreads.length, color: 'from-yellow-200 via-amber-500 to-orange-800', shape: 'rounded-[36%_28%_38%_24%]' },
                   { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
@@ -1630,68 +1676,100 @@ export default function StarPowerView({
           )}
 
           {/* =========================================================================
-              TAB: CREATOR SANCTION APPEALS & ADMIN REVIEW BOARD
+              TAB: ACCOUNT BAN & GROUP/CHANNEL SANCTION APPEALS
              ========================================================================= */}
           {activeTab === 'appeals' && (
             <div className="space-y-5">
               {/* Toolbar */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
-                <div className="relative flex-1 max-w-md">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-                  <Input
-                    placeholder="Search appeals by channel name, creator, email, phone..."
-                    value={appealSearch}
-                    onChange={(e) => setAppealSearch(e.target.value)}
-                    className="h-9 pl-10 text-xs bg-slate-900 border-slate-800 text-white rounded-xl focus:border-amber-400"
-                  />
-                  {appealSearch && (
-                    <button
-                      onClick={() => setAppealSearch('')}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                {/* Status Filter Tabs */}
-                <div className="flex items-center gap-1.5 overflow-x-auto">
-                  {(['PENDING', 'ALL', 'APPROVED', 'REJECTED'] as const).map((filter) => {
-                    const count =
-                      filter === 'ALL'
-                        ? appealsList.length
-                        : appealsList.filter((a) => (a.status || 'PENDING') === filter).length
-                    return (
+              <div className="flex flex-col gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                    <Input
+                      placeholder="Search appeals by account name, email, phone, channel, reason..."
+                      value={appealSearch}
+                      onChange={(e) => setAppealSearch(e.target.value)}
+                      className="h-9 pl-10 text-xs bg-slate-900 border-slate-800 text-white rounded-xl focus:border-amber-400"
+                    />
+                    {appealSearch && (
                       <button
-                        key={filter}
-                        onClick={() => setAppealFilter(filter)}
-                        className={`text-xs px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                          appealFilter === filter
-                            ? 'bg-amber-500 text-slate-950 shadow-sm'
-                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                        }`}
+                        onClick={() => setAppealSearch('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
                       >
-                        <span>{filter === 'ALL' ? 'All' : filter.charAt(0) + filter.slice(1).toLowerCase()}</span>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                            appealFilter === filter ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Status Filter Tabs */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto">
+                    {(['PENDING', 'ALL', 'APPROVED', 'REJECTED'] as const).map((filter) => {
+                      const count =
+                        filter === 'ALL'
+                          ? appealsList.length
+                          : appealsList.filter((a) => (a.status || 'PENDING') === filter).length
+                      return (
+                        <button
+                          key={filter}
+                          onClick={() => setAppealFilter(filter)}
+                          className={`text-xs px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                            appealFilter === filter
+                              ? 'bg-amber-500 text-slate-950 shadow-sm'
+                              : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
                           }`}
                         >
-                          {count}
+                          <span>{filter === 'ALL' ? 'All' : filter.charAt(0) + filter.slice(1).toLowerCase()}</span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                              appealFilter === filter ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      )
+                    })}
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={fetchAppeals}
+                      disabled={loadingAppeals}
+                      className="h-8 border-slate-800 text-slate-400 hover:text-white ml-2"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${loadingAppeals ? 'animate-spin' : ''}`} />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Appeal Category Filter (All / Account Bans / Groups & Channels) */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-800/80">
+                  {([
+                    { id: 'ALL' as const, label: 'All Appeals' },
+                    { id: 'ACCOUNT' as const, label: 'Account Bans' },
+                    { id: 'CHANNEL' as const, label: 'Groups & Channels' },
+                  ]).map((t) => {
+                    const typeCount =
+                      t.id === 'ALL'
+                        ? appealsList.length
+                        : appealsList.filter((a) => (a.appealType || (a.channelId ? 'CHANNEL' : 'ACCOUNT')) === t.id).length
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => setAppealTypeFilter(t.id)}
+                        className={`text-[11px] px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                          appealTypeFilter === t.id
+                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                            : 'bg-slate-900/70 border border-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <span>{t.label}</span>
+                        <span className="text-[10px] px-1.5 rounded-full bg-slate-800 text-slate-300">
+                          {typeCount}
                         </span>
                       </button>
                     )
                   })}
-
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={fetchAppeals}
-                    disabled={loadingAppeals}
-                    className="h-8 border-slate-800 text-slate-400 hover:text-white ml-2"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${loadingAppeals ? 'animate-spin' : ''}`} />
-                  </Button>
                 </div>
               </div>
 
@@ -1700,7 +1778,11 @@ export default function StarPowerView({
                 {filteredAppeals.map((appeal) => {
                   const isPending = (appeal.status || 'PENDING') === 'PENDING'
                   const isApproved = appeal.status === 'APPROVED'
-                  const isRejected = appeal.status === 'REJECTED'
+                  const isAccountAppeal = appeal.appealType === 'ACCOUNT' || !appeal.channelId
+                  const targetLabel = isAccountAppeal
+                    ? appeal.ownerName || appeal.ownerEmail || 'Banned Account'
+                    : appeal.channelName || appeal.channelId
+                  const adminResponses: any[] = Array.isArray(appeal.responses) ? appeal.responses : []
 
                   return (
                     <div
@@ -1710,17 +1792,40 @@ export default function StarPowerView({
                       {/* Appeal Card Header */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-                            <Scale className="h-5 w-5" />
+                          <div
+                            className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                              isAccountAppeal
+                                ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                                : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                            }`}
+                          >
+                            {isAccountAppeal ? <UserX className="h-5 w-5" /> : <Scale className="h-5 w-5" />}
                           </div>
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="text-sm font-bold text-white">
-                                {appeal.channelName || appeal.channelId}
+                                {targetLabel}
                               </h3>
-                              <Badge className="bg-slate-800 border-slate-700 text-slate-300 text-[10px]">
-                                {appeal.channelType === 'channel' ? 'Broadcast Channel' : 'Community Group'}
+                              <Badge
+                                className={`text-[10px] ${
+                                  isAccountAppeal
+                                    ? 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+                                    : 'bg-slate-800 border-slate-700 text-slate-300'
+                                }`}
+                              >
+                                {isAccountAppeal
+                                  ? appeal.sanctionType === 'SUSPENDED'
+                                    ? 'Personal Account Suspension'
+                                    : 'Personal Account Ban'
+                                  : appeal.channelType === 'channel'
+                                  ? 'Broadcast Channel'
+                                  : 'Community Group'}
                               </Badge>
+                              {isAccountAppeal && appeal.userRole && (
+                                <Badge className="bg-slate-800 border-slate-700 text-slate-300 text-[10px]">
+                                  {appeal.userRole}
+                                </Badge>
+                              )}
                               <Badge
                                 className={`text-[10px] font-bold ${
                                   isPending
@@ -1740,35 +1845,54 @@ export default function StarPowerView({
                         </div>
 
                         {/* Quick Action Buttons for Admin */}
-                        {isPending && (
-                          <div className="flex items-center gap-2 shrink-0">
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setResolvingAppeal(appeal)
-                                setAppealDecision('APPROVE')
-                                setAppealAdminNotes(`Appeal approved after compliance review. Group '${appeal.channelName || appeal.channelId}' has been reinstated.`)
-                              }}
-                              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              <span>Approve &amp; Reinstate</span>
-                            </Button>
+                        <div className="flex items-center gap-2 flex-wrap shrink-0">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setReplyingAppeal(appeal)
+                              setAppealReplyMessage('')
+                            }}
+                            className="h-8 px-3 bg-sky-500/10 hover:bg-sky-500/20 border-sky-500/30 text-sky-300 font-bold text-xs rounded-xl cursor-pointer inline-flex items-center gap-1.5"
+                          >
+                            <MessageSquareReply className="h-3.5 w-3.5" />
+                            <span>Respond</span>
+                          </Button>
 
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setResolvingAppeal(appeal)
-                                setAppealDecision('REJECT')
-                                setAppealAdminNotes(`Appeal rejected after review: repeated policy violations on Mapstar Trust & Safety guidelines.`)
-                              }}
-                              className="h-8 px-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
-                            >
-                              <XCircle className="h-3.5 w-3.5" />
-                              <span>Reject</span>
-                            </Button>
-                          </div>
-                        )}
+                          {isPending && (
+                            <>
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setResolvingAppeal(appeal)
+                                  setAppealDecision('APPROVE')
+                                  setAppealAdminNotes(
+                                    isAccountAppeal
+                                      ? `Appeal approved after Trust & Safety review. Account for '${targetLabel}' has been reinstated to Active status.`
+                                      : `Appeal approved after compliance review. ${appeal.channelType === 'channel' ? 'Channel' : 'Group'} '${targetLabel}' has been reinstated.`
+                                  )
+                                }}
+                                className="h-8 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>Approve &amp; Reinstate</span>
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setResolvingAppeal(appeal)
+                                  setAppealDecision('REJECT')
+                                  setAppealAdminNotes(`Appeal rejected after review: repeated policy violations on Mapstar Trust & Safety guidelines.`)
+                                }}
+                                className="h-8 px-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>Reject</span>
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </div>
 
                       {/* Sanction Details Box */}
@@ -1778,16 +1902,16 @@ export default function StarPowerView({
                             Sanction Reason:
                           </span>
                           <span className="text-rose-400 font-medium">
-                            {appeal.sanctionType || 'SUSPENDED'}: {appeal.sanctionReason || 'Terms violation'}
+                            {appeal.sanctionType || (isAccountAppeal ? 'BANNED' : 'SUSPENDED')}: {appeal.sanctionReason || 'Terms violation'}
                           </span>
                         </div>
 
                         <div>
                           <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-0.5">
-                            Creator / Owner:
+                            {isAccountAppeal ? 'Account Owner:' : 'Creator / Owner:'}
                           </span>
-                          <div className="flex items-center gap-2 text-slate-300">
-                            <span className="font-semibold">{appeal.ownerName || 'Creator'}</span>
+                          <div className="flex items-center gap-2 text-slate-300 flex-wrap">
+                            <span className="font-semibold">{appeal.ownerName || 'User'}</span>
                             <span className="text-slate-500">({appeal.ownerEmail})</span>
                             {appeal.ownerPhone && (
                               <a
@@ -1804,20 +1928,43 @@ export default function StarPowerView({
                         </div>
                       </div>
 
-                      {/* Explanation Provided by Creator */}
+                      {/* Explanation Provided by Appellant */}
                       <div className="space-y-1">
                         <span className="text-[10px] text-slate-400 uppercase font-semibold">
-                          Creator&apos;s Appeal Statement &amp; Corrective Steps:
+                          {isAccountAppeal
+                            ? "User's Account Appeal Statement:"
+                            : "Creator's Appeal Statement & Corrective Steps:"}
                         </span>
                         <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 text-xs text-slate-200 leading-relaxed italic">
                           &ldquo;{appeal.explanation}&rdquo;
                         </div>
                       </div>
 
+                      {/* Admin Responses Thread */}
+                      {adminResponses.length > 0 && (
+                        <div className="space-y-2">
+                          <span className="text-[10px] text-sky-400 uppercase font-semibold block">
+                            Admin Responses Sent to User ({adminResponses.length}):
+                          </span>
+                          {adminResponses.map((resp, idx) => (
+                            <div
+                              key={resp.responseId || `${appeal.appealId}-resp-${idx}`}
+                              className="p-3 rounded-xl bg-sky-950/30 border border-sky-800/50 text-xs space-y-1"
+                            >
+                              <div className="flex items-center justify-between text-[10px] text-sky-300 font-semibold">
+                                <span>{resp.respondedByName || resp.respondedBy || 'Mapstar Admin'}</span>
+                                <span>{resp.respondedAt ? new Date(resp.respondedAt).toLocaleString() : ''}</span>
+                              </div>
+                              <p className="text-slate-200 whitespace-pre-wrap">{resp.message}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       {/* Resolution Details (if resolved) */}
                       {!isPending && (
                         <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1 text-xs">
-                          <div className="flex items-center justify-between text-slate-400 text-[11px]">
+                          <div className="flex items-center justify-between text-slate-400 text-[11px] flex-wrap gap-1">
                             <span className="font-bold text-white">
                               Admin Decision: {appeal.status}
                             </span>
@@ -1842,7 +1989,7 @@ export default function StarPowerView({
                     <Scale className="h-10 w-10 mx-auto text-slate-600" />
                     <p className="text-sm font-semibold">No sanction appeals in this category</p>
                     <p className="text-xs text-slate-500">
-                      When banned or suspended group/channel creators submit an appeal, it will appear here for Admin review.
+                      When banned/suspended users or group/channel creators submit an appeal, it will appear here for Admin review.
                     </p>
                   </div>
                 )}
@@ -3823,7 +3970,12 @@ export default function StarPowerView({
       )}
 
       {/* Resolve Appeal Dialog: Admin Decision & Response */}
-      {resolvingAppeal && (
+      {resolvingAppeal && (() => {
+        const isAccountAppeal = resolvingAppeal.appealType === 'ACCOUNT' || !resolvingAppeal.channelId
+        const targetLabel = isAccountAppeal
+          ? resolvingAppeal.ownerName || resolvingAppeal.ownerEmail
+          : resolvingAppeal.channelName || resolvingAppeal.channelId
+        return (
         <Dialog open={Boolean(resolvingAppeal)} onOpenChange={(open) => !open && setResolvingAppeal(null)}>
           <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
             <DialogHeader>
@@ -3834,7 +3986,15 @@ export default function StarPowerView({
                 Respond to Sanction Appeal
               </DialogTitle>
               <DialogDescription className="text-center text-xs text-slate-400 mt-1">
-                Channel: <strong className="text-white">{resolvingAppeal.channelName || resolvingAppeal.channelId}</strong> ({resolvingAppeal.channelType || 'group'})
+                {isAccountAppeal ? (
+                  <>
+                    Account: <strong className="text-white">{targetLabel}</strong> ({resolvingAppeal.ownerEmail})
+                  </>
+                ) : (
+                  <>
+                    Channel: <strong className="text-white">{targetLabel}</strong> ({resolvingAppeal.channelType || 'group'})
+                  </>
+                )}
               </DialogDescription>
             </DialogHeader>
 
@@ -3847,7 +4007,11 @@ export default function StarPowerView({
                     onClick={() => {
                       setAppealDecision('APPROVE')
                       if (!appealAdminNotes || appealAdminNotes.includes('rejected')) {
-                        setAppealAdminNotes(`Appeal approved after compliance review. Group '${resolvingAppeal.channelName || resolvingAppeal.channelId}' has been reinstated.`)
+                        setAppealAdminNotes(
+                          isAccountAppeal
+                            ? `Appeal approved after Trust & Safety review. Account for '${targetLabel}' has been reinstated to Active status.`
+                            : `Appeal approved after compliance review. ${resolvingAppeal.channelType === 'channel' ? 'Channel' : 'Group'} '${targetLabel}' has been reinstated.`
+                        )
                       }
                     }}
                     className={`p-2.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
@@ -3882,7 +4046,7 @@ export default function StarPowerView({
 
               <div>
                 <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                  Admin Response Note (Sent to Channel Creator):
+                  Admin Response Note (Visible to {isAccountAppeal ? 'Account Owner' : 'Channel Creator'}):
                 </label>
                 <textarea
                   rows={4}
@@ -3920,7 +4084,69 @@ export default function StarPowerView({
             </form>
           </DialogContent>
         </Dialog>
-      )}
+        )
+      })()}
+
+      {/* Direct Admin Response Dialog (Reply to Appeal without changing status) */}
+      {replyingAppeal && (() => {
+        const isAccountAppeal = replyingAppeal.appealType === 'ACCOUNT' || !replyingAppeal.channelId
+        const targetLabel = isAccountAppeal
+          ? replyingAppeal.ownerName || replyingAppeal.ownerEmail
+          : replyingAppeal.channelName || replyingAppeal.channelId
+        return (
+          <Dialog open={Boolean(replyingAppeal)} onOpenChange={(open) => !open && setReplyingAppeal(null)}>
+            <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
+              <DialogHeader>
+                <div className="h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 mb-2 mx-auto">
+                  <MessageSquareReply className="h-6 w-6" />
+                </div>
+                <DialogTitle className="text-center text-lg font-bold text-white">
+                  Send Response to Appellant
+                </DialogTitle>
+                <DialogDescription className="text-center text-xs text-slate-400 mt-1">
+                  Replying to <strong className="text-white">{targetLabel}</strong> · Appeal #{replyingAppeal.appealId}
+                </DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={handleRespondAppealSubmit} className="space-y-4 my-2 text-xs">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
+                    Message from Admin (Visible to User):
+                  </label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={appealReplyMessage}
+                    onChange={(e) => setAppealReplyMessage(e.target.value)}
+                    placeholder="Write your response, request clarification, or explain next steps to the user..."
+                    className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 outline-none"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="border-slate-800 text-xs"
+                    onClick={() => setReplyingAppeal(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={submittingReply}
+                    className="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {submittingReply ? 'Sending…' : 'Send Response to User'}
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )
+      })()}
       {/* Confirmation Dialog: Clear All Voice Call History */}
       <Dialog open={confirmClearCallsModal} onOpenChange={setConfirmClearCallsModal}>
         <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/30 text-slate-100 rounded-3xl p-6 shadow-2xl">

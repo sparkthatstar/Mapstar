@@ -24,9 +24,18 @@ import {
   HelpCircle,
   Plus,
   Bookmark,
+  Scale,
+  ShieldAlert,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,6 +60,7 @@ import SettingsView from '@/components/mapstar/settings-view'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import NotificationManager from '@/components/mapstar/notification-manager'
+import AccountAppealPortal from '@/components/mapstar/account-appeal-portal'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
 
@@ -107,6 +117,7 @@ export default function Home() {
   // Functional saved / bookmarked listings state (isolated per authenticated user)
   const [savedListingIds, setSavedListingIds] = useState<string[]>([])
   const [savedSheetOpen, setSavedSheetOpen] = useState(false)
+  const [accountAppealOpen, setAccountAppealOpen] = useState(false)
 
   useEffect(() => {
     if (!user) {
@@ -220,7 +231,7 @@ export default function Home() {
       .catch(() => {})
   }, [])
 
-  // Load current user on mount with instant local cache rehydration
+  // Load current user on mount with instant local cache rehydration + sync on focus
   useEffect(() => {
     try {
       const cached = localStorage.getItem('mapstar_user')
@@ -229,17 +240,23 @@ export default function Home() {
       }
     } catch {}
 
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.user) {
-          setUser(d.user)
-          try {
-            localStorage.setItem('mapstar_user', JSON.stringify(d.user))
-          } catch {}
-        }
-      })
-      .catch(() => {})
+    const syncUser = () => {
+      fetch('/api/auth/me', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.user) {
+            setUser(d.user)
+            try {
+              localStorage.setItem('mapstar_user', JSON.stringify(d.user))
+            } catch {}
+          }
+        })
+        .catch(() => {})
+    }
+
+    syncUser()
+    window.addEventListener('focus', syncUser)
+    return () => window.removeEventListener('focus', syncUser)
   }, [])
 
   function updateUser(newUser: AuthedUser | null) {
@@ -561,6 +578,28 @@ export default function Home() {
           </p>
         </div>
       </header>
+
+      {/* Account Sanction Banner (if currently logged-in account is BANNED or SUSPENDED) */}
+      {user && (user.status === 'BANNED' || user.status === 'SUSPENDED') && (
+        <div className="shrink-0 bg-rose-600 text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 z-20 shadow-md">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span className="font-semibold truncate">
+              Your account is {user.status === 'BANNED' ? 'permanently banned' : 'temporarily suspended'}
+              {user.suspensionReason ? `: ${user.suspensionReason}` : '.'}
+            </span>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => setAccountAppealOpen(true)}
+            className="h-7 px-3 bg-white text-rose-700 hover:bg-rose-50 font-bold text-[11px] rounded-lg shrink-0 cursor-pointer inline-flex items-center gap-1"
+          >
+            <Scale className="h-3 w-3" />
+            <span>Appeal / View Admin Response</span>
+          </Button>
+        </div>
+      )}
 
       {/* Main Content Area: WhatsApp-style Sliding Carousel Track */}
       <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16">
@@ -1027,6 +1066,41 @@ export default function Home() {
           setBottomTab('chat')
         }}
       />
+
+      {/* Account Ban / Suspension Appeal Modal */}
+      {user && accountAppealOpen && (
+        <Dialog open={accountAppealOpen} onOpenChange={setAccountAppealOpen}>
+          <DialogContent className="max-w-lg bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] rounded-2xl p-5 shadow-xl max-h-[85vh] overflow-y-auto z-[9999]">
+            <DialogHeader>
+              <DialogTitle className="text-sm font-bold flex items-center gap-2">
+                <Scale className="h-4 w-4 text-rose-600" />
+                <span>Account Sanction &amp; Appeal Center</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#7C6859] dark:text-[#B8A598]">
+                Submit an appeal to Star Power Admin Review or view responses from Mapstar Trust &amp; Safety.
+              </DialogDescription>
+            </DialogHeader>
+            <AccountAppealPortal
+              sanctionedUser={{
+                id: user.id,
+                email: user.email,
+                fullName: user.fullName,
+                phone: user.phone,
+                status: user.status,
+                suspensionReason: user.suspensionReason,
+              }}
+              onReinstated={async () => {
+                try {
+                  const res = await fetch('/api/auth/me', { cache: 'no-store' })
+                  const d = await res.json()
+                  if (d.user) updateUser(d.user)
+                } catch {}
+                setAccountAppealOpen(false)
+              }}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
     </div>
   )
