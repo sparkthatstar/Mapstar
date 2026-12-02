@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getAdminSession } from '@/lib/admin-auth'
+import { getAdminSession, verifyCredentials } from '@/lib/admin-auth'
+import { safeEqual } from '@/lib/session-secret'
 import { getUserSession } from '@/lib/user-auth'
 import { MOCK_LISTINGS } from '@/lib/mock-data'
 import { DEFAULT_FEES } from '@/lib/fees'
@@ -8,6 +9,34 @@ import fs from 'fs'
 import path from 'path'
 
 export const dynamic = 'force-dynamic'
+
+/**
+ * Destructive or configuration-changing actions require the admin to prove
+ * they are still themselves. The env bootstrap password is checked first so
+ * that "configure" still works when the database URL is what's broken.
+ */
+const CONFIRMATION_WORDS: Record<string, string> = {
+  wipe: 'WIPE',
+  configure: 'CONFIGURE',
+}
+
+async function reauthenticate(email: string, password: string): Promise<boolean> {
+  if (!email || !password) return false
+
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  const adminPassword = process.env.ADMIN_PASSWORD?.trim()
+
+  if (
+    adminEmail &&
+    adminPassword &&
+    email.toLowerCase() === adminEmail &&
+    safeEqual(password.trim(), adminPassword)
+  ) {
+    return true
+  }
+
+  return verifyCredentials(email, password)
+}
 
 /**
  * Mask sensitive connection strings for secure display in the UI.
@@ -114,6 +143,28 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
     const { action } = body
+
+    const actorEmail = session?.email || user?.email || ''
+    const requiredWord = action ? CONFIRMATION_WORDS[action] : undefined
+
+    if (requiredWord) {
+      const password = typeof body.password === 'string' ? body.password : ''
+      const confirm = typeof body.confirm === 'string' ? body.confirm.trim() : ''
+
+      if (!(await reauthenticate(actorEmail, password))) {
+        return NextResponse.json(
+          { error: 'Re-authentication required. Enter your admin password to continue.' },
+          { status: 403 }
+        )
+      }
+
+      if (confirm !== requiredWord) {
+        return NextResponse.json(
+          { error: `Type ${requiredWord} to confirm this action.` },
+          { status: 400 }
+        )
+      }
+    }
 
     // ACTION: CONFIGURE ENVIRONMENT VARIABLES
     if (action === 'configure') {

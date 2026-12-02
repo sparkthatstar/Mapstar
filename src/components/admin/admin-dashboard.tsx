@@ -319,6 +319,8 @@ function OverviewTab({
   const [supabaseServiceKeyInput, setSupabaseServiceKeyInput] = useState('')
   const [databaseUrlInput, setDatabaseUrlInput] = useState('')
   const [directUrlInput, setDirectUrlInput] = useState('')
+  const [reauthPassword, setReauthPassword] = useState('')
+  const [confirmWord, setConfirmWord] = useState('')
 
   const loadDbStatus = useCallback(() => {
     setDbLoading(true)
@@ -367,6 +369,8 @@ function OverviewTab({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'configure',
+          confirm: confirmWord.trim(),
+          password: reauthPassword,
           supabaseUrl: supabaseUrlInput.trim(),
           supabaseAnonKey: supabaseAnonKeyInput.trim(),
           supabaseServiceKey: supabaseServiceKeyInput.trim(),
@@ -377,6 +381,8 @@ function OverviewTab({
       const data = await res.json()
       if (res.ok) {
         toast.success(data.message || 'Supabase credentials saved successfully!')
+        setReauthPassword('')
+        setConfirmWord('')
         setConfigOpen(false)
         loadDbStatus()
       } else {
@@ -596,6 +602,45 @@ function OverviewTab({
                 />
               </div>
 
+              <div className="pt-3 border-t border-slate-800 space-y-3">
+                <div>
+                  <p className="text-[11px] font-semibold text-amber-300">
+                    Confirmation required to change the live database connection
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    Your admin password is never stored by this form; it is verified once and discarded.
+                  </p>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="reauth-password" className="text-xs font-semibold text-slate-300">
+                    Your Admin Password
+                  </Label>
+                  <Input
+                    id="reauth-password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Re-enter your password"
+                    value={reauthPassword}
+                    onChange={(e) => setReauthPassword(e.target.value)}
+                    className="h-9 text-xs bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="confirm-word" className="text-xs font-semibold text-slate-300">
+                    Type CONFIGURE to confirm
+                  </Label>
+                  <Input
+                    id="confirm-word"
+                    placeholder="CONFIGURE"
+                    value={confirmWord}
+                    onChange={(e) => setConfirmWord(e.target.value)}
+                    className="h-9 text-xs font-mono bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  />
+                </div>
+              </div>
+
               <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2.5">
                 <Button
                   type="button"
@@ -607,7 +652,7 @@ function OverviewTab({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={savingConfig}
+                  disabled={savingConfig || !reauthPassword || confirmWord.trim() !== 'CONFIGURE'}
                   className="h-9 text-xs bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-semibold shadow-md shadow-[#78350F]/25 cursor-pointer transition"
                 >
                   {savingConfig ? (

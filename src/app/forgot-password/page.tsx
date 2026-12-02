@@ -30,7 +30,6 @@ export default function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [previewCode, setPreviewCode] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,10 +48,8 @@ export default function ForgotPasswordPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to send reset code')
 
-      setPreviewCode(data.previewCode || null)
-      if (data.previewCode) {
-        setCode(data.previewCode)
-      }
+      // The code is emailed, never returned to the browser.
+      setCode('')
       setStep('reset')
     } catch (err: any) {
       setError(err.message || 'Unable to request reset. Please try again.')
@@ -65,8 +62,8 @@ export default function ForgotPasswordPage() {
     e.preventDefault()
     setError(null)
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.')
+    if (newPassword.length < 8) {
+      setError('Password must be at least 8 characters.')
       return
     }
 
@@ -166,20 +163,16 @@ export default function ForgotPasswordPage() {
 
           {step === 'reset' && (
             <form onSubmit={handleResetPassword} className="space-y-4">
-              {previewCode && (
-                <div className="rounded-lg bg-amber-50 border border-amber-300 p-3 text-xs text-amber-900 dark:bg-[#2A1810] dark:border-[#523018] dark:text-amber-200">
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    <Sparkles className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />
-                    <span>Reset Code Dispatched:</span>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between bg-white dark:bg-[#120C08] p-2 rounded border border-amber-200 dark:border-[#523018]">
-                    <span className="font-mono font-bold text-sm tracking-widest text-[#78350F] dark:text-[#E0904E]">
-                      {previewCode}
-                    </span>
-                    <span className="text-[10px] text-[#7C6859] dark:text-[#B8A598]">(Pre-filled)</span>
-                  </div>
+              <div className="rounded-lg bg-amber-50 border border-amber-300 p-3 text-xs text-amber-900 dark:bg-[#2A1810] dark:border-[#523018] dark:text-amber-200">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <Sparkles className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />
+                  <span>Check your inbox</span>
                 </div>
-              )}
+                <p className="mt-1.5 leading-relaxed">
+                  If an account exists for <span className="font-semibold">{email}</span>, we sent a
+                  6-digit code. It expires in 15 minutes.
+                </p>
+              </div>
 
               <div>
                 <Label htmlFor="code" className="block text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">

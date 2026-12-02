@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { createHash, scryptSync, randomBytes, timingSafeEqual } from 'crypto'
+import { createHash, scryptSync, randomBytes, randomInt, timingSafeEqual } from 'crypto'
 import { db } from './db'
 import { sendEmail } from './email'
 import { getSessionSecret, signPayload, verifySignature } from './session-secret'
@@ -48,11 +48,13 @@ interface PasswordResetRecord {
   code: string // 6-digit verification code
   token: string // URL reset token
   expiresAt: number
+  attempts: number
   createdAt: string
 }
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 const RESET_TOKEN_TTL_MS = 15 * 60 * 1000 // 15 minutes
+const MAX_RESET_ATTEMPTS = 5
 
 // In-memory store for pending password reset requests
 const resetTokenStore = new Map<string, PasswordResetRecord>()
@@ -463,7 +465,7 @@ export async function createPasswordResetRequest(email: string): Promise<{
 
   cleanExpiredResetTokens()
 
-  const code = Math.floor(100000 + Math.random() * 900000).toString()
+  const code = randomInt(100000, 1000000).toString()
   const token = randomBytes(24).toString('hex')
   const expiresAt = Date.now() + RESET_TOKEN_TTL_MS
 
@@ -472,6 +474,7 @@ export async function createPasswordResetRequest(email: string): Promise<{
     code,
     token,
     expiresAt,
+    attempts: 0,
     createdAt: new Date().toISOString(),
   })
 
@@ -496,6 +499,13 @@ export async function verifyResetCode(email: string, codeOrToken: string): Promi
   const record = resetTokenStore.get(normalizedEmail)
   if (!record) return false
 
+  record.attempts += 1
+  if (record.attempts > MAX_RESET_ATTEMPTS) {
+    // Burn the code once someone keeps guessing.
+    resetTokenStore.delete(normalizedEmail)
+    return false
+  }
+
   return record.code === trimmed || record.token === trimmed
 }
 
@@ -511,8 +521,8 @@ export async function resetPasswordWithCode(
     throw new Error('Invalid or expired reset code. Please request a new one.')
   }
 
-  if (newPassword.length < 6) {
-    throw new Error('New password must be at least 6 characters.')
+  if (newPassword.length < 8) {
+    throw new Error('New password must be at least 8 characters.')
   }
 
   const newHash = hashPassword(newPassword)
