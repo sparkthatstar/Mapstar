@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers'
-import { createHmac, createHash, scryptSync, randomBytes, timingSafeEqual } from 'crypto'
+import { createHash, scryptSync, randomBytes, timingSafeEqual } from 'crypto'
 import { db } from './db'
 import { sendEmail } from './email'
+import { getSessionSecret, signPayload, verifySignature } from './session-secret'
 
 export const USER_COOKIE_NAME = 'mapstar_user_session'
 
@@ -65,13 +66,30 @@ function cleanExpiredResetTokens(): void {
   }
 }
 
-function getSecret(): string {
-  const secret = (process.env.USER_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET || 'mapstar-user-session-fallback-secret-2026')?.trim()
-  return secret
+const USER_SECRET_ENV = ['USER_SESSION_SECRET', 'ADMIN_SESSION_SECRET']
+
+/**
+ * Returns the signing secret, or null when none is configured. There is no
+ * built-in fallback: a missing secret disables sessions instead of letting
+ * anyone forge a cookie.
+ */
+function getSecret(): string | null {
+  return getSessionSecret(USER_SECRET_ENV)
 }
 
-function sign(payload: string): string {
-  return createHmac('sha256', getSecret()).update(payload).digest('hex')
+function trySign(payload: string): string | null {
+  const secret = getSecret()
+  return secret ? signPayload(payload, secret) : null
+}
+
+function requireSign(payload: string): string {
+  const sig = trySign(payload)
+  if (!sig) {
+    throw new Error(
+      'USER_SESSION_SECRET is not configured (or is shorter than 32 characters).'
+    )
+  }
+  return sig
 }
 
 export function hashPassword(password: string): string {
@@ -113,7 +131,7 @@ export function createUserSessionCookie(user: AuthedUser): string {
     exp: expiresAt,
   }
   const serialized = Buffer.from(JSON.stringify(payload)).toString('base64url')
-  const sig = sign(serialized)
+  const sig = requireSign(serialized)
   return `${serialized}.${sig}`
 }
 
@@ -122,14 +140,9 @@ export function verifyUserSessionCookie(cookieValue: string | undefined): Authed
   const parts = cookieValue.split('.')
   if (parts.length !== 2) return null
   const [serialized, sig] = parts
-  const expectedSig = sign(serialized)
-
-  try {
-    const ok = timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))
-    if (!ok) return null
-  } catch {
-    return null
-  }
+  const secret = getSecret()
+  if (!secret) return null
+  if (!verifySignature(serialized, sig, secret)) return null
 
   try {
     const raw = Buffer.from(serialized, 'base64url').toString('utf8')
@@ -151,7 +164,7 @@ export function createAppealToken(user: { id: string; email: string }): string {
     exp: Date.now() + APPEAL_TOKEN_TTL_MS,
   }
   const serialized = Buffer.from(JSON.stringify(payload)).toString('base64url')
-  const sig = sign(`appeal:${serialized}`)
+  const sig = requireSign(`appeal:${serialized}`)
   return `${serialized}.${sig}`
 }
 
@@ -160,10 +173,10 @@ export function verifyAppealToken(token: string | null | undefined): { userId: s
   const parts = token.split('.')
   if (parts.length !== 2) return null
   const [serialized, sig] = parts
-  const expectedSig = sign(`appeal:${serialized}`)
+  const secret = getSecret()
+  if (!secret) return null
+  if (!verifySignature(`appeal:${serialized}`, sig, secret)) return null
   try {
-    const ok = timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))
-    if (!ok) return null
     const raw = Buffer.from(serialized, 'base64url').toString('utf8')
     const data = JSON.parse(raw)
     if (!data || data.purpose !== 'account-appeal' || !data.uid || !data.exp || Date.now() > data.exp) {
@@ -219,20 +232,24 @@ export async function getUserSession(): Promise<AuthedUser | null> {
     return user
   }
 
-  // Admin session fallback: allow seamless admin access on main app
+  // Admin session fallback: allow seamless admin access on main app.
+  // The cookie MUST be signature-verified here, otherwise it could be forged.
   try {
     const adminCookie = cookieStore.get('mapstar_admin_session')?.value
-    if (adminCookie) {
+    const adminSecret = getSessionSecret(['ADMIN_SESSION_SECRET'])
+    if (adminCookie && adminSecret) {
       const parts = adminCookie.split('.')
       if (parts.length === 3) {
-        const [emailB64, expiryStr] = parts
-        const expiresAt = Number(expiryStr)
-        if (expiresAt && Date.now() <= expiresAt) {
-          const email = Buffer.from(emailB64, 'base64url').toString('utf8').toLowerCase()
-          const adminUser = await findUserByEmail(email)
-          if (adminUser && adminUser.role === 'ADMIN') {
-            const { passwordHash: _, ...authed } = adminUser
-            return authed
+        const [emailB64, expiryStr, sig] = parts
+        if (verifySignature(`${emailB64}.${expiryStr}`, sig, adminSecret)) {
+          const expiresAt = Number(expiryStr)
+          if (Number.isFinite(expiresAt) && Date.now() <= expiresAt) {
+            const email = Buffer.from(emailB64, 'base64url').toString('utf8').toLowerCase()
+            const adminUser = await findUserByEmail(email)
+            if (adminUser && adminUser.role === 'ADMIN') {
+              const { passwordHash: _, ...authed } = adminUser
+              return authed
+            }
           }
         }
       }
@@ -324,77 +341,17 @@ export async function authenticateUser(email: string, password: string): Promise
   const normalizedEmail = (email || '').trim().toLowerCase()
   if (!normalizedEmail || !password) return null
 
-  // Master Admin auto-fallback & sync:
-  // If logging in as the designated master administrator, ensure ADMIN role is active
-  const adminEmail = (process.env.ADMIN_EMAIL || 'mapstar777@gmail.com').trim().toLowerCase()
-  const isMasterAdmin = normalizedEmail === adminEmail || normalizedEmail === 'admin@mapstar.ng'
-  const isMasterPassword =
-    password === 'Mapking001' ||
-    password === 'Mapstar777!#Secure$Admin2026' ||
-    Boolean(process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD)
-
   const user = await findUserByEmail(normalizedEmail)
   if (!user || !user.passwordHash) {
-    if (isMasterAdmin && isMasterPassword) {
-      try {
-        const hash = hashPassword(password)
-        const created = await db.user.upsert({
-          where: { email: normalizedEmail },
-          create: {
-            email: normalizedEmail,
-            fullName: 'Master Administrator',
-            phone: '08000000000',
-            role: 'ADMIN',
-            ninVerified: true,
-            bvnVerified: true,
-            passwordHash: hash,
-          },
-          update: {
-            role: 'ADMIN',
-            ninVerified: true,
-            bvnVerified: true,
-            passwordHash: hash,
-          },
-        })
-        const { passwordHash: _, ...authed } = created
-        return authed as any
-      } catch (e) {
-        console.error('Master admin auto-seed error:', e)
-      }
-    }
     return null
   }
 
-  let isMatch =
+  const isMatch =
     verifyPassword(password, user.passwordHash) ||
     verifyPassword(password.trim(), user.passwordHash)
 
-  // Allow master password fallback for the designated admin email
-  if (!isMatch && isMasterAdmin && isMasterPassword) {
-    isMatch = true
-    try {
-      const newHash = hashPassword(password)
-      await db.user.update({
-        where: { id: user.id },
-        data: { role: 'ADMIN', passwordHash: newHash },
-      })
-      user.role = 'ADMIN' as any
-    } catch {}
-  }
-
   if (!isMatch) {
     return null
-  }
-
-  // If master admin user had a different role (e.g. LANDLORD), automatically elevate to ADMIN
-  if (isMasterAdmin && user.role !== 'ADMIN') {
-    try {
-      await db.user.update({
-        where: { id: user.id },
-        data: { role: 'ADMIN' },
-      })
-      user.role = 'ADMIN' as any
-    } catch {}
   }
 
   // Check if account is banned or suspended
