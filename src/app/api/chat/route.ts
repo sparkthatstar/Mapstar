@@ -425,6 +425,65 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ reports: Array.from(reportsMap.values()) })
     }
 
+    // 3c. User Reports endpoint: Admin view of all reported user accounts
+    if (searchParams.get('action') === 'user-reports') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 })
+      }
+
+      const reportMessages = await db.chatMessage.findMany({
+        where: {
+          channelId: 'channels-directory',
+          OR: [
+            { content: { contains: '[USER_REPORT:' } },
+            { content: { contains: '[USER_REPORT_RESOLUTION:' } },
+          ],
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 300,
+        select: { content: true, createdAt: true },
+      })
+
+      const resolutions = new Map<string, any>()
+      reportMessages.forEach((m) => {
+        try {
+          if (m.content.includes('[USER_REPORT_RESOLUTION:')) {
+            const match = m.content.match(/\[USER_REPORT_RESOLUTION:(.*?)\]/)
+            if (match && match[1]) {
+              const res = JSON.parse(match[1])
+              if (res.reportId && !resolutions.has(res.reportId)) {
+                resolutions.set(res.reportId, res)
+              }
+            }
+          }
+        } catch {}
+      })
+
+      const reportsMap = new Map<string, any>()
+      reportMessages.forEach((m) => {
+        try {
+          if (m.content.includes('[USER_REPORT:')) {
+            const match = m.content.match(/\[USER_REPORT:(.*?)\]/)
+            if (match && match[1]) {
+              const rep = JSON.parse(match[1])
+              if (rep.reportId && !reportsMap.has(rep.reportId)) {
+                const res = resolutions.get(rep.reportId)
+                reportsMap.set(rep.reportId, {
+                  ...rep,
+                  status: res ? res.resolution : rep.status || 'OPEN',
+                  resolutionNotes: res?.notes || null,
+                  resolvedAt: res?.resolvedAt || null,
+                  resolvedBy: res?.resolvedBy || null,
+                })
+              }
+            }
+          }
+        } catch {}
+      })
+
+      return NextResponse.json({ reports: Array.from(reportsMap.values()) })
+    }
+
     // 4. Omni-Chat Surveillance: Admin master oversight of EVERY chat, DM, group, and broadcast
     if (searchParams.get('action') === 'all-threads') {
       if (!isAdmin) {
@@ -1705,6 +1764,139 @@ export async function POST(req: NextRequest) {
         reportId,
         resolution,
         message: `Report ${reportId} marked as ${resolution}.`,
+      })
+    }
+
+    // 4d. User Account Reporting System: Report a user account
+    if (action === 'report-user') {
+      if (!user) {
+        return NextResponse.json({ error: 'You must be signed in to report a user account.' }, { status: 401 })
+      }
+      const { targetUserId, targetUserName, targetUserEmail, targetUserRole, reason, details } = body
+      if (!targetUserId || !reason) {
+        return NextResponse.json({ error: 'Target user ID and reason are required.' }, { status: 400 })
+      }
+      if (targetUserId === user.id) {
+        return NextResponse.json({ error: 'You cannot report your own account.' }, { status: 400 })
+      }
+
+      // Prevent spam / duplicate reports against the same user in last 24h
+      const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+      const existingReports = await db.chatMessage.findMany({
+        where: {
+          channelId: 'channels-directory',
+          senderId: user.id,
+          content: { contains: '[USER_REPORT:' },
+          createdAt: { gte: oneDayAgo },
+        },
+        take: 10,
+        select: { content: true },
+      }).catch(() => [])
+
+      const alreadyReported = existingReports.some((m) => {
+        try {
+          const match = m.content.match(/\[USER_REPORT:(.*?)\]/)
+          if (match && match[1]) {
+            const data = JSON.parse(match[1])
+            return data.targetUserId === targetUserId
+          }
+        } catch {}
+        return false
+      })
+
+      if (alreadyReported) {
+        return NextResponse.json(
+          { error: 'You have already submitted a report for this user. Our moderation team is actively reviewing it.' },
+          { status: 429 }
+        )
+      }
+
+      // Fetch target user info from DB if available to ensure accurate details
+      const dbTarget = await db.user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true, fullName: true, email: true, role: true },
+      }).catch(() => null)
+
+      const reportId = `urep_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
+      await db.chatMessage.create({
+        data: {
+          channelId: 'channels-directory',
+          senderId: user.id,
+          senderName: user.fullName || user.email,
+          senderRole: user.role,
+          content: `[USER_REPORT:${JSON.stringify({
+            reportId,
+            targetUserId,
+            targetUserName: dbTarget?.fullName || targetUserName || 'Mapstar User',
+            targetUserEmail: dbTarget?.email || targetUserEmail || '',
+            targetUserRole: dbTarget?.role || targetUserRole || 'TENANT',
+            reporterId: user.id,
+            reporterName: user.fullName || user.email,
+            reporterEmail: user.email,
+            reporterRole: user.role,
+            reason: reason.trim(),
+            details: (details || '').trim(),
+            status: 'OPEN',
+            createdAt: new Date().toISOString(),
+          })}]`,
+        },
+      })
+
+      return NextResponse.json({
+        success: true,
+        reportId,
+        message: 'User report submitted successfully. Mapstar Trust & Safety will review this account.',
+      })
+    }
+
+    // 4e. Admin Resolve User Report
+    if (action === 'resolve-user-report') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 })
+      }
+      const { reportId, targetUserId, resolution, notes, banOrSuspend } = body
+      if (!reportId || !resolution) {
+        return NextResponse.json({ error: 'Report ID and resolution are required.' }, { status: 400 })
+      }
+
+      const adminSenderId = await resolveValidAdminSenderId(user)
+      await db.chatMessage.create({
+        data: {
+          channelId: 'channels-directory',
+          senderId: adminSenderId,
+          senderName: user?.fullName || 'Mapstar Trust & Safety',
+          senderRole: 'ADMIN',
+          content: `[USER_REPORT_RESOLUTION:${JSON.stringify({
+            reportId,
+            targetUserId,
+            resolution,
+            notes: notes || '',
+            resolvedBy: user?.email || 'admin',
+            resolvedAt: new Date().toISOString(),
+          })}]`,
+        },
+      })
+
+      // If resolution involves banning or suspending the user account directly in DB
+      if (targetUserId && (banOrSuspend === 'BANNED' || banOrSuspend === 'SUSPENDED' || resolution === 'BANNED' || resolution === 'SUSPENDED')) {
+        const targetStatus = banOrSuspend || resolution
+        const dbTarget = await db.user.findUnique({ where: { id: targetUserId } }).catch(() => null)
+        if (dbTarget && dbTarget.role !== 'ADMIN') {
+          await db.user.update({
+            where: { id: targetUserId },
+            data: {
+              status: targetStatus,
+              suspensionReason: notes || `Account ${targetStatus.toLowerCase()} following user report #${reportId}`,
+            } as any,
+          })
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        reportId,
+        resolution,
+        message: `User report ${reportId} marked as ${resolution}.`,
       })
     }
 

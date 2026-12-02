@@ -163,11 +163,14 @@ export default function StarPowerView({
   const [loadingComplaints, setLoadingComplaints] = useState(false)
   const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null)
 
-  // Channel Reports state (Feature 3)
+  // Channel Reports & User Reports state (Feature 3)
   const [channelReports, setChannelReports] = useState<any[]>([])
   const [loadingChannelReports, setLoadingChannelReports] = useState(false)
-  const [moderationSubTab, setModerationSubTab] = useState<'complaints' | 'channels'>('channels')
+  const [userReports, setUserReports] = useState<any[]>([])
+  const [loadingUserReports, setLoadingUserReports] = useState(false)
+  const [moderationSubTab, setModerationSubTab] = useState<'channels' | 'users' | 'complaints'>('channels')
   const [resolvingReportId, setResolvingReportId] = useState<string | null>(null)
+  const [resolvingUserReportId, setResolvingUserReportId] = useState<string | null>(null)
 
   // Voice Call History Tracker state
   const [callHistory, setCallHistory] = useState<any[]>([])
@@ -198,6 +201,7 @@ export default function StarPowerView({
       fetchChatStats()
       fetchComplaints()
       fetchChannelReports()
+      fetchUserReports()
       fetchCallHistory()
     }
   }, [user?.role])
@@ -982,6 +986,54 @@ export default function StarPowerView({
     }
   }
 
+  // 6c. Fetch Reported Users
+  async function fetchUserReports() {
+    setLoadingUserReports(true)
+    try {
+      const res = await fetch('/api/chat?action=user-reports')
+      if (res.ok) {
+        const data = await res.json()
+        setUserReports(data.reports || [])
+      }
+    } catch {
+      toast.error('Failed to load user reports')
+    } finally {
+      setLoadingUserReports(false)
+    }
+  }
+
+  async function handleResolveUserReport(reportId: string, targetUserId: string, resolution: string, banOrSuspend?: string) {
+    setResolvingUserReportId(reportId)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'resolve-user-report',
+          reportId,
+          targetUserId,
+          resolution,
+          banOrSuspend,
+          notes: `Action ${resolution} taken from Star Power admin moderation board`,
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || `User report ${resolution}`)
+        fetchUserReports()
+        if (banOrSuspend) {
+          fetchUsers()
+        }
+      } else {
+        toast.error(data.error || 'Failed to update user report')
+      }
+    } catch (err: any) {
+      toast.error('Error: ' + err.message)
+    } finally {
+      setResolvingUserReportId(null)
+    }
+  }
+
   // 6. Fetch Customer Complaints
   async function fetchComplaints() {
     setLoadingComplaints(true)
@@ -1328,6 +1380,7 @@ export default function StarPowerView({
               setActiveTab('complaints')
               fetchComplaints()
               fetchChannelReports()
+              fetchUserReports()
             }}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
               activeTab === 'complaints'
@@ -1337,9 +1390,9 @@ export default function StarPowerView({
           >
             <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
             <span>Complaints & Moderation</span>
-            {(complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length) > 0 && (
+            {(complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length) > 0 && (
               <Badge className="bg-rose-500 text-white font-bold text-[10px] ml-1">
-                {complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length} new
+                {complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length} new
               </Badge>
             )}
           </button>
@@ -1404,7 +1457,7 @@ export default function StarPowerView({
                   { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
                   { id: 'database' as const, title: 'Database Hub', icon: Database, count: 0, color: 'from-violet-300 via-purple-600 to-slate-950', shape: 'rounded-[42%_24%_36%_26%]' },
                   { id: 'chats' as const, title: 'Chat Storage & Space', icon: MessageSquare, count: chatStats?.totalCount || 0, color: 'from-cyan-300 via-sky-600 to-blue-950', shape: 'rounded-[30%_38%_24%_34%]' },
-                  { id: 'complaints' as const, title: 'Complaints & Moderation', icon: ShieldAlert, count: complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length, color: 'from-red-300 via-red-600 to-rose-950', shape: 'rounded-[38%_26%_40%_22%]' },
+                  { id: 'complaints' as const, title: 'Complaints & Moderation', icon: ShieldAlert, count: complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length, color: 'from-red-300 via-red-600 to-rose-950', shape: 'rounded-[38%_26%_40%_22%]' },
                   { id: 'activity' as const, title: 'Audit Stream', icon: Activity, count: loginActivity.length, color: 'from-lime-300 via-emerald-600 to-green-950', shape: 'rounded-[26%_34%_38%_30%]' },
                   { id: 'calls' as const, title: 'Call History Tracker', icon: Phone, count: callHistory.length, color: 'from-slate-200 via-cyan-500 to-teal-950', shape: 'rounded-[34%_30%_24%_42%]' },
                 ].map((item) => {
@@ -1420,6 +1473,7 @@ export default function StarPowerView({
                         if (item.id === 'complaints') {
                           fetchComplaints()
                           fetchChannelReports()
+                          fetchUserReports()
                         }
                         if (item.id === 'calls') fetchCallHistory()
                       }}
@@ -3063,6 +3117,16 @@ export default function StarPowerView({
                       Channel Reports ({channelReports.length})
                     </button>
                     <button
+                      onClick={() => setModerationSubTab('users')}
+                      className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
+                        moderationSubTab === 'users'
+                          ? 'bg-[#78350F] text-white shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      User Reports ({userReports.length})
+                    </button>
+                    <button
                       onClick={() => setModerationSubTab('complaints')}
                       className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                         moderationSubTab === 'complaints'
@@ -3080,11 +3144,12 @@ export default function StarPowerView({
                     onClick={() => {
                       fetchComplaints()
                       fetchChannelReports()
+                      fetchUserReports()
                     }}
-                    disabled={loadingComplaints || loadingChannelReports}
+                    disabled={loadingComplaints || loadingChannelReports || loadingUserReports}
                     className="h-8 text-xs border-slate-700 bg-slate-900 text-slate-200"
                   >
-                    <RefreshCw className={`h-3 w-3 mr-1 ${(loadingComplaints || loadingChannelReports) ? 'animate-spin' : ''}`} /> Refresh
+                    <RefreshCw className={`h-3 w-3 mr-1 ${(loadingComplaints || loadingChannelReports || loadingUserReports) ? 'animate-spin' : ''}`} /> Refresh
                   </Button>
                 </div>
               </div>
@@ -3205,6 +3270,129 @@ export default function StarPowerView({
                       <p className="text-sm font-semibold">No Channel Reports Pending</p>
                       <p className="text-xs text-slate-500 mt-1">
                         Reports submitted by users against public channels and groups will appear here for review and enforcement.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* USER REPORTS VIEW */}
+              {moderationSubTab === 'users' && (
+                <div className="space-y-3">
+                  {userReports.map((r) => (
+                    <div
+                      key={r.reportId}
+                      className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-amber-400">
+                            #{r.reportId}
+                          </span>
+                          <Badge
+                            className={`text-[9px] font-bold ${
+                              r.status === 'OPEN'
+                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                : r.status === 'BANNED'
+                                ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                : r.status === 'SUSPENDED'
+                                ? 'bg-amber-600/20 text-amber-400 border-amber-600/30'
+                                : r.status === 'RESOLVED'
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                : 'bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {r.status}
+                          </Badge>
+                          <Badge className="bg-slate-900 text-slate-300 border border-slate-700 text-[9px]">
+                            User: {r.targetUserName} ({r.targetUserRole})
+                          </Badge>
+                        </div>
+
+                        <span className="text-[10px] text-slate-500 font-mono">
+                          {new Date(r.createdAt).toLocaleDateString()} · {new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Flag className="h-3.5 w-3.5 text-rose-400" />
+                          <h4 className="text-sm font-bold text-white">Reason: {r.reason}</h4>
+                        </div>
+                        {r.details && (
+                          <p className="text-xs text-slate-300 mt-1 leading-relaxed bg-slate-900/60 p-3 rounded-xl border border-slate-800/80">
+                            {r.details}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-400 pt-1">
+                        <div>
+                          <span className="text-slate-500 block text-[10px]">Reported Account:</span>
+                          <strong className="text-amber-200">{r.targetUserName}</strong>{' '}
+                          {r.targetUserEmail && <span className="text-slate-400">({r.targetUserEmail})</span>}
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[10px]">Submitted By:</span>
+                          <strong className="text-white">{r.reporterName}</strong> ({r.reporterRole})
+                        </div>
+                      </div>
+
+                      {r.resolutionNotes && (
+                        <div className="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-xl text-xs text-emerald-300">
+                          <strong>Admin Action Note:</strong> {r.resolutionNotes}
+                        </div>
+                      )}
+
+                      {/* Admin Moderation Actions */}
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
+                        {r.status === 'OPEN' && (
+                          <>
+                            <Button
+                              size="sm"
+                              onClick={() => handleResolveUserReport(r.reportId, r.targetUserId, 'BANNED', 'BANNED')}
+                              disabled={resolvingUserReportId === r.reportId}
+                              className="h-7 text-xs bg-rose-700 hover:bg-rose-600 text-white font-semibold cursor-pointer"
+                            >
+                              Ban User
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => handleResolveUserReport(r.reportId, r.targetUserId, 'SUSPENDED', 'SUSPENDED')}
+                              disabled={resolvingUserReportId === r.reportId}
+                              className="h-7 text-xs bg-amber-700 hover:bg-amber-600 text-white font-semibold cursor-pointer"
+                            >
+                              Suspend User
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => handleResolveUserReport(r.reportId, r.targetUserId, 'RESOLVED')}
+                              disabled={resolvingUserReportId === r.reportId}
+                              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+                            >
+                              Resolve
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleResolveUserReport(r.reportId, r.targetUserId, 'DISMISSED')}
+                              disabled={resolvingUserReportId === r.reportId}
+                              className="h-7 text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
+                            >
+                              Dismiss
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+
+                  {userReports.length === 0 && !loadingUserReports && (
+                    <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                      <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500 mb-2" />
+                      <p className="text-sm font-semibold">No User Account Reports Pending</p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Reports submitted by users against other personal accounts will appear here for review and enforcement.
                       </p>
                     </div>
                   )}

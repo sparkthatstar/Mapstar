@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -20,6 +20,9 @@ import {
   Copy,
   ExternalLink,
   Lock,
+  Flag,
+  Loader2,
+  AlertTriangle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
@@ -61,11 +64,62 @@ export default function UserProfileDialog({
   onStartCall,
   onOpenAuth,
 }: UserProfileDialogProps) {
+  const [showReportForm, setShowReportForm] = useState(false)
+  const [reportReason, setReportReason] = useState('Scam or fake lodge listing')
+  const [reportDetails, setReportDetails] = useState('')
+  const [submittingReport, setSubmittingReport] = useState(false)
+
+  useEffect(() => {
+    setShowReportForm(false)
+    setReportDetails('')
+    setReportReason('Scam or fake lodge listing')
+  }, [open, profileUser?.id])
+
   if (!profileUser) return null
 
   const isMe = currentUser?.id === profileUser.id
   const isVerified = Boolean(profileUser.ninVerified || profileUser.bvnVerified)
   const initial = (profileUser.fullName || profileUser.email || 'U').charAt(0).toUpperCase()
+
+  const handleReportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!currentUser) {
+      if (onOpenAuth) onOpenAuth('login')
+      return
+    }
+    if (isMe) {
+      toast.info('You cannot report your own account.')
+      return
+    }
+    setSubmittingReport(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'report-user',
+          targetUserId: profileUser.id,
+          targetUserName: profileUser.fullName,
+          targetUserEmail: profileUser.email,
+          targetUserRole: profileUser.role,
+          reason: reportReason,
+          details: reportDetails.trim(),
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(data.message || 'User report submitted to Mapstar Trust & Safety.')
+        setShowReportForm(false)
+        setReportDetails('')
+      } else {
+        toast.error(data.error || 'Failed to submit user report')
+      }
+    } catch (err: any) {
+      toast.error('Error submitting report: ' + (err?.message || 'Unknown error'))
+    } finally {
+      setSubmittingReport(false)
+    }
+  }
 
   const copyToClipboard = (text: string, label: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -217,7 +271,103 @@ export default function UserProfileDialog({
               <span className="text-[11px] font-bold">Copy Info</span>
             </button>
           )}
+
+          {!isMe && profileUser.role !== 'ADMIN' && (
+            <button
+              onClick={() => {
+                if (!currentUser && onOpenAuth) {
+                  onOpenAuth('login')
+                  return
+                }
+                setShowReportForm((prev) => !prev)
+              }}
+              className="flex flex-col items-center gap-1 text-rose-600 dark:text-rose-400 hover:opacity-80 transition cursor-pointer"
+            >
+              <div className={`h-10 w-10 rounded-full border flex items-center justify-center shadow-xs ${
+                showReportForm
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-900/60'
+              }`}>
+                <Flag className="h-5 w-5" />
+              </div>
+              <span className="text-[11px] font-bold">Report</span>
+            </button>
+          )}
         </div>
+
+        {/* Inline Report User Form (WhatsApp-style Report Contact) */}
+        {showReportForm && !isMe && (
+          <form
+            onSubmit={handleReportSubmit}
+            className="mx-4 mt-3 p-3.5 rounded-2xl bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 space-y-2.5 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 font-bold text-rose-800 dark:text-rose-300">
+                <AlertTriangle className="h-4 w-4 text-rose-600" />
+                <span>Report {profileUser.fullName || 'User'} to Trust &amp; Safety</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReportForm(false)}
+                className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-[#271810] dark:text-slate-200 block mb-1">
+                Reason for Report
+              </label>
+              <select
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                className="w-full h-8 px-2.5 rounded-xl bg-white dark:bg-[#120C08] border border-rose-200 dark:border-rose-900/60 text-xs text-[#271810] dark:text-slate-100 outline-none"
+              >
+                <option value="Scam or fake lodge listing">Scam or fake lodge listing</option>
+                <option value="Harassment or abusive language">Harassment or abusive language</option>
+                <option value="Spam or unauthorized advertising">Spam or unauthorized advertising</option>
+                <option value="Impersonation or fake identity">Impersonation or fake identity</option>
+                <option value="Suspicious payment request">Suspicious payment request</option>
+                <option value="Other policy violation">Other policy violation</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-[#271810] dark:text-slate-200 block mb-1">
+                Additional Details (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={reportDetails}
+                onChange={(e) => setReportDetails(e.target.value)}
+                placeholder="Describe what happened so Mapstar Admin can investigate..."
+                className="w-full p-2 rounded-xl bg-white dark:bg-[#120C08] border border-rose-200 dark:border-rose-900/60 text-xs text-[#271810] dark:text-slate-100 placeholder:text-[#7C6859] outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={submittingReport}
+                className="h-8 px-3.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl cursor-pointer inline-flex items-center gap-1.5"
+              >
+                {submittingReport ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Submitting…</span>
+                  </>
+                ) : (
+                  <>
+                    <Flag className="h-3.5 w-3.5" />
+                    <span>Submit User Report</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        )}
 
         {/* Profile Details Cards */}
         <div className="p-4 space-y-3 max-h-[48vh] overflow-y-auto">
