@@ -1,11 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
-import { createClient } from '@supabase/supabase-js'
 
 export const dynamic = 'force-dynamic'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://xklwwldxapbxjpnnxbcd.supabase.co'
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024 // 50 MB
+/**
+ * When cloud storage is unavailable we fall back to an inline data URL. That
+ * value is stored in the database, so keep it small or a listing row can grow
+ * into megabytes.
+ */
+const MAX_INLINE_FALLBACK_BYTES = 2 * 1024 * 1024 // 2 MB
+
+const IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+  'image/gif',
+])
+
+const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime'])
+
+const EXTENSION_BY_TYPE: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+}
 
 /**
  * POST /api/storage/upload
@@ -20,18 +49,39 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData()
     const file = formData.get('file') as File | null
-    const type = (formData.get('type') as string) || 'image' // 'image' | 'video'
+    const type = (formData.get('type') as string) === 'video' ? 'video' : 'image'
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided in upload request.' }, { status: 400 })
     }
 
-    const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
+    const contentType = (file.type || '').toLowerCase()
+    const allowedTypes = type === 'video' ? VIDEO_TYPES : IMAGE_TYPES
 
-    const fileExt = file.name.split('.').pop() || (type === 'video' ? 'mp4' : 'jpg')
+    if (!allowedTypes.has(contentType)) {
+      return NextResponse.json(
+        {
+          error:
+            type === 'video'
+              ? 'Unsupported video type. Use MP4, WebM or MOV.'
+              : 'Unsupported image type. Use JPEG, PNG, WebP, AVIF or GIF.',
+        },
+        { status: 415 }
+      )
+    }
+
+    const maxBytes = type === 'video' ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES
+    if (file.size > maxBytes) {
+      return NextResponse.json(
+        { error: `File is too large. Maximum size is ${Math.round(maxBytes / (1024 * 1024))} MB.` },
+        { status: 413 }
+      )
+    }
+
+    const buffer = Buffer.from(await file.arrayBuffer())
+
+    const fileExt = EXTENSION_BY_TYPE[contentType] || (type === 'video' ? 'mp4' : 'jpg')
     const fileName = `${type}s/${user.id}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`
-    const contentType = file.type || (type === 'video' ? 'video/mp4' : 'image/jpeg')
 
     // 1. Upload directly to storage endpoint using fetch
     if (supabaseUrl && supabaseKey) {
@@ -65,7 +115,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2. Fallback: If cloud storage connection fails, provide data URI
+    // 2. Fallback: if cloud storage is unreachable, inline small files only.
+    if (buffer.length > MAX_INLINE_FALLBACK_BYTES) {
+      return NextResponse.json(
+        {
+          error:
+            'Cloud media storage is unavailable, and this file is too large to store inline. Please try again shortly.',
+        },
+        { status: 503 }
+      )
+    }
+
     const base64Data = buffer.toString('base64')
     const fallbackUrl = `data:${contentType};base64,${base64Data}`
 
