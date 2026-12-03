@@ -60,6 +60,7 @@ import {
 } from '@/components/ui/dialog'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
+import EmojiPicker from '@/components/mapstar/emoji-picker'
 import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
@@ -1273,6 +1274,30 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       setSending(false)
     }
   }
+
+  // Insert an emoji at the caret so typing is not interrupted
+  const insertEmoji = useCallback((emoji: string) => {
+    const el = messageInputRef.current
+    if (!el) {
+      setInput((prev) => prev + emoji)
+      return
+    }
+
+    const start = el.selectionStart ?? el.value.length
+    const end = el.selectionEnd ?? el.value.length
+    const next = el.value.slice(0, start) + emoji + el.value.slice(end)
+    setInput(next)
+
+    requestAnimationFrame(() => {
+      el.focus()
+      const caret = start + emoji.length
+      try {
+        el.setSelectionRange(caret, caret)
+      } catch {
+        // Some browsers refuse selection changes on disabled inputs.
+      }
+    })
+  }, [])
 
   // Handle reaction
   function handleReaction(messageId: string, emoji: string) {
@@ -3201,6 +3226,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   >
                     <Building2 className="h-4 w-4" />
                   </Button>
+
+                  <EmojiPicker onSelect={insertEmoji} />
 
                   <Input
                     ref={messageInputRef}
