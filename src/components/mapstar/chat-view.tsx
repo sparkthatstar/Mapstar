@@ -1632,7 +1632,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       onOpenAuth('login')
       return
     }
-    handleStartDM({
+    handleSelectUserToDM({
       id: targetUser.id,
       fullName: targetUser.fullName,
       role: (targetUser.role as any) || 'TENANT',
