@@ -83,6 +83,18 @@ function getAudioContext(): AudioContext | null {
 }
 
 /**
+ * Resume/create the shared AudioContext from a user gesture so ringtones are
+ * audible. Mobile browsers start every AudioContext suspended until the page
+ * has been interacted with, which used to make incoming calls ring silently.
+ */
+export function primeAudioContext() {
+  const ctx = getAudioContext()
+  if (ctx && ctx.state === 'suspended') {
+    ctx.resume().catch(() => {})
+  }
+}
+
+/**
  * Play a pleasant message chime (2-tone soft ping)
  */
 export function playMessageChime() {

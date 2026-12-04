@@ -16,7 +16,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { ringbackPlayer, incomingRingPlayer } from '@/lib/notifications'
+import { ringbackPlayer, incomingRingPlayer, primeAudioContext } from '@/lib/notifications'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 
 export interface CallTarget {
@@ -61,32 +61,64 @@ export type CallState =
   | 'REJECTED'
   | 'BUSY'
 
-const ICE_SERVERS: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun2.l.google.com:19302' },
-    { urls: 'stun:stun3.l.google.com:19302' },
-    { urls: 'stun:stun4.l.google.com:19302' },
-    { urls: 'stun:stun.services.mozilla.com' },
-    // TURN relay servers — critical for symmetric NAT (mobile carriers like MTN, Airtel, Glo)
-    {
-      urls: 'turn:openrelay.metered.ca:80',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-    {
-      urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-  ],
-  iceCandidatePoolSize: 10,
+const STUN_URLS = [
+  'stun:stun.l.google.com:19302',
+  'stun:stun1.l.google.com:19302',
+  'stun:stun.cloudflare.com:3478',
+]
+
+let cachedIceConfig: RTCConfiguration | null = null
+
+/**
+ * Builds the ICE configuration.
+ *
+ * STUN alone is enough on most home/office networks, but calls between two
+ * mobile carriers (symmetric NAT) need a TURN relay. TURN credentials are
+ * fetched from /api/turn-credentials so they can be configured on the server
+ * (TURN_URLS / TURN_USERNAME / TURN_CREDENTIAL or TURN_CREDENTIALS_URL)
+ * without shipping secrets in the client bundle.
+ */
+async function resolveIceConfig(): Promise<RTCConfiguration> {
+  if (cachedIceConfig) return cachedIceConfig
+
+  const iceServers: RTCIceServer[] = [{ urls: STUN_URLS }]
+
+  // Optional build-time public config (handy for local development).
+  const envUrls = (process.env.NEXT_PUBLIC_TURN_URLS || '')
+    .split(',')
+    .map((url) => url.trim())
+    .filter(Boolean)
+  const envUser = process.env.NEXT_PUBLIC_TURN_USERNAME || ''
+  const envCred = process.env.NEXT_PUBLIC_TURN_CREDENTIAL || ''
+  if (envUrls.length > 0 && envUser && envCred) {
+    iceServers.push({ urls: envUrls, username: envUser, credential: envCred })
+  }
+
+  try {
+    const res = await fetch('/api/turn-credentials', { cache: 'no-store' })
+    if (res.ok) {
+      const data = await res.json()
+      const list = Array.isArray(data) ? data : Array.isArray(data?.iceServers) ? data.iceServers : []
+      for (const server of list) {
+        if (server && server.urls) {
+          iceServers.push({
+            urls: server.urls,
+            username: server.username,
+            credential: server.credential,
+          })
+        }
+      }
+    }
+  } catch {
+    // TURN is optional — STUN still works on most networks.
+  }
+
+  // Only cache once a relay is present; if the TURN lookup failed transiently
+  // we want the next call to retry instead of being stuck on STUN for the
+  // lifetime of the page.
+  const config: RTCConfiguration = { iceServers, iceCandidatePoolSize: 4 }
+  if (iceServers.length > 1) cachedIceConfig = config
+  return config
 }
 
 export default function CallOverlay({ user, activeCallTarget, onCallClosed }: CallOverlayProps) {
@@ -106,6 +138,11 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const pollTimerRef = useRef<any>(null)
   const incomingPollTimerRef = useRef<any>(null)
   const lastSignalTimestampRef = useRef<number>(0)
+  const processedSignalKeysRef = useRef<Set<string>>(new Set())
+  const connectTimeoutRef = useRef<any>(null)
+  const disconnectTimerRef = useRef<any>(null)
+  const durationRef = useRef<number>(0)
+  const activeUserIdRef = useRef<string | undefined>(undefined)
   const isEndingRef = useRef<boolean>(false)
   const candidateQueueRef = useRef<any[]>([])
   const emptyIncomingCountRef = useRef<number>(0)
@@ -136,6 +173,17 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     ringbackPlayer.stop()
     incomingRingPlayer.stop()
     candidateQueueRef.current = []
+    processedSignalKeysRef.current.clear()
+
+    if (connectTimeoutRef.current) {
+      clearTimeout(connectTimeoutRef.current)
+      connectTimeoutRef.current = null
+    }
+
+    if (disconnectTimerRef.current) {
+      clearTimeout(disconnectTimerRef.current)
+      disconnectTimerRef.current = null
+    }
 
     if (timerRef.current) {
       clearInterval(timerRef.current)
@@ -182,8 +230,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             body: JSON.stringify({
               action: 'end',
               callId,
-              userId: user?.id,
-              duration,
+              userId: activeUserIdRef.current || user?.id,
+              duration: durationRef.current,
             }),
           })
         } catch {}
@@ -198,8 +246,30 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         onCallClosed()
       }, 1500)
     },
-    [callId, user, duration, cleanupCall, onCallClosed]
+    [callId, user, cleanupCall, onCallClosed]
   )
+
+  // Give ICE up to 45 seconds to connect before surfacing a real error instead
+  // of leaving the user staring at a "Connecting…" card forever. The check is
+  // based on the actual peer connection (not the cosmetic call status), because
+  // the server marks a call CONNECTED as soon as it is accepted — before media
+  // has necessarily started flowing.
+  const armConnectTimeout = useCallback(() => {
+    if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current)
+    connectTimeoutRef.current = setTimeout(() => {
+      const pc = peerConnRef.current
+      if (!pc) return
+      const mediaConnected =
+        pc.connectionState === 'connected' ||
+        pc.iceConnectionState === 'connected' ||
+        pc.iceConnectionState === 'completed'
+      if (mediaConnected) return
+      toast.error(
+        'Could not connect the call. Check both devices are online, then try again.'
+      )
+      handleEndCall(true)
+    }, 45000)
+  }, [handleEndCall])
 
   // --------------------------------------------------------------------------
   // Reject incoming call
@@ -218,7 +288,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           body: JSON.stringify({
             action: 'reject',
             callId: targetId,
-            userId: user?.id,
+            userId: activeUserIdRef.current || user?.id,
           }),
         })
       } catch {}
@@ -233,41 +303,67 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   }, [incomingCallData, callId, user, cleanupCall, onCallClosed])
 
   // --------------------------------------------------------------------------
+  // Microphone stream (requested before any network await)
+  // --------------------------------------------------------------------------
+  const ensureLocalStream = useCallback(async (): Promise<MediaStream> => {
+    const existing = localStreamRef.current
+    if (existing && existing.getAudioTracks().some((track) => track.readyState === 'live')) {
+      return existing
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      toast.error('Voice calling is not supported in this browser environment.')
+      throw new Error('getUserMedia not supported')
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      })
+      localStreamRef.current = stream
+      return stream
+    } catch (err: any) {
+      console.warn('[WebRTC getUserMedia error]', err)
+      toast.error(
+        'Microphone permission required for calls. Please grant microphone access in Settings or your browser.'
+      )
+      throw err
+    }
+  }, [])
+
+  // --------------------------------------------------------------------------
   // Setup RTCPeerConnection and audio
   // --------------------------------------------------------------------------
   const setupPeerConnection = useCallback(
     async (activeId: string): Promise<RTCPeerConnection> => {
-      const pc = new RTCPeerConnection(ICE_SERVERS)
-      peerConnRef.current = pc
-
-      // 1. Get microphone audio stream
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        toast.error('Voice calling is not supported in this browser environment.')
-        handleEndCall(true)
-        throw new Error('getUserMedia not supported')
-      }
-
+      // 1. Get the microphone FIRST. This runs synchronously from the user's
+      //    click/keypress, which iOS Safari requires for getUserMedia.
+      let stream: MediaStream
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-        })
-        localStreamRef.current = stream
-        stream.getTracks().forEach((track) => {
-          track.enabled = true  // Ensure audio track is enabled (not muted)
-          pc.addTrack(track, stream)
-        })
-      } catch (err: any) {
-        console.warn('[WebRTC getUserMedia error]', err)
-        toast.error('Microphone permission required for calls. Please grant microphone access in Settings or your browser.')
+        stream = await ensureLocalStream()
+      } catch (err) {
         handleEndCall(true)
         throw err
       }
 
-      // 2. Handle remote audio track (supports both stream and track events)
+      // 2. Create the peer connection with STUN plus any configured TURN relay.
+      const pc = new RTCPeerConnection(await resolveIceConfig())
+      peerConnRef.current = pc
+
+      stream.getTracks().forEach((track) => {
+        track.enabled = true  // Ensure audio track is enabled (not muted)
+        pc.addTrack(track, stream)
+      })
+
+      // 3. Handle remote audio track (supports both stream and track events)
       // Robust autoplay handling: prime audio on user gesture, retry on block
       pc.ontrack = (event) => {
         const audioEl = remoteAudioRef.current
@@ -312,28 +408,71 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               callId: activeId,
               type: 'candidate',
               payload: serializeCandidate(event.candidate),
-              userId: user?.id,
+              userId: activeUserIdRef.current || user?.id,
             }),
           }).catch(() => {})
         }
       }
 
+      const markConnected = () => {
+        ringbackPlayer.stop()
+        incomingRingPlayer.stop()
+        if (connectTimeoutRef.current) {
+          clearTimeout(connectTimeoutRef.current)
+          connectTimeoutRef.current = null
+        }
+        if (disconnectTimerRef.current) {
+          clearTimeout(disconnectTimerRef.current)
+          disconnectTimerRef.current = null
+        }
+        setCallState('CONNECTED')
+        // Double-ensure remote audio is playing when WebRTC media connection is established
+        if (remoteAudioRef.current && remoteAudioRef.current.srcObject) {
+          remoteAudioRef.current.muted = false
+          remoteAudioRef.current.volume = 1.0
+          remoteAudioRef.current.play().catch(() => {})
+        }
+      }
+
+      // ICE can report a brief "disconnected" during a network handoff (Wi-Fi
+      // to mobile data). Give it a few seconds to recover before hanging up.
+      const scheduleDisconnectCheck = () => {
+        if (disconnectTimerRef.current) return
+        disconnectTimerRef.current = setTimeout(() => {
+          disconnectTimerRef.current = null
+          const connectionState = pc.connectionState
+          const iceState = pc.iceConnectionState
+          const recovered =
+            connectionState === 'connected' ||
+            iceState === 'connected' ||
+            iceState === 'completed'
+          if (recovered) return
+
+          const stillDown =
+            connectionState === 'disconnected' ||
+            connectionState === 'failed' ||
+            connectionState === 'closed' ||
+            iceState === 'disconnected' ||
+            iceState === 'failed' ||
+            iceState === 'closed'
+
+          if (
+            stillDown &&
+            (callStateRef.current === 'CONNECTED' ||
+              callStateRef.current === 'CONNECTING' ||
+              callStateRef.current === 'OUTGOING_CALLING')
+          ) {
+            handleEndCall(false)
+          }
+        }, 6000)
+      }
+
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
-          ringbackPlayer.stop()
-          incomingRingPlayer.stop()
-          setCallState('CONNECTED')
-          // Double-ensure remote audio is playing when WebRTC media connection is established
-          if (remoteAudioRef.current && remoteAudioRef.current.srcObject) {
-            remoteAudioRef.current.muted = false
-            remoteAudioRef.current.volume = 1.0
-            remoteAudioRef.current.play().catch(() => {})
-          }
-        } else if (
-          pc.connectionState === 'disconnected' ||
-          pc.connectionState === 'failed' ||
-          pc.connectionState === 'closed'
-        ) {
+          markConnected()
+        } else if (pc.connectionState === 'disconnected') {
+          scheduleDisconnectCheck()
+        } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
           if (
             callStateRef.current === 'CONNECTED' ||
             callStateRef.current === 'CONNECTING' ||
@@ -345,11 +484,11 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       }
 
       pc.oniceconnectionstatechange = () => {
-        if (
-          pc.iceConnectionState === 'disconnected' ||
-          pc.iceConnectionState === 'failed' ||
-          pc.iceConnectionState === 'closed'
-        ) {
+        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+          markConnected()
+        } else if (pc.iceConnectionState === 'disconnected') {
+          scheduleDisconnectCheck()
+        } else if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed') {
           if (
             callStateRef.current === 'CONNECTED' ||
             callStateRef.current === 'CONNECTING' ||
@@ -362,7 +501,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
       return pc
     },
-    [handleEndCall]
+    [ensureLocalStream, handleEndCall]
   )
 
   // --------------------------------------------------------------------------
@@ -384,6 +523,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         return
       }
 
+      // Remember the id used for signaling even if the component prop is stale.
+      activeUserIdRef.current = activeUser.id
+
       try {
         setCallState('OUTGOING_CALLING')
         setPeerName(target.calleeName)
@@ -393,13 +535,18 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         // *** AUTOPLAY UNLOCK: Prime the remote audio element synchronously during
         // this user-initiated click so the browser marks it as gesture-activated.
         // When ontrack fires later (asynchronously), play() will succeed. ***
+        primeAudioContext()
         if (remoteAudioRef.current) {
           remoteAudioRef.current.muted = false
           remoteAudioRef.current.volume = 1.0
           remoteAudioRef.current.play().catch(() => {})
         }
 
-        // 1. Initiate call on backend
+        // 1. Request the microphone before any network await so the permission
+        //    prompt is still tied to the user's gesture (required on Safari).
+        await ensureLocalStream()
+
+        // 2. Initiate call on backend
         const res = await fetch('/api/call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -435,14 +582,14 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         const activeId = data.callId
         setCallId(activeId)
 
-        // 2. Setup WebRTC PeerConnection
+        // 3. Setup WebRTC PeerConnection
         const pc = await setupPeerConnection(activeId)
 
-        // 3. Create SDP Offer (explicitly request inbound audio)
+        // 4. Create SDP Offer (explicitly request inbound audio)
         const offer = await pc.createOffer({ offerToReceiveAudio: true })
         await pc.setLocalDescription(offer)
 
-        // 4. Send SDP Offer
+        // 5. Send SDP Offer
         await fetch('/api/call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -454,17 +601,175 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             userId: activeUser.id,
           }),
         })
+
+        armConnectTimeout()
       } catch (err: any) {
         ringbackPlayer.stop()
+        cleanupCall()
         setCallState('ENDED')
         toast.error('Voice call setup failed: ' + (err.message || 'Error'))
         setTimeout(() => {
           setCallState('IDLE')
+          setCallId(null)
+          setIncomingCallData(null)
           onCallClosed()
         }, 1500)
       }
     },
-    [user, setupPeerConnection, onCallClosed]
+    [user, ensureLocalStream, setupPeerConnection, onCallClosed, armConnectTimeout, cleanupCall]
+  )
+
+  // --------------------------------------------------------------------------
+  // Apply one signaling message (offer / answer / candidate / end)
+  // --------------------------------------------------------------------------
+  const processSignal = useCallback(
+    async (signal: any, pc: RTCPeerConnection | null, activeId: string) => {
+      if (!signal || !signal.type) return
+
+      if (typeof signal.timestamp === 'number') {
+        lastSignalTimestampRef.current = Math.max(lastSignalTimestampRef.current, signal.timestamp)
+      }
+
+      const key = String(
+        signal.id ||
+          signal.signalId ||
+          `${signal.senderId || ''}:${signal.type}:${signal.timestamp || 0}`
+      )
+      if (processedSignalKeysRef.current.has(key)) return
+
+      if (signal.type === 'end') {
+        processedSignalKeysRef.current.add(key)
+        if (callStateRef.current !== 'ENDED' && callStateRef.current !== 'IDLE') {
+          handleEndCall(false)
+        }
+        return
+      }
+
+      // While the callee is still ringing there is no peer connection yet.
+      // Leave the signal unprocessed so it is fetched again after Accept.
+      if (!pc) return
+
+      try {
+        if (signal.type === 'offer') {
+          if (pc.signalingState !== 'stable' && pc.signalingState !== 'have-remote-offer') return
+          await pc.setRemoteDescription(new RTCSessionDescription(signal.payload))
+          await flushCandidateQueue(pc)
+          const answer = await pc.createAnswer()
+          await pc.setLocalDescription(answer)
+          await fetch('/api/call', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'signal',
+              callId: activeId,
+              type: 'answer',
+              payload: serializeSessionDescription(answer),
+              userId: activeUserIdRef.current || user?.id,
+            }),
+          })
+          processedSignalKeysRef.current.add(key)
+          ringbackPlayer.stop()
+          incomingRingPlayer.stop()
+          setCallState('CONNECTED')
+        } else if (signal.type === 'answer') {
+          if (pc.signalingState !== 'have-local-offer') {
+            // Already applied (or not applicable); remember it so the same SDP
+            // is not retried on every poll.
+            processedSignalKeysRef.current.add(key)
+            return
+          }
+          await pc.setRemoteDescription(new RTCSessionDescription(signal.payload))
+          await flushCandidateQueue(pc)
+          processedSignalKeysRef.current.add(key)
+          ringbackPlayer.stop()
+          setCallState('CONNECTED')
+          if (remoteAudioRef.current && remoteAudioRef.current.srcObject) {
+            remoteAudioRef.current.muted = false
+            remoteAudioRef.current.volume = 1.0
+            remoteAudioRef.current.play().catch(() => {})
+          }
+        } else if (signal.type === 'candidate') {
+          if (!pc.remoteDescription || !pc.remoteDescription.type) {
+            candidateQueueRef.current.push(signal.payload)
+          } else {
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(signal.payload))
+            } catch {}
+          }
+          processedSignalKeysRef.current.add(key)
+        }
+      } catch (err) {
+        console.warn('[WebRTC signal error]', signal.type, err)
+        // Do not mark it as handled so the next poll can retry.
+      }
+    },
+    [flushCandidateQueue, handleEndCall, user]
+  )
+
+  // --------------------------------------------------------------------------
+  // Fetch the call state and any peer signals
+  // --------------------------------------------------------------------------
+  const pollSignals = useCallback(
+    async (overrideCallId?: string, sinceOverride?: number) => {
+      const activeId = overrideCallId || callId
+      if (!activeId) return
+
+      try {
+        const activeUserId = activeUserIdRef.current || user?.id
+        const userIdParam = activeUserId ? `&userId=${encodeURIComponent(activeUserId)}` : ''
+        // Use a small overlap so signals written in the same millisecond (or
+        // slightly late) are never skipped; the processed-key set removes
+        // duplicates. Accept passes 0 to guarantee the original offer is seen.
+        const since =
+          sinceOverride !== undefined
+            ? sinceOverride
+            : Math.max(0, lastSignalTimestampRef.current - 5000)
+        const res = await fetch(
+          `/api/call?action=poll&callId=${encodeURIComponent(activeId)}&since=${since}${userIdParam}`
+        )
+        if (!res.ok) return
+        const data = await res.json()
+
+        if (data.call) {
+          if (data.call.status === 'ENDED' || data.call.status === 'MISSED') {
+            if (callStateRef.current !== 'ENDED' && callStateRef.current !== 'IDLE') {
+              handleEndCall(false)
+            }
+            return
+          }
+          if (data.call.status === 'REJECTED') {
+            ringbackPlayer.stop()
+            incomingRingPlayer.stop()
+            setCallState('REJECTED')
+            cleanupCall()
+            setTimeout(() => {
+              setCallState('IDLE')
+              setCallId(null)
+              setIncomingCallData(null)
+              onCallClosed()
+            }, 1200)
+            return
+          }
+          if (data.call.status === 'CONNECTED') {
+            ringbackPlayer.stop()
+            incomingRingPlayer.stop()
+            if (
+              callStateRef.current === 'OUTGOING_CALLING' ||
+              callStateRef.current === 'CONNECTING' ||
+              callStateRef.current === 'INCOMING_RINGING'
+            ) {
+              setCallState('CONNECTED')
+            }
+          }
+        }
+
+        const pc = peerConnRef.current
+        for (const signal of data.signals || []) {
+          await processSignal(signal, pc, activeId)
+        }
+      } catch {}
+    },
+    [callId, user, processSignal, handleEndCall, cleanupCall, onCallClosed]
   )
 
   // --------------------------------------------------------------------------
@@ -476,7 +781,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       const safeId = typeof overrideCallId === 'string' ? overrideCallId : undefined
       const activeId = safeId || incomingCallData?.callId || callId
       if (!activeId) return
+      activeUserIdRef.current = user?.id
       incomingRingPlayer.stop()
+      primeAudioContext()
       setCallState('CONNECTING')
       setCallId(activeId)
 
@@ -490,73 +797,39 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       }
 
       try {
-        // 1. Tell backend we accepted
+        // 1. Create the peer connection (and request the mic) before any
+        //    network await so the user gesture is still valid on Safari.
+        await setupPeerConnection(activeId)
+
+        // 2. Tell backend we accepted
         await fetch('/api/call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'accept',
             callId: activeId,
-            userId: user?.id,
+            userId: activeUserIdRef.current || user?.id,
           }),
         })
 
-        // 2. Setup PeerConnection
-        const pc = await setupPeerConnection(activeId)
-
-        // 3. Poll to receive the caller's offer (with retry to avoid race conditions)
-        let offerProcessed = false
-        for (let attempt = 0; attempt < 5; attempt++) {
-          const pollRes = await fetch(
-            `/api/call?action=poll&callId=${activeId}&since=0&userId=${encodeURIComponent(user?.id || '')}`
-          )
-          if (pollRes.ok) {
-            const pollData = await pollRes.json()
-            const offerSignal = (pollData.signals || []).find((s: any) => s.type === 'offer')
-            if (offerSignal && offerSignal.payload) {
-              await pc.setRemoteDescription(new RTCSessionDescription(offerSignal.payload))
-              await flushCandidateQueue(pc)
-
-              // Also apply any ICE candidates that arrived in this same poll response
-              const candidateSignals = (pollData.signals || []).filter(
-                (s: any) => s.type === 'candidate' && s.payload
-              )
-              for (const cs of candidateSignals) {
-                try {
-                  await pc.addIceCandidate(new RTCIceCandidate(cs.payload))
-                } catch {}
-              }
-
-              const answer = await pc.createAnswer()
-              await pc.setLocalDescription(answer)
-
-              // Send answer back to caller
-              await fetch('/api/call', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  action: 'signal',
-                  callId: activeId,
-                  type: 'answer',
-                  payload: serializeSessionDescription(answer),
-                  userId: user?.id,
-                }),
-              })
-              setCallState('CONNECTED')
-              offerProcessed = true
-              break
-            }
-          }
-          if (!offerProcessed && attempt < 4) {
-            await new Promise((r) => setTimeout(r, 600))
-          }
-        }
+        // 3. Fetch the caller's offer immediately (since=0), then let the
+        //    polling loop keep retrying until the connect timeout fires.
+        await pollSignals(activeId, 0)
+        armConnectTimeout()
       } catch (err: any) {
         toast.error('Failed to answer call: ' + (err.message || 'Error'))
         handleEndCall(true)
       }
     },
-    [incomingCallData, callId, user, setupPeerConnection, handleEndCall, flushCandidateQueue]
+    [
+      incomingCallData,
+      callId,
+      user,
+      setupPeerConnection,
+      pollSignals,
+      armConnectTimeout,
+      handleEndCall,
+    ]
   )
 
   // --------------------------------------------------------------------------
@@ -583,6 +856,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                 handleAcceptCall(urlCallId)
               } else {
                 setCallState('INCOMING_RINGING')
+                primeAudioContext()
+                if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+                  try { navigator.vibrate([400, 200, 400]) } catch {}
+                }
                 incomingRingPlayer.start()
               }
             }
@@ -618,6 +895,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             handleAcceptCall(alertId)
           } else {
             setCallState('INCOMING_RINGING')
+            primeAudioContext()
+            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+              try { navigator.vibrate([400, 200, 400]) } catch {}
+            }
             incomingRingPlayer.start()
           }
         }
@@ -668,6 +949,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             setPeerName(data.incomingCall.callerName)
             setPeerRole('CALLER')
             setCallState('INCOMING_RINGING')
+            primeAudioContext()
+            if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+              try { navigator.vibrate([400, 200, 400]) } catch {}
+            }
             incomingRingPlayer.start()
           } else if (data.incomingCall && callState === 'INCOMING_RINGING') {
             emptyIncomingCountRef.current = 0
@@ -705,113 +990,30 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   useEffect(() => {
     if (!callId || callState === 'IDLE' || callState === 'ENDED') return
 
-    const pollSignals = async () => {
-      try {
-        const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
-        const res = await fetch(
-          `/api/call?action=poll&callId=${callId}&since=${lastSignalTimestampRef.current}${userIdParam}`
-        )
-        if (!res.ok) return
-        const data = await res.json()
-
-        if (data.call) {
-          if (data.call.status === 'ENDED' || data.call.status === 'MISSED') {
-            if (callStateRef.current !== 'ENDED' && callStateRef.current !== 'IDLE') {
-              handleEndCall(false)
-            }
-            return
-          }
-          if (data.call.status === 'REJECTED') {
-            ringbackPlayer.stop()
-            incomingRingPlayer.stop()
-            setCallState('REJECTED')
-            cleanupCall()
-            setTimeout(() => {
-              setCallState('IDLE')
-              setCallId(null)
-              setIncomingCallData(null)
-              onCallClosed()
-            }, 1200)
-            return
-          }
-          if (data.call.status === 'CONNECTED') {
-            ringbackPlayer.stop()
-            incomingRingPlayer.stop()
-            if (callState === 'OUTGOING_CALLING' || callState === 'CONNECTING' || callState === 'INCOMING_RINGING') {
-              setCallState('CONNECTED')
-            }
-          }
-        }
-
-        const pc = peerConnRef.current
-        if (data.signals && data.signals.length > 0) {
-          for (const s of data.signals) {
-            if (s.timestamp > lastSignalTimestampRef.current) {
-              lastSignalTimestampRef.current = s.timestamp
-            }
-
-            if (s.type === 'end') {
-              if (callStateRef.current !== 'ENDED' && callStateRef.current !== 'IDLE') {
-                handleEndCall(false)
-              }
-              return
-            }
-
-            if (!pc) continue
-
-            if (s.type === 'offer' && (pc.signalingState === 'stable' || pc.signalingState === 'have-remote-offer')) {
-              try {
-                await pc.setRemoteDescription(new RTCSessionDescription(s.payload))
-                await flushCandidateQueue(pc)
-                const answer = await pc.createAnswer()
-                await pc.setLocalDescription(answer)
-                await fetch('/api/call', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    action: 'signal',
-                    callId,
-                    type: 'answer',
-                    payload: serializeSessionDescription(answer),
-                    userId: user?.id,
-                  }),
-                })
-                setCallState('CONNECTED')
-              } catch {}
-            } else if (s.type === 'answer' && (pc.signalingState === 'have-local-offer' || pc.signalingState !== 'stable')) {
-              try {
-                await pc.setRemoteDescription(new RTCSessionDescription(s.payload))
-                await flushCandidateQueue(pc)
-                ringbackPlayer.stop()
-                setCallState('CONNECTED')
-                // Ensure remote audio is playing after answer is processed (caller side)
-                if (remoteAudioRef.current && remoteAudioRef.current.srcObject) {
-                  remoteAudioRef.current.muted = false
-                  remoteAudioRef.current.volume = 1.0
-                  remoteAudioRef.current.play().catch(() => {})
-                }
-              } catch {}
-            } else if (s.type === 'candidate') {
-              if (!pc.remoteDescription || !pc.remoteDescription.type) {
-                candidateQueueRef.current.push(s.payload)
-              } else {
-                try {
-                  await pc.addIceCandidate(new RTCIceCandidate(s.payload))
-                } catch {}
-              }
-            }
-          }
-        }
-      } catch {}
+    let cancelled = false
+    const tick = async () => {
+      if (!cancelled) await pollSignals()
     }
 
-    pollTimerRef.current = setInterval(pollSignals, 1000)
+    pollTimerRef.current = setInterval(tick, 1000)
+    // Kick off immediately so the offer/answer is not delayed by a full second.
+    tick()
+
     return () => {
+      cancelled = true
       if (pollTimerRef.current) {
         clearInterval(pollTimerRef.current)
+        pollTimerRef.current = null
       }
     }
-  }, [callId, callState, user, handleEndCall, onCallClosed])
+  }, [callId, callState, pollSignals])
+
+  // --------------------------------------------------------------------------
+  // Keep the latest duration available to stable callbacks (hang-up logging)
+  // --------------------------------------------------------------------------
+  useEffect(() => {
+    durationRef.current = duration
+  }, [duration])
 
   // --------------------------------------------------------------------------
   // Duration timer when connected
@@ -865,15 +1067,14 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     return `${m}:${s}`
   }
 
-  if (callState === 'IDLE') {
-    return <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
-  }
-
   return (
     <>
+      {/* Keep this element mounted across every call state. Recreating it when
+          the state changes would discard the autoplay unlock granted by the
+          user's click, which used to leave calls connected but silent. */}
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
-      {/* Floating / Full WhatsApp-style call card overlay */}
+      {callState !== 'IDLE' && (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
         <div className="w-full max-w-sm rounded-3xl bg-[#090D18] border border-slate-800 text-white shadow-2xl p-6 flex flex-col items-center justify-between min-h-[460px] relative overflow-hidden">
           {/* Subtle background glow */}
@@ -1031,6 +1232,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           </div>
         </div>
       </div>
+      )}
     </>
   )
 }

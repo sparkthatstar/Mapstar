@@ -7,8 +7,9 @@ import { notifyUsersOutsideApp, dismissCallNotificationOnDevices } from '@/lib/p
 export const dynamic = 'force-dynamic'
 
 interface CallSignal {
+  id?: string
   senderId: string
-  type: 'offer' | 'answer' | 'candidate'
+  type: 'offer' | 'answer' | 'candidate' | 'end'
   payload: any
   timestamp: number
 }
@@ -190,7 +191,7 @@ export async function GET(req: NextRequest) {
           createdAt: { gte: sixtySecondsAgo },
         },
         orderBy: { createdAt: 'desc' },
-        take: 50,
+        take: 100,
         select: { content: true, createdAt: true, channelId: true },
       }).catch(() => [])
 
@@ -339,27 +340,39 @@ export async function GET(req: NextRequest) {
         callStatus = 'ENDED'
       }
 
-      // Fetch signals since timestamp
+      // Fetch signals since timestamp. Filter by sender in SQL so our own
+      // (potentially many) ICE candidates can never crowd out the peer's
+      // offer/answer from the result window.
       const newSignals: CallSignal[] = []
+      const seenSignalKeys = new Set<string>()
+      const signalKey = (sig: any) =>
+        String(sig?.id || sig?.signalId || `${sig?.senderId || ''}:${sig?.type || ''}:${sig?.timestamp || 0}`)
 
       // In-memory signals first
       if (mem && mem.signals) {
         for (const sig of mem.signals) {
-          if (sig.senderId !== user.id && sig.timestamp > since) {
-            newSignals.push(sig)
-          }
+          if (sig.senderId === user.id || sig.timestamp < since) continue
+          const key = signalKey(sig)
+          if (seenSignalKeys.has(key)) continue
+          seenSignalKeys.add(key)
+          newSignals.push(sig)
         }
       }
 
-      // Database signals
+      // Database signals (ascending, so the offer is always delivered before
+      // the candidates that were generated after it). Filtering by createdAt
+      // in SQL keeps the bounded window focused on the requested time range,
+      // so a long call's newest signals can never fall outside the result.
       const dbSignals = await db.chatMessage.findMany({
         where: {
           channelId: `call-${callId}`,
           content: { contains: '[CALL_SIGNAL:' },
+          senderId: { not: user.id },
+          createdAt: { gte: new Date(since) },
         },
-        orderBy: { createdAt: 'desc' },
-        take: 40,
-        select: { content: true },
+        orderBy: { createdAt: 'asc' },
+        take: 500,
+        select: { id: true, content: true },
       }).catch(() => [])
 
       for (const m of dbSignals) {
@@ -367,16 +380,16 @@ export async function GET(req: NextRequest) {
         if (match && match[1]) {
           try {
             const sig = JSON.parse(match[1])
-            if (
-              sig.senderId !== user.id &&
-              sig.timestamp > since &&
-              !newSignals.some((s) => s.timestamp === sig.timestamp && s.type === sig.type)
-            ) {
-              newSignals.push(sig)
-            }
+            if (sig.timestamp < since) continue
+            const key = signalKey(sig)
+            if (seenSignalKeys.has(key)) continue
+            seenSignalKeys.add(key)
+            newSignals.push(sig)
           } catch {}
         }
       }
+
+      newSignals.sort((a, b) => a.timestamp - b.timestamp)
 
       // Automatic ring timeout (45 seconds)
       if (callStatus === 'RINGING' && callInfo && Date.now() - (callInfo.createdAt || 0) > 45000) {
@@ -655,7 +668,7 @@ export async function POST(req: NextRequest) {
       const callData = {
         callId: newCallId,
         callerId: user.id,
-        callerName: user.fullName || user.email.split('@')[0],
+        callerName: user.fullName || (user.email || '').split('@')[0] || 'Mapstar User',
         callerEmail: user.email,
         callerRole: user.role || 'TENANT',
         calleeId: resolvedCalleeId,
@@ -794,24 +807,32 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Signal type and payload required' }, { status: 400 })
       }
 
+      const signalNow = Date.now()
       const signalData = {
+        id: `sig_${signalNow}_${Math.random().toString(36).slice(2, 8)}`,
         callId,
         senderId: user.id,
         type,
         payload,
-        timestamp: Date.now(),
+        timestamp: signalNow,
       }
 
-      // Write signal directly to the call stream in PostgreSQL
-      await db.chatMessage.create({
-        data: {
-          channelId: `call-${callId}`,
-          senderId: user.id,
-          senderName: user.fullName || user.email,
-          senderRole: user.role,
-          content: `[CALL_SIGNAL:${JSON.stringify(signalData)}]`,
-        },
-      })
+      // Write signal directly to the call stream in PostgreSQL. A transient DB
+      // failure must not break an in-progress call: the in-memory stream below
+      // still carries signaling for peers on the same instance.
+      try {
+        await db.chatMessage.create({
+          data: {
+            channelId: `call-${callId}`,
+            senderId: user.id,
+            senderName: user.fullName || user.email,
+            senderRole: user.role,
+            content: `[CALL_SIGNAL:${JSON.stringify(signalData)}]`,
+          },
+        })
+      } catch (err) {
+        console.warn('[Call signal write warning]', err)
+      }
 
       // Update memory cache if present
       const mem = memCalls.get(callId)
@@ -826,19 +847,23 @@ export async function POST(req: NextRequest) {
     if (action === 'accept') {
       const now = Date.now()
 
-      await db.chatMessage.create({
-        data: {
-          channelId: `call-${callId}`,
-          senderId: user.id,
-          senderName: user.fullName || user.email,
-          senderRole: user.role,
-          content: `[CALL_STATUS:${JSON.stringify({
-            callId,
-            status: 'CONNECTED',
-            connectedAt: now,
-          })}]`,
-        },
-      })
+      try {
+        await db.chatMessage.create({
+          data: {
+            channelId: `call-${callId}`,
+            senderId: user.id,
+            senderName: user.fullName || user.email,
+            senderRole: user.role,
+            content: `[CALL_STATUS:${JSON.stringify({
+              callId,
+              status: 'CONNECTED',
+              connectedAt: now,
+            })}]`,
+          },
+        })
+      } catch (err) {
+        console.warn('[Call accept status write warning]', err)
+      }
 
       const mem = memCalls.get(callId)
       if (mem) {
@@ -971,19 +996,21 @@ export async function POST(req: NextRequest) {
       }).catch(() => null)
 
       // B. Write instant END signal to call stream for WebRTC signaling loop
+      const endSignal = {
+        id: `sig_end_${now}_${Math.random().toString(36).slice(2, 8)}`,
+        callId,
+        senderId: user.id,
+        type: 'end',
+        payload: { reason: 'hangup', duration: durationSeconds },
+        timestamp: now,
+      }
       await db.chatMessage.create({
         data: {
           channelId: `call-${callId}`,
           senderId: user.id,
           senderName: user.fullName || user.email,
           senderRole: user.role,
-          content: `[CALL_SIGNAL:${JSON.stringify({
-            callId,
-            senderId: user.id,
-            type: 'end',
-            payload: { reason: 'hangup', duration: durationSeconds },
-            timestamp: now,
-          })}]`,
+          content: `[CALL_SIGNAL:${JSON.stringify(endSignal)}]`,
         },
       }).catch(() => null)
 
@@ -993,12 +1020,7 @@ export async function POST(req: NextRequest) {
         mem.status = 'ENDED'
         mem.endedAt = now
         mem.duration = durationSeconds
-        mem.signals.push({
-          senderId: user.id,
-          type: 'end' as any,
-          payload: { reason: 'hangup', duration: durationSeconds },
-          timestamp: now,
-        })
+        mem.signals.push(endSignal as any)
       }
 
       // Record call log in chat thread

@@ -62,6 +62,7 @@ import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import NotificationManager from '@/components/mapstar/notification-manager'
 import AccountAppealPortal from '@/components/mapstar/account-appeal-portal'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
+import { primeAudioContext } from '@/lib/notifications'
 import { toast } from 'sonner'
 
 // Interactive Google Maps & Turn-by-Turn Directions Component
@@ -118,6 +119,20 @@ export default function Home() {
   const [savedListingIds, setSavedListingIds] = useState<string[]>([])
   const [savedSheetOpen, setSavedSheetOpen] = useState(false)
   const [accountAppealOpen, setAccountAppealOpen] = useState(false)
+
+  // Unlock the shared audio context on the first interaction so incoming call
+  // ringtones are audible (mobile browsers keep it suspended until a gesture).
+  useEffect(() => {
+    const unlock = () => primeAudioContext()
+    window.addEventListener('pointerdown', unlock, { once: true })
+    window.addEventListener('keydown', unlock, { once: true })
+    window.addEventListener('touchstart', unlock, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+      window.removeEventListener('touchstart', unlock)
+    }
+  }, [])
 
   useEffect(() => {
     if (!user) {
