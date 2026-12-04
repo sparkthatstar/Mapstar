@@ -1300,7 +1300,11 @@ export async function POST(req: NextRequest) {
         content: message,
       }))
 
-      await db.chatMessage.createMany({ data })
+      // Chunk the insert so a broadcast to a large user base never exceeds the
+      // database's bound-parameter limit.
+      for (let i = 0; i < data.length; i += 500) {
+        await db.chatMessage.createMany({ data: data.slice(i, i + 500) })
+      }
 
       notifyUsersOutsideApp(recipients.map((r) => r.id), {
         title: '📢 Mapstar Announcement',
