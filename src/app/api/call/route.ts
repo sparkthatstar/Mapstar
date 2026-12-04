@@ -681,11 +681,11 @@ export async function POST(req: NextRequest) {
         }
       } catch {}
 
-      // Tenants cannot call Mapstar Admin. Admins can call any user, and
-      // landlords/agents can still call admin about listings.
-      if (calleeUser?.role === 'ADMIN' && user.role !== 'ADMIN' && user.role === 'TENANT') {
+      // Only Admins can call other Admins. Non-admin users cannot call Mapstar
+      // Admin at all; they should use Help & Support instead.
+      if (calleeUser?.role === 'ADMIN' && user.role !== 'ADMIN') {
         return NextResponse.json(
-          { error: 'Calls to Mapstar Admin are not allowed.' },
+          { error: 'You cannot call Mapstar Admin. Please use Help & Support.' },
           { status: 403 }
         )
       }

@@ -738,9 +738,8 @@ export async function GET(req: NextRequest) {
       if (currentUserId) {
         where.id = { not: currentUserId }
       }
-      // Tenants cannot cold-start a DM with Mapstar Admin. Admins still see
-      // everyone, and landlords/agents keep admin contact for listings.
-      if (!isAdmin && (currentUser as any)?.role === 'TENANT') {
+      // Only Admins can start a direct conversation with Mapstar Admin.
+      if (!isAdmin) {
         where.role = { not: 'ADMIN' }
       }
       if (q) {
@@ -2099,9 +2098,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Message content cannot be empty' }, { status: 400 })
     }
 
-    // Tenants cannot message Mapstar Admin directly. Landlords/agents can keep
-    // a two-way listing support conversation with admin.
-    if (channelId.startsWith('dm-') && !isAdmin && user.role === 'TENANT') {
+    // Only Admins can send into an Admin DM. Everyone else can read official
+    // admin announcements but cannot reply.
+    if (channelId.startsWith('dm-') && !isAdmin) {
       try {
         const clean = channelId.replace('dm-', '')
         const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
@@ -2113,7 +2112,7 @@ export async function POST(req: NextRequest) {
           })
           if (other?.role === 'ADMIN') {
             return NextResponse.json(
-              { error: 'Direct messages to Mapstar Admin are not allowed. Please use Help & Support.' },
+              { error: 'You cannot message Mapstar Admin. Please use Help & Support.' },
               { status: 403 }
             )
           }

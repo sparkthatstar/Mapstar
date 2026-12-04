@@ -369,9 +369,38 @@ export default function Home() {
     }
   }, [selected, fees])
 
-  function openListing(id: string) {
+  async function openListing(id: string) {
     setSelectedId(id)
     setDetailOpen(true)
+
+    // A chat attachment can point at a listing that was created after this
+    // tab loaded (or after a failed catalogue fetch). Pull the fresh catalogue
+    // and merge it so both the sender and receiver can open the same lodge.
+    if (listingsData.some((l) => l.id === id)) return
+
+    // Demo/legacy attachments reference the bundled catalogue. Ensure that
+    // listing is actually present in the modal's data source too.
+    const mockListing = MOCK_LISTINGS.find((l) => l.id === id)
+    if (mockListing) {
+      setListingsData((prev) =>
+        prev.some((l) => l.id === mockListing.id) ? prev : [mockListing, ...prev]
+      )
+      return
+    }
+
+    try {
+      const res = await fetch('/api/listings', { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data.listings) && data.listings.length > 0) {
+          setListingsData((prev) => {
+            const map = new Map(prev.map((l) => [l.id, l]))
+            data.listings.forEach((l: MockListing) => map.set(l.id, l))
+            return Array.from(map.values())
+          })
+        }
+      }
+    } catch {}
   }
 
   function handleSelectFromCard(id: string) {

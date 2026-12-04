@@ -610,10 +610,9 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       if (res.ok) {
         const data = await res.json()
         const users = Array.isArray(data.users) ? data.users : []
-        // Tenants cannot start a direct message with a Mapstar admin. Landlords
-        // and agents still need admin contact for listing enquiries.
+        // Only Admin can start a direct message with a Mapstar admin.
         setUserSearchResults(
-          user?.role === 'TENANT' ? users.filter((u: any) => u.role !== 'ADMIN') : users
+          user && user.role !== 'ADMIN' ? users.filter((u: any) => u.role !== 'ADMIN') : users
         )
       }
     } catch (err) {
@@ -1638,8 +1637,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       return
     }
 
-    if (targetUser.role === 'ADMIN' && user.role === 'TENANT') {
-      toast.error('Direct messages to Mapstar Admin are not allowed. Please use the Help & Support section.')
+    if (targetUser.role === 'ADMIN' && user.role !== 'ADMIN') {
+      toast.error('You cannot message Mapstar Admin. Please use the Help & Support section.')
       return
     }
 
@@ -1970,11 +1969,12 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
 
   const isInConversation = activeChatOpen
 
-  // Tenants may read admin announcements but cannot message or call Mapstar
-  // Admin directly. Landlords/agents keep a two-way listing support channel.
+  // Non-admin users may read official admin announcements but cannot send
+  // messages or start calls to Mapstar Admin. Only Admin can initiate contact.
   const isAdminDMBlocked =
     activeTab === 'dms' &&
-    user?.role === 'TENANT' &&
+    Boolean(user) &&
+    user?.role !== 'ADMIN' &&
     activeDM?.role === 'ADMIN'
 
   const conversationTitle =
@@ -3271,13 +3271,15 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                             </div>
                           )}
 
-                          {/* Attached Lodge Preview — tapping anywhere opens the listing */}
-                          {attachedListing && (
+                          {/* Attached Lodge Preview — tapping anywhere opens the listing for
+                              both the sender and the receiver, even if this device's
+                              catalogue has not loaded that listing yet. */}
+                          {lodgeId && (
                             <button
                               type="button"
                               disabled={!onOpenListingDetail}
-                              onClick={() => onOpenListingDetail?.(attachedListing.id)}
-                              title={onOpenListingDetail ? 'Open this lodge listing' : undefined}
+                              onClick={() => onOpenListingDetail?.(attachedListing?.id || lodgeId)}
+                              title={onOpenListingDetail ? 'Open this lodge listing' : 'Listing unavailable'}
                               className={`w-full mb-2 p-2 rounded-xl border flex items-center justify-between gap-2 text-left transition ${
                                 onOpenListingDetail ? 'cursor-pointer hover:border-[#78350F]' : 'cursor-default'
                               } ${
@@ -3290,9 +3292,13 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                                 <span className="text-[9px] font-bold uppercase text-amber-500 block">
                                   Lodge Attachment
                                 </span>
-                                <h5 className="font-bold truncate text-xs">{attachedListing.title}</h5>
+                                <h5 className="font-bold truncate text-xs">
+                                  {attachedListing?.title || 'Attached lodge'}
+                                </h5>
                                 <p className="text-[10px] opacity-80">
-                                  {formatNaira(attachedListing.annualRent)}/yr · {attachedListing.area}
+                                  {attachedListing
+                                    ? `${formatNaira(attachedListing.annualRent)}/yr · ${attachedListing.area}`
+                                    : 'Tap to open this listing'}
                                 </p>
                               </div>
                               <span className="h-6 text-[10px] bg-amber-600 text-white px-2 rounded-md shrink-0 flex items-center gap-0.5 font-bold">
@@ -3468,10 +3474,10 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     <span>Broadcast Channel: Only the channel creator/owner can post announcements. Subscribers receive drops and alerts.</span>
                   </div>
                 ) : isAdminDMBlocked ? (
-                  /* Tenants can read admin broadcasts but cannot reply or call */
+                  /* Non-admin users can read admin messages but cannot reply or call */
                   <div className="p-3 bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl text-center text-xs text-[#7C6859] font-medium flex items-center justify-center gap-2">
                     <Lock className="h-4 w-4 text-[#78350F]" />
-                    <span>This is an official Mapstar Admin announcement. Only Admin can send messages here.</span>
+                    <span>You cannot message Mapstar Admin here. Please use Help &amp; Support for assistance.</span>
                   </div>
                 ) : (
                   /* Main Form */

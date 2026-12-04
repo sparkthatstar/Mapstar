@@ -72,6 +72,25 @@ let cachedIceConfigAt = 0
 const ICE_CONFIG_TTL_MS = 20 * 60 * 1000
 
 /**
+ * A mobile network can leave a signaling request hanging indefinitely. Without
+ * a timeout the poll lock (or the outgoing-call setup) never clears, which makes
+ * the whole call system look broken until the page is reloaded.
+ */
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = 12000
+): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(input, { ...init, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
  * Builds the ICE configuration.
  *
  * STUN alone is enough on most home/office networks, but calls between two
@@ -139,6 +158,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const [incomingCallData, setIncomingCallData] = useState<any>(null)
 
   const peerConnRef = useRef<RTCPeerConnection | null>(null)
+  const callIdRef = useRef<string | null>(null)
   const localStreamRef = useRef<MediaStream | null>(null)
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null)
   const timerRef = useRef<any>(null)
@@ -159,6 +179,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   useEffect(() => {
     callStateRef.current = callState
   }, [callState])
+
+  useEffect(() => {
+    callIdRef.current = callId
+  }, [callId])
 
   // Flush queued ICE candidates after remote description is set
   const flushCandidateQueue = useCallback(async (pc: RTCPeerConnection) => {
@@ -230,23 +254,28 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       setCallState('ENDED')
       cleanupCall()
 
-      if (triggerApi && callId) {
-        try {
-          await fetch('/api/call', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'end',
-              callId,
-              userId: activeUserIdRef.current || user?.id,
-              duration: durationRef.current,
-            }),
-          })
-        } catch {}
+      // Use the ref as well as the state value: handleEndCall can fire from a
+      // stale closure (for example when the microphone request fails right
+      // after setCallId), which used to leave the other peer ringing.
+      const activeCallId = callIdRef.current || callId
+      if (triggerApi && activeCallId) {
+        // Fire-and-forget: a slow or dropped network must never leave the call
+        // overlay stuck on "Call Ended" (and must still release the next call).
+        fetch('/api/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'end',
+            callId: activeCallId,
+            userId: activeUserIdRef.current || user?.id,
+            duration: durationRef.current,
+          }),
+        }).catch(() => {})
       }
 
       setTimeout(() => {
         setCallState('IDLE')
+        callIdRef.current = null
         setCallId(null)
         setIncomingCallData(null)
         setDuration(0)
@@ -555,7 +584,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         await ensureLocalStream()
 
         // 2. Initiate call on backend
-        const res = await fetch('/api/call', {
+        const res = await fetchWithTimeout('/api/call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -588,6 +617,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         }
 
         const activeId = data.callId
+        callIdRef.current = activeId
+        isEndingRef.current = false
         setCallId(activeId)
 
         // 3. Setup WebRTC PeerConnection
@@ -597,8 +628,12 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         const offer = await pc.createOffer({ offerToReceiveAudio: true })
         await pc.setLocalDescription(offer)
 
+        // The watchdog starts before the offer is uploaded so a hung upload
+        // still ends the call cleanly instead of ringing forever.
+        armConnectTimeout()
+
         // 5. Send SDP Offer
-        await fetch('/api/call', {
+        await fetchWithTimeout('/api/call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -609,8 +644,6 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             userId: activeUser.id,
           }),
         })
-
-        armConnectTimeout()
       } catch (err: any) {
         ringbackPlayer.stop()
         cleanupCall()
@@ -735,8 +768,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           sinceOverride !== undefined
             ? sinceOverride
             : Math.max(0, lastSignalTimestampRef.current - 5000)
-        const res = await fetch(
-          `/api/call?action=poll&callId=${encodeURIComponent(activeId)}&since=${since}${userIdParam}`
+        const res = await fetchWithTimeout(
+          `/api/call?action=poll&callId=${encodeURIComponent(activeId)}&since=${since}${userIdParam}`,
+          {},
+          8000
         )
         if (!res.ok) return
         const data = await res.json()
@@ -798,6 +833,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       activeUserIdRef.current = user?.id
       incomingRingPlayer.stop()
       primeAudioContext()
+      isEndingRef.current = false
+      callIdRef.current = activeId
       setCallState('CONNECTING')
       setCallId(activeId)
 
@@ -815,8 +852,12 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         //    network await so the user gesture is still valid on Safari.
         await setupPeerConnection(activeId)
 
+        // Start the connection watchdog before the accept request, so a lost
+        // network can never leave the callee stuck on "Connecting…".
+        armConnectTimeout()
+
         // 2. Tell backend we accepted
-        await fetch('/api/call', {
+        await fetchWithTimeout('/api/call', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -829,7 +870,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         // 3. Fetch the caller's offer immediately (since=0), then let the
         //    polling loop keep retrying until the connect timeout fires.
         await pollSignals(activeId, 0)
-        armConnectTimeout()
+
+        // A background poll can be in flight when Accept is tapped, which makes
+        // the immediate poll a no-op. Retry shortly so the offer is applied
+        // without waiting for the next one-second tick.
+        setTimeout(() => {
+          pollSignals(activeId, 0).catch(() => {})
+        }, 600)
+        setTimeout(() => {
+          pollSignals(activeId, 0).catch(() => {})
+        }, 1800)
       } catch (err: any) {
         toast.error('Failed to answer call: ' + (err.message || 'Error'))
         handleEndCall(true)
@@ -861,6 +911,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           .then((res) => res.json())
           .then((data) => {
             if (data.call && (data.call.status === 'RINGING' || data.call.status === 'CONNECTED')) {
+              callIdRef.current = urlCallId
               setCallId(urlCallId)
               setPeerName(data.call.callerName || 'Caller')
               setPeerRole('CALLER')
@@ -895,6 +946,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       if (event.data.type === 'INCOMING_CALL_ALERT') {
         const { callId: alertId, callerName: alertName, channelId: alertChannel, autoAnswer } = event.data
         if (alertId && (callStateRef.current === 'IDLE' || callStateRef.current === 'INCOMING_RINGING')) {
+          callIdRef.current = alertId
           setCallId(alertId)
           setPeerName(alertName || 'Caller')
           setPeerRole('CALLER')
@@ -959,6 +1011,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           if (data.incomingCall && callState === 'IDLE') {
             emptyIncomingCountRef.current = 0
             setIncomingCallData(data.incomingCall)
+            callIdRef.current = data.incomingCall.callId
             setCallId(data.incomingCall.callId)
             setPeerName(data.incomingCall.callerName)
             setPeerRole('CALLER')
