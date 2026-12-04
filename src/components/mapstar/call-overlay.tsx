@@ -753,6 +753,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const pollSignals = useCallback(
     async (overrideCallId?: string, sinceOverride?: number) => {
       const activeId = overrideCallId || callId
+      // A delayed retry must never apply an old call's signals to a new call.
+      if (overrideCallId && callIdRef.current && callIdRef.current !== overrideCallId) return
       // Never let the interval tick and an explicit poll run at the same time:
       // two concurrent polls could apply the same offer twice.
       if (!activeId || pollInFlightRef.current) return
@@ -874,12 +876,13 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         // A background poll can be in flight when Accept is tapped, which makes
         // the immediate poll a no-op. Retry shortly so the offer is applied
         // without waiting for the next one-second tick.
-        setTimeout(() => {
+        const retryPoll = () => {
+          if (callIdRef.current !== activeId) return
+          if (callStateRef.current === 'IDLE' || callStateRef.current === 'ENDED') return
           pollSignals(activeId, 0).catch(() => {})
-        }, 600)
-        setTimeout(() => {
-          pollSignals(activeId, 0).catch(() => {})
-        }, 1800)
+        }
+        setTimeout(retryPoll, 600)
+        setTimeout(retryPoll, 1800)
       } catch (err: any) {
         toast.error('Failed to answer call: ' + (err.message || 'Error'))
         handleEndCall(true)
