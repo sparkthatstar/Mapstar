@@ -26,6 +26,28 @@ function extractBracketJson(content: string, tag: string): any | null {
   }
 }
 
+function cleanChatPreview(content: string): string {
+  if (content.startsWith('[CALL_LOG:')) {
+    try {
+      const match = content.match(/\[CALL_LOG:(.*?)\]/)
+      if (match?.[1]) {
+        const log = JSON.parse(match[1])
+        if (log.status === 'COMPLETED') {
+          const duration = Number(log.duration) || 0
+          return `📞 Voice call · ${Math.floor(duration / 60)}m ${duration % 60}s`
+        }
+        return '📞 Missed voice call'
+      }
+    } catch {}
+    return '📞 Voice call'
+  }
+  return content
+    .replace(/\[LODGE:[^\]]+\]/g, '🏠 Lodge attachment')
+    .replace(/\[REPLY:.*?\]/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .trim()
+}
+
 async function resolveValidAdminSenderId(user: any): Promise<string> {
   if (user?.id) return user.id
   const admin = await db.user.findFirst({
@@ -716,6 +738,11 @@ export async function GET(req: NextRequest) {
       if (currentUserId) {
         where.id = { not: currentUserId }
       }
+      // Tenants cannot cold-start a DM with Mapstar Admin. Admins still see
+      // everyone, and landlords/agents keep admin contact for listings.
+      if (!isAdmin && (currentUser as any)?.role === 'TENANT') {
+        where.role = { not: 'ADMIN' }
+      }
       if (q) {
         where.OR = [
           { fullName: { contains: q, mode: 'insensitive' } },
@@ -761,6 +788,72 @@ export async function GET(req: NextRequest) {
       }
 
       return NextResponse.json({ users })
+    }
+
+    // 5.4. Admin directory: landlords and agents with their listings
+    if (searchParams.get('action') === 'landlords-agents') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 })
+      }
+
+      const users = await db.user.findMany({
+        where: { role: { in: ['LANDLORD', 'AGENT'] } },
+        take: 150,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          phone: true,
+          role: true,
+          status: true,
+          avatarUrl: true,
+          ninVerified: true,
+          bvnVerified: true,
+          createdAt: true,
+        },
+      })
+
+      const listers = await Promise.all(
+        users.map(async (u) => {
+          try {
+            const listings = await db.listing.findMany({
+              where: {
+                property: {
+                  OR: [
+                    { landlord: { userId: u.id } },
+                    { agent: { userId: u.id } },
+                  ],
+                },
+              },
+              take: 5,
+              orderBy: { createdAt: 'desc' },
+              select: {
+                id: true,
+                annualRent: true,
+                status: true,
+                property: { select: { title: true, area: true, city: true } },
+              },
+            })
+            return {
+              ...u,
+              listingsCount: listings.length,
+              listings: listings.map((l) => ({
+                id: l.id,
+                title: l.property?.title || 'Property listing',
+                area: l.property?.area || '',
+                city: l.property?.city || '',
+                annualRent: l.annualRent,
+                status: l.status,
+              })),
+            }
+          } catch {
+            return { ...u, listingsCount: 0, listings: [] }
+          }
+        })
+      )
+
+      return NextResponse.json({ listers })
     }
 
     // 5.5. WhatsApp-Style User Profile fetch for card modal
@@ -840,6 +933,16 @@ export async function GET(req: NextRequest) {
         const allUserIds = new Set<string>()
 
         for (const msg of dmMessages) {
+          // Hide signaling/control rows from surveillance previews and counts.
+          if (
+            msg.content.startsWith('[INCOMING_CALL:') ||
+            msg.content.startsWith('[CALL_INITIATE:') ||
+            msg.content.startsWith('[CALL_SIGNAL:') ||
+            msg.content.startsWith('[CALL_STATUS:')
+          ) {
+            continue
+          }
+
           if (!channelMap.has(msg.channelId)) {
             const clean = msg.channelId.replace('dm-', '')
             const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
@@ -894,7 +997,7 @@ export async function GET(req: NextRequest) {
             user1: u1 || { id: item.user1Id, fullName: name1, role: 'TENANT' },
             user2: u2 || { id: item.user2Id, fullName: name2, role: 'TENANT' },
             title: `${name1} ↔ ${name2}`,
-            lastMessage: latest.content,
+            lastMessage: cleanChatPreview(latest.content),
             lastTime: latest.createdAt,
             messageCount: item.count,
             senderName: latest.senderName,
@@ -937,6 +1040,17 @@ export async function GET(req: NextRequest) {
         const otherUserIds = new Set<string>()
 
         for (const msg of dmMessages) {
+          // Skip signaling/control rows so an incoming-call record never shows
+          // up as a DM preview or creates a phantom conversation.
+          if (
+            msg.content.startsWith('[INCOMING_CALL:') ||
+            msg.content.startsWith('[CALL_INITIATE:') ||
+            msg.content.startsWith('[CALL_SIGNAL:') ||
+            msg.content.startsWith('[CALL_STATUS:')
+          ) {
+            continue
+          }
+
           if (!channelMap.has(msg.channelId)) {
             const clean = msg.channelId.replace('dm-', '')
             const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
@@ -982,7 +1096,7 @@ export async function GET(req: NextRequest) {
             role: u?.role || latest.senderRole || 'TENANT',
             avatarUrl: u?.avatarUrl,
             verified: Boolean(u?.ninVerified || u?.bvnVerified),
-            lastMessage: latest.content,
+            lastMessage: cleanChatPreview(latest.content),
             lastTime: latest.createdAt,
             unread: latest.senderId !== currentUser.id,
           }
@@ -999,7 +1113,7 @@ export async function GET(req: NextRequest) {
     const channelId = searchParams.get('channelId') || 'world-square'
     const limit = parseInt(searchParams.get('limit') || '100', 10)
 
-    const messages = await db.chatMessage.findMany({
+    const rawMessages = await db.chatMessage.findMany({
       where: { channelId },
       orderBy: { createdAt: 'asc' },
       take: Math.min(limit, 300),
@@ -1013,6 +1127,16 @@ export async function GET(req: NextRequest) {
         createdAt: true,
       },
     })
+
+    // Never expose internal signaling/control rows as chat bubbles. Call logs
+    // are kept so the "Voice call" card still renders after a call.
+    const messages = rawMessages.filter(
+      (m) =>
+        !m.content.startsWith('[INCOMING_CALL:') &&
+        !m.content.startsWith('[CALL_INITIATE:') &&
+        !m.content.startsWith('[CALL_SIGNAL:') &&
+        !m.content.startsWith('[CALL_STATUS:')
+    )
 
     // Fetch channel metadata & moderation info if applicable
     let channelMeta: any = null
@@ -1128,6 +1252,64 @@ export async function POST(req: NextRequest) {
         },
         { status: 403 }
       )
+    }
+
+    // 0a. Admin broadcast: write an official announcement into each target
+    // user's DM thread and fan it out as a push notification.
+    if (action === 'admin-broadcast') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 })
+      }
+      const message = typeof body.message === 'string' ? body.message.trim() : ''
+      if (!message) {
+        return NextResponse.json({ error: 'Broadcast message is required.' }, { status: 400 })
+      }
+      if (message.length > 2000) {
+        return NextResponse.json({ error: 'Broadcast message is too long (max 2000 characters).' }, { status: 400 })
+      }
+      const audience = ['ALL', 'TENANT', 'LANDLORD', 'AGENT'].includes(body.audience)
+        ? body.audience
+        : 'ALL'
+
+      const adminId = await resolveValidAdminSenderId(user)
+      let safeAdminId = adminId
+      try {
+        const exists = await db.user.findUnique({ where: { id: adminId }, select: { id: true } })
+        if (!exists) safeAdminId = await resolveValidAdminSenderId(null)
+      } catch {}
+      const adminName =
+        (user && (user.fullName || user.email)) || 'Mapstar Admin'
+
+      const recipients = await db.user.findMany({
+        where:
+          audience === 'ALL'
+            ? { role: { not: 'ADMIN' } }
+            : { role: audience as any },
+        select: { id: true },
+      })
+
+      if (recipients.length === 0) {
+        return NextResponse.json({ success: true, count: 0 })
+      }
+
+      const data = recipients.map((r) => ({
+        channelId: `dm-${[safeAdminId, r.id].sort().join('__')}`,
+        senderId: safeAdminId,
+        senderName: adminName,
+        senderRole: 'ADMIN' as any,
+        content: message,
+      }))
+
+      await db.chatMessage.createMany({ data })
+
+      notifyUsersOutsideApp(recipients.map((r) => r.id), {
+        title: '📢 Mapstar Announcement',
+        body: message.slice(0, 160),
+        url: '/?tab=chat',
+        tab: 'dms',
+      }).catch(() => {})
+
+      return NextResponse.json({ success: true, count: recipients.length })
     }
 
     // 0. Create Announcement Channel or Community Group
@@ -1911,6 +2093,28 @@ export async function POST(req: NextRequest) {
     }
     if (!content || typeof content !== 'string' || !content.trim()) {
       return NextResponse.json({ error: 'Message content cannot be empty' }, { status: 400 })
+    }
+
+    // Tenants cannot message Mapstar Admin directly. Landlords/agents can keep
+    // a two-way listing support conversation with admin.
+    if (channelId.startsWith('dm-') && !isAdmin && user.role === 'TENANT') {
+      try {
+        const clean = channelId.replace('dm-', '')
+        const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
+        const otherId = parts.find((p) => p !== user.id) || (parts[0] === user.id ? parts[1] : parts[0])
+        if (otherId) {
+          const other = await db.user.findUnique({
+            where: { id: otherId },
+            select: { role: true },
+          })
+          if (other?.role === 'ADMIN') {
+            return NextResponse.json(
+              { error: 'Direct messages to Mapstar Admin are not allowed. Please use Help & Support.' },
+              { status: 403 }
+            )
+          }
+        }
+      } catch {}
     }
 
     // 1. Check Channel Moderation Status (Bans & Suspensions apply to EVERYONE including creator)

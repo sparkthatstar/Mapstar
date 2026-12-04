@@ -37,6 +37,8 @@ import {
   Bell,
   Flag,
   Reply,
+  Megaphone,
+  Briefcase,
 } from 'lucide-react'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import {
@@ -66,6 +68,26 @@ import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
 
 export type SocialTab = 'world' | 'dms' | 'groups' | 'channels' | 'admin_dms'
+
+// Internal signaling/control records are stored in the same message table as
+// chat, but they must never be rendered as chat bubbles. Call logs are the one
+// exception: they render as the "Voice call" card.
+const HIDDEN_SYSTEM_PREFIXES = [
+  '[CHANNEL_META:',
+  '[MODERATION_META:',
+  '[MEMBERSHIP_META:',
+  '[INCOMING_CALL:',
+  '[CALL_INITIATE:',
+  '[CALL_SIGNAL:',
+  '[CALL_STATUS:',
+  '[REPORT_RESOLUTION:',
+  '[APPEAL_META:',
+  '[APPEAL_RESOLUTION:',
+]
+
+function isHiddenSystemMessage(content: string) {
+  return HIDDEN_SYSTEM_PREFIXES.some((prefix) => content.startsWith(prefix))
+}
 
 export interface ChatMessage {
   id: string
@@ -504,6 +526,19 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
   const [adminDMSearchQuery, setAdminDMSearchQuery] = useState('')
   const [selectedAdminDM, setSelectedAdminDM] = useState<any | null>(null)
 
+  // Admin broadcast composer + landlord/agent directory
+  const [broadcastOpen, setBroadcastOpen] = useState(false)
+  const [broadcastMessageText, setBroadcastMessageText] = useState('')
+  const [broadcastAudience, setBroadcastAudience] = useState<'ALL' | 'TENANT' | 'LANDLORD' | 'AGENT'>('ALL')
+  const [broadcasting, setBroadcasting] = useState(false)
+  const [adminListers, setAdminListers] = useState<any[]>([])
+  const [loadingAdminListers, setLoadingAdminListers] = useState(false)
+  const [adminListerQuery, setAdminListerQuery] = useState('')
+
+  // Live listings available to attach inside a chat
+  const [availableLodges, setAvailableLodges] = useState<MockListing[]>([])
+  const [loadingLodges, setLoadingLodges] = useState(false)
+
   // Instant scroll position state on channel switch (no visual jump from top)
   const [isChatReady, setIsChatReady] = useState(false)
   const isChannelSwitchingRef = useRef(true)
@@ -574,14 +609,45 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       const res = await fetch(`/api/chat?action=search-users&q=${encodeURIComponent(q)}`)
       if (res.ok) {
         const data = await res.json()
-        setUserSearchResults(data.users || [])
+        const users = Array.isArray(data.users) ? data.users : []
+        // Tenants cannot start a direct message with a Mapstar admin. Landlords
+        // and agents still need admin contact for listing enquiries.
+        setUserSearchResults(
+          user?.role === 'TENANT' ? users.filter((u: any) => u.role !== 'ADMIN') : users
+        )
       }
     } catch (err) {
       console.warn('Failed to search users:', err)
     } finally {
       setLoadingUsers(false)
     }
+  }, [user?.role])
+
+  // Load live listings so the attach-lodge picker shares the same catalogue as
+  // the rest of the app (and tapping an attachment opens the real listing).
+  const fetchAvailableLodges = useCallback(async () => {
+    setLoadingLodges(true)
+    try {
+      const res = await fetch('/api/listings', { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data.listings) && data.listings.length > 0) {
+          setAvailableLodges(data.listings)
+          return
+        }
+      }
+      // Development/offline fallback: keep the picker usable with demo data.
+      setAvailableLodges((prev) => (prev.length > 0 ? prev : MOCK_LISTINGS))
+    } catch {
+      setAvailableLodges((prev) => (prev.length > 0 ? prev : MOCK_LISTINGS))
+    } finally {
+      setLoadingLodges(false)
+    }
   }, [])
+
+  useEffect(() => {
+    fetchAvailableLodges()
+  }, [fetchAvailableLodges])
 
   // Fetch user's real DMs from Supabase PostgreSQL
   const fetchMyDMs = useCallback(async () => {
@@ -1042,8 +1108,9 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       if (res.ok) {
         const data = await res.json()
         if (data.messages) {
-          // Filter out internal metadata messages
-          const clean = data.messages.filter((m: ChatMessage) => !m.content.startsWith('[CHANNEL_META:'))
+          // Filter out internal metadata/signaling records (including the raw
+          // "[INCOMING_CALL]" rows that used to appear after a call).
+          const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
           setMessages(clean)
           clean.forEach((m: ChatMessage) => knownMessageIdsRef.current.add(m.id))
         } else {
@@ -1127,7 +1194,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data?.messages) {
-            const clean = data.messages.filter((m: ChatMessage) => !m.content.startsWith('[CHANNEL_META:'))
+            const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
 
             // Check for new incoming messages for functional notifications (Feature 4)
             clean.forEach((m: ChatMessage) => {
@@ -1558,7 +1625,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
   }
 
   // Select an existing registered user from Supabase to start a real direct message
-  function handleSelectUserToDM(targetUser: any) {
+  function handleSelectUserToDM(targetUser: any, lodge?: MockListing | null) {
     if (!user) {
       setCreateDMOpen(false)
       onOpenAuth('login')
@@ -1568,6 +1635,11 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
 
     if (targetUser.id === user.id) {
       toast.error('You cannot direct message yourself')
+      return
+    }
+
+    if (targetUser.role === 'ADMIN' && user.role === 'TENANT') {
+      toast.error('Direct messages to Mapstar Admin are not allowed. Please use the Help & Support section.')
       return
     }
 
@@ -1597,6 +1669,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
     setActiveChatOpen(true)
     setCreateDMOpen(false)
     setSearchUserQuery('')
+    if (lodge) setSelectedLodgeToAttach(lodge)
     fetchMessages(dmChannelId)
     toast.success(`Direct chat opened with ${newDM.name}`)
   }
@@ -1625,6 +1698,82 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       fetchAdminDMs()
     }
   }, [isAdmin, activeTab, fetchAdminDMs])
+
+  // Admin: load landlords and agents (with their listings) so the admin can
+  // open a conversation about a specific property.
+  const fetchAdminListers = useCallback(async () => {
+    if (!isAdmin) return
+    setLoadingAdminListers(true)
+    try {
+      const res = await fetch('/api/chat?action=landlords-agents', { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        setAdminListers(Array.isArray(data.listers) ? data.listers : [])
+      }
+    } catch (e) {
+      console.warn('Failed to fetch landlords/agents:', e)
+    } finally {
+      setLoadingAdminListers(false)
+    }
+  }, [isAdmin])
+
+  useEffect(() => {
+    if (isAdmin && activeTab === 'admin_dms') {
+      fetchAdminListers()
+    }
+  }, [isAdmin, activeTab, fetchAdminListers])
+
+  // Admin: broadcast a message into every target user's DM thread.
+  async function handleSendBroadcast(e: React.FormEvent) {
+    e.preventDefault()
+    const message = broadcastMessageText.trim()
+    if (!message) {
+      toast.error('Enter a message to broadcast.')
+      return
+    }
+    setBroadcasting(true)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'admin-broadcast',
+          message,
+          audience: broadcastAudience,
+        }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        toast.success(
+          data.count > 0
+            ? `Broadcast sent to ${data.count} user${data.count === 1 ? '' : 's'}.`
+            : 'Broadcast queued, but no matching users were found.'
+        )
+        setBroadcastOpen(false)
+        setBroadcastMessageText('')
+        fetchAdminDMs()
+      } else {
+        toast.error(data.error || 'Failed to send broadcast')
+      }
+    } catch (err: any) {
+      toast.error('Error sending broadcast: ' + (err?.message || 'Network error'))
+    } finally {
+      setBroadcasting(false)
+    }
+  }
+
+  // Admin: open a DM with a landlord/agent and pre-attach one of their listings.
+  function handleDiscussListerListing(lister: any, listing: any) {
+    const full =
+      availableLodges.find((l) => l.id === listing.id) ||
+      ({
+        id: listing.id,
+        title: listing.title || 'Property listing',
+        area: listing.area || '',
+        annualRent: listing.annualRent || 0,
+      } as MockListing)
+    handleSelectUserToDM(lister, full)
+  }
 
   // Open WhatsApp-style User Profile Modal
   const handleOpenUserProfile = useCallback(async (targetUserId: string, fallbackName: string, fallbackRole?: string) => {
@@ -1766,8 +1915,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       } catch {}
     }
 
-    // Check for attached lodge
-    const lodgeMatch = cleanText.match(/\[LODGE:(mock-[a-zA-Z0-9_-]+|custom-[a-zA-Z0-9_-]+)\]/)
+    // Check for attached lodge (supports mock ids and live listing ids)
+    const lodgeMatch = cleanText.match(/\[LODGE:([^\]]+)\]/)
     if (lodgeMatch) {
       lodgeId = lodgeMatch[1]
       cleanText = cleanText.replace(lodgeMatch[0], '').trim()
@@ -1776,8 +1925,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
     return { lodgeId, replyMeta, callLog, cleanText }
   }
 
-  // Filtered mock listings for attachment dialog
-  const filteredLodges = MOCK_LISTINGS.filter(
+  // Filtered live listings for the attachment dialog
+  const filteredLodges = availableLodges.filter(
     (l) =>
       l.title.toLowerCase().includes(searchLodgeQuery.toLowerCase()) ||
       l.area.toLowerCase().includes(searchLodgeQuery.toLowerCase()) ||
@@ -1820,6 +1969,13 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
   }
 
   const isInConversation = activeChatOpen
+
+  // Tenants may read admin announcements but cannot message or call Mapstar
+  // Admin directly. Landlords/agents keep a two-way listing support channel.
+  const isAdminDMBlocked =
+    activeTab === 'dms' &&
+    user?.role === 'TENANT' &&
+    activeDM?.role === 'ADMIN'
 
   const conversationTitle =
     activeTab === 'world'
@@ -2004,7 +2160,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           )}
 
           {/* Independent In-App WebRTC Voice Call button for Direct Messages (Feature 5) */}
-          {activeTab === 'dms' && activeDM && (
+          {activeTab === 'dms' && activeDM && !isAdminDMBlocked && (
             <Button
               size="sm"
               onClick={() => {
@@ -2272,13 +2428,23 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 <span className="font-bold flex items-center gap-1.5">
                   <Shield className="h-3.5 w-3.5 text-amber-400" /> Admin Vault Active ({dms.length} DMs)
                 </span>
-                <button
-                  type="button"
-                  onClick={fetchAdminDMs}
-                  className="underline text-amber-400 hover:text-white cursor-pointer text-[10px]"
-                >
-                  Sync Platform DMs
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setBroadcastOpen(true)}
+                    className="px-2 py-0.5 rounded-md bg-amber-500 text-[#2A1810] hover:bg-amber-400 font-bold cursor-pointer text-[10px] flex items-center gap-1"
+                  >
+                    <Megaphone className="h-3 w-3" />
+                    Broadcast
+                  </button>
+                  <button
+                    type="button"
+                    onClick={fetchAdminDMs}
+                    className="underline text-amber-400 hover:text-white cursor-pointer text-[10px]"
+                  >
+                    Sync Platform DMs
+                  </button>
+                </div>
               </div>
             )}
 
@@ -2454,6 +2620,100 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   >
                     Sync
                   </button>
+                </div>
+
+                {/* Admin directory: landlords & agents with their listings */}
+                <div className="border-b border-[#E5DAC8]/60 bg-emerald-50/40 dark:bg-emerald-950/20">
+                  <div className="px-3 py-2 flex items-center justify-between">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                      <Briefcase className="h-3.5 w-3.5" />
+                      Landlords &amp; Agents
+                    </span>
+                    <button
+                      type="button"
+                      onClick={fetchAdminListers}
+                      className="underline text-emerald-700 hover:text-emerald-900 font-semibold cursor-pointer text-[10px]"
+                    >
+                      {loadingAdminListers ? 'Loading…' : 'Sync'}
+                    </button>
+                  </div>
+                  <div className="px-2.5 pb-2">
+                    <Input
+                      value={adminListerQuery}
+                      onChange={(e) => setAdminListerQuery(e.target.value)}
+                      placeholder="Search landlords or agents by name, email, phone..."
+                      className="h-8 text-[11px] bg-white border-[#E5DAC8] rounded-lg"
+                    />
+                  </div>
+                  <div className="max-h-64 overflow-y-auto divide-y divide-[#E5DAC8]/40">
+                    {adminListers
+                      .filter((l) => {
+                        const q = adminListerQuery.toLowerCase()
+                        if (!q) return true
+                        return (
+                          (l.fullName || '').toLowerCase().includes(q) ||
+                          (l.email || '').toLowerCase().includes(q) ||
+                          (l.phone || '').toLowerCase().includes(q) ||
+                          (l.listings || []).some((li: any) => (li.title || '').toLowerCase().includes(q))
+                        )
+                      })
+                      .map((lister) => (
+                        <div key={lister.id} className="p-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div className="h-8 w-8 rounded-full bg-emerald-700 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                                {(lister.fullName || lister.email || 'U').substring(0, 2).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-[11px] font-bold text-[#271810] truncate">
+                                  {lister.fullName || lister.email || 'User'}
+                                </div>
+                                <div className="flex items-center gap-1 mt-0.5">
+                                  {renderRoleBadge(lister.role)}
+                                  <span className="text-[9px] text-[#7C6859]">
+                                    {lister.listingsCount || 0} listing{(lister.listingsCount || 0) === 1 ? '' : 's'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                            <Button
+                              size="sm"
+                              onClick={() => handleSelectUserToDM(lister)}
+                              className="h-6 text-[10px] bg-emerald-700 hover:bg-emerald-600 text-white px-2 shrink-0 cursor-pointer"
+                            >
+                              <MessageSquare className="h-3 w-3 mr-1" />
+                              Message
+                            </Button>
+                          </div>
+                          {(lister.listings || []).length > 0 && (
+                            <div className="mt-1.5 space-y-1">
+                              {lister.listings.slice(0, 3).map((li: any) => (
+                                <button
+                                  key={li.id}
+                                  type="button"
+                                  onClick={() => handleDiscussListerListing(lister, li)}
+                                  className="w-full text-left px-2 py-1 rounded-lg bg-white border border-[#E5DAC8]/70 hover:border-emerald-500 transition flex items-center justify-between gap-2 cursor-pointer"
+                                  title="Open a DM with this listing attached"
+                                >
+                                  <span className="text-[10px] text-[#271810] truncate">
+                                    🏠 {li.title || 'Property listing'}
+                                    {li.area ? ` · ${li.area}` : ''}
+                                  </span>
+                                  <span className="text-[9px] font-bold text-emerald-700 shrink-0">
+                                    Discuss
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    {!loadingAdminListers && adminListers.length === 0 && (
+                      <div className="p-4 text-center text-[10px] text-[#7C6859]">
+                        No landlords or agents registered yet.
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div className="divide-y divide-[#E5DAC8]/50">
@@ -2878,7 +3138,11 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     const canDelete = isMe || isAdmin
                     const isDeleting = deletingId === msg.id
                     const { lodgeId, replyMeta, callLog, cleanText } = parseLodgeId(msg.content)
-                    const attachedListing = lodgeId ? MOCK_LISTINGS.find((l) => l.id === lodgeId) : null
+                    const attachedListing = lodgeId
+                      ? availableLodges.find((l) => l.id === lodgeId) ||
+                        MOCK_LISTINGS.find((l) => l.id === lodgeId) ||
+                        null
+                      : null
 
                     return (
                       <SwipeableMessageRow
@@ -3007,10 +3271,16 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                             </div>
                           )}
 
-                          {/* Attached Lodge Preview */}
+                          {/* Attached Lodge Preview — tapping anywhere opens the listing */}
                           {attachedListing && (
-                            <div
-                              className={`mb-2 p-2 rounded-xl border flex items-center justify-between gap-2 ${
+                            <button
+                              type="button"
+                              disabled={!onOpenListingDetail}
+                              onClick={() => onOpenListingDetail?.(attachedListing.id)}
+                              title={onOpenListingDetail ? 'Open this lodge listing' : undefined}
+                              className={`w-full mb-2 p-2 rounded-xl border flex items-center justify-between gap-2 text-left transition ${
+                                onOpenListingDetail ? 'cursor-pointer hover:border-[#78350F]' : 'cursor-default'
+                              } ${
                                 isMe
                                   ? 'bg-amber-950/40 border-amber-600/40 text-white'
                                   : 'bg-[#FAF7F2] border-[#E5DAC8] text-[#271810]'
@@ -3025,19 +3295,14 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                                   {formatNaira(attachedListing.annualRent)}/yr · {attachedListing.area}
                                 </p>
                               </div>
-                              {onOpenListingDetail && (
-                                <Button
-                                  size="sm"
-                                  onClick={() => onOpenListingDetail(attachedListing.id)}
-                                  className="h-6 text-[10px] bg-amber-600 hover:bg-amber-700 text-white px-2 shrink-0 cursor-pointer"
-                                >
-                                  Inspect
-                                </Button>
-                              )}
-                            </div>
+                              <span className="h-6 text-[10px] bg-amber-600 text-white px-2 rounded-md shrink-0 flex items-center gap-0.5 font-bold">
+                                View
+                                <ChevronRight className="h-3 w-3" />
+                              </span>
+                            </button>
                           )}
 
-                          <p className="whitespace-pre-wrap">{cleanText}</p>
+                          {cleanText && <p className="whitespace-pre-wrap">{cleanText}</p>}
 
                           {/* Existing Reactions Pill */}
                           {msg.reactions && Object.keys(msg.reactions).length > 0 && (
@@ -3201,6 +3466,12 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   <div className="p-3 bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl text-center text-xs text-[#7C6859] font-medium flex items-center justify-center gap-2">
                     <Radio className="h-4 w-4 text-[#78350F]" />
                     <span>Broadcast Channel: Only the channel creator/owner can post announcements. Subscribers receive drops and alerts.</span>
+                  </div>
+                ) : isAdminDMBlocked ? (
+                  /* Tenants can read admin broadcasts but cannot reply or call */
+                  <div className="p-3 bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl text-center text-xs text-[#7C6859] font-medium flex items-center justify-center gap-2">
+                    <Lock className="h-4 w-4 text-[#78350F]" />
+                    <span>This is an official Mapstar Admin announcement. Only Admin can send messages here.</span>
                   </div>
                 ) : (
                   /* Main Form */
@@ -3654,6 +3925,78 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       )}
 
       {/* =========================================================================
+          MODAL: Admin Broadcast to All Users
+         ========================================================================= */}
+      {isAdmin && (
+        <Dialog open={broadcastOpen} onOpenChange={setBroadcastOpen}>
+          <DialogContent className="max-w-md bg-white border-[#E5DAC8] rounded-2xl p-5">
+            <DialogHeader>
+              <DialogTitle className="text-sm font-bold flex items-center gap-2 text-[#271810]">
+                <Megaphone className="h-4 w-4 text-[#78350F]" />
+                Broadcast to Users
+              </DialogTitle>
+              <DialogDescription className="text-xs text-[#7C6859]">
+                Send an official announcement into each user&apos;s direct messages and push notification feed.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={handleSendBroadcast} className="space-y-3 mt-2">
+              <div>
+                <label className="text-[11px] font-bold text-[#271810] block mb-1">Audience</label>
+                <select
+                  value={broadcastAudience}
+                  onChange={(e) => setBroadcastAudience(e.target.value as any)}
+                  className="w-full h-9 px-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs text-[#271810] outline-none"
+                >
+                  <option value="ALL">All users</option>
+                  <option value="TENANT">Tenants only</option>
+                  <option value="LANDLORD">Landlords only</option>
+                  <option value="AGENT">Agents only</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-[#271810] block mb-1">Message</label>
+                <Textarea
+                  value={broadcastMessageText}
+                  onChange={(e) => setBroadcastMessageText(e.target.value)}
+                  placeholder="Type the announcement every selected user should receive..."
+                  className="min-h-24 text-xs bg-[#FAF7F2] border-[#E5DAC8]"
+                  maxLength={2000}
+                />
+                <p className="text-[10px] text-[#7C6859] mt-1">
+                  {broadcastMessageText.length}/2000 characters
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setBroadcastOpen(false)}
+                  className="h-8 text-xs border-[#E5DAC8] text-[#7C6859] cursor-pointer"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={broadcasting || !broadcastMessageText.trim()}
+                  className="h-8 text-xs bg-[#78350F] hover:bg-[#854D0E] text-white font-bold cursor-pointer"
+                >
+                  {broadcasting ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> Sending…
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-3.5 w-3.5 mr-1" /> Send Broadcast
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* =========================================================================
           MODAL 5: Attach Lodge Picker
          ========================================================================= */}
       <Dialog open={attachModalOpen} onOpenChange={setAttachModalOpen}>
@@ -3679,7 +4022,18 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           </div>
 
           <div className="mt-3 max-h-60 overflow-y-auto space-y-2">
-            {filteredLodges.map((lodge) => (
+            {loadingLodges && (
+              <div className="py-6 text-center text-xs text-[#7C6859] flex items-center justify-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-[#78350F]" />
+                Loading live lodges...
+              </div>
+            )}
+            {!loadingLodges && filteredLodges.length === 0 && (
+              <div className="py-6 text-center text-xs text-[#7C6859]">
+                No lodges available to attach yet.
+              </div>
+            )}
+            {!loadingLodges && filteredLodges.map((lodge) => (
               <div
                 key={lodge.id}
                 onClick={() => {

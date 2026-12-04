@@ -34,6 +34,26 @@ const memCalls: Map<string, ActiveCallSession> =
   (globalThis as any).__mapstar_active_calls ||
   ((globalThis as any).__mapstar_active_calls = new Map())
 
+// A call can be rejected by the callee and ended by the caller at nearly the
+// same moment. Keep a single "Voice call" card per call in the chat thread.
+async function hasCallLog(channelId: string, callId: string): Promise<boolean> {
+  try {
+    const existing = await db.chatMessage.findFirst({
+      where: {
+        channelId,
+        AND: [
+          { content: { contains: '[CALL_LOG:' } },
+          { content: { contains: callId } },
+        ],
+      },
+      select: { id: true },
+    })
+    return Boolean(existing)
+  } catch {
+    return false
+  }
+}
+
 async function resolveUser(req: NextRequest, body?: any) {
   const { searchParams } = new URL(req.url)
   const userIdQuery = searchParams.get('userId') || body?.userId
@@ -653,13 +673,22 @@ export async function POST(req: NextRequest) {
               { phone: resolvedCalleeId },
             ],
           },
-          select: { id: true, fullName: true, email: true, phone: true },
+          select: { id: true, fullName: true, email: true, phone: true, role: true },
         })
         if (calleeUser) {
           resolvedCalleeId = calleeUser.id
           resolvedCalleeName = calleeUser.fullName || calleeUser.email || resolvedCalleeName
         }
       } catch {}
+
+      // Tenants cannot call Mapstar Admin. Admins can call any user, and
+      // landlords/agents can still call admin about listings.
+      if (calleeUser?.role === 'ADMIN' && user.role !== 'ADMIN' && user.role === 'TENANT') {
+        return NextResponse.json(
+          { error: 'Calls to Mapstar Admin are not allowed.' },
+          { status: 403 }
+        )
+      }
 
       const newCallId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
       const now = Date.now()
@@ -952,7 +981,7 @@ export async function POST(req: NextRequest) {
       // Automatically dismiss ringing banner on receiver and caller devices
       dismissCallNotificationOnDevices(rejectPartyIds, callId).catch(() => {})
 
-      if (logChannelId && !logChannelId.startsWith('call-')) {
+      if (logChannelId && !logChannelId.startsWith('call-') && !(await hasCallLog(logChannelId, callId))) {
         try {
           await db.chatMessage.create({
             data: {
@@ -1053,7 +1082,7 @@ export async function POST(req: NextRequest) {
       // Automatically dismiss active ringing banner from both phone screens
       dismissCallNotificationOnDevices(endPartyIds, callId).catch(() => {})
 
-      if (endLogChannelId && !endLogChannelId.startsWith('call-')) {
+      if (endLogChannelId && !endLogChannelId.startsWith('call-') && !(await hasCallLog(endLogChannelId, callId))) {
         try {
           await db.chatMessage.create({
             data: {
