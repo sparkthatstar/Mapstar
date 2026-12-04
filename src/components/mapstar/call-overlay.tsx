@@ -68,6 +68,8 @@ const STUN_URLS = [
 ]
 
 let cachedIceConfig: RTCConfiguration | null = null
+let cachedIceConfigAt = 0
+const ICE_CONFIG_TTL_MS = 20 * 60 * 1000
 
 /**
  * Builds the ICE configuration.
@@ -79,7 +81,9 @@ let cachedIceConfig: RTCConfiguration | null = null
  * without shipping secrets in the client bundle.
  */
 async function resolveIceConfig(): Promise<RTCConfiguration> {
-  if (cachedIceConfig) return cachedIceConfig
+  if (cachedIceConfig && Date.now() - cachedIceConfigAt < ICE_CONFIG_TTL_MS) {
+    return cachedIceConfig
+  }
 
   const iceServers: RTCIceServer[] = [{ urls: STUN_URLS }]
 
@@ -117,7 +121,10 @@ async function resolveIceConfig(): Promise<RTCConfiguration> {
   // we want the next call to retry instead of being stuck on STUN for the
   // lifetime of the page.
   const config: RTCConfiguration = { iceServers, iceCandidatePoolSize: 4 }
-  if (iceServers.length > 1) cachedIceConfig = config
+  if (iceServers.length > 1) {
+    cachedIceConfig = config
+    cachedIceConfigAt = Date.now()
+  }
   return config
 }
 
@@ -136,6 +143,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null)
   const timerRef = useRef<any>(null)
   const pollTimerRef = useRef<any>(null)
+  const pollInFlightRef = useRef<boolean>(false)
   const incomingPollTimerRef = useRef<any>(null)
   const lastSignalTimestampRef = useRef<number>(0)
   const processedSignalKeysRef = useRef<Set<string>>(new Set())
@@ -712,7 +720,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const pollSignals = useCallback(
     async (overrideCallId?: string, sinceOverride?: number) => {
       const activeId = overrideCallId || callId
-      if (!activeId) return
+      // Never let the interval tick and an explicit poll run at the same time:
+      // two concurrent polls could apply the same offer twice.
+      if (!activeId || pollInFlightRef.current) return
+      pollInFlightRef.current = true
 
       try {
         const activeUserId = activeUserIdRef.current || user?.id
@@ -767,7 +778,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         for (const signal of data.signals || []) {
           await processSignal(signal, pc, activeId)
         }
-      } catch {}
+      } catch {
+      } finally {
+        pollInFlightRef.current = false
+      }
     },
     [callId, user, processSignal, handleEndCall, cleanupCall, onCallClosed]
   )
