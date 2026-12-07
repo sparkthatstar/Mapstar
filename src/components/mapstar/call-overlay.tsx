@@ -1146,9 +1146,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
       {callState !== 'IDLE' && (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-        <div className="w-full max-w-sm rounded-3xl bg-[#090D18] border border-slate-800 text-white shadow-2xl p-6 flex flex-col items-center justify-between min-h-[460px] relative overflow-hidden">
+        <div className="w-full max-w-sm rounded-3xl bg-[#0B1322] border border-slate-800 text-white shadow-2xl p-6 flex flex-col items-center justify-between min-h-[460px] relative overflow-hidden">
           {/* Subtle background glow */}
-          <div className="absolute -top-24 -left-24 w-48 h-48 rounded-full bg-[#78350F]/20 blur-3xl pointer-events-none" />
+          <div className="absolute -top-24 -left-24 w-48 h-48 rounded-full bg-[#3B6FE0]/20 blur-3xl pointer-events-none" />
           <div className="absolute -bottom-24 -right-24 w-48 h-48 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
 
           {/* Top Status & End-to-End Encryption Banner */}
@@ -1180,9 +1180,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               {(callState === 'OUTGOING_CALLING' ||
                 callState === 'INCOMING_RINGING' ||
                 callState === 'CONNECTED') && (
-                <div className="absolute inset-0 rounded-full bg-[#78350F]/40 animate-ping opacity-60" />
+                <div className="absolute inset-0 rounded-full bg-[#3B6FE0]/40 animate-ping opacity-60" />
               )}
-              <div className="h-24 w-24 rounded-full bg-gradient-to-tr from-[#78350F] to-amber-700 flex items-center justify-center border-4 border-slate-800 shadow-xl relative z-10">
+              <div className="h-24 w-24 rounded-full bg-gradient-to-tr from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border-4 border-slate-800 shadow-xl relative z-10">
                 <User className="h-12 w-12 text-amber-100" />
               </div>
             </div>

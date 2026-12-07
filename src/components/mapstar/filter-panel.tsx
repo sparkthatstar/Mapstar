@@ -85,16 +85,16 @@ export default function FilterPanel({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-full sm:max-w-md overflow-y-auto p-0 bg-white dark:bg-[#1A120B] border-r border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] transition-colors">
-        <SheetHeader className="px-5 pt-5 pb-3 sticky top-0 bg-white/95 dark:bg-[#1A120B]/95 backdrop-blur-md z-10 border-b border-[#E5DAC8] dark:border-[#382618]">
+      <SheetContent side="left" className="w-full sm:max-w-md overflow-y-auto p-0 bg-white dark:bg-[#101A2B] border-r border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] transition-colors">
+        <SheetHeader className="px-5 pt-5 pb-3 sticky top-0 bg-white/95 dark:bg-[#101A2B]/95 backdrop-blur-md z-10 border-b border-[#DCE7F7] dark:border-[#223250]">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
-              <SheetTitle className="text-lg font-bold text-[#271810] dark:text-[#FAF6F0]">Filter Lodges</SheetTitle>
+              <Filter className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+              <SheetTitle className="text-lg font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">Filter Lodges</SheetTitle>
             </div>
             <div className="flex items-center gap-2 pr-6">
               {activeCount > 0 && (
-                <Badge className="bg-amber-100/80 text-amber-900 border border-amber-300 dark:bg-[#2A1810] dark:text-amber-200 dark:border-[#382618] text-xs">
+                <Badge className="bg-amber-100/80 text-amber-900 border border-amber-200 dark:bg-[#16233A] dark:text-amber-200 dark:border-[#223250] text-xs">
                   {activeCount} active
                 </Badge>
               )}
@@ -108,7 +108,7 @@ export default function FilterPanel({
               </button>
             </div>
           </div>
-          <SheetDescription className="text-xs text-[#7C6859] dark:text-[#B8A598]">
+          <SheetDescription className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
             Refine your lodge search across price, amenities, and trust signals.
           </SheetDescription>
         </SheetHeader>
@@ -116,7 +116,7 @@ export default function FilterPanel({
         <ScrollArea className="h-[calc(100vh-140px)] px-5 py-4">
           {/* City */}
           <section className="mb-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-2">Location</h4>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-2">Location</h4>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { id: null, label: 'All cities' },
@@ -128,8 +128,8 @@ export default function FilterPanel({
                   onClick={() => onChange({ city: opt.id })}
                   className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
                     filters.city === opt.id
-                      ? 'border-[#78350F] bg-amber-50 text-[#78350F] shadow-xs dark:border-[#B45309] dark:bg-[#2A1810] dark:text-[#E0904E]'
-                      : 'border-[#E5DAC8] bg-[#FAF7F2] text-[#3B2314] hover:bg-[#F3ECE2] dark:border-[#382618] dark:bg-[#120C08] dark:text-stone-300 dark:hover:bg-[#24160E]'
+                      ? 'border-[#3B6FE0] bg-amber-50 text-[#3B6FE0] shadow-xs dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#7FA8FF]'
+                      : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
                   }`}
                 >
                   {opt.label}
@@ -138,15 +138,15 @@ export default function FilterPanel({
             </div>
           </section>
 
-          <Separator className="my-4 bg-[#E5DAC8] dark:bg-[#382618]" />
+          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
           {/* Price */}
           <section className="mb-5">
             <div className="flex items-center justify-between mb-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598]">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4]">
                 Annual Rent Budget
               </h4>
-              <div className="text-xs font-mono font-bold text-[#78350F] dark:text-[#E0904E]">
+              <div className="text-xs font-mono font-bold text-[#3B6FE0] dark:text-[#7FA8FF]">
                 ₦{Number(filters.minRent || 0).toLocaleString()} — ₦{Number(filters.maxRent || 0).toLocaleString()}
               </div>
             </div>
@@ -161,11 +161,11 @@ export default function FilterPanel({
             {/* Direct Input for typing in budget */}
             <div className="grid grid-cols-2 gap-2.5 mt-2">
               <div>
-                <label className="text-[10px] font-bold text-[#7C6859] dark:text-[#B8A598] uppercase block mb-1">
+                <label className="text-[10px] font-bold text-[#5F7291] dark:text-[#93A7C4] uppercase block mb-1">
                   Min Rent (₦)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#7C6859] dark:text-[#B8A598] pointer-events-none">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5F7291] dark:text-[#93A7C4] pointer-events-none">
                     ₦
                   </span>
                   <Input
@@ -178,16 +178,16 @@ export default function FilterPanel({
                       const val = e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
                       onChange({ minRent: val })
                     }}
-                    className="h-9 pl-7 pr-2 text-xs font-mono bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] rounded-xl focus:border-[#78350F] dark:focus:border-[#B45309]"
+                    className="h-9 pl-7 pr-2 text-xs font-mono bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                   />
                 </div>
               </div>
               <div>
-                <label className="text-[10px] font-bold text-[#7C6859] dark:text-[#B8A598] uppercase block mb-1">
+                <label className="text-[10px] font-bold text-[#5F7291] dark:text-[#93A7C4] uppercase block mb-1">
                   Max Rent (₦)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#7C6859] dark:text-[#B8A598] pointer-events-none">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5F7291] dark:text-[#93A7C4] pointer-events-none">
                     ₦
                   </span>
                   <Input
@@ -200,18 +200,18 @@ export default function FilterPanel({
                       const val = e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
                       onChange({ maxRent: val })
                     }}
-                    className="h-9 pl-7 pr-2 text-xs font-mono bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] rounded-xl focus:border-[#78350F] dark:focus:border-[#B45309]"
+                    className="h-9 pl-7 pr-2 text-xs font-mono bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                   />
                 </div>
               </div>
             </div>
           </section>
 
-          <Separator className="my-4 bg-[#E5DAC8] dark:bg-[#382618]" />
+          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
           {/* Property type */}
           <section className="mb-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-2.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-2.5">
               Lodge Type
             </h4>
             <div className="grid grid-cols-2 gap-2">
@@ -222,8 +222,8 @@ export default function FilterPanel({
                     key={t}
                     className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer transition ${
                       checked
-                        ? 'border-[#78350F] bg-amber-50 text-[#78350F] dark:border-[#B45309] dark:bg-[#2A1810] dark:text-[#E0904E]'
-                        : 'border-[#E5DAC8] bg-[#FAF7F2] text-[#3B2314] hover:bg-[#F3ECE2] dark:border-[#382618] dark:bg-[#120C08] dark:text-stone-300 dark:hover:bg-[#24160E]'
+                        ? 'border-[#3B6FE0] bg-amber-50 text-[#3B6FE0] dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#7FA8FF]'
+                        : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
                     }`}
                   >
                     <Checkbox
@@ -242,18 +242,18 @@ export default function FilterPanel({
             </div>
           </section>
 
-          <Separator className="my-4 bg-[#E5DAC8] dark:bg-[#382618]" />
+          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
           {/* Availability / Pin status */}
           <section className="mb-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-2.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-2.5">
               Availability Status
             </h4>
             <div className="space-y-2">
               {ALL_STATUSES.map((s) => {
                 const checked = filters.statuses.includes(s.id)
                 return (
-                  <label key={s.id} className="flex items-center gap-2.5 text-xs text-[#3B2314] dark:text-[#FAF6F0] cursor-pointer hover:text-[#78350F] dark:hover:text-[#E0904E]">
+                  <label key={s.id} className="flex items-center gap-2.5 text-xs text-[#1E3355] dark:text-[#EAF2FF] cursor-pointer hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF]">
                     <Checkbox
                       checked={checked}
                       onCheckedChange={() => {
@@ -270,11 +270,11 @@ export default function FilterPanel({
             </div>
           </section>
 
-          <Separator className="my-4 bg-[#E5DAC8] dark:bg-[#382618]" />
+          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
           {/* Trust & Verification */}
           <section className="mb-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-3">
               Trust & Verification
             </h4>
             <div className="space-y-3">
@@ -299,11 +299,11 @@ export default function FilterPanel({
             </div>
           </section>
 
-          <Separator className="my-4 bg-[#E5DAC8] dark:bg-[#382618]" />
+          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
           {/* Amenities & Infrastructure */}
           <section className="mb-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-3">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-3">
               Essential Amenities
             </h4>
             <div className="space-y-3">
@@ -348,19 +348,19 @@ export default function FilterPanel({
         </ScrollArea>
 
         {/* Footer actions */}
-        <div className="p-4 border-t border-[#E5DAC8] dark:border-[#382618] bg-white dark:bg-[#1A120B] flex items-center gap-3">
+        <div className="p-4 border-t border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#101A2B] flex items-center gap-3">
           <Button
             variant="outline"
             size="sm"
             onClick={onReset}
-            className="flex-1 border-[#E5DAC8] bg-[#FAF7F2] text-[#3B2314] hover:bg-[#F3ECE2] dark:border-[#382618] dark:bg-[#120C08] dark:text-stone-300 dark:hover:bg-[#24160E] text-xs h-9 shadow-xs"
+            className="flex-1 border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A] text-xs h-9 shadow-xs"
           >
             <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Reset all
           </Button>
           <Button
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="flex-1 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-xs h-9 shadow-md shadow-[#78350F]/20"
+            className="flex-1 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs h-9 shadow-md shadow-[#3B6FE0]/20"
           >
             Apply Filters
           </Button>
@@ -384,8 +384,8 @@ function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="flex-1">
-        <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] cursor-pointer">{label}</Label>
-        <p className="text-[10px] text-[#7C6859] dark:text-[#B8A598] mt-0.5">{desc}</p>
+        <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] cursor-pointer">{label}</Label>
+        <p className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] mt-0.5">{desc}</p>
       </div>
       <Switch checked={checked} onCheckedChange={onChange} />
     </div>

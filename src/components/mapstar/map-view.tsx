@@ -524,7 +524,7 @@ export default function MapView({
             <div style="font-size: 10px; color: #64748b; margin-top: 1px;">
               ${props?.area}, ${props?.city}
             </div>
-            <div style="font-weight: 800; font-size: 12px; color: #78350F; margin-top: 4px;">
+            <div style="font-weight: 800; font-size: 12px; color: #3B6FE0; margin-top: 4px;">
               ${props?.formattedRent}/yr
             </div>
           </div>
@@ -811,7 +811,7 @@ export default function MapView({
   }, [isVisible, mapLoaded])
 
   return (
-    <div className="relative h-full w-full flex flex-col bg-[#FAF7F2] dark:bg-[#120C08] overflow-hidden select-none">
+    <div className="relative h-full w-full flex flex-col bg-[#F6F9FF] dark:bg-[#0B1220] overflow-hidden select-none">
       {/* Dynamic Keyframes for Radar Scanning Wave Effect */}
       <style>{`
         @keyframes radarWavePulse {
@@ -846,7 +846,7 @@ export default function MapView({
       {/* =========================================================================
           TOP MAP BAR: Hybrid Control, Status Legend & Map Style Selector
          ========================================================================= */}
-      <div className="z-10 bg-white/95 dark:bg-[#1A120B]/95 border-b border-[#E5DAC8] dark:border-[#382618] px-3 py-2 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-xs transition-colors">
+      <div className="z-10 bg-white/95 dark:bg-[#101A2B]/95 border-b border-[#DCE7F7] dark:border-[#223250] px-3 py-2 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-xs transition-colors">
         {/* Visual Pin State Legend */}
         <div className="flex items-center gap-3 text-xs">
           <div className="flex items-center gap-1.5">
@@ -864,13 +864,13 @@ export default function MapView({
         </div>
 
         {/* Layer Switcher (Vector Map vs Satellite) */}
-        <div className="flex items-center gap-1 bg-[#FAF7F2] dark:bg-[#120C08] p-1 rounded-xl border border-[#E5DAC8] dark:border-[#382618]">
+        <div className="flex items-center gap-1 bg-[#F6F9FF] dark:bg-[#0B1220] p-1 rounded-xl border border-[#DCE7F7] dark:border-[#223250]">
           <button
             onClick={() => setMapStyle('streets')}
             className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
               mapStyle === 'streets'
-                ? 'bg-white text-[#78350F] shadow-2xs dark:bg-[#2A1810] dark:text-[#E0904E] font-semibold border border-[#E5DAC8]/60 dark:border-[#382618]'
-                : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598] dark:hover:text-[#FAF6F0]'
+                ? 'bg-white text-[#3B6FE0] shadow-2xs dark:bg-[#16233A] dark:text-[#7FA8FF] font-semibold border border-[#DCE7F7]/60 dark:border-[#223250]'
+                : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF]'
             }`}
           >
             Vector Map
@@ -879,8 +879,8 @@ export default function MapView({
             onClick={() => setMapStyle('satellite')}
             className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
               mapStyle === 'satellite'
-                ? 'bg-white text-[#78350F] shadow-2xs dark:bg-[#2A1810] dark:text-[#E0904E] font-semibold border border-[#E5DAC8]/60 dark:border-[#382618]'
-                : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598] dark:hover:text-[#FAF6F0]'
+                ? 'bg-white text-[#3B6FE0] shadow-2xs dark:bg-[#16233A] dark:text-[#7FA8FF] font-semibold border border-[#DCE7F7]/60 dark:border-[#223250]'
+                : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF]'
             }`}
           >
             Satellite
@@ -960,7 +960,7 @@ export default function MapView({
            ----------------------------------------------------------------------- */}
         {locationNotice && (
           <div className="absolute top-12 left-1/2 -translate-x-1/2 z-25 pointer-events-none animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white/95 dark:bg-[#1A120B]/95 text-[#78350F] dark:text-[#E0904E] text-[11px] font-semibold shadow-md border border-[#E5DAC8] dark:border-[#382618] backdrop-blur-md">
+            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-white/95 dark:bg-[#101A2B]/95 text-[#3B6FE0] dark:text-[#7FA8FF] text-[11px] font-semibold shadow-md border border-[#DCE7F7] dark:border-[#223250] backdrop-blur-md">
               <Compass className="w-3.5 h-3.5" />
               <span>{locationNotice}</span>
             </div>
@@ -972,14 +972,14 @@ export default function MapView({
            ----------------------------------------------------------------------- */}
         {listings.length === 0 && (
           <div className="absolute top-14 left-1/2 -translate-x-1/2 z-25 pointer-events-auto animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/95 dark:bg-[#1A120B]/95 text-[#78350F] dark:text-[#E0904E] text-xs font-semibold shadow-xl border border-[#E5DAC8] dark:border-[#382618] backdrop-blur-md">
+            <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-white/95 dark:bg-[#101A2B]/95 text-[#3B6FE0] dark:text-[#7FA8FF] text-xs font-semibold shadow-xl border border-[#DCE7F7] dark:border-[#223250] backdrop-blur-md">
               <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>No lodges match selected filters in this area</span>
               {onResetFilters && (
                 <button
                   type="button"
                   onClick={onResetFilters}
-                  className="px-2.5 py-0.5 rounded-full bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] text-white text-[10px] font-bold shadow-2xs transition cursor-pointer"
+                  className="px-2.5 py-0.5 rounded-full bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white text-[10px] font-bold shadow-2xs transition cursor-pointer"
                 >
                   Reset Filters
                 </button>
@@ -995,7 +995,7 @@ export default function MapView({
           style={{
             transform: `translate3d(${toolsPos.x}px, ${toolsPos.y}px, 0)`,
           }}
-          className="absolute top-0 left-0 z-20 flex flex-col items-center gap-1.5 p-1.5 bg-white/95 dark:bg-[#1A120B]/95 border border-[#E5DAC8] dark:border-[#382618] rounded-2xl shadow-xl backdrop-blur-md transition-shadow select-none"
+          className="absolute top-0 left-0 z-20 flex flex-col items-center gap-1.5 p-1.5 bg-white/95 dark:bg-[#101A2B]/95 border border-[#DCE7F7] dark:border-[#223250] rounded-2xl shadow-xl backdrop-blur-md transition-shadow select-none"
         >
           {/* Drag Handle Grip */}
           <div
@@ -1008,12 +1008,12 @@ export default function MapView({
           >
             <div className="flex flex-col gap-0.5 items-center">
               <div className="flex gap-1">
-                <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-[#78350F] dark:group-hover:bg-[#E0904E] transition-colors" />
-                <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-[#78350F] dark:group-hover:bg-[#E0904E] transition-colors" />
+                <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-[#3B6FE0] dark:group-hover:bg-[#7FA8FF] transition-colors" />
+                <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-[#3B6FE0] dark:group-hover:bg-[#7FA8FF] transition-colors" />
               </div>
               <div className="flex gap-1">
-                <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-[#78350F] dark:group-hover:bg-[#E0904E] transition-colors" />
-                <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-[#78350F] dark:group-hover:bg-[#E0904E] transition-colors" />
+                <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-[#3B6FE0] dark:group-hover:bg-[#7FA8FF] transition-colors" />
+                <span className="w-1 h-1 rounded-full bg-slate-400 dark:bg-slate-500 group-hover:bg-[#3B6FE0] dark:group-hover:bg-[#7FA8FF] transition-colors" />
               </div>
             </div>
           </div>
@@ -1026,8 +1026,8 @@ export default function MapView({
             title="Locate my actual GPS position (Tap to spin and pinpoint)"
             className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-md cursor-pointer ${
               isLocating
-                ? 'bg-[#78350F] text-amber-200 ring-4 ring-amber-500/30 shadow-amber-900/30'
-                : 'bg-[#78350F] hover:bg-[#854D0E] text-white active:scale-95 shadow-[#78350F]/30 dark:bg-[#B45309] dark:hover:bg-[#C2783B]'
+                ? 'bg-[#3B6FE0] text-white ring-4 ring-amber-500/30 shadow-amber-900/30'
+                : 'bg-[#3B6FE0] hover:bg-[#2A54BF] text-white active:scale-95 shadow-[#3B6FE0]/30 dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5]'
             }`}
           >
             <div className={isLocating ? 'animate-spin' : ''}>
@@ -1059,7 +1059,7 @@ export default function MapView({
             className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-md cursor-pointer ${
               isScanning
                 ? 'bg-sky-600 text-white ring-4 ring-sky-400/40 animate-pulse'
-                : 'bg-white dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E] hover:bg-[#FAF7F2] dark:hover:bg-[#341F14] border border-[#E5DAC8] dark:border-[#382618] active:scale-95'
+                : 'bg-white dark:bg-[#16233A] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#F6F9FF] dark:hover:bg-[#14213A] border border-[#DCE7F7] dark:border-[#223250] active:scale-95'
             }`}
           >
             <Radio className="w-5 h-5" />
@@ -1077,7 +1077,7 @@ export default function MapView({
          ========================================================================= */}
       {activeLodge && (
         <div className="absolute bottom-3 left-3 right-3 z-30 pointer-events-none flex justify-center">
-          <div className="pointer-events-auto relative w-full max-w-xl rounded-2xl bg-white/95 dark:bg-[#1A120B]/95 p-3 sm:p-4 shadow-xl dark:shadow-2xl border border-[#E5DAC8] dark:border-[#382618] backdrop-blur-xl text-[#271810] dark:text-[#FAF6F0] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200 transition-colors">
+          <div className="pointer-events-auto relative w-full max-w-xl rounded-2xl bg-white/95 dark:bg-[#101A2B]/95 p-3 sm:p-4 shadow-xl dark:shadow-2xl border border-[#DCE7F7] dark:border-[#223250] backdrop-blur-xl text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200 transition-colors">
             {/* Dismiss / Close button */}
             <button
               onClick={() => {
@@ -1093,7 +1093,7 @@ export default function MapView({
             <div className="flex items-center gap-3 flex-1 min-w-0 pr-6 sm:pr-2">
               {/* Thumbnail image if available */}
               {activeLodge.photoUrls && activeLodge.photoUrls[0] && (
-                <div className="relative h-14 w-14 sm:h-16 sm:w-16 rounded-xl overflow-hidden shrink-0 border border-[#E5DAC8] dark:border-[#382618]">
+                <div className="relative h-14 w-14 sm:h-16 sm:w-16 rounded-xl overflow-hidden shrink-0 border border-[#DCE7F7] dark:border-[#223250]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={activeLodge.photoUrls[0]}
@@ -1126,7 +1126,7 @@ export default function MapView({
 
                 {activeLodge.physicallyVerified && (
                   <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/80 dark:border-amber-800/70 px-1.5 py-0.5 text-[9px] font-bold dark:text-amber-300 uppercase">
-                    <ShieldCheck className="h-3 w-3 text-[#78350F] dark:text-[#E0904E]" /> Verified
+                    <ShieldCheck className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Verified
                   </span>
                 )}
                 {activeLodge.featured && (
@@ -1136,22 +1136,22 @@ export default function MapView({
                 )}
               </div>
 
-              <h4 className="text-sm sm:text-base font-bold text-[#271810] dark:text-[#FAF6F0] truncate leading-snug">
+              <h4 className="text-sm sm:text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF] truncate leading-snug">
                 {activeLodge.title}
               </h4>
-              <p className="text-xs text-[#7C6859] dark:text-[#B8A598] truncate mt-0.5">
+              <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] truncate mt-0.5">
                 {PROPERTY_TYPE_LABELS[activeLodge.propertyType]} · {activeLodge.address}, {activeLodge.area}, {activeLodge.city}
               </p>
             </div>
             </div>
 
             {/* Price & Action Buttons */}
-            <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#E5DAC8]/70 dark:border-[#382618]">
+            <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#DCE7F7]/70 dark:border-[#223250]">
               <div className="text-left sm:text-right">
-                <div className="text-base sm:text-lg font-extrabold text-[#78350F] dark:text-[#E0904E] leading-none">
+                <div className="text-base sm:text-lg font-extrabold text-[#3B6FE0] dark:text-[#7FA8FF] leading-none">
                   {formatNaira(activeLodge.annualRent)}
                 </div>
-                <div className="text-[10px] text-[#7C6859] dark:text-[#B8A598] font-mono mt-0.5">per year</div>
+                <div className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] font-mono mt-0.5">per year</div>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -1179,7 +1179,7 @@ export default function MapView({
 
                 <button
                   onClick={() => onSelect(activeLodge.id)}
-                  className="rounded-xl bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white px-3 py-1.5 text-xs font-semibold shadow-md shadow-[#78350F]/30 transition cursor-pointer"
+                  className="rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white px-3 py-1.5 text-xs font-semibold shadow-md shadow-[#3B6FE0]/30 transition cursor-pointer"
                 >
                   Inspect
                 </button>
@@ -1194,15 +1194,15 @@ export default function MapView({
          ========================================================================= */}
       {activeLodge && (
         <Dialog open={googlePinpointOpen} onOpenChange={setGooglePinpointOpen}>
-          <DialogContent className="sm:max-w-3xl max-h-[90vh] p-0 overflow-hidden bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] rounded-3xl z-[9999]">
-            <DialogHeader className="p-4 bg-white dark:bg-[#1A120B] border-b border-[#E5DAC8] dark:border-[#382618]">
+          <DialogContent className="sm:max-w-3xl max-h-[90vh] p-0 overflow-hidden bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-3xl z-[9999]">
+            <DialogHeader className="p-4 bg-white dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250]">
               <div className="flex items-center justify-between pr-6">
                 <div>
-                  <DialogTitle className="text-base font-bold text-[#271810] dark:text-[#FAF6F0] flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
+                  <DialogTitle className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF] flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
                     Google Satellite Pinpoint — {activeLodge.title}
                   </DialogTitle>
-                  <p className="text-xs text-[#7C6859] dark:text-[#B8A598] mt-0.5">
+                  <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-0.5">
                     {activeLodge.address}, {activeLodge.area}, {activeLodge.city}
                   </p>
                 </div>
@@ -1222,8 +1222,8 @@ export default function MapView({
               />
             </div>
 
-            <div className="p-3 bg-white dark:bg-[#1A120B] border-t border-[#E5DAC8] dark:border-[#382618] flex items-center justify-between">
-              <span className="text-xs text-[#7C6859] dark:text-[#B8A598]">
+            <div className="p-3 bg-white dark:bg-[#101A2B] border-t border-[#DCE7F7] dark:border-[#223250] flex items-center justify-between">
+              <span className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
                 Coordinates: {activeLodge.latitude}, {activeLodge.longitude}
               </span>
               <a

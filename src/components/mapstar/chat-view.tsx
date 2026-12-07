@@ -333,8 +333,8 @@ function SwipeableMessageRow({
         <div
           className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors duration-150 shadow-xs ${
             isTriggered
-              ? 'bg-[#78350F] text-white shadow-md ring-2 ring-amber-400'
-              : 'bg-amber-100 text-[#78350F] border border-amber-300'
+              ? 'bg-[#3B6FE0] text-white shadow-md ring-2 ring-amber-400'
+              : 'bg-amber-100 text-[#3B6FE0] border border-amber-200'
           }`}
         >
           <Reply className="h-3.5 w-3.5" />
@@ -1937,8 +1937,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
     switch (role) {
       case 'LANDLORD':
         return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold bg-amber-100 text-[#78350F] border border-amber-200">
-            <Building className="h-2.5 w-2.5 text-[#78350F]" />
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold bg-amber-100 text-[#3B6FE0] border border-amber-200">
+            <Building className="h-2.5 w-2.5 text-[#3B6FE0]" />
             Landlord
           </span>
         )
@@ -1951,7 +1951,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
         )
       case 'ADMIN':
         return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold bg-[#78350F] text-white">
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold bg-[#3B6FE0] text-white">
             <Sparkles className="h-2.5 w-2.5 text-amber-300" />
             Mapstar Official
           </span>
@@ -1959,7 +1959,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       case 'TENANT':
       default:
         return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-medium bg-[#EFE9DF] text-[#78350F]">
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-medium bg-[#E8F0FB] text-[#3B6FE0]">
             <GraduationCap className="h-2.5 w-2.5" />
             Tenant
           </span>
@@ -2000,16 +2000,16 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       : `${activeBroadcast?.badgeText} · Official Channel`
 
   return (
-    <div className="h-full flex flex-col bg-[#FAF7F2] text-[#271810] overflow-hidden select-none">
+    <div className="h-full flex flex-col bg-[#F6F9FF] text-[#0F1B2D] overflow-hidden select-none">
       {/* =========================================================================
           TOP APP BAR: Header, Star Power Space Controls, & Connection
          ========================================================================= */}
-      <header className="shrink-0 bg-white border-b border-[#E5DAC8] px-3 sm:px-4 py-2.5 flex items-center justify-between">
+      <header className="shrink-0 bg-white border-b border-[#DCE7F7] px-3 sm:px-4 py-2.5 flex items-center justify-between">
         <div className="flex items-center gap-2 min-w-0">
           {activeChatOpen && (
             <button
               onClick={handleBackToList}
-              className="md:hidden p-1.5 -ml-1 text-[#78350F] hover:bg-[#FAF7F2] rounded-xl transition cursor-pointer"
+              className="md:hidden p-1.5 -ml-1 text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl transition cursor-pointer"
               title="Back to all chats"
             >
               <ArrowLeft className="h-5 w-5" />
@@ -2017,27 +2017,27 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           )}
 
           <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#78350F] to-[#854D0E] flex items-center justify-center text-white shrink-0 shadow-xs">
+            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] flex items-center justify-center text-white shrink-0 shadow-xs">
               {activeChatOpen && activeTab === 'world' ? (
-                <Globe className="h-4.5 w-4.5 text-amber-200" />
+                <Globe className="h-4.5 w-4.5 text-white/90" />
               ) : activeChatOpen && activeTab === 'dms' ? (
-                <MessageSquare className="h-4.5 w-4.5 text-amber-200" />
+                <MessageSquare className="h-4.5 w-4.5 text-white/90" />
               ) : activeChatOpen && activeTab === 'groups' ? (
-                <Users className="h-4.5 w-4.5 text-amber-200" />
+                <Users className="h-4.5 w-4.5 text-white/90" />
               ) : activeChatOpen && activeTab === 'channels' ? (
-                <Radio className="h-4.5 w-4.5 text-amber-200" />
+                <Radio className="h-4.5 w-4.5 text-white/90" />
               ) : (
-                <Users className="h-4.5 w-4.5 text-amber-200" />
+                <Users className="h-4.5 w-4.5 text-white/90" />
               )}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="text-sm font-bold text-[#271810] truncate">
+                <h1 className="text-sm font-bold text-[#0F1B2D] truncate">
                   {activeChatOpen ? conversationTitle : 'Mapstar Socials'}
                 </h1>
                 <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" title="Live Connection" />
               </div>
-              <p className="text-[10px] text-[#7C6859] truncate">
+              <p className="text-[10px] text-[#5F7291] truncate">
                 {activeChatOpen ? conversationSubtitle : 'Chats, Groups & Communities'}
               </p>
             </div>
@@ -2061,8 +2061,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               }}
               className={`h-7 px-2 text-xs font-semibold rounded-lg transition cursor-pointer border ${
                 isMuted
-                  ? 'bg-amber-100/80 border-amber-300 text-amber-900 hover:bg-amber-100'
-                  : 'bg-white border-[#E5DAC8] text-[#7C6859] hover:text-[#271810]'
+                  ? 'bg-amber-100/80 border-amber-200 text-amber-900 hover:bg-amber-100'
+                  : 'bg-white border-[#DCE7F7] text-[#5F7291] hover:text-[#0F1B2D]'
               }`}
               title={isMuted ? 'Muted: Tap to unmute notifications' : 'Tap to mute notifications for this conversation'}
             >
@@ -2077,7 +2077,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               variant="outline"
               size="sm"
               onClick={() => setReportModalOpen(true)}
-              className="h-7 px-2 border-slate-300 bg-white text-[#7C6859] hover:text-rose-600 hover:border-rose-300 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1"
+              className="h-7 px-2 border-slate-300 bg-white text-[#5F7291] hover:text-rose-600 hover:border-rose-300 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1"
               title="Report this channel to Mapstar Trust & Safety"
             >
               <Flag className="h-3 w-3 text-rose-500" />
@@ -2103,7 +2103,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 <Button
                   size="sm"
                   onClick={handleJoinGroup}
-                  className="h-7 px-2.5 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1"
+                  className="h-7 px-2.5 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1"
                 >
                   <Plus className="h-3 w-3" />
                   <span>Join</span>
@@ -2121,13 +2121,13 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 onClick={handleToggleSubscribeChannel}
                 className={`h-7 px-2.5 text-xs font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1 ${
                   activeBroadcast.hasSubscribed
-                    ? 'bg-amber-50 text-[#78350F] border-amber-300 hover:bg-amber-100'
-                    : 'bg-[#78350F] hover:bg-[#854D0E] text-white'
+                    ? 'bg-amber-50 text-[#3B6FE0] border-amber-200 hover:bg-amber-100'
+                    : 'bg-[#3B6FE0] hover:bg-[#2A54BF] text-white'
                 }`}
               >
                 {activeBroadcast.hasSubscribed ? (
                   <>
-                    <Check className="h-3 w-3 text-[#78350F]" />
+                    <Check className="h-3 w-3 text-[#3B6FE0]" />
                     <span className="hidden sm:inline">Subscribed</span>
                   </>
                 ) : (
@@ -2201,7 +2201,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               variant="outline"
               size="sm"
               onClick={() => setStarPowerCleanOpen(true)}
-              className="h-7 px-2 border-amber-300 bg-amber-50 text-[#78350F] hover:bg-amber-100 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1"
+              className="h-7 px-2 border-amber-200 bg-amber-50 text-[#3B6FE0] hover:bg-amber-100 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1"
               title="Star Power: Manage chat storage & free up space"
             >
               <Database className="h-3 w-3" />
@@ -2228,7 +2228,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
             variant="ghost"
             size="sm"
             onClick={() => fetchMessages(currentChannelId, true)}
-            className="h-7 w-7 p-0 text-[#7C6859] hover:text-[#271810] hover:bg-[#FAF7F2] rounded-lg cursor-pointer"
+            className="h-7 w-7 p-0 text-[#5F7291] hover:text-[#0F1B2D] hover:bg-[#F6F9FF] rounded-lg cursor-pointer"
             title="Refresh"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -2244,7 +2244,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
             LEFT PANE: World Square, Search, and Conversations List with Socials FAB
            ======================================================================= */}
         <div
-          className={`w-full md:w-80 lg:w-96 md:shrink-0 md:border-r md:border-[#E5DAC8] bg-white flex flex-col relative overflow-hidden ${
+          className={`w-full md:w-80 lg:w-96 md:shrink-0 md:border-r md:border-[#DCE7F7] bg-white flex flex-col relative overflow-hidden ${
             activeChatOpen ? 'hidden md:flex' : 'flex'
           }`}
         >
@@ -2252,43 +2252,43 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           {(chatFilter === 'all' || chatFilter === 'groups') && (
             <div
               onClick={openWorldChat}
-              className={`p-3 sm:p-3.5 cursor-pointer transition-all flex items-start gap-3 border-b border-[#E5DAC8] shrink-0 ${
+              className={`p-3 sm:p-3.5 cursor-pointer transition-all flex items-start gap-3 border-b border-[#DCE7F7] shrink-0 ${
                 activeChatOpen && activeTab === 'world'
-                  ? 'bg-amber-100/70 border-l-4 border-l-[#78350F]' 
+                  ? 'bg-amber-100/70 border-l-4 border-l-[#3B6FE0]'
                   : 'bg-gradient-to-r from-amber-50/90 via-white to-amber-50/40 hover:bg-amber-50'
               }`}
             >
               <div className="relative shrink-0">
-                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#78350F] via-[#854D0E] to-[#451A03] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#78350F]/20">
-                  <Globe className="h-5 w-5 text-amber-200" />
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#3B6FE0]/20">
+                  <Globe className="h-5 w-5 text-white/90" />
                 </div>
                 <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-white animate-pulse" title="Live Global Feed" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-extrabold text-[#271810] truncate">World Square</span>
+                  <span className="text-xs font-extrabold text-[#0F1B2D] truncate">World Square</span>
                   <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full shrink-0">Live</span>
                 </div>
-                <p className="text-[11px] text-[#7C6859] truncate mt-0.5">Public Campus Square · Live for all students, landlords &amp; agents</p>
-                <div className="flex items-center gap-1.5 text-[10px] text-[#78350F] mt-1 font-medium">
+                <p className="text-[11px] text-[#5F7291] truncate mt-0.5">Public Campus Square · Live for all students, landlords &amp; agents</p>
+                <div className="flex items-center gap-1.5 text-[10px] text-[#3B6FE0] mt-1 font-medium">
                   <Radio className="h-2.5 w-2.5 text-emerald-600 animate-pulse" />
                   <span>All Universities &amp; Lodges</span>
-                  <span className="text-[#7C6859]">· Nigeria</span>
+                  <span className="text-[#5F7291]">· Nigeria</span>
                 </div>
               </div>
             </div>
           )}
 
           {/* Header Search & Quick Refresh */}
-          <div className="p-2.5 border-b border-[#E5DAC8] space-y-2 bg-white shrink-0">
+          <div className="p-2.5 border-b border-[#DCE7F7] space-y-2 bg-white shrink-0">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859]" />
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291]" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search chats, groups, DMs..."
-                  className="pl-8 pr-7 h-8.5 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl focus-visible:ring-1 focus-visible:ring-[#78350F]"
+                  className="pl-8 pr-7 h-8.5 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl focus-visible:ring-1 focus-visible:ring-[#3B6FE0]"
                 />
                 {searchQuery && (
                   <button
@@ -2310,7 +2310,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   if (isAdmin) fetchAdminDMs()
                 }}
                 disabled={refreshingDms || refreshingChannels}
-                className="h-8.5 w-8.5 p-0 border-[#E5DAC8] text-[#78350F] hover:bg-[#FAF7F2] rounded-xl shrink-0 cursor-pointer"
+                className="h-8.5 w-8.5 p-0 border-[#DCE7F7] text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl shrink-0 cursor-pointer"
                 title="Refresh chats and groups"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshingDms || refreshingChannels ? 'animate-spin' : ''}`} />
@@ -2324,8 +2324,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 onClick={() => setChatFilter('all')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
                   chatFilter === 'all'
-                    ? 'bg-[#78350F] text-white shadow-xs'
-                    : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
+                    ? 'bg-[#3B6FE0] text-white shadow-xs'
+                    : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
                 }`}
               >
                 All Chats
@@ -2336,15 +2336,15 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 onClick={() => setChatFilter('dms')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
                   chatFilter === 'dms'
-                    ? 'bg-[#78350F] text-white shadow-xs'
-                    : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
+                    ? 'bg-[#3B6FE0] text-white shadow-xs'
+                    : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
                 }`}
               >
                 <MessageSquare className="h-3 w-3" />
                 <span>DMs</span>
                 {dms.length > 0 && (
                   <span className={`text-[9px] px-1 rounded-full font-bold ${
-                    chatFilter === 'dms' ? 'bg-amber-200 text-amber-950' : 'bg-[#E5DAC8] text-[#78350F]'
+                    chatFilter === 'dms' ? 'bg-amber-200 text-amber-950' : 'bg-[#DCE7F7] text-[#3B6FE0]'
                   }`}>
                     {dms.length}
                   </span>
@@ -2356,15 +2356,15 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 onClick={() => setChatFilter('groups')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
                   chatFilter === 'groups'
-                    ? 'bg-[#78350F] text-white shadow-xs'
-                    : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
+                    ? 'bg-[#3B6FE0] text-white shadow-xs'
+                    : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
                 }`}
               >
                 <Users className="h-3 w-3" />
                 <span>Groups</span>
                 {groups.length > 0 && (
                   <span className={`text-[9px] px-1 rounded-full font-bold ${
-                    chatFilter === 'groups' ? 'bg-amber-200 text-amber-950' : 'bg-[#E5DAC8] text-[#78350F]'
+                    chatFilter === 'groups' ? 'bg-amber-200 text-amber-950' : 'bg-[#DCE7F7] text-[#3B6FE0]'
                   }`}>
                     {groups.length}
                   </span>
@@ -2376,15 +2376,15 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 onClick={() => setChatFilter('channels')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
                   chatFilter === 'channels'
-                    ? 'bg-[#78350F] text-white shadow-xs'
-                    : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
+                    ? 'bg-[#3B6FE0] text-white shadow-xs'
+                    : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
                 }`}
               >
                 <Radio className="h-3 w-3" />
                 <span>Channels</span>
                 {channels.length > 0 && (
                   <span className={`text-[9px] px-1 rounded-full font-bold ${
-                    chatFilter === 'channels' ? 'bg-amber-200 text-amber-950' : 'bg-[#E5DAC8] text-[#78350F]'
+                    chatFilter === 'channels' ? 'bg-amber-200 text-amber-950' : 'bg-[#DCE7F7] text-[#3B6FE0]'
                   }`}>
                     {channels.length}
                   </span>
@@ -2413,10 +2413,10 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           </div>
 
           {/* Scrollable Conversations List */}
-          <div className="flex-1 overflow-y-auto divide-y divide-[#E5DAC8]/60 pb-24 md:pb-20">
+          <div className="flex-1 overflow-y-auto divide-y divide-[#DCE7F7]/60 pb-24 md:pb-20">
             {/* User-facing End-to-End Encryption Banner (Shown when in DMs filter) */}
             {chatFilter === 'dms' && (
-              <div className="m-2.5 p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-center text-[10px] text-[#78350F] flex items-center justify-center gap-1.5 shadow-2xs">
+              <div className="m-2.5 p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-center text-[10px] text-[#3B6FE0] flex items-center justify-center gap-1.5 shadow-2xs">
                 <Lock className="h-3 w-3 text-emerald-600 shrink-0" />
                 <span><strong>End-to-End Encrypted</strong> · Messages in direct chats are private and secure</span>
               </div>
@@ -2424,7 +2424,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
 
             {/* Admin Vault Indicator */}
             {isAdmin && (chatFilter === 'all' || chatFilter === 'admin_dms') && (
-              <div className="mx-2.5 my-2 px-2.5 py-1.5 bg-[#2A1810] border border-[#523018] rounded-xl text-[10px] text-amber-300 flex items-center justify-between shadow-xs">
+              <div className="mx-2.5 my-2 px-2.5 py-1.5 bg-[#16233A] border border-[#223250] rounded-xl text-[10px] text-amber-300 flex items-center justify-between shadow-xs">
                 <span className="font-bold flex items-center gap-1.5">
                   <Shield className="h-3.5 w-3.5 text-amber-400" /> Admin Vault Active ({dms.length} DMs)
                 </span>
@@ -2432,7 +2432,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   <button
                     type="button"
                     onClick={() => setBroadcastOpen(true)}
-                    className="px-2 py-0.5 rounded-md bg-amber-500 text-[#2A1810] hover:bg-amber-400 font-bold cursor-pointer text-[10px] flex items-center gap-1"
+                    className="px-2 py-0.5 rounded-md bg-amber-500 text-[#16233A] hover:bg-amber-400 font-bold cursor-pointer text-[10px] flex items-center gap-1"
                   >
                     <Megaphone className="h-3 w-3" />
                     Broadcast
@@ -2461,30 +2461,30 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     <div
                       key={dm.id}
                       onClick={() => openDMChat(dm)}
-                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#FAF7F2] ${
-                        isSelected ? 'bg-[#FAF7F2] border-l-4 border-l-[#78350F]' : ''
+                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#F6F9FF] ${
+                        isSelected ? 'bg-[#F6F9FF] border-l-4 border-l-[#3B6FE0]' : ''
                       }`}
                     >
-                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#78350F] to-[#9A4B1A] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                         {dm.name.substring(0, 2).toUpperCase()}
                         {dm.verified && (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#78350F] rounded-full ring-1 ring-white" />
+                          <CheckCircle2 className="h-3.5 w-3.5 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#3B6FE0] rounded-full ring-1 ring-white" />
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold text-[#271810] truncate">{dm.name}</span>
-                          <span className="text-[10px] text-[#7C6859] shrink-0 font-medium">{dm.lastTime || 'Active'}</span>
+                          <span className="text-xs font-bold text-[#0F1B2D] truncate">{dm.name}</span>
+                          <span className="text-[10px] text-[#5F7291] shrink-0 font-medium">{dm.lastTime || 'Active'}</span>
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
                           {renderRoleBadge(dm.role)}
                           {dm.listingTitle && (
-                            <span className="text-[9px] text-[#78350F] truncate max-w-[140px] font-medium bg-amber-50 px-1 rounded">
+                            <span className="text-[9px] text-[#3B6FE0] truncate max-w-[140px] font-medium bg-amber-50 px-1 rounded">
                               {dm.listingTitle}
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#7C6859] truncate mt-1">
+                        <p className="text-[11px] text-[#5F7291] truncate mt-1">
                           {dm.lastMessage || 'Direct inquiry'}
                         </p>
                       </div>
@@ -2507,8 +2507,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     <div
                       key={grp.id}
                       onClick={() => openGroupChat(grp)}
-                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#FAF7F2] ${
-                        isSelected ? 'bg-[#FAF7F2] border-l-4 border-l-[#78350F]' : ''
+                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#F6F9FF] ${
+                        isSelected ? 'bg-[#F6F9FF] border-l-4 border-l-[#3B6FE0]' : ''
                       }`}
                     >
                       <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-800 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
@@ -2516,14 +2516,14 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold text-[#271810] truncate">{grp.name}</span>
-                          <span className="text-[10px] text-[#7C6859] shrink-0 font-medium">{grp.lastTime || 'Active'}</span>
+                          <span className="text-xs font-bold text-[#0F1B2D] truncate">{grp.name}</span>
+                          <span className="text-[10px] text-[#5F7291] shrink-0 font-medium">{grp.lastTime || 'Active'}</span>
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#78350F]">
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#3B6FE0]">
                             {grp.category}
                           </span>
-                          <span className="text-[9px] text-[#7C6859]">
+                          <span className="text-[9px] text-[#5F7291]">
                             {grp.membersCount} members
                           </span>
                           {grp.status === 'SUSPENDED' ? (
@@ -2544,7 +2544,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#7C6859] truncate mt-1">
+                        <p className="text-[11px] text-[#5F7291] truncate mt-1">
                           {grp.lastMessage || grp.desc}
                         </p>
                       </div>
@@ -2566,20 +2566,20 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     <div
                       key={chan.id}
                       onClick={() => openChannelChat(chan)}
-                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#FAF7F2] ${
-                        isSelected ? 'bg-[#FAF7F2] border-l-4 border-l-[#78350F]' : ''
+                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#F6F9FF] ${
+                        isSelected ? 'bg-[#F6F9FF] border-l-4 border-l-[#3B6FE0]' : ''
                       }`}
                     >
-                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-600 to-amber-800 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
-                        <Radio className="h-5 w-5 text-amber-200" />
+                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                        <Radio className="h-5 w-5 text-white/90" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold text-[#271810] truncate">{chan.name}</span>
-                          <span className="text-[10px] text-[#7C6859] shrink-0 font-medium">{chan.lastTime || 'Active'}</span>
+                          <span className="text-xs font-bold text-[#0F1B2D] truncate">{chan.name}</span>
+                          <span className="text-[10px] text-[#5F7291] shrink-0 font-medium">{chan.lastTime || 'Active'}</span>
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#78350F]">
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#3B6FE0]">
                             {chan.badgeText}
                           </span>
                           {chan.status === 'SUSPENDED' && (
@@ -2598,7 +2598,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#7C6859] truncate mt-1">
+                        <p className="text-[11px] text-[#5F7291] truncate mt-1">
                           {chan.lastMessage || chan.desc}
                         </p>
                       </div>
@@ -2623,7 +2623,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 </div>
 
                 {/* Admin directory: landlords & agents with their listings */}
-                <div className="border-b border-[#E5DAC8]/60 bg-emerald-50/40 dark:bg-emerald-950/20">
+                <div className="border-b border-[#DCE7F7]/60 bg-emerald-50/40 dark:bg-emerald-950/20">
                   <div className="px-3 py-2 flex items-center justify-between">
                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                       <Briefcase className="h-3.5 w-3.5" />
@@ -2642,10 +2642,10 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                       value={adminListerQuery}
                       onChange={(e) => setAdminListerQuery(e.target.value)}
                       placeholder="Search landlords or agents by name, email, phone..."
-                      className="h-8 text-[11px] bg-white border-[#E5DAC8] rounded-lg"
+                      className="h-8 text-[11px] bg-white border-[#DCE7F7] rounded-lg"
                     />
                   </div>
-                  <div className="max-h-64 overflow-y-auto divide-y divide-[#E5DAC8]/40">
+                  <div className="max-h-64 overflow-y-auto divide-y divide-[#DCE7F7]/40">
                     {adminListers
                       .filter((l) => {
                         const q = adminListerQuery.toLowerCase()
@@ -2665,12 +2665,12 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                                 {(lister.fullName || lister.email || 'U').substring(0, 2).toUpperCase()}
                               </div>
                               <div className="min-w-0">
-                                <div className="text-[11px] font-bold text-[#271810] truncate">
+                                <div className="text-[11px] font-bold text-[#0F1B2D] truncate">
                                   {lister.fullName || lister.email || 'User'}
                                 </div>
                                 <div className="flex items-center gap-1 mt-0.5">
                                   {renderRoleBadge(lister.role)}
-                                  <span className="text-[9px] text-[#7C6859]">
+                                  <span className="text-[9px] text-[#5F7291]">
                                     {lister.listingsCount || 0} listing{(lister.listingsCount || 0) === 1 ? '' : 's'}
                                   </span>
                                 </div>
@@ -2692,10 +2692,10 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                                   key={li.id}
                                   type="button"
                                   onClick={() => handleDiscussListerListing(lister, li)}
-                                  className="w-full text-left px-2 py-1 rounded-lg bg-white border border-[#E5DAC8]/70 hover:border-emerald-500 transition flex items-center justify-between gap-2 cursor-pointer"
+                                  className="w-full text-left px-2 py-1 rounded-lg bg-white border border-[#DCE7F7]/70 hover:border-emerald-500 transition flex items-center justify-between gap-2 cursor-pointer"
                                   title="Open a DM with this listing attached"
                                 >
-                                  <span className="text-[10px] text-[#271810] truncate">
+                                  <span className="text-[10px] text-[#0F1B2D] truncate">
                                     🏠 {li.title || 'Property listing'}
                                     {li.area ? ` · ${li.area}` : ''}
                                   </span>
@@ -2709,14 +2709,14 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                         </div>
                       ))}
                     {!loadingAdminListers && adminListers.length === 0 && (
-                      <div className="p-4 text-center text-[10px] text-[#7C6859]">
+                      <div className="p-4 text-center text-[10px] text-[#5F7291]">
                         No landlords or agents registered yet.
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="divide-y divide-[#E5DAC8]/50">
+                <div className="divide-y divide-[#DCE7F7]/50">
                   {adminDMs
                     .filter((dm) =>
                       dm.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -2737,10 +2737,10 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-[#271810] truncate">
+                              <span className="text-xs font-bold text-[#0F1B2D] truncate">
                                 {dm.title}
                               </span>
-                              <span className="text-[10px] text-[#7C6859] shrink-0">
+                              <span className="text-[10px] text-[#5F7291] shrink-0">
                                 {dm.lastTime ? new Date(dm.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Active'}
                               </span>
                             </div>
@@ -2748,11 +2748,11 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                               <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800">
                                 {dm.messageCount} msgs
                               </span>
-                              <span className="text-[10px] text-[#78350F] truncate">
+                              <span className="text-[10px] text-[#3B6FE0] truncate">
                                 {dm.senderName}
                               </span>
                             </div>
-                            <p className="text-[11px] text-[#7C6859] truncate mt-1">
+                            <p className="text-[11px] text-[#5F7291] truncate mt-1">
                               {dm.lastMessage || 'Direct inquiry'}
                             </p>
                           </div>
@@ -2761,7 +2761,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     })}
 
                   {adminDMs.length === 0 && (
-                    <div className="p-8 text-center text-[#7C6859]">
+                    <div className="p-8 text-center text-[#5F7291]">
                       <Shield className="h-8 w-8 mx-auto text-rose-700/40 mb-2" />
                       <p className="text-xs font-semibold">
                         {loadingAdminDMs ? 'Loading platform DMs...' : 'No private direct messages on platform yet'}
@@ -2774,26 +2774,26 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
 
             {/* Empty States when filtering specifically */}
             {chatFilter === 'all' && dms.length === 0 && groups.length === 0 && channels.length === 0 && (
-              <div className="p-8 text-center text-[#7C6859]">
-                <MessageSquare className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
+              <div className="p-8 text-center text-[#5F7291]">
+                <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-xs font-semibold">No direct messages or groups yet</p>
-                <p className="text-[11px] text-[#7C6859] mt-1">
+                <p className="text-[11px] text-[#5F7291] mt-1">
                   Use the floating message button at the bottom right to start a DM or create a group!
                 </p>
               </div>
             )}
 
             {chatFilter === 'dms' && dms.length === 0 && (
-              <div className="p-8 text-center text-[#7C6859]">
-                <MessageSquare className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
+              <div className="p-8 text-center text-[#5F7291]">
+                <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-xs font-semibold">No direct messages yet</p>
-                <p className="text-[11px] text-[#7C6859] mt-1">
+                <p className="text-[11px] text-[#5F7291] mt-1">
                   Start a direct chat with a landlord, agent, or tenant.
                 </p>
                 <Button
                   size="sm"
                   onClick={() => setCreateDMOpen(true)}
-                  className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
+                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Start Direct Message
                 </Button>
@@ -2801,16 +2801,16 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
             )}
 
             {chatFilter === 'groups' && groups.length === 0 && (
-              <div className="p-8 text-center text-[#7C6859]">
-                <Users className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
+              <div className="p-8 text-center text-[#5F7291]">
+                <Users className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-xs font-semibold">No groups yet</p>
-                <p className="text-[11px] text-[#7C6859] mt-1">
+                <p className="text-[11px] text-[#5F7291] mt-1">
                   Create the first campus or lodge community group!
                 </p>
                 <Button
                   size="sm"
                   onClick={() => setCreateGroupOpen(true)}
-                  className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
+                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Create Group
                 </Button>
@@ -2818,16 +2818,16 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
             )}
 
             {chatFilter === 'channels' && channels.length === 0 && (
-              <div className="p-8 text-center text-[#7C6859]">
-                <Radio className="h-8 w-8 mx-auto text-[#78350F]/40 mb-2" />
+              <div className="p-8 text-center text-[#5F7291]">
+                <Radio className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-xs font-semibold">No channels yet</p>
-                <p className="text-[11px] text-[#7C6859] mt-1">
+                <p className="text-[11px] text-[#5F7291] mt-1">
                   Create an official channel to broadcast property vacancies and inspection alerts.
                 </p>
                 <Button
                   size="sm"
                   onClick={() => setCreateChannelOpen(true)}
-                  className="mt-3 h-8 bg-[#78350F] text-white text-xs font-semibold cursor-pointer"
+                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-xs font-semibold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Create Channel
                 </Button>
@@ -2847,12 +2847,12 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     setFabOpen(false)
                     setCreateDMOpen(true)
                   }}
-                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#E5DAC8] text-[#271810] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >
-                  <span className="text-[11px] font-bold text-[#78350F]">
+                  <span className="text-[11px] font-bold text-[#3B6FE0]">
                     New Direct Message
                   </span>
-                  <div className="h-8 w-8 rounded-xl bg-amber-100 text-[#78350F] flex items-center justify-center shadow-xs">
+                  <div className="h-8 w-8 rounded-xl bg-amber-100 text-[#3B6FE0] flex items-center justify-center shadow-xs">
                     <MessageSquare className="h-4 w-4" />
                   </div>
                 </button>
@@ -2864,9 +2864,9 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     setFabOpen(false)
                     setCreateGroupOpen(true)
                   }}
-                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#E5DAC8] text-[#271810] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >
-                  <span className="text-[11px] font-bold text-[#78350F]">
+                  <span className="text-[11px] font-bold text-[#3B6FE0]">
                     New Community Group
                   </span>
                   <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-xs">
@@ -2881,9 +2881,9 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     setFabOpen(false)
                     setCreateChannelOpen(true)
                   }}
-                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#E5DAC8] text-[#271810] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >
-                  <span className="text-[11px] font-bold text-[#78350F]">
+                  <span className="text-[11px] font-bold text-[#3B6FE0]">
                     New Broadcast Channel
                   </span>
                   <div className="h-8 w-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shadow-xs">
@@ -2897,8 +2897,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
             <button
               type="button"
               onClick={() => setFabOpen(!fabOpen)}
-              className={`h-13 w-13 sm:h-14 sm:w-14 rounded-full bg-gradient-to-tr from-[#78350F] via-[#854D0E] to-[#9A4B1A] text-white shadow-2xl shadow-[#78350F]/50 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none ring-4 ring-amber-400/30 ${
-                fabOpen ? 'bg-[#451A03]' : ''
+              className={`h-13 w-13 sm:h-14 sm:w-14 rounded-full bg-gradient-to-tr from-[#3B6FE0] via-[#2A54BF] to-[#2A54BF] text-white shadow-2xl shadow-[#3B6FE0]/50 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none ring-4 ring-amber-400/30 ${
+                fabOpen ? 'bg-[#1E3355]' : ''
               }`}
               title="Create new DM, Group, or Channel"
             >
@@ -2919,17 +2919,17 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
             RIGHT PANE: Active Conversation Area
            ======================================================================= */}
         <div
-          className={`flex-1 flex flex-col min-w-0 bg-[#FAF7F2] ${
+          className={`flex-1 flex flex-col min-w-0 bg-[#F6F9FF] ${
             !activeChatOpen ? 'hidden md:flex items-center justify-center' : 'flex'
           }`}
         >
           {!activeChatOpen ? (
-            <div className="text-center p-8 text-[#7C6859] max-w-sm mx-auto">
-              <div className="h-16 w-16 mx-auto rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center mb-3 text-[#78350F] shadow-xs">
+            <div className="text-center p-8 text-[#5F7291] max-w-sm mx-auto">
+              <div className="h-16 w-16 mx-auto rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center mb-3 text-[#3B6FE0] shadow-xs">
                 <MessageSquare className="h-8 w-8" />
               </div>
-              <h3 className="text-sm font-bold text-[#271810]">Mapstar Socials</h3>
-              <p className="text-xs text-[#7C6859] mt-1">
+              <h3 className="text-sm font-bold text-[#0F1B2D]">Mapstar Socials</h3>
+              <p className="text-xs text-[#5F7291] mt-1">
                 Select a direct message or group from the list, or tap World Square to start chatting.
               </p>
             </div>
@@ -2939,15 +2939,15 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               {activeTab === 'dms' && activeDM?.listingId && (
                 <div className="shrink-0 bg-amber-50/70 border-b border-amber-200/60 px-4 py-2 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-1.5 truncate">
-                    <Building2 className="h-3.5 w-3.5 text-[#78350F] shrink-0" />
-                    <span className="text-[#78350F] truncate font-medium">
+                    <Building2 className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0" />
+                    <span className="text-[#3B6FE0] truncate font-medium">
                       Discussing: <strong>{activeDM.listingTitle}</strong>
                     </span>
                   </div>
                   {onOpenListingDetail && (
                     <button
                       onClick={() => onOpenListingDetail(activeDM.listingId!)}
-                      className="text-[11px] font-bold text-[#78350F] underline hover:text-amber-800 shrink-0 ml-2 cursor-pointer"
+                      className="text-[11px] font-bold text-[#3B6FE0] underline hover:text-amber-800 shrink-0 ml-2 cursor-pointer"
                     >
                       View Lodge
                     </button>
@@ -2981,8 +2981,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               {/* Messages Feed Container with Scroll Position Pinning & Floating Down Arrow */}
               <div className="relative flex-1 min-h-0 flex flex-col">
                 {!isChatReady && (
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 bg-[#FAF7F2]/60 dark:bg-[#120C08]/60 backdrop-blur-2xs">
-                    <Loader2 className="h-6 w-6 animate-spin text-[#78350F]" />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 bg-[#F6F9FF]/60 dark:bg-[#0B1220]/60 backdrop-blur-2xs">
+                    <Loader2 className="h-6 w-6 animate-spin text-[#3B6FE0]" />
                   </div>
                 )}
                 <div
@@ -3103,29 +3103,29 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 )}
                 {/* User-facing End-to-End Encryption Banner inside DMs */}
                 {activeTab === 'dms' && (
-                  <div className="mx-auto max-w-sm bg-amber-50/90 border border-amber-200/90 rounded-2xl p-3 text-center text-[10px] text-[#78350F] shadow-2xs space-y-1 mb-3">
-                    <div className="flex items-center justify-center gap-1.5 font-bold text-xs text-[#78350F]">
+                  <div className="mx-auto max-w-sm bg-amber-50/90 border border-amber-200/90 rounded-2xl p-3 text-center text-[10px] text-[#3B6FE0] shadow-2xs space-y-1 mb-3">
+                    <div className="flex items-center justify-center gap-1.5 font-bold text-xs text-[#3B6FE0]">
                       <Lock className="h-3.5 w-3.5 text-emerald-600" />
                       <span>End-to-End Encrypted</span>
                     </div>
-                    <p className="text-[#7C6859] leading-relaxed">
+                    <p className="text-[#5F7291] leading-relaxed">
                       Messages and calls are end-to-end encrypted. No one outside of this chat can read them.
                     </p>
                     {isAdmin && (
                       <div className="pt-1.5 mt-1 border-t border-amber-200/60 text-[9px] font-bold text-amber-800 flex items-center justify-center gap-1.5">
-                        <Shield className="h-2.5 w-2.5 text-[#78350F]" />
+                        <Shield className="h-2.5 w-2.5 text-[#3B6FE0]" />
                         <span>Admin Oversight Mode · Viewing Private DM Transcript</span>
                       </div>
                     )}
                   </div>
                 )}
                 {loading && messages.length === 0 ? (
-                  <div className="text-center py-12 text-xs text-[#7C6859]">
+                  <div className="text-center py-12 text-xs text-[#5F7291]">
                     Loading...
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="text-center py-12 text-xs text-[#7C6859] space-y-1">
-                    <p className="font-semibold text-[#271810]">
+                  <div className="text-center py-12 text-xs text-[#5F7291] space-y-1">
+                    <p className="font-semibold text-[#0F1B2D]">
                       {activeTab === 'world'
                         ? 'Welcome to World Square!'
                         : `Conversation #${currentChannelId} is ready.`}
@@ -3166,7 +3166,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                                 e.stopPropagation()
                                 handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
                               }}
-                              className="h-5 w-5 rounded-full bg-amber-200 dark:bg-amber-900/60 text-[#78350F] dark:text-amber-300 flex items-center justify-center font-bold text-[10px] shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-500 transition shadow-2xs"
+                              className="h-5 w-5 rounded-full bg-amber-200 dark:bg-amber-900/60 text-[#3B6FE0] dark:text-amber-300 flex items-center justify-center font-bold text-[10px] shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-500 transition shadow-2xs"
                               title={`View ${msg.senderName}'s Profile`}
                             >
                               {msg.senderName.charAt(0).toUpperCase()}
@@ -3180,21 +3180,21 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                                 handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
                               }
                             }}
-                            className={`text-[11px] font-bold text-[#271810] dark:text-[#FAF6F0] ${
+                            className={`text-[11px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] ${
                               !isMe ? 'hover:underline cursor-pointer' : ''
                             }`}
                           >
                             {isMe ? 'You' : msg.senderName}
                           </button>
                           {renderRoleBadge(msg.senderRole)}
-                          <span className="text-[9px] text-[#7C6859]">
+                          <span className="text-[9px] text-[#5F7291]">
                             {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
 
                           {/* WhatsApp-Style Reply Action Button */}
                           <button
                             onClick={() => handleSwipeReply(msg, cleanText)}
-                            className="opacity-0 group-hover:opacity-100 text-[#7C6859] hover:text-[#78350F] p-0.5 ml-1 transition cursor-pointer"
+                            className="opacity-0 group-hover:opacity-100 text-[#5F7291] hover:text-[#3B6FE0] p-0.5 ml-1 transition cursor-pointer"
                             title="Reply to message (or swipe right)"
                           >
                             <MessageCircle className="h-3 w-3" />
@@ -3216,8 +3216,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                         <div
                           className={`max-w-md sm:max-w-lg rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${
                             isMe
-                              ? 'bg-[#78350F] text-white rounded-br-xs'
-                              : 'bg-white text-[#271810] border border-[#E5DAC8] rounded-bl-xs'
+                              ? 'bg-[#3B6FE0] text-white rounded-br-xs'
+                              : 'bg-white text-[#0F1B2D] border border-[#DCE7F7] rounded-bl-xs'
                           }`}
                         >
                           {/* Call Log Card Display (Feature 5) */}
@@ -3225,7 +3225,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                             <div className={`flex items-center gap-2.5 p-2 mb-1.5 rounded-xl border ${
                               isMe
                                 ? 'bg-amber-950/40 border-amber-600/40 text-amber-100'
-                                : 'bg-[#FAF7F2] border-[#E5DAC8] text-[#271810]'
+                                : 'bg-[#F6F9FF] border-[#DCE7F7] text-[#0F1B2D]'
                             }`}>
                               <div className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${
                                 callLog.status === 'COMPLETED'
@@ -3259,7 +3259,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                               className={`mb-2 p-2 rounded-xl text-[11px] border-l-4 cursor-pointer transition select-none ${
                                 isMe
                                   ? 'bg-amber-950/50 border-amber-400 text-amber-100 hover:bg-amber-950/70'
-                                  : 'bg-[#FAF7F2] border-[#78350F] text-[#7C6859] hover:bg-[#F3ECE0]'
+                                  : 'bg-[#F6F9FF] border-[#3B6FE0] text-[#5F7291] hover:bg-[#EAF1FC]'
                               }`}
                               title="Click to jump to quoted message"
                             >
@@ -3281,11 +3281,11 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                               onClick={() => onOpenListingDetail?.(attachedListing?.id || lodgeId)}
                               title={onOpenListingDetail ? 'Open this lodge listing' : 'Listing unavailable'}
                               className={`w-full mb-2 p-2 rounded-xl border flex items-center justify-between gap-2 text-left transition ${
-                                onOpenListingDetail ? 'cursor-pointer hover:border-[#78350F]' : 'cursor-default'
+                                onOpenListingDetail ? 'cursor-pointer hover:border-[#3B6FE0]' : 'cursor-default'
                               } ${
                                 isMe
                                   ? 'bg-amber-950/40 border-amber-600/40 text-white'
-                                  : 'bg-[#FAF7F2] border-[#E5DAC8] text-[#271810]'
+                                  : 'bg-[#F6F9FF] border-[#DCE7F7] text-[#0F1B2D]'
                               }`}
                             >
                               <div className="min-w-0">
@@ -3318,7 +3318,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                                   <span
                                     key={emoji}
                                     onClick={() => handleReaction(msg.id, emoji)}
-                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] bg-amber-50 text-[#78350F] border border-amber-200 cursor-pointer"
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] bg-amber-50 text-[#3B6FE0] border border-amber-200 cursor-pointer"
                                   >
                                     <span>{emoji}</span>
                                     <span className="font-bold">{count}</span>
@@ -3354,13 +3354,13 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               {showScrollBottomBtn && (
                 <button
                   onClick={handleScrollToLatest}
-                  className="absolute bottom-3 right-4 z-30 h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white dark:bg-[#1A120B] border-2 border-[#78350F] text-[#78350F] dark:text-[#FAF6F0] shadow-xl hover:bg-[#FAF7F2] hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer animate-in fade-in zoom-in-75 duration-200"
+                  className="absolute bottom-3 right-4 z-30 h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white dark:bg-[#101A2B] border-2 border-[#3B6FE0] text-[#3B6FE0] dark:text-[#EAF2FF] shadow-xl hover:bg-[#F6F9FF] hover:scale-105 active:scale-95 transition-all flex items-center justify-center cursor-pointer animate-in fade-in zoom-in-75 duration-200"
                   title="Scroll down to latest messages"
                   aria-label="Scroll down to latest messages"
                 >
                   <ChevronDown className="h-5 w-5 stroke-[2.5]" />
                   {unreadCountBelow > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 bg-[#78350F] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full min-w-4 text-center shadow-xs">
+                    <span className="absolute -top-1.5 -right-1.5 bg-[#3B6FE0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full min-w-4 text-center shadow-xs">
                       {unreadCountBelow > 99 ? '99+' : unreadCountBelow}
                     </span>
                   )}
@@ -3371,10 +3371,10 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               {/* =========================================================================
                   COMPACT INPUT BAR
                  ========================================================================= */}
-              <div className="shrink-0 p-2.5 sm:p-3 bg-white border-t border-[#E5DAC8]">
+              <div className="shrink-0 p-2.5 sm:p-3 bg-white border-t border-[#DCE7F7]">
                 {/* Suggestions Dropdown */}
                 {showQuickPrompts && (
-                  <div className="mb-2 p-2 bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <div className="mb-2 p-2 bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {[
                       '🔍 Looking for Self-Con',
                       '🤝 Roommate Wanted (50/50)',
@@ -3387,7 +3387,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                           setInput((prev) => (prev ? `${prev} ${prompt}` : prompt))
                           setShowQuickPrompts(false)
                         }}
-                        className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-[#E5DAC8] text-[#78350F] hover:bg-amber-50 shrink-0 transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-50 shrink-0 transition cursor-pointer"
                       >
                         {prompt}
                       </button>
@@ -3397,16 +3397,16 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
 
                 {/* WhatsApp-Style Quoting / Replying Preview Banner (Feature 6) */}
                 {replyingToMessage && (
-                  <div className="mb-2 px-3 py-1.5 bg-amber-50 border-l-4 border-[#78350F] rounded-r-xl flex items-center justify-between text-xs text-[#271810] shadow-2xs animate-in fade-in">
+                  <div className="mb-2 px-3 py-1.5 bg-amber-50 border-l-4 border-[#3B6FE0] rounded-r-xl flex items-center justify-between text-xs text-[#0F1B2D] shadow-2xs animate-in fade-in">
                     <div className="min-w-0 pr-2">
-                      <span className="font-bold text-[10px] text-[#78350F] block">
+                      <span className="font-bold text-[10px] text-[#3B6FE0] block">
                         Replying to {replyingToMessage.senderName}
                       </span>
-                      <p className="text-[11px] text-[#7C6859] truncate max-w-sm sm:max-w-md">{replyingToMessage.text}</p>
+                      <p className="text-[11px] text-[#5F7291] truncate max-w-sm sm:max-w-md">{replyingToMessage.text}</p>
                     </div>
                     <button
                       onClick={() => setReplyingToMessage(null)}
-                      className="p-1 text-[#7C6859] hover:text-[#271810] cursor-pointer"
+                      className="p-1 text-[#5F7291] hover:text-[#0F1B2D] cursor-pointer"
                       title="Cancel reply"
                     >
                       <X className="h-3.5 w-3.5" />
@@ -3418,7 +3418,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 {selectedLodgeToAttach && (
                   <div className="mb-2 p-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2 truncate">
-                      <Building2 className="h-3.5 w-3.5 text-[#78350F] shrink-0" />
+                      <Building2 className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0" />
                       <span className="truncate">
                         Attaching: <strong>{selectedLodgeToAttach.title}</strong>
                       </span>
@@ -3440,12 +3440,12 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     <span>Messaging locked: This channel is currently {(activeGroup?.status || activeBroadcast?.status || 'suspended').toLowerCase()} by Trust & Safety.</span>
                   </div>
                 ) : activeTab === 'groups' && activeGroup && !activeGroup.hasJoined ? (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-3 text-xs text-[#78350F]">
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-3 text-xs text-[#3B6FE0]">
                     <span className="font-medium truncate">Join this group to send messages and connect with other students and residents.</span>
                     <Button
                       size="sm"
                       onClick={handleJoinGroup}
-                      className="h-8 px-4 bg-[#78350F] hover:bg-[#854D0E] text-white font-bold text-xs rounded-lg cursor-pointer shrink-0"
+                      className="h-8 px-4 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold text-xs rounded-lg cursor-pointer shrink-0"
                     >
                       Join Group
                     </Button>
@@ -3469,14 +3469,14 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   </div>
                 ) : activeTab === 'channels' && activeBroadcast && (!user || (user.role !== 'ADMIN' && activeBroadcast.creatorId !== user.id && activeBroadcast.createdBy !== user.fullName && activeBroadcast.createdBy !== user.email)) ? (
                   /* Channel messaging permission restriction: Only creator can post (Feature 1) */
-                  <div className="p-3 bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl text-center text-xs text-[#7C6859] font-medium flex items-center justify-center gap-2">
-                    <Radio className="h-4 w-4 text-[#78350F]" />
+                  <div className="p-3 bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl text-center text-xs text-[#5F7291] font-medium flex items-center justify-center gap-2">
+                    <Radio className="h-4 w-4 text-[#3B6FE0]" />
                     <span>Broadcast Channel: Only the channel creator/owner can post announcements. Subscribers receive drops and alerts.</span>
                   </div>
                 ) : isAdminDMBlocked ? (
                   /* Non-admin users can read admin messages but cannot reply or call */
-                  <div className="p-3 bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl text-center text-xs text-[#7C6859] font-medium flex items-center justify-center gap-2">
-                    <Lock className="h-4 w-4 text-[#78350F]" />
+                  <div className="p-3 bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl text-center text-xs text-[#5F7291] font-medium flex items-center justify-center gap-2">
+                    <Lock className="h-4 w-4 text-[#3B6FE0]" />
                     <span>You cannot message Mapstar Admin here. Please use Help &amp; Support for assistance.</span>
                   </div>
                 ) : (
@@ -3487,7 +3487,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     variant="ghost"
                     size="sm"
                     onClick={() => setShowQuickPrompts(!showQuickPrompts)}
-                    className="h-9 w-9 p-0 text-[#78350F] hover:bg-[#FAF7F2] rounded-xl shrink-0 cursor-pointer"
+                    className="h-9 w-9 p-0 text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl shrink-0 cursor-pointer"
                     title="Quick property phrases"
                   >
                     <Lightbulb className="h-4 w-4" />
@@ -3498,7 +3498,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     variant="ghost"
                     size="sm"
                     onClick={() => setAttachModalOpen(true)}
-                    className="h-9 w-9 p-0 text-[#78350F] hover:bg-[#FAF7F2] rounded-xl shrink-0 cursor-pointer"
+                    className="h-9 w-9 p-0 text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl shrink-0 cursor-pointer"
                     title="Attach lodge"
                   >
                     <Building2 className="h-4 w-4" />
@@ -3516,14 +3516,14 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                         : 'Sign in to chat with landlords, agents & students…'
                     }
                     disabled={sending}
-                    className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl flex-1 focus:border-[#78350F]"
+                    className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl flex-1 focus:border-[#3B6FE0]"
                   />
 
                   {user ? (
                     <Button
                       type="submit"
                       disabled={(!input.trim() && !selectedLodgeToAttach) || sending}
-                      className="h-9 px-3.5 bg-[#78350F] hover:bg-[#854D0E] text-white rounded-xl font-bold shrink-0 cursor-pointer"
+                      className="h-9 px-3.5 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl font-bold shrink-0 cursor-pointer"
                     >
                       <Send className="h-4 w-4" />
                     </Button>
@@ -3531,7 +3531,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     <Button
                       type="button"
                       onClick={() => onOpenAuth('login')}
-                      className="h-9 px-3 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer"
+                      className="h-9 px-3 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer"
                     >
                       <LogIn className="h-3.5 w-3.5 mr-1" /> Sign In
                     </Button>
@@ -3548,50 +3548,50 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           MODAL 1: Create Group Dialog
          ========================================================================= */}
       <Dialog open={createGroupOpen} onOpenChange={setCreateGroupOpen}>
-        <DialogContent className="max-w-md bg-white border-[#E5DAC8] rounded-2xl p-5">
+        <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-5">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#271810]">
-              <Users className="h-5 w-5 text-[#78350F]" />
+            <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#0F1B2D]">
+              <Users className="h-5 w-5 text-[#3B6FE0]" />
               Create Public Community Group
               <Badge className="bg-emerald-100 text-emerald-800 text-[10px] border-emerald-300">
                 🌐 Public to Everyone
               </Badge>
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#7C6859]">
+            <DialogDescription className="text-xs text-[#5F7291]">
               This group will be public and visible to all Mapstar users across campuses and lodges.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateGroup} className="space-y-3 mt-3">
             <div>
-              <label className="text-xs font-semibold text-[#271810] block mb-1">Group Name</label>
+              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Group Name</label>
               <Input
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 placeholder="e.g. IMSU Front Gate Hunters"
-                className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8]"
+                className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#271810] block mb-1">Campus / Category</label>
+              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Campus / Category</label>
               <Input
                 value={newGroupCategory}
                 onChange={(e) => setNewGroupCategory(e.target.value)}
                 placeholder="e.g. IMSU, FUTO, UNN, Roommate Match"
-                className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8]"
+                className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#271810] block mb-1">Description</label>
+              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Description</label>
               <Textarea
                 value={newGroupDesc}
                 onChange={(e) => setNewGroupDesc(e.target.value)}
                 placeholder="Describe what members can discuss, share, or report in this group..."
-                className="text-xs bg-[#FAF7F2] border-[#E5DAC8] resize-none h-20"
+                className="text-xs bg-[#F6F9FF] border-[#DCE7F7] resize-none h-20"
               />
             </div>
 
@@ -3608,7 +3608,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               <Button
                 type="submit"
                 size="sm"
-                className="h-9 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold cursor-pointer"
+                className="h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer"
               >
                 Create Group
               </Button>
@@ -3621,50 +3621,50 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           MODAL 2: Create Channel Dialog
          ========================================================================= */}
       <Dialog open={createChannelOpen} onOpenChange={setCreateChannelOpen}>
-        <DialogContent className="max-w-md bg-white border-[#E5DAC8] rounded-2xl p-5">
+        <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-5">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#271810]">
-              <Radio className="h-5 w-5 text-[#78350F]" />
+            <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#0F1B2D]">
+              <Radio className="h-5 w-5 text-[#3B6FE0]" />
               Create Public Announcement Channel
               <Badge className="bg-emerald-100 text-emerald-800 text-[10px] border-emerald-300">
                 📢 Public to Everyone
               </Badge>
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#7C6859]">
+            <DialogDescription className="text-xs text-[#5F7291]">
               Broadcast alerts, vacancies, and updates to all Mapstar members platform-wide.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateChannel} className="space-y-3 mt-3">
             <div>
-              <label className="text-xs font-semibold text-[#271810] block mb-1">Channel Name</label>
+              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Channel Name</label>
               <Input
                 value={newChannelName}
                 onChange={(e) => setNewChannelName(e.target.value)}
                 placeholder="e.g. Mapstar Instant 0% Fee Drops"
-                className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8]"
+                className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#271810] block mb-1">Badge / Tag</label>
+              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Badge / Tag</label>
               <Input
                 value={newChannelBadge}
                 onChange={(e) => setNewChannelBadge(e.target.value)}
                 placeholder="e.g. 0% Fee, Direct Landlord, 5% Cap"
-                className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8]"
+                className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#271810] block mb-1">Description</label>
+              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Description</label>
               <Textarea
                 value={newChannelDesc}
                 onChange={(e) => setNewChannelDesc(e.target.value)}
                 placeholder="What announcements will subscribers receive in this channel?"
-                className="text-xs bg-[#FAF7F2] border-[#E5DAC8] resize-none h-20"
+                className="text-xs bg-[#F6F9FF] border-[#DCE7F7] resize-none h-20"
               />
             </div>
 
@@ -3681,7 +3681,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               <Button
                 type="submit"
                 size="sm"
-                className="h-9 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold cursor-pointer"
+                className="h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer"
               >
                 Create Channel
               </Button>
@@ -3703,20 +3703,20 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           }
         }}
       >
-        <DialogContent className="max-w-md bg-white border-[#E5DAC8] rounded-2xl p-5 max-h-[85vh] flex flex-col">
+        <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-5 max-h-[85vh] flex flex-col">
           <DialogHeader className="shrink-0">
-            <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#271810]">
-              <MessageSquare className="h-5 w-5 text-[#78350F]" />
+            <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#0F1B2D]">
+              <MessageSquare className="h-5 w-5 text-[#3B6FE0]" />
               Start Direct Message
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#7C6859]">
+            <DialogDescription className="text-xs text-[#5F7291]">
               Search and direct message real registered accounts on Mapstar.
             </DialogDescription>
           </DialogHeader>
 
           {/* Search Input */}
           <div className="relative mt-3 shrink-0">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#7C6859]" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#5F7291]" />
             <Input
               value={searchUserQuery}
               onChange={(e) => {
@@ -3724,7 +3724,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 fetchUsers(e.target.value)
               }}
               placeholder="Search by name, email, or phone..."
-              className="pl-9 h-10 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl text-[#271810] placeholder:text-[#7C6859]"
+              className="pl-9 h-10 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl text-[#0F1B2D] placeholder:text-[#5F7291]"
               autoFocus
             />
           </div>
@@ -3732,17 +3732,17 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           {/* Registered Users List */}
           <div className="mt-3 flex-1 overflow-y-auto space-y-2 min-h-[200px] max-h-[320px] pr-1">
             {loadingUsers && (
-              <div className="py-8 text-center text-[#7C6859] flex items-center justify-center gap-2 text-xs">
-                <Loader2 className="h-4 w-4 animate-spin text-[#78350F]" />
+              <div className="py-8 text-center text-[#5F7291] flex items-center justify-center gap-2 text-xs">
+                <Loader2 className="h-4 w-4 animate-spin text-[#3B6FE0]" />
                 Searching registered users...
               </div>
             )}
 
             {!loadingUsers && userSearchResults.length === 0 && (
-              <div className="py-8 text-center text-[#7C6859] space-y-1">
-                <User className="h-8 w-8 mx-auto text-[#78350F]/40" />
+              <div className="py-8 text-center text-[#5F7291] space-y-1">
+                <User className="h-8 w-8 mx-auto text-[#3B6FE0]/40" />
                 <p className="text-xs font-semibold">No registered users found</p>
-                <p className="text-[11px] text-[#7C6859]">
+                <p className="text-[11px] text-[#5F7291]">
                   {searchUserQuery ? 'Try a different name or email' : 'No other users registered yet'}
                 </p>
               </div>
@@ -3753,24 +3753,24 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 <div
                   key={u.id}
                   onClick={() => handleSelectUserToDM(u)}
-                  className="p-2.5 rounded-xl border border-[#E5DAC8]/70 bg-[#FAF7F2] hover:bg-[#F3ECE0] hover:border-[#78350F]/40 cursor-pointer transition flex items-center justify-between gap-3 group"
+                  className="p-2.5 rounded-xl border border-[#DCE7F7]/70 bg-[#F6F9FF] hover:bg-[#EAF1FC] hover:border-[#3B6FE0]/40 cursor-pointer transition flex items-center justify-between gap-3 group"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="relative h-9 w-9 rounded-full bg-[#78350F] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                    <div className="relative h-9 w-9 rounded-full bg-[#3B6FE0] text-white flex items-center justify-center font-bold text-xs shrink-0">
                       {(u.fullName || u.email || 'U').substring(0, 2).toUpperCase()}
                       {(u.ninVerified || u.bvnVerified) && (
-                        <CheckCircle2 className="h-3 w-3 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#78350F] rounded-full" />
+                        <CheckCircle2 className="h-3 w-3 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#3B6FE0] rounded-full" />
                       )}
                     </div>
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-bold text-[#271810] truncate">
+                        <span className="text-xs font-bold text-[#0F1B2D] truncate">
                           {u.fullName || u.email}
                         </span>
                         {renderRoleBadge(u.role)}
                       </div>
-                      <p className="text-[11px] text-[#7C6859] truncate mt-0.5">
+                      <p className="text-[11px] text-[#5F7291] truncate mt-0.5">
                         {u.email} {u.phone ? `· ${u.phone}` : ''}
                       </p>
                     </div>
@@ -3809,7 +3809,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     </Button>
                     <Button
                       size="sm"
-                      className="h-7 px-2.5 bg-[#78350F] hover:bg-[#854D0E] text-white text-[11px] font-bold rounded-lg cursor-pointer shadow-xs"
+                      className="h-7 px-2.5 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[11px] font-bold rounded-lg cursor-pointer shadow-xs"
                       onClick={(e) => {
                         e.stopPropagation()
                         handleSelectUserToDM(u)
@@ -3822,8 +3822,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               ))}
           </div>
 
-          <div className="pt-3 border-t border-[#E5DAC8] flex items-center justify-between shrink-0">
-            <span className="text-[10px] text-[#7C6859] flex items-center gap-1">
+          <div className="pt-3 border-t border-[#DCE7F7] flex items-center justify-between shrink-0">
+            <span className="text-[10px] text-[#5F7291] flex items-center gap-1">
               <Lock className="h-3 w-3 text-emerald-600" /> Direct encrypted chat with real account
             </span>
             <Button
@@ -3844,13 +3844,13 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
          ========================================================================= */}
       {isAdmin && (
         <Dialog open={starPowerCleanOpen} onOpenChange={setStarPowerCleanOpen}>
-          <DialogContent className="max-w-md bg-white border-[#E5DAC8] rounded-2xl p-5">
+          <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-5">
             <DialogHeader>
               <DialogTitle className="text-base font-bold flex items-center gap-2 text-rose-700">
                 <Trash2 className="h-5 w-5 text-rose-600" />
                 Star Power: Preserve Database Space
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#7C6859]">
+              <DialogDescription className="text-xs text-[#5F7291]">
                 Purge messages from Supabase PostgreSQL to free up table storage and maintain high speed.
               </DialogDescription>
             </DialogHeader>
@@ -3873,8 +3873,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               </div>
 
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-1">
-                <h4 className="text-xs font-bold text-[#78350F]">Clear Historical Messages</h4>
-                <p className="text-[11px] text-[#7C6859]">
+                <h4 className="text-xs font-bold text-[#3B6FE0]">Clear Historical Messages</h4>
+                <p className="text-[11px] text-[#5F7291]">
                   Delete old messages across all channels to reclaim storage.
                 </p>
                 <div className="flex items-center gap-2 mt-2">
@@ -3883,7 +3883,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     variant="outline"
                     onClick={() => handlePurgeOldMessages(30)}
                     disabled={purging}
-                    className="h-8 text-xs border-[#E5DAC8] text-[#78350F] hover:bg-amber-100 cursor-pointer"
+                    className="h-8 text-xs border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-100 cursor-pointer"
                   >
                     Delete &gt; 30 Days
                   </Button>
@@ -3892,7 +3892,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     variant="outline"
                     onClick={() => handlePurgeOldMessages(7)}
                     disabled={purging}
-                    className="h-8 text-xs border-[#E5DAC8] text-[#78350F] hover:bg-amber-100 cursor-pointer"
+                    className="h-8 text-xs border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-100 cursor-pointer"
                   >
                     Delete &gt; 7 Days
                   </Button>
@@ -3900,17 +3900,17 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               </div>
 
               {/* Direct Messages (DMs) Space Recovery */}
-              <div className="p-3 bg-amber-50/80 border border-amber-300 rounded-xl space-y-1.5">
+              <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-[#78350F] flex items-center gap-1.5">
+                  <h4 className="text-xs font-bold text-[#3B6FE0] flex items-center gap-1.5">
                     <Lock className="h-3.5 w-3.5 text-amber-700" />
                     Direct Messages (DMs) Space Recovery
                   </h4>
-                  <Badge className="bg-amber-100 text-[#78350F] border border-amber-300 text-[9px]">
+                  <Badge className="bg-amber-100 text-[#3B6FE0] border border-amber-200 text-[9px]">
                     Private Chats
                   </Badge>
                 </div>
-                <p className="text-[11px] text-[#7C6859] leading-relaxed">
+                <p className="text-[11px] text-[#5F7291] leading-relaxed">
                   Permanently clear all text and message records in private direct chats across the database to preserve storage space.
                 </p>
                 <div className="pt-1 flex items-center gap-2">
@@ -3935,23 +3935,23 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
          ========================================================================= */}
       {isAdmin && (
         <Dialog open={broadcastOpen} onOpenChange={setBroadcastOpen}>
-          <DialogContent className="max-w-md bg-white border-[#E5DAC8] rounded-2xl p-5">
+          <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-5">
             <DialogHeader>
-              <DialogTitle className="text-sm font-bold flex items-center gap-2 text-[#271810]">
-                <Megaphone className="h-4 w-4 text-[#78350F]" />
+              <DialogTitle className="text-sm font-bold flex items-center gap-2 text-[#0F1B2D]">
+                <Megaphone className="h-4 w-4 text-[#3B6FE0]" />
                 Broadcast to Users
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#7C6859]">
+              <DialogDescription className="text-xs text-[#5F7291]">
                 Send an official announcement into each user&apos;s direct messages and push notification feed.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSendBroadcast} className="space-y-3 mt-2">
               <div>
-                <label className="text-[11px] font-bold text-[#271810] block mb-1">Audience</label>
+                <label className="text-[11px] font-bold text-[#0F1B2D] block mb-1">Audience</label>
                 <select
                   value={broadcastAudience}
                   onChange={(e) => setBroadcastAudience(e.target.value as any)}
-                  className="w-full h-9 px-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs text-[#271810] outline-none"
+                  className="w-full h-9 px-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] outline-none"
                 >
                   <option value="ALL">All users</option>
                   <option value="TENANT">Tenants only</option>
@@ -3960,15 +3960,15 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 </select>
               </div>
               <div>
-                <label className="text-[11px] font-bold text-[#271810] block mb-1">Message</label>
+                <label className="text-[11px] font-bold text-[#0F1B2D] block mb-1">Message</label>
                 <Textarea
                   value={broadcastMessageText}
                   onChange={(e) => setBroadcastMessageText(e.target.value)}
                   placeholder="Type the announcement every selected user should receive..."
-                  className="min-h-24 text-xs bg-[#FAF7F2] border-[#E5DAC8]"
+                  className="min-h-24 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
                   maxLength={2000}
                 />
-                <p className="text-[10px] text-[#7C6859] mt-1">
+                <p className="text-[10px] text-[#5F7291] mt-1">
                   {broadcastMessageText.length}/2000 characters
                 </p>
               </div>
@@ -3977,14 +3977,14 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   type="button"
                   variant="outline"
                   onClick={() => setBroadcastOpen(false)}
-                  className="h-8 text-xs border-[#E5DAC8] text-[#7C6859] cursor-pointer"
+                  className="h-8 text-xs border-[#DCE7F7] text-[#5F7291] cursor-pointer"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={broadcasting || !broadcastMessageText.trim()}
-                  className="h-8 text-xs bg-[#78350F] hover:bg-[#854D0E] text-white font-bold cursor-pointer"
+                  className="h-8 text-xs bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold cursor-pointer"
                 >
                   {broadcasting ? (
                     <>
@@ -4006,36 +4006,36 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
           MODAL 5: Attach Lodge Picker
          ========================================================================= */}
       <Dialog open={attachModalOpen} onOpenChange={setAttachModalOpen}>
-        <DialogContent className="max-w-md bg-white border-[#E5DAC8] rounded-2xl p-4">
+        <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-4">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-1.5 text-[#271810]">
-              <Building2 className="h-4 w-4 text-[#78350F]" />
+            <DialogTitle className="text-sm font-bold flex items-center gap-1.5 text-[#0F1B2D]">
+              <Building2 className="h-4 w-4 text-[#3B6FE0]" />
               Attach Lodge to Message
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#7C6859]">
+            <DialogDescription className="text-xs text-[#5F7291]">
               Select a verified lodge to share with live pricing and inspection access.
             </DialogDescription>
           </DialogHeader>
 
           <div className="relative mt-2">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859]" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291]" />
             <Input
               value={searchLodgeQuery}
               onChange={(e) => setSearchLodgeQuery(e.target.value)}
               placeholder="Search lodge name or campus..."
-              className="pl-8 h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8]"
+              className="pl-8 h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
             />
           </div>
 
           <div className="mt-3 max-h-60 overflow-y-auto space-y-2">
             {loadingLodges && (
-              <div className="py-6 text-center text-xs text-[#7C6859] flex items-center justify-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-[#78350F]" />
+              <div className="py-6 text-center text-xs text-[#5F7291] flex items-center justify-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin text-[#3B6FE0]" />
                 Loading live lodges...
               </div>
             )}
             {!loadingLodges && filteredLodges.length === 0 && (
-              <div className="py-6 text-center text-xs text-[#7C6859]">
+              <div className="py-6 text-center text-xs text-[#5F7291]">
                 No lodges available to attach yet.
               </div>
             )}
@@ -4047,15 +4047,15 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   setAttachModalOpen(false)
                   toast.success(`Attached ${lodge.title}`)
                 }}
-                className="p-2.5 rounded-xl border border-[#E5DAC8] hover:border-[#78350F] hover:bg-amber-50/40 cursor-pointer transition flex items-center justify-between gap-2"
+                className="p-2.5 rounded-xl border border-[#DCE7F7] hover:border-[#3B6FE0] hover:bg-amber-50/40 cursor-pointer transition flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <h4 className="text-xs font-bold truncate text-[#271810]">{lodge.title}</h4>
-                  <p className="text-[10px] text-[#7C6859]">
+                  <h4 className="text-xs font-bold truncate text-[#0F1B2D]">{lodge.title}</h4>
+                  <p className="text-[10px] text-[#5F7291]">
                     {formatNaira(lodge.annualRent)}/yr · {lodge.area}
                   </p>
                 </div>
-                <Button size="sm" className="h-6 text-[10px] bg-[#78350F] text-white px-2 cursor-pointer">
+                <Button size="sm" className="h-6 text-[10px] bg-[#3B6FE0] text-white px-2 cursor-pointer">
                   Attach
                 </Button>
               </div>
@@ -4066,13 +4066,13 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       {/* Account Ban / Suspension Appeal Modal */}
       {user && accountAppealModalOpen && (
         <Dialog open={accountAppealModalOpen} onOpenChange={setAccountAppealModalOpen}>
-          <DialogContent className="max-w-lg bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] rounded-2xl p-5 shadow-xl max-h-[85vh] overflow-y-auto">
+          <DialogContent className="max-w-lg bg-white dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] rounded-2xl p-5 shadow-xl max-h-[85vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-sm font-bold flex items-center gap-2">
                 <Scale className="h-4 w-4 text-rose-600" />
                 <span>Account Sanction &amp; Appeal Center</span>
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#7C6859] dark:text-[#B8A598]">
+              <DialogDescription className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
                 Submit an appeal to Mapstar Star Power Admin Review or check responses from the administrator.
               </DialogDescription>
             </DialogHeader>
@@ -4102,13 +4102,13 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
         if (!appealTarget) return null
         return (
           <Dialog open={appealModalOpen} onOpenChange={setAppealModalOpen}>
-            <DialogContent className="max-w-md bg-white border-[#E5DAC8] text-[#271810] rounded-2xl p-5 shadow-xl">
+            <DialogContent className="max-w-md bg-white border-[#DCE7F7] text-[#0F1B2D] rounded-2xl p-5 shadow-xl">
               <DialogHeader>
                 <DialogTitle className="text-sm font-bold flex items-center gap-2">
-                  <Scale className="h-4 w-4 text-[#78350F]" />
+                  <Scale className="h-4 w-4 text-[#3B6FE0]" />
                   <span>Appeal Sanction for &apos;{appealTarget.name}&apos;</span>
                 </DialogTitle>
-                <DialogDescription className="text-xs text-[#7C6859]">
+                <DialogDescription className="text-xs text-[#5F7291]">
                   Submit your case to the Mapstar Admin Review Board. Reinstatement will be evaluated by Mapstar Trust &amp; Safety.
                 </DialogDescription>
               </DialogHeader>
@@ -4124,7 +4124,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-[#271810] block mb-1">
+                  <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
                     Appeal Explanation &amp; Corrective Actions Taken:
                   </label>
                   <textarea
@@ -4133,28 +4133,28 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     value={appealExplanation}
                     onChange={(e) => setAppealExplanation(e.target.value)}
                     placeholder="Explain why this group or channel should be reinstated, steps taken to resolve violations, or why this sanction was issued in error..."
-                    className="w-full p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs text-[#271810] placeholder:text-[#7C6859] focus:border-[#78350F] outline-none"
+                    className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-[#271810] block mb-1">WhatsApp / Phone:</label>
+                    <label className="text-[11px] font-bold text-[#0F1B2D] block mb-1">WhatsApp / Phone:</label>
                     <Input
                       value={appealPhone}
                       onChange={(e) => setAppealPhone(e.target.value)}
                       placeholder="+234 803 123 4567"
-                      className="h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
+                      className="h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-[#271810] block mb-1">Email Address:</label>
+                    <label className="text-[11px] font-bold text-[#0F1B2D] block mb-1">Email Address:</label>
                     <Input
                       type="email"
                       value={appealEmail}
                       onChange={(e) => setAppealEmail(e.target.value)}
                       placeholder="owner@gmail.com"
-                      className="h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
+                      className="h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
                     />
                   </div>
                 </div>
@@ -4173,7 +4173,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                     type="submit"
                     size="sm"
                     disabled={submittingAppeal}
-                    className="h-8 bg-[#78350F] hover:bg-[#854D0E] text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
+                    className="h-8 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
                   >
                     {submittingAppeal ? 'Submitting…' : 'Submit Appeal to Admin'}
                   </Button>
@@ -4189,24 +4189,24 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
          ========================================================================= */}
       {adminModModalOpen && (activeGroup || activeBroadcast) && (
         <Dialog open={adminModModalOpen} onOpenChange={setAdminModModalOpen}>
-          <DialogContent className="max-w-md bg-white border-[#E5DAC8] text-[#271810] rounded-2xl p-5 shadow-xl">
+          <DialogContent className="max-w-md bg-white border-[#DCE7F7] text-[#0F1B2D] rounded-2xl p-5 shadow-xl">
             <DialogHeader>
               <DialogTitle className="text-sm font-bold flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-rose-600" />
                 <span>Admin Moderation: {activeGroup?.name || activeBroadcast?.name}</span>
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#7C6859]">
+              <DialogDescription className="text-xs text-[#5F7291]">
                 Enforce platform safety, community guidelines, and tenancy regulations.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3.5 mt-2 text-xs">
               <div>
-                <label className="text-xs font-bold text-[#271810] block mb-1.5">Action to Apply:</label>
+                <label className="text-xs font-bold text-[#0F1B2D] block mb-1.5">Action to Apply:</label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { id: 'ACTIVE', label: 'Reinstate (Active)', color: 'border-emerald-300 text-emerald-800 bg-emerald-50' },
-                    { id: 'SUSPENDED', label: 'Suspend Group', color: 'border-amber-300 text-amber-900 bg-amber-50' },
+                    { id: 'SUSPENDED', label: 'Suspend Group', color: 'border-amber-200 text-amber-900 bg-amber-50' },
                     { id: 'BANNED', label: 'Ban Group', color: 'border-rose-300 text-rose-900 bg-rose-50' },
                     { id: 'DELETED', label: 'Delete Group', color: 'border-red-400 text-red-950 bg-red-100' },
                   ].map((act) => (
@@ -4216,8 +4216,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                       onClick={() => setAdminModStatus(act.id as any)}
                       className={`p-2 rounded-xl border text-xs font-bold transition cursor-pointer text-left ${
                         adminModStatus === act.id
-                          ? 'ring-2 ring-[#78350F] ' + act.color
-                          : 'bg-[#FAF7F2] border-[#E5DAC8] text-[#7C6859]'
+                          ? 'ring-2 ring-[#3B6FE0] ' + act.color
+                          : 'bg-[#F6F9FF] border-[#DCE7F7] text-[#5F7291]'
                       }`}
                     >
                       {act.label}
@@ -4227,7 +4227,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               </div>
 
               <div>
-                <label className="text-xs font-bold text-[#271810] block mb-1">
+                <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
                   Reason for Action (Visible to Group Members & Owner):
                 </label>
                 <textarea
@@ -4235,7 +4235,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                   value={adminModReason}
                   onChange={(e) => setAdminModReason(e.target.value)}
                   placeholder="e.g. Tenancy fee violations, unverified lodge listings, hate speech, or scam solicitation."
-                  className="w-full p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs text-[#271810] placeholder:text-[#7C6859] focus:border-[#78350F] outline-none"
+                  className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
                 />
               </div>
 
@@ -4268,26 +4268,26 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
 
       {/* Channel Reporting Modal (Feature 3) */}
       <Dialog open={reportModalOpen} onOpenChange={setReportModalOpen}>
-        <DialogContent className="max-w-md bg-[#FAF7F2] border-[#E5DAC8] text-[#271810]">
+        <DialogContent className="max-w-md bg-[#F6F9FF] border-[#DCE7F7] text-[#0F1B2D]">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-[#271810] flex items-center gap-2">
+            <DialogTitle className="text-base font-bold text-[#0F1B2D] flex items-center gap-2">
               <Flag className="h-4 w-4 text-rose-600" />
               Report Channel to Trust & Safety
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#7C6859]">
+            <DialogDescription className="text-xs text-[#5F7291]">
               Help maintain Mapstar standards. Submissions are reviewed by the Trust & Safety team.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleReportChannel} className="space-y-4 pt-2">
             <div>
-              <label className="text-xs font-bold text-[#78350F] block mb-1">
+              <label className="text-xs font-bold text-[#3B6FE0] block mb-1">
                 Reason for Report
               </label>
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="w-full h-9 rounded-xl border border-[#E5DAC8] bg-white px-3 text-xs text-[#271810] focus:outline-none focus:ring-1 focus:ring-[#78350F]"
+                className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-white px-3 text-xs text-[#0F1B2D] focus:outline-none focus:ring-1 focus:ring-[#3B6FE0]"
               >
                 <option value="Spam or unauthorized advertising">Spam or unauthorized advertising</option>
                 <option value="Fraudulent or scam property listing">Fraudulent or scam property listing</option>
@@ -4299,7 +4299,7 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
             </div>
 
             <div>
-              <label className="text-xs font-bold text-[#78350F] block mb-1">
+              <label className="text-xs font-bold text-[#3B6FE0] block mb-1">
                 Additional Details (Optional)
               </label>
               <Textarea
@@ -4307,17 +4307,17 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
                 onChange={(e) => setReportDetails(e.target.value)}
                 placeholder="Describe what happened or provide context to assist the review team…"
                 rows={3}
-                className="text-xs bg-white border-[#E5DAC8] rounded-xl focus:border-[#78350F]"
+                className="text-xs bg-white border-[#DCE7F7] rounded-xl focus:border-[#3B6FE0]"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E5DAC8]">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#DCE7F7]">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setReportModalOpen(false)}
-                className="h-8 text-xs border-[#E5DAC8] text-[#7C6859]"
+                className="h-8 text-xs border-[#DCE7F7] text-[#5F7291]"
               >
                 Cancel
               </Button>

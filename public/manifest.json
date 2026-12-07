@@ -4,8 +4,8 @@
   "description": "Find lodges in Nigeria. Skip the agent fees.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF7F2",
-  "theme_color": "#78350F",
+  "background_color": "#F6F9FF",
+  "theme_color": "#3B6FE0",
   "orientation": "portrait",
   "icons": [
     {

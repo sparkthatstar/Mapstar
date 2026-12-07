@@ -13,7 +13,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Mapstar — Find lodges in Nigeria. Skip the agent fees.",
   description:
-    "Live map of verified lodges and rentals across Nigeria. Green = available now, orange = coming soon. Direct-from-landlord rentals, escrow deposits, e-signed agreements, and capped agent fees.",
+    "Live map of verified lodges and rentals across Nigeria. Green = available now, gold = coming soon. Direct-from-landlord rentals, escrow deposits, e-signed agreements, and capped agent fees.",
   keywords: ["Mapstar", "Nigeria", "Owerri", "Enugu", "lodges", "rent", "self-con", "flats", "students", "FUTO", "IMSU", "UNN", "ESUT"],
   authors: [{ name: "Mapstar" }],
   manifest: "/manifest.json",
@@ -34,7 +34,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#FAF7F2",
+  themeColor: "#F6F9FF",
 };
 
 export default function RootLayout({
@@ -45,7 +45,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${inter.variable} antialiased min-h-screen bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] transition-colors duration-200`}
+        className={`${inter.variable} antialiased min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] transition-colors duration-200`}
       >
         <ThemeProvider>
           {children}

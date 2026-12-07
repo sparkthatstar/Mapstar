@@ -91,13 +91,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
+    <div className="min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Back to map link */}
         <div className="mb-4">
           <Link
             href="/"
-            className="inline-flex items-center text-xs text-[#7C6859] hover:text-[#78350F] dark:text-[#B8A598] dark:hover:text-[#E0904E] transition"
+            className="inline-flex items-center text-xs text-[#5F7291] hover:text-[#3B6FE0] dark:text-[#93A7C4] dark:hover:text-[#7FA8FF] transition"
           >
             <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to Mapstar
           </Link>
@@ -105,22 +105,22 @@ export default function LoginPage() {
 
         {/* Brand header */}
         <div className="flex items-center justify-center gap-2 mb-2">
-          <MapstarAppIcon className="h-9 w-9 shadow-lg shadow-[#78350F]/30" />
-          <span className="text-2xl font-black tracking-tight text-[#271810] dark:text-white">Mapstar</span>
+          <MapstarAppIcon className="h-9 w-9 shadow-lg shadow-[#3B6FE0]/30" />
+          <span className="text-2xl font-black tracking-tight text-[#0F1B2D] dark:text-white">Mapstar</span>
         </div>
-        <h2 className="text-center text-xl font-bold tracking-tight text-[#271810] dark:text-white">
+        <h2 className="text-center text-xl font-bold tracking-tight text-[#0F1B2D] dark:text-white">
           Sign in to your account
         </h2>
-        <p className="mt-1 text-center text-xs text-[#7C6859] dark:text-[#B8A598]">
+        <p className="mt-1 text-center text-xs text-[#5F7291] dark:text-[#93A7C4]">
           Or{' '}
-          <Link href="/signup" className="font-semibold text-[#78350F] hover:text-[#92400E] dark:text-[#E0904E] dark:hover:text-amber-200">
+          <Link href="/signup" className="font-semibold text-[#3B6FE0] hover:text-[#8C6D1F] dark:text-[#7FA8FF] dark:hover:text-amber-200">
             create a new account
           </Link>
         </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white dark:bg-[#1A120B] py-8 px-4 shadow-2xl sm:rounded-2xl sm:px-8 border border-[#E5DAC8] dark:border-[#382618]">
+        <div className="bg-white dark:bg-[#101A2B] py-8 px-4 shadow-2xl sm:rounded-2xl sm:px-8 border border-[#DCE7F7] dark:border-[#223250]">
           {sanctionedInfo ? (
             <AccountAppealPortal
               sanctionedUser={sanctionedInfo.user}
@@ -142,11 +142,11 @@ export default function LoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <Label htmlFor="email" className="block text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+              <Label htmlFor="email" className="block text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                 Email address
               </Label>
               <div className="mt-1 relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7C6859] dark:text-[#B8A598]" />
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F7291] dark:text-[#93A7C4]" />
                 <Input
                   id="email"
                   type="email"
@@ -154,25 +154,25 @@ export default function LoginPage() {
                   placeholder="name@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="pl-9 h-10 text-sm bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                  className="pl-9 h-10 text-sm bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                 />
               </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between">
-                <Label htmlFor="password" className="block text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                <Label htmlFor="password" className="block text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                   Password
                 </Label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-[#78350F] hover:text-[#92400E] dark:text-[#E0904E] dark:hover:text-amber-200 hover:underline cursor-pointer"
+                  className="text-xs text-[#3B6FE0] hover:text-[#8C6D1F] dark:text-[#7FA8FF] dark:hover:text-amber-200 hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </Link>
               </div>
               <div className="mt-1 relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7C6859] dark:text-[#B8A598]" />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F7291] dark:text-[#93A7C4]" />
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
@@ -180,12 +180,12 @@ export default function LoginPage() {
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="pl-9 pr-10 h-10 text-sm bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                  className="pl-9 pr-10 h-10 text-sm bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598] dark:hover:text-[#FAF6F0] p-1 rounded-md transition focus:outline-none cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF] p-1 rounded-md transition focus:outline-none cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   tabIndex={-1}
                 >
@@ -201,7 +201,7 @@ export default function LoginPage() {
             <Button
               type="submit"
               disabled={loading}
-              className="w-full h-10 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] font-semibold text-white shadow-md shadow-[#78350F]/25 mt-2 cursor-pointer transition"
+              className="w-full h-10 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-2 cursor-pointer transition"
             >
               {loading ? (
                 <>

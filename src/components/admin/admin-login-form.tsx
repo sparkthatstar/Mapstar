@@ -36,11 +36,11 @@ export default function AdminLoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#070A12] px-4 py-8">
+    <div className="min-h-screen flex items-center justify-center bg-[#080F1C] px-4 py-8">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <MapstarAppIcon className="h-14 w-14 shadow-xl shadow-[#78350F]/30" />
+          <MapstarAppIcon className="h-14 w-14 shadow-xl shadow-[#3B6FE0]/30" />
           <h1 className="mt-4 text-2xl font-bold text-white tracking-tight">Mapstar Admin</h1>
           <p className="mt-1 text-xs text-slate-400">
             Restricted access · Authorized personnel only
@@ -50,7 +50,7 @@ export default function AdminLoginForm() {
         {/* Login card */}
         <form
           onSubmit={submit}
-          className="rounded-2xl bg-[#090D18] p-6 shadow-2xl border border-slate-800"
+          className="rounded-2xl bg-[#0B1322] p-6 shadow-2xl border border-slate-800"
         >
           <h2 className="text-lg font-semibold text-white mb-1">Administrator Portal</h2>
           <p className="text-xs text-slate-400 mb-5">
@@ -71,7 +71,7 @@ export default function AdminLoginForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@example.com"
-                  className="pl-9 bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  className="pl-9 bg-[#080F1C] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#3B6FE0]"
                   autoComplete="email"
                   autoFocus
                 />
@@ -91,7 +91,7 @@ export default function AdminLoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="pl-9 pr-10 bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  className="pl-9 pr-10 bg-[#080F1C] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#3B6FE0]"
                   autoComplete="current-password"
                 />
                 <button
@@ -120,7 +120,7 @@ export default function AdminLoginForm() {
           <Button
             type="submit"
             disabled={loading}
-            className="w-full mt-5 bg-[#78350F] hover:bg-[#854D0E] text-white font-semibold shadow-md shadow-[#78350F]/25 cursor-pointer transition"
+            className="w-full mt-5 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-semibold shadow-md shadow-[#3B6FE0]/25 cursor-pointer transition"
           >
             {loading ? (
               <>
@@ -139,7 +139,7 @@ export default function AdminLoginForm() {
         <div className="mt-6 text-center">
           <a
             href="/"
-            className="text-xs text-slate-400 hover:text-[#E0904E] transition"
+            className="text-xs text-slate-400 hover:text-[#7FA8FF] transition"
           >
             ← Back to Mapstar public site
           </a>

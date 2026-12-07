@@ -177,7 +177,7 @@ export default function UserProfileDialog({
       case 'ADMIN':
         return 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300'
       case 'LANDLORD':
-        return 'bg-amber-100 text-[#78350F] border-amber-300 dark:bg-amber-950/60 dark:text-amber-300'
+        return 'bg-amber-100 text-[#3B6FE0] border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
       case 'AGENT':
         return 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-300'
       default:
@@ -187,13 +187,13 @@ export default function UserProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-0 overflow-hidden rounded-3xl bg-[#FAF7F2] dark:bg-[#1A120B] border border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] shadow-2xl">
+      <DialogContent className="max-w-md p-0 overflow-hidden rounded-3xl bg-[#F6F9FF] dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl">
         <DialogHeader className="sr-only">
           <DialogTitle>{profileUser.fullName || 'User Profile'}</DialogTitle>
         </DialogHeader>
 
         {/* WhatsApp-Style Hero Header */}
-        <div className="relative bg-gradient-to-br from-[#78350F] via-[#854D0E] to-[#451A03] p-6 pt-8 pb-10 text-white flex flex-col items-center justify-center">
+        <div className="relative bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] p-6 pt-8 pb-10 text-white flex flex-col items-center justify-center">
           {/* Avatar Container */}
           <div className="relative">
             {profileUser.avatarUrl ? (
@@ -203,7 +203,7 @@ export default function UserProfileDialog({
                 className="h-24 w-24 rounded-full object-cover border-4 border-white/90 shadow-xl"
               />
             ) : (
-              <div className="h-24 w-24 rounded-full bg-amber-100 text-[#78350F] border-4 border-white/90 shadow-xl flex items-center justify-center text-3xl font-extrabold">
+              <div className="h-24 w-24 rounded-full bg-amber-100 text-[#3B6FE0] border-4 border-white/90 shadow-xl flex items-center justify-center text-3xl font-extrabold">
                 {initial}
               </div>
             )}
@@ -251,12 +251,12 @@ export default function UserProfileDialog({
         </div>
 
         {/* WhatsApp Quick Actions Bar */}
-        <div className="bg-white dark:bg-[#120C08] border-b border-[#E5DAC8]/70 dark:border-[#2D1B10] px-4 py-3 flex items-center justify-around">
+        <div className="bg-white dark:bg-[#0B1220] border-b border-[#DCE7F7]/70 dark:border-[#14213A] px-4 py-3 flex items-center justify-around">
           <button
             onClick={handleMessageClick}
             disabled={isMe || isTenantBlockedFromAdmin}
             title={isTenantBlockedFromAdmin ? 'You cannot message Mapstar Admin' : 'Send a direct message'}
-            className="flex flex-col items-center gap-1 text-[#78350F] dark:text-amber-400 hover:opacity-80 transition disabled:opacity-40 cursor-pointer"
+            className="flex flex-col items-center gap-1 text-[#3B6FE0] dark:text-amber-400 hover:opacity-80 transition disabled:opacity-40 cursor-pointer"
           >
             <div className="h-10 w-10 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900/60 flex items-center justify-center shadow-xs">
               <MessageSquare className="h-5 w-5" />
@@ -279,7 +279,7 @@ export default function UserProfileDialog({
           {profileUser.phone && (
             <button
               onClick={() => copyToClipboard(profileUser.phone!, 'Phone number')}
-              className="flex flex-col items-center gap-1 text-[#7C6859] dark:text-[#B8A598] hover:opacity-80 transition cursor-pointer"
+              className="flex flex-col items-center gap-1 text-[#5F7291] dark:text-[#93A7C4] hover:opacity-80 transition cursor-pointer"
             >
               <div className="h-10 w-10 rounded-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center shadow-xs">
                 <Copy className="h-5 w-5" />
@@ -332,13 +332,13 @@ export default function UserProfileDialog({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-[#271810] dark:text-slate-200 block mb-1">
+              <label className="text-[11px] font-bold text-[#0F1B2D] dark:text-slate-200 block mb-1">
                 Reason for Report
               </label>
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-xl bg-white dark:bg-[#120C08] border border-rose-200 dark:border-rose-900/60 text-xs text-[#271810] dark:text-slate-100 outline-none"
+                className="w-full h-8 px-2.5 rounded-xl bg-white dark:bg-[#0B1220] border border-rose-200 dark:border-rose-900/60 text-xs text-[#0F1B2D] dark:text-slate-100 outline-none"
               >
                 <option value="Scam or fake lodge listing">Scam or fake lodge listing</option>
                 <option value="Harassment or abusive language">Harassment or abusive language</option>
@@ -350,7 +350,7 @@ export default function UserProfileDialog({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-[#271810] dark:text-slate-200 block mb-1">
+              <label className="text-[11px] font-bold text-[#0F1B2D] dark:text-slate-200 block mb-1">
                 Additional Details (Optional)
               </label>
               <textarea
@@ -358,7 +358,7 @@ export default function UserProfileDialog({
                 value={reportDetails}
                 onChange={(e) => setReportDetails(e.target.value)}
                 placeholder="Describe what happened so Mapstar Admin can investigate..."
-                className="w-full p-2 rounded-xl bg-white dark:bg-[#120C08] border border-rose-200 dark:border-rose-900/60 text-xs text-[#271810] dark:text-slate-100 placeholder:text-[#7C6859] outline-none"
+                className="w-full p-2 rounded-xl bg-white dark:bg-[#0B1220] border border-rose-200 dark:border-rose-900/60 text-xs text-[#0F1B2D] dark:text-slate-100 placeholder:text-[#5F7291] outline-none"
               />
             </div>
 
@@ -388,11 +388,11 @@ export default function UserProfileDialog({
         {/* Profile Details Cards */}
         <div className="p-4 space-y-3 max-h-[48vh] overflow-y-auto">
           {/* About / Bio Section */}
-          <div className="p-3 bg-white dark:bg-[#120C08] rounded-2xl border border-[#E5DAC8]/70 dark:border-[#2D1B10] space-y-1">
-            <span className="text-[10px] font-bold text-[#7C6859] uppercase tracking-wider block">
+          <div className="p-3 bg-white dark:bg-[#0B1220] rounded-2xl border border-[#DCE7F7]/70 dark:border-[#14213A] space-y-1">
+            <span className="text-[10px] font-bold text-[#5F7291] uppercase tracking-wider block">
               About
             </span>
-            <p className="text-xs text-[#271810] dark:text-[#FAF6F0] leading-relaxed">
+            <p className="text-xs text-[#0F1B2D] dark:text-[#EAF2FF] leading-relaxed">
               {profileUser.bio ||
                 (profileUser.role === 'LANDLORD' || profileUser.role === 'AGENT'
                   ? 'Property Manager / Host on Mapstar Verified Housing Network.'
@@ -401,20 +401,20 @@ export default function UserProfileDialog({
           </div>
 
           {/* Contact Details */}
-          <div className="p-3 bg-white dark:bg-[#120C08] rounded-2xl border border-[#E5DAC8]/70 dark:border-[#2D1B10] space-y-2.5">
-            <span className="text-[10px] font-bold text-[#7C6859] uppercase tracking-wider block">
+          <div className="p-3 bg-white dark:bg-[#0B1220] rounded-2xl border border-[#DCE7F7]/70 dark:border-[#14213A] space-y-2.5">
+            <span className="text-[10px] font-bold text-[#5F7291] uppercase tracking-wider block">
               Contact & Info
             </span>
 
             {profileUser.phone && (
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
-                  <Phone className="h-3.5 w-3.5 text-[#78350F] dark:text-amber-400" />
+                  <Phone className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-amber-400" />
                   <span className="font-semibold">{profileUser.phone}</span>
                 </div>
                 <button
                   onClick={() => copyToClipboard(profileUser.phone!, 'Phone number')}
-                  className="text-[10px] font-bold text-[#78350F] underline hover:text-amber-700 cursor-pointer"
+                  className="text-[10px] font-bold text-[#3B6FE0] underline hover:text-amber-700 cursor-pointer"
                 >
                   Copy
                 </button>
@@ -424,12 +424,12 @@ export default function UserProfileDialog({
             {profileUser.email && (
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2 truncate">
-                  <Mail className="h-3.5 w-3.5 text-[#78350F] dark:text-amber-400 shrink-0" />
+                  <Mail className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-amber-400 shrink-0" />
                   <span className="truncate">{profileUser.email}</span>
                 </div>
                 <button
                   onClick={() => copyToClipboard(profileUser.email!, 'Email address')}
-                  className="text-[10px] font-bold text-[#78350F] underline hover:text-amber-700 shrink-0 ml-2 cursor-pointer"
+                  className="text-[10px] font-bold text-[#3B6FE0] underline hover:text-amber-700 shrink-0 ml-2 cursor-pointer"
                 >
                   Copy
                 </button>
@@ -437,8 +437,8 @@ export default function UserProfileDialog({
             )}
 
             {profileUser.createdAt && (
-              <div className="flex items-center gap-2 text-xs text-[#7C6859] pt-1 border-t border-[#E5DAC8]/50">
-                <Calendar className="h-3.5 w-3.5 text-[#7C6859]" />
+              <div className="flex items-center gap-2 text-xs text-[#5F7291] pt-1 border-t border-[#DCE7F7]/50">
+                <Calendar className="h-3.5 w-3.5 text-[#5F7291]" />
                 <span>
                   Member since {new Date(profileUser.createdAt).toLocaleDateString([], { month: 'short', year: 'numeric' })}
                 </span>
@@ -449,18 +449,18 @@ export default function UserProfileDialog({
           {/* Properties / Listings Count if Landlord or Agent */}
           {(profileUser.role === 'LANDLORD' || profileUser.role === 'AGENT') && (
             <div className="p-3 bg-amber-50/80 dark:bg-amber-950/40 rounded-2xl border border-amber-200 dark:border-amber-900/60 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2 text-[#78350F] dark:text-amber-300 font-bold">
+              <div className="flex items-center gap-2 text-[#3B6FE0] dark:text-amber-300 font-bold">
                 <Building className="h-4 w-4" />
                 <span>Verified Listings Hosted</span>
               </div>
-              <span className="px-2 py-0.5 bg-[#78350F] text-white font-extrabold text-xs rounded-full">
+              <span className="px-2 py-0.5 bg-[#3B6FE0] text-white font-extrabold text-xs rounded-full">
                 {profileUser.listingsCount || 0}
               </span>
             </div>
           )}
 
           {/* Privacy & Safety Note */}
-          <div className="flex items-center justify-center gap-1.5 text-[10px] text-[#7C6859] text-center pt-1">
+          <div className="flex items-center justify-center gap-1.5 text-[10px] text-[#5F7291] text-center pt-1">
             <Lock className="h-3 w-3 text-emerald-600" />
             <span>Mapstar Trust & Safety End-to-End Verified</span>
           </div>
@@ -553,11 +553,11 @@ export default function UserProfileDialog({
         )}
 
         {/* Footer Close */}
-        <div className="p-3 bg-white dark:bg-[#1A120B] border-t border-[#E5DAC8]/70 dark:border-[#382618] flex justify-end">
+        <div className="p-3 bg-white dark:bg-[#101A2B] border-t border-[#DCE7F7]/70 dark:border-[#223250] flex justify-end">
           <Button
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="h-8 px-4 bg-[#78350F] hover:bg-[#854D0E] text-white font-bold text-xs rounded-xl cursor-pointer"
+            className="h-8 px-4 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold text-xs rounded-xl cursor-pointer"
           >
             Close
           </Button>

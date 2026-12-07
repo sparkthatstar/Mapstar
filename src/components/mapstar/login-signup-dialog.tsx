@@ -265,9 +265,9 @@ export default function LoginSignupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] shadow-2xl z-[9999] transition-colors">
+      <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden bg-white dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl z-[9999] transition-colors">
         {/* Brand Header Banner */}
-        <div className="bg-gradient-to-r from-[#4A2810] via-[#5C3317] to-[#2E180A] px-6 py-5 text-white border-b border-[#382618]">
+        <div className="bg-gradient-to-r from-[#1B2B45] via-[#223250] to-[#14213A] px-6 py-5 text-white border-b border-[#223250]">
           <div className="flex items-center gap-2 mb-1.5">
             <MapstarAppIcon className="h-7 w-7 shadow-sm" />
             <span className="font-bold tracking-tight text-lg text-white">Mapstar</span>
@@ -307,11 +307,11 @@ export default function LoginSignupDialog({
             />
           ) : tab !== 'forgot' ? (
             <Tabs value={tab} onValueChange={(v) => { setTab(v as 'login' | 'signup'); setError(null) }} className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-4 bg-[#FAF7F2] dark:bg-[#120C08] p-1 border border-[#E5DAC8] dark:border-[#382618] rounded-lg">
-                <TabsTrigger value="login" className="text-xs data-[state=active]:bg-[#78350F] data-[state=active]:text-white dark:data-[state=active]:bg-[#B45309] text-[#7C6859] dark:text-[#B8A598] cursor-pointer">
+              <TabsList className="grid w-full grid-cols-2 mb-4 bg-[#F6F9FF] dark:bg-[#0B1220] p-1 border border-[#DCE7F7] dark:border-[#223250] rounded-lg">
+                <TabsTrigger value="login" className="text-xs data-[state=active]:bg-[#3B6FE0] data-[state=active]:text-white dark:data-[state=active]:bg-[#2E5CCB] text-[#5F7291] dark:text-[#93A7C4] cursor-pointer">
                   <LogIn className="h-3.5 w-3.5 mr-1.5" /> Log in
                 </TabsTrigger>
-                <TabsTrigger value="signup" className="text-xs data-[state=active]:bg-[#78350F] data-[state=active]:text-white dark:data-[state=active]:bg-[#B45309] text-[#7C6859] dark:text-[#B8A598] cursor-pointer">
+                <TabsTrigger value="signup" className="text-xs data-[state=active]:bg-[#3B6FE0] data-[state=active]:text-white dark:data-[state=active]:bg-[#2E5CCB] text-[#5F7291] dark:text-[#93A7C4] cursor-pointer">
                   <UserPlus className="h-3.5 w-3.5 mr-1.5" /> Sign up
                 </TabsTrigger>
               </TabsList>
@@ -327,11 +327,11 @@ export default function LoginSignupDialog({
               <TabsContent value="login" className="space-y-4 m-0">
                 <form onSubmit={handleLogin} className="space-y-3.5">
                   <div className="space-y-1.5">
-                    <Label htmlFor="login-email" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                    <Label htmlFor="login-email" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                       Email address
                     </Label>
                     <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="login-email"
                         type="email"
@@ -339,14 +339,14 @@ export default function LoginSignupDialog({
                         placeholder="name@example.com"
                         value={loginEmail}
                         onChange={(e) => setLoginEmail(e.target.value)}
-                        className="pl-9 h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                        className="pl-9 h-9 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="login-password" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                      <Label htmlFor="login-password" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                         Password
                       </Label>
                       <button
@@ -356,13 +356,13 @@ export default function LoginSignupDialog({
                           setTab('forgot')
                           setError(null)
                         }}
-                        className="text-[11px] text-[#78350F] hover:text-[#92400E] dark:text-[#E0904E] dark:hover:text-amber-200 hover:underline cursor-pointer"
+                        className="text-[11px] text-[#3B6FE0] hover:text-[#8C6D1F] dark:text-[#7FA8FF] dark:hover:text-amber-200 hover:underline cursor-pointer"
                       >
                         Forgot password?
                       </button>
                     </div>
                     <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="login-password"
                         type={showLoginPassword ? 'text' : 'password'}
@@ -370,12 +370,12 @@ export default function LoginSignupDialog({
                         placeholder="••••••••"
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
-                        className="pl-9 pr-9 h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                        className="pl-9 pr-9 h-9 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowLoginPassword((prev) => !prev)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598] dark:hover:text-[#FAF6F0] p-1 rounded-md transition focus:outline-none cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF] p-1 rounded-md transition focus:outline-none cursor-pointer"
                         aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
                         tabIndex={-1}
                       >
@@ -391,7 +391,7 @@ export default function LoginSignupDialog({
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-9 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-xs font-semibold text-white shadow-md shadow-[#78350F]/25 mt-1 cursor-pointer transition"
+                    className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-1 cursor-pointer transition"
                   >
                     {loading ? (
                       <>
@@ -410,29 +410,29 @@ export default function LoginSignupDialog({
               <TabsContent value="signup" className="space-y-3.5 m-0">
                 <form onSubmit={handleSignup} className="space-y-3">
                   <div className="space-y-1">
-                    <Label htmlFor="signup-name" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                    <Label htmlFor="signup-name" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                       Full Name
                     </Label>
                     <div className="relative">
-                      <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                      <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="signup-name"
                         required
                         placeholder="e.g. Obinna Nwosu"
                         value={signupName}
                         onChange={(e) => setSignupName(e.target.value)}
-                        className="pl-9 h-8 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                        className="pl-9 h-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label htmlFor="signup-email" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                      <Label htmlFor="signup-email" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                         Email
                       </Label>
                       <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                         <Input
                           id="signup-email"
                           type="email"
@@ -440,35 +440,35 @@ export default function LoginSignupDialog({
                           placeholder="you@email.com"
                           value={signupEmail}
                           onChange={(e) => setSignupEmail(e.target.value)}
-                          className="pl-9 h-8 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                          className="pl-9 h-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                         />
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <Label htmlFor="signup-phone" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                      <Label htmlFor="signup-phone" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                         Phone Number
                       </Label>
                       <div className="relative">
-                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                         <Input
                           id="signup-phone"
                           type="tel"
                           placeholder="0803 123 4567"
                           value={signupPhone}
                           onChange={(e) => setSignupPhone(e.target.value)}
-                          className="pl-9 h-8 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                          className="pl-9 h-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                         />
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="signup-password" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                    <Label htmlFor="signup-password" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                       Password (min. 6 characters)
                     </Label>
                     <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="signup-password"
                         type={showSignupPassword ? 'text' : 'password'}
@@ -477,12 +477,12 @@ export default function LoginSignupDialog({
                         placeholder="••••••••"
                         value={signupPassword}
                         onChange={(e) => setSignupPassword(e.target.value)}
-                        className="pl-9 pr-9 h-8 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                        className="pl-9 pr-9 h-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowSignupPassword((prev) => !prev)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598] dark:hover:text-[#FAF6F0] p-1 rounded-md transition focus:outline-none cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF] p-1 rounded-md transition focus:outline-none cursor-pointer"
                         aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
                         tabIndex={-1}
                       >
@@ -498,7 +498,7 @@ export default function LoginSignupDialog({
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-9 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-xs font-semibold text-white shadow-md shadow-[#78350F]/25 mt-1 cursor-pointer transition"
+                    className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-1 cursor-pointer transition"
                   >
                     {loading ? (
                       <>
@@ -516,7 +516,7 @@ export default function LoginSignupDialog({
           ) : (
             /* FORGOT PASSWORD VIEW */
             <div className="space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-[#E5DAC8] dark:border-[#382618]">
+              <div className="flex items-center justify-between pb-2 border-b border-[#DCE7F7] dark:border-[#223250]">
                 <button
                   type="button"
                   onClick={() => {
@@ -524,11 +524,11 @@ export default function LoginSignupDialog({
                     setError(null)
                     setSuccessMessage(null)
                   }}
-                  className="inline-flex items-center text-xs font-medium text-[#7C6859] hover:text-[#78350F] dark:text-[#B8A598] dark:hover:text-[#E0904E] transition cursor-pointer"
+                  className="inline-flex items-center text-xs font-medium text-[#5F7291] hover:text-[#3B6FE0] dark:text-[#93A7C4] dark:hover:text-[#7FA8FF] transition cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to Log in
                 </button>
-                <span className="text-[11px] font-semibold text-[#78350F] dark:text-[#E0904E]">
+                <span className="text-[11px] font-semibold text-[#3B6FE0] dark:text-[#7FA8FF]">
                   Step {forgotStep === 'request' ? '1: Verify Email' : '2: New Password'}
                 </span>
               </div>
@@ -541,8 +541,8 @@ export default function LoginSignupDialog({
               )}
 
               {successMessage && (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-[#523018] dark:bg-[#2A1810] dark:text-amber-200">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#78350F] dark:text-[#E0904E] mt-0.5" />
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-[#223250] dark:bg-[#16233A] dark:text-amber-200">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#3B6FE0] dark:text-[#7FA8FF] mt-0.5" />
                   <div className="flex-1 leading-snug">{successMessage}</div>
                 </div>
               )}
@@ -550,11 +550,11 @@ export default function LoginSignupDialog({
               {forgotStep === 'request' ? (
                 <form onSubmit={handleRequestResetCode} className="space-y-3">
                   <div className="space-y-1">
-                    <Label htmlFor="forgot-email" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                    <Label htmlFor="forgot-email" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                       Registered Email Address
                     </Label>
                     <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="forgot-email"
                         type="email"
@@ -562,7 +562,7 @@ export default function LoginSignupDialog({
                         placeholder="name@example.com"
                         value={forgotEmail}
                         onChange={(e) => setForgotEmail(e.target.value)}
-                        className="pl-9 h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                        className="pl-9 h-9 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                       />
                     </div>
                   </div>
@@ -570,7 +570,7 @@ export default function LoginSignupDialog({
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-9 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-xs font-semibold text-white shadow-md shadow-[#78350F]/25 cursor-pointer"
+                    className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
                   >
                     {loading ? (
                       <>
@@ -584,23 +584,23 @@ export default function LoginSignupDialog({
               ) : (
                 <form onSubmit={handleConfirmReset} className="space-y-3">
                   {forgotPreviewCode && (
-                    <div className="rounded-lg bg-amber-50 border border-amber-300 p-2.5 text-xs text-amber-900 dark:bg-[#2A1810] dark:border-[#523018] dark:text-amber-200">
+                    <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900 dark:bg-[#16233A] dark:border-[#223250] dark:text-amber-200">
                       <div className="font-semibold text-[11px]">Recovery Code Dispatched:</div>
                       <div className="mt-1 flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs bg-white dark:bg-[#120C08] px-2 py-0.5 rounded border border-amber-300 dark:border-[#523018] text-[#78350F] dark:text-[#E0904E] shadow-xs">
+                        <span className="font-mono font-bold text-xs bg-white dark:bg-[#0B1220] px-2 py-0.5 rounded border border-amber-200 dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] shadow-xs">
                           {forgotPreviewCode}
                         </span>
-                        <span className="text-[10px] text-[#78350F] dark:text-[#E0904E]">(Pre-filled)</span>
+                        <span className="text-[10px] text-[#3B6FE0] dark:text-[#7FA8FF]">(Pre-filled)</span>
                       </div>
                     </div>
                   )}
 
                   <div className="space-y-1">
-                    <Label htmlFor="forgot-code" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                    <Label htmlFor="forgot-code" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                       6-Digit Recovery Code
                     </Label>
                     <div className="relative">
-                      <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                      <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="forgot-code"
                         required
@@ -608,17 +608,17 @@ export default function LoginSignupDialog({
                         placeholder="123456"
                         value={forgotCode}
                         onChange={(e) => setForgotCode(e.target.value)}
-                        className="pl-9 h-9 text-xs font-mono tracking-widest bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                        className="pl-9 h-9 text-xs font-mono tracking-widest bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="forgot-new-pass" className="text-xs font-medium text-[#271810] dark:text-[#FAF6F0]">
+                    <Label htmlFor="forgot-new-pass" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                       New Password (min. 6 characters)
                     </Label>
                     <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="forgot-new-pass"
                         type={showForgotNewPass ? 'text' : 'password'}
@@ -627,12 +627,12 @@ export default function LoginSignupDialog({
                         placeholder="••••••••"
                         value={forgotNewPass}
                         onChange={(e) => setForgotNewPass(e.target.value)}
-                        className="pl-9 pr-9 h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                        className="pl-9 pr-9 h-9 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowForgotNewPass((prev) => !prev)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598] dark:hover:text-[#FAF6F0] p-1 rounded-md transition focus:outline-none cursor-pointer"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF] p-1 rounded-md transition focus:outline-none cursor-pointer"
                         aria-label={showForgotNewPass ? 'Hide password' : 'Show password'}
                         tabIndex={-1}
                       >
@@ -648,7 +648,7 @@ export default function LoginSignupDialog({
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-9 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-xs font-semibold text-white shadow-md shadow-[#78350F]/25 cursor-pointer"
+                    className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
                   >
                     {loading ? (
                       <>

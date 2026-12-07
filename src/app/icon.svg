@@ -1,40 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
   <defs>
-    <!-- Rich Furniture Brown Gradient Background -->
-    <linearGradient id="mapstar-brown-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#854D0E" />
-      <stop offset="35%" stop-color="#78350F" />
-      <stop offset="100%" stop-color="#451A03" />
+    <!-- Soft Blue Gradient Background -->
+    <linearGradient id="mapstar-blue-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6B9BFF" />
+      <stop offset="45%" stop-color="#3B6FE0" />
+      <stop offset="100%" stop-color="#2A54BF" />
     </linearGradient>
 
-    <!-- Warm Amber Gold Gradient for Necklace Chain & Pin Trim -->
+    <!-- Gold Gradient for Necklace Chain & Pin Trim -->
     <linearGradient id="mapstar-gold-chain" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FDE047" />
-      <stop offset="50%" stop-color="#F59E0B" />
-      <stop offset="100%" stop-color="#B45309" />
+      <stop offset="0%" stop-color="#F8E6AD" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#B9962E" />
     </linearGradient>
 
-    <!-- Furniture Brown Gradient for Location Pendant -->
+    <!-- Deep Navy Gradient for the Location Pendant -->
     <linearGradient id="mapstar-pendant-fill" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#854D0E" />
-      <stop offset="100%" stop-color="#5C2607" />
+      <stop offset="0%" stop-color="#1E3355" />
+      <stop offset="100%" stop-color="#0F1B2D" />
     </linearGradient>
 
     <!-- Soft Ambient Shadow for White Star -->
     <filter id="star-soft-shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#241002" flood-opacity="0.55" />
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#0B1220" flood-opacity="0.55" />
     </filter>
 
-    <!-- Drop Shadow for Location Pendant on the Star -->
+    <!-- Drop Shadow for the Location Pendant -->
     <filter id="pendant-drop-shadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="1.2" stdDeviation="0.8" flood-color="#3D1804" flood-opacity="0.45" />
+      <feDropShadow dx="0" dy="1.2" stdDeviation="0.8" flood-color="#0B1220" flood-opacity="0.5" />
     </filter>
   </defs>
 
-  <!-- 1. Brown Background: Furniture Brown Rounded Squircle Shield -->
-  <rect width="64" height="64" rx="15" fill="url(#mapstar-brown-bg)" />
-  <!-- Delicate Warm Amber Rim Accent -->
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="#F59E0B" stroke-opacity="0.35" stroke-width="1.5" fill="none" />
+  <!-- 1. Soft Blue Rounded Squircle Shield -->
+  <rect width="64" height="64" rx="15" fill="url(#mapstar-blue-bg)" />
+  <!-- Delicate Gold Rim Accent -->
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="#E4C268" stroke-opacity="0.55" stroke-width="1.5" fill="none" />
 
   <!-- 2. Pure White Star -->
   <g filter="url(#star-soft-shadow)">
@@ -50,7 +50,7 @@
          L 9.2 26.5
          L 25.8 25.5 Z"
       fill="#FFFFFF"
-      stroke="#FAF7F2"
+      stroke="#EAF2FF"
       stroke-width="0.5"
       stroke-linejoin="round"
     />
@@ -65,8 +65,8 @@
     stroke-linecap="round"
   />
   <!-- Necklace Jewel Beads -->
-  <circle cx="26.2" cy="26.8" r="1.1" fill="#FEF08A" />
-  <circle cx="37.8" cy="26.8" r="1.1" fill="#FEF08A" />
+  <circle cx="26.2" cy="26.8" r="1.1" fill="#F8E6AD" />
+  <circle cx="37.8" cy="26.8" r="1.1" fill="#F8E6AD" />
   <!-- Pendant Bail Ring -->
   <circle cx="32" cy="29.2" r="1.5" fill="none" stroke="url(#mapstar-gold-chain)" stroke-width="1.3" />
 

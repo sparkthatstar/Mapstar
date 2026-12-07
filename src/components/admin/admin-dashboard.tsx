@@ -131,12 +131,12 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
   }
 
   return (
-    <div className="min-h-screen bg-[#070A12] text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#080F1C] text-slate-100 flex flex-col">
       {/* Top bar */}
-      <header className="bg-[#090D18] border-b border-slate-800 text-white shrink-0">
+      <header className="bg-[#0B1322] border-b border-slate-800 text-white shrink-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <MapstarAppIcon className="h-8 w-8 shadow-md shadow-[#78350F]/25" />
+            <MapstarAppIcon className="h-8 w-8 shadow-md shadow-[#3B6FE0]/25" />
             <div>
               <div className="text-sm font-semibold leading-none">Mapstar Admin</div>
               <div className="text-[10px] text-slate-400 mt-0.5">Control panel</div>
@@ -150,7 +150,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 border-slate-800 bg-[#070A12] text-slate-200 hover:bg-slate-800 hover:text-white"
+              className="h-8 border-slate-800 bg-[#080F1C] text-slate-200 hover:bg-slate-800 hover:text-white"
               asChild
             >
               <a href="/" target="_blank">
@@ -160,7 +160,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 border-slate-800 bg-[#070A12] text-slate-200 hover:bg-rose-950 hover:border-rose-800 hover:text-rose-200"
+              className="h-8 border-slate-800 bg-[#080F1C] text-slate-200 hover:bg-rose-950 hover:border-rose-800 hover:text-rose-200"
               onClick={logout}
             >
               <LogOut className="h-3.5 w-3.5 mr-1.5" /> Sign out
@@ -216,8 +216,8 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
                     onClick={() => setTab(item.id as Tab)}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
                       active
-                        ? 'bg-[#78350F] dark:bg-[#B45309] text-white shadow-md shadow-[#78350F]/25'
-                        : 'text-slate-400 hover:bg-[#0E1526] hover:text-slate-200'
+                        ? 'bg-[#3B6FE0] dark:bg-[#2E5CCB] text-white shadow-md shadow-[#3B6FE0]/25'
+                        : 'text-slate-400 hover:bg-[#0B1322] hover:text-slate-200'
                     }`}
                   >
                     <div className="flex items-center gap-2">
@@ -263,7 +263,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
               key={item.id}
               onClick={() => setTab(item.id as Tab)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition cursor-pointer ${
-                tab === item.id ? 'bg-[#78350F] dark:bg-[#B45309] text-white' : 'bg-slate-800 text-slate-400'
+                tab === item.id ? 'bg-[#3B6FE0] dark:bg-[#2E5CCB] text-white' : 'bg-slate-800 text-slate-400'
               }`}
             >
               {item.label}
@@ -272,7 +272,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
         </div>
 
         {/* Main panel */}
-        <main className="flex-1 min-w-0 bg-[#090D18] rounded-2xl shadow-2xl border border-slate-800 overflow-hidden text-slate-100">
+        <main className="flex-1 min-w-0 bg-[#0B1322] rounded-2xl shadow-2xl border border-slate-800 overflow-hidden text-slate-100">
           {tab === 'overview' && (
             <OverviewTab onNavigate={setTab} openComplaintsCount={openComplaintsCount} />
           )}
@@ -419,12 +419,12 @@ function OverviewTab({
         </p>
 
         {/* Supabase Database Connection Card */}
-        <div className="mt-5 rounded-2xl border border-slate-800 bg-[#070A12] p-5 shadow-xl">
+        <div className="mt-5 rounded-2xl border border-slate-800 bg-[#080F1C] p-5 shadow-xl">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className={`h-11 w-11 rounded-xl flex items-center justify-center ${
                 dbStatus?.connected
-                  ? 'bg-[#2A1810] text-amber-400 border border-[#523018] shadow-lg shadow-[#2A1810]/50'
+                  ? 'bg-[#16233A] text-amber-400 border border-[#223250] shadow-lg shadow-[#16233A]/50'
                   : 'bg-amber-950/70 text-amber-400 border border-amber-800/60'
               }`}>
                 <Database className="h-5 w-5" />
@@ -433,7 +433,7 @@ function OverviewTab({
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-bold text-white">Supabase Cloud Database</h3>
                   {dbStatus?.connected ? (
-                    <Badge variant="outline" className="bg-[#2A1810] border-amber-600/60 text-amber-300 text-[10px] gap-1.5 px-2">
+                    <Badge variant="outline" className="bg-[#16233A] border-amber-600/60 text-amber-300 text-[10px] gap-1.5 px-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" /> Connected ({dbStatus.latencyMs}ms)
                     </Badge>
                   ) : (
@@ -456,7 +456,7 @@ function OverviewTab({
                 variant="outline"
                 size="sm"
                 onClick={() => setConfigOpen(true)}
-                className="h-8 text-xs border-slate-800 bg-[#090D18] text-slate-200 hover:border-amber-600/60 hover:text-white cursor-pointer"
+                className="h-8 text-xs border-slate-800 bg-[#0B1322] text-slate-200 hover:border-amber-600/60 hover:text-white cursor-pointer"
               >
                 <Settings className="h-3.5 w-3.5 mr-1.5 text-amber-400" />
                 Configure Supabase
@@ -466,7 +466,7 @@ function OverviewTab({
                 size="sm"
                 onClick={loadDbStatus}
                 disabled={dbLoading}
-                className="h-8 text-xs border-slate-800 bg-[#090D18] text-slate-200 hover:border-amber-600/60 hover:text-white cursor-pointer"
+                className="h-8 text-xs border-slate-800 bg-[#0B1322] text-slate-200 hover:border-amber-600/60 hover:text-white cursor-pointer"
               >
                 <RefreshCw className={`h-3.5 w-3.5 mr-1.5 text-amber-400 ${dbLoading ? 'animate-spin' : ''}`} />
                 Test Ping
@@ -475,7 +475,7 @@ function OverviewTab({
                 size="sm"
                 onClick={handleSeed}
                 disabled={seeding}
-                className="h-8 text-xs bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-semibold shadow-md shadow-[#78350F]/25 cursor-pointer transition"
+                className="h-8 text-xs bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white font-semibold shadow-md shadow-[#3B6FE0]/25 cursor-pointer transition"
               >
                 <Database className="h-3.5 w-3.5 mr-1.5" />
                 {seeding ? 'Seeding...' : 'Seed Anchor Lodges'}
@@ -486,23 +486,23 @@ function OverviewTab({
           {/* Database table counts preview */}
           {dbStatus?.connected && (
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-3.5 border-t border-slate-800/80 text-center">
-              <div className="bg-[#090D18] border border-slate-800/60 rounded-xl p-2.5">
+              <div className="bg-[#0B1322] border border-slate-800/60 rounded-xl p-2.5">
                 <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Cloud Users</span>
                 <div className="text-base font-extrabold text-white mt-0.5">{dbStatus.counts.users}</div>
               </div>
-              <div className="bg-[#090D18] border border-slate-800/60 rounded-xl p-2.5">
+              <div className="bg-[#0B1322] border border-slate-800/60 rounded-xl p-2.5">
                 <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Cloud Properties</span>
                 <div className="text-base font-extrabold text-white mt-0.5">{dbStatus.counts.properties}</div>
               </div>
-              <div className="bg-[#090D18] border border-slate-800/60 rounded-xl p-2.5">
+              <div className="bg-[#0B1322] border border-slate-800/60 rounded-xl p-2.5">
                 <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Cloud Listings</span>
                 <div className="text-base font-extrabold text-amber-400 mt-0.5">{dbStatus.counts.listings}</div>
               </div>
-              <div className="bg-[#090D18] border border-slate-800/60 rounded-xl p-2.5">
+              <div className="bg-[#0B1322] border border-slate-800/60 rounded-xl p-2.5">
                 <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Fee Regulation</span>
                 <div className="text-base font-extrabold text-amber-300 mt-0.5">{dbStatus.counts.feeConfigs > 0 ? 'Active in DB' : 'Using Defaults'}</div>
               </div>
-              <div className="bg-[#090D18] border border-slate-800/60 rounded-xl p-2.5">
+              <div className="bg-[#0B1322] border border-slate-800/60 rounded-xl p-2.5">
                 <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Cloud Chat Messages</span>
                 <div className="text-base font-extrabold text-emerald-400 mt-0.5">{dbStatus.counts.chatMessages || 0}</div>
               </div>
@@ -512,8 +512,8 @@ function OverviewTab({
 
         {/* Configure Supabase Modal Dialog */}
         <Dialog open={configOpen} onOpenChange={setConfigOpen}>
-          <DialogContent className="sm:max-w-[560px] max-h-[92vh] overflow-y-auto p-0 bg-[#090D18] border-slate-800 text-slate-100 shadow-2xl shadow-black/90 z-[9999]">
-            <div className="bg-gradient-to-r from-[#4A2810] via-[#5C3317] to-[#2E180A] px-6 py-5 text-white border-b border-slate-800">
+          <DialogContent className="sm:max-w-[560px] max-h-[92vh] overflow-y-auto p-0 bg-[#0B1322] border-slate-800 text-slate-100 shadow-2xl shadow-black/90 z-[9999]">
+            <div className="bg-gradient-to-r from-[#1B2B45] via-[#223250] to-[#14213A] px-6 py-5 text-white border-b border-slate-800">
               <div className="flex items-center gap-2 mb-1">
                 <div className="h-7 w-7 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center">
                   <Database className="h-4 w-4 text-amber-400" />
@@ -536,7 +536,7 @@ function OverviewTab({
                   placeholder="https://xyzprojectref.supabase.co"
                   value={supabaseUrlInput}
                   onChange={(e) => setSupabaseUrlInput(e.target.value)}
-                  className="h-9 text-xs bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  className="h-9 text-xs bg-[#080F1C] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#3B6FE0]"
                 />
                 <p className="text-[10px] text-slate-500">Found in: Supabase Dashboard → Project Settings → API → Project URL</p>
               </div>
@@ -550,7 +550,7 @@ function OverviewTab({
                   placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
                   value={supabaseAnonKeyInput}
                   onChange={(e) => setSupabaseAnonKeyInput(e.target.value)}
-                  className="h-9 text-xs font-mono bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  className="h-9 text-xs font-mono bg-[#080F1C] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#3B6FE0]"
                 />
               </div>
 
@@ -564,7 +564,7 @@ function OverviewTab({
                   placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
                   value={supabaseServiceKeyInput}
                   onChange={(e) => setSupabaseServiceKeyInput(e.target.value)}
-                  className="h-9 text-xs font-mono bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  className="h-9 text-xs font-mono bg-[#080F1C] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#3B6FE0]"
                 />
                 <p className="text-[10px] text-slate-500">Bypasses RLS for secure backend API mutations and database seeding.</p>
               </div>
@@ -578,7 +578,7 @@ function OverviewTab({
                   placeholder="postgresql://postgres.ref:[PASSWORD]@aws-0-region.pooler.supabase.com:6543/postgres?pgbouncer=true"
                   value={databaseUrlInput}
                   onChange={(e) => setDatabaseUrlInput(e.target.value)}
-                  className="h-9 text-xs font-mono bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  className="h-9 text-xs font-mono bg-[#080F1C] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#3B6FE0]"
                 />
                 <p className="text-[10px] text-slate-500">Found in: Supabase Dashboard → Settings → Database → Connection string (URI)</p>
               </div>
@@ -592,7 +592,7 @@ function OverviewTab({
                   placeholder="postgresql://postgres.ref:[PASSWORD]@aws-0-region.pooler.supabase.com:5432/postgres"
                   value={directUrlInput}
                   onChange={(e) => setDirectUrlInput(e.target.value)}
-                  className="h-9 text-xs font-mono bg-[#070A12] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#78350F]"
+                  className="h-9 text-xs font-mono bg-[#080F1C] border-slate-800 text-slate-100 placeholder:text-slate-600 focus:border-[#3B6FE0]"
                 />
               </div>
 
@@ -601,14 +601,14 @@ function OverviewTab({
                   type="button"
                   variant="outline"
                   onClick={() => setConfigOpen(false)}
-                  className="h-9 text-xs border-slate-800 bg-[#070A12] text-slate-300 hover:bg-slate-800 cursor-pointer"
+                  className="h-9 text-xs border-slate-800 bg-[#080F1C] text-slate-300 hover:bg-slate-800 cursor-pointer"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={savingConfig}
-                  className="h-9 text-xs bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-semibold shadow-md shadow-[#78350F]/25 cursor-pointer transition"
+                  className="h-9 text-xs bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white font-semibold shadow-md shadow-[#3B6FE0]/25 cursor-pointer transition"
                 >
                   {savingConfig ? (
                     <>
@@ -627,10 +627,10 @@ function OverviewTab({
 
         {/* Stat cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-          <StatCard label="Total listings" value={String(stats.listings)} icon={<Building className="h-4 w-4" />} accent="bg-[#2A1810] border border-[#523018] text-amber-400" />
+          <StatCard label="Total listings" value={String(stats.listings)} icon={<Building className="h-4 w-4" />} accent="bg-[#16233A] border border-[#223250] text-amber-400" />
           <StatCard label="Available now" value={String(stats.available)} icon={<Star className="h-4 w-4" />} accent="bg-emerald-950/60 border border-emerald-800/40 text-emerald-400" />
-          <StatCard label="Featured" value={String(stats.featured)} icon={<Star className="h-4 w-4" />} accent="bg-[#2A1810] border border-[#523018] text-amber-300" />
-          <StatCard label="Physically verified" value={String(stats.verified)} icon={<Shield className="h-4 w-4" />} accent="bg-[#2A1810] border border-[#523018] text-amber-400" />
+          <StatCard label="Featured" value={String(stats.featured)} icon={<Star className="h-4 w-4" />} accent="bg-[#16233A] border border-[#223250] text-amber-300" />
+          <StatCard label="Physically verified" value={String(stats.verified)} icon={<Shield className="h-4 w-4" />} accent="bg-[#16233A] border border-[#223250] text-amber-400" />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
@@ -638,10 +638,10 @@ function OverviewTab({
             label="Customer complaints"
             value={String(openComplaintsCount)}
             icon={<LifeBuoy className="h-4 w-4" />}
-            accent={openComplaintsCount > 0 ? "bg-rose-950/70 border border-rose-800/60 text-rose-400" : "bg-[#2A1810] border border-[#523018] text-amber-400"}
+            accent={openComplaintsCount > 0 ? "bg-rose-950/70 border border-rose-800/60 text-rose-400" : "bg-[#16233A] border border-[#223250] text-amber-400"}
           />
-          <StatCard label="Coming soon (orange)" value={String(stats.comingSoon)} icon={<Building className="h-4 w-4" />} accent="bg-amber-950/60 border border-amber-800/40 text-amber-400" />
-          <StatCard label="Total annual rent value" value={formatNaira(stats.totalRentValue)} icon={<DollarSign className="h-4 w-4" />} accent="bg-[#2A1810] border border-[#523018] text-amber-400" wide />
+          <StatCard label="Coming soon (gold)" value={String(stats.comingSoon)} icon={<Building className="h-4 w-4" />} accent="bg-amber-950/60 border border-amber-800/40 text-amber-400" />
+          <StatCard label="Total annual rent value" value={formatNaira(stats.totalRentValue)} icon={<DollarSign className="h-4 w-4" />} accent="bg-[#16233A] border border-[#223250] text-amber-400" wide />
         </div>
 
         {/* Quick actions */}
@@ -678,7 +678,7 @@ function OverviewTab({
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400 mt-8 mb-3">
               Current fee policy snapshot
             </h2>
-            <div className="rounded-xl border border-slate-800 overflow-hidden text-sm bg-[#070A12]">
+            <div className="rounded-xl border border-slate-800 overflow-hidden text-sm bg-[#080F1C]">
               <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-slate-800">
                 <FeeSnap label="Success fee" value={`${fees.successFeePercent}%`} />
                 <FeeSnap label="Agent cap" value={`${fees.agentFeeCapPercent}%`} />
@@ -701,7 +701,7 @@ function OverviewTab({
 
 function StatCard({ label, value, icon, accent, wide }: { label: string; value: string; icon: React.ReactNode; accent: string; wide?: boolean }) {
   return (
-    <div className={`rounded-xl border border-slate-800 bg-[#070A12] p-4 ${wide ? 'lg:col-span-2' : ''}`}>
+    <div className={`rounded-xl border border-slate-800 bg-[#080F1C] p-4 ${wide ? 'lg:col-span-2' : ''}`}>
       <div className="flex items-center justify-between mb-1">
         <span className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">{label}</span>
         <span className={`p-1.5 rounded-lg ${accent}`}>{icon}</span>
@@ -713,15 +713,15 @@ function StatCard({ label, value, icon, accent, wide }: { label: string; value: 
 
 function ActionCard({ title, description, cta, icon, onClick }: { title: string; description: string; cta: string; icon: React.ReactNode; onClick: () => void }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#070A12] p-4 flex flex-col justify-between">
+    <div className="rounded-xl border border-slate-800 bg-[#080F1C] p-4 flex flex-col justify-between">
       <div className="flex items-start gap-3">
-        <div className="p-2 rounded-lg bg-[#2A1810] border border-[#523018] text-amber-400 shrink-0">{icon}</div>
+        <div className="p-2 rounded-lg bg-[#16233A] border border-[#223250] text-amber-400 shrink-0">{icon}</div>
         <div className="flex-1 min-w-0">
           <h3 className="text-sm font-semibold text-white truncate">{title}</h3>
           <p className="text-xs text-slate-400 mt-1">{description}</p>
         </div>
       </div>
-      <Button size="sm" variant="outline" className="mt-4 self-start border-slate-800 bg-[#090D18] text-slate-200 hover:border-amber-600/60 hover:text-white cursor-pointer" onClick={onClick}>
+      <Button size="sm" variant="outline" className="mt-4 self-start border-slate-800 bg-[#0B1322] text-slate-200 hover:border-amber-600/60 hover:text-white cursor-pointer" onClick={onClick}>
         {cta}
       </Button>
     </div>
@@ -1092,7 +1092,7 @@ function ListingsTab() {
                           toast.error('Failed to update status')
                         }
                       }}
-                      className="text-xs bg-[#070A12] border border-slate-700 rounded-lg px-2 py-1 text-slate-200 font-medium cursor-pointer"
+                      className="text-xs bg-[#080F1C] border border-slate-700 rounded-lg px-2 py-1 text-slate-200 font-medium cursor-pointer"
                     >
                       <option value="AVAILABLE">🟢 Available</option>
                       <option value="COMING_SOON">🟠 Coming Soon</option>
@@ -1279,7 +1279,7 @@ function UsersTab() {
                   <td className="px-3 py-2.5">
                     <Badge variant="outline" className={
                       u.role === 'LANDLORD' ? 'border-emerald-300 text-emerald-700' :
-                      u.role === 'AGENT' ? 'border-amber-300 text-amber-900' :
+                      u.role === 'AGENT' ? 'border-amber-200 text-amber-900' :
                       'border-slate-300 text-slate-700'
                     }>{u.role}</Badge>
                   </td>
@@ -1289,7 +1289,7 @@ function UsersTab() {
                     {u.verified ? (
                       <Badge variant="outline" className="border-emerald-300 text-emerald-700">Verified</Badge>
                     ) : (
-                      <Badge variant="outline" className="border-amber-300 text-amber-700">Pending</Badge>
+                      <Badge variant="outline" className="border-amber-200 text-amber-700">Pending</Badge>
                     )}
                   </td>
                   <td className="px-3 py-2.5 hidden sm:table-cell">
@@ -1433,7 +1433,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
             {applications.map((app) => (
               <div
                 key={app.id}
-                className="bg-[#070A12] border border-slate-800 rounded-xl p-4 space-y-3 shadow-sm"
+                className="bg-[#080F1C] border border-slate-800 rounded-xl p-4 space-y-3 shadow-sm"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
@@ -1485,7 +1485,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
                         size="sm"
                         onClick={() => handleProcessApp(app.id, 'APPROVE_LANDLORD')}
                         disabled={processingId === app.id}
-                        className="h-7 text-xs bg-[#78350F] hover:bg-[#854D0E] text-white font-bold cursor-pointer"
+                        className="h-7 text-xs bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold cursor-pointer"
                       >
                         <Building className="h-3 w-3 mr-1" /> Approve as Landlord
                       </Button>
@@ -1514,7 +1514,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
             ))}
 
             {applications.length === 0 && !loading && (
-              <div className="bg-[#070A12] border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs">
+              <div className="bg-[#080F1C] border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs">
                 No listing applications in queue.
               </div>
             )}
@@ -1537,7 +1537,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
             {verifiedAccounts.map((acc) => (
               <div
                 key={acc.id}
-                className="bg-[#070A12] border border-slate-800 rounded-xl p-4 shadow-sm space-y-3"
+                className="bg-[#080F1C] border border-slate-800 rounded-xl p-4 shadow-sm space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
@@ -1547,7 +1547,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-white">{acc.fullName}</span>
-                        <Badge className={acc.role === 'LANDLORD' ? 'bg-[#78350F] text-amber-200 text-[10px]' : 'bg-purple-600 text-white text-[10px]'}>
+                        <Badge className={acc.role === 'LANDLORD' ? 'bg-[#3B6FE0] text-white text-[10px]' : 'bg-purple-600 text-white text-[10px]'}>
                           {acc.role}
                         </Badge>
                       </div>
@@ -1560,7 +1560,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
                     className={
                       acc.isIdentityVerified
                         ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]'
-                        : 'bg-stone-500/20 text-stone-300 border-stone-500/40 text-[10px]'
+                        : 'bg-slate-500/20 text-slate-300 border-slate-500/40 text-[10px]'
                     }
                   >
                     {acc.isIdentityVerified ? 'Persona Verified' : 'Unverified Identity'}
@@ -1587,7 +1587,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
             ))}
 
             {verifiedAccounts.length === 0 && !loading && (
-              <div className="col-span-2 bg-[#070A12] border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs">
+              <div className="col-span-2 bg-[#080F1C] border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs">
                 No verified agents or landlords found.
               </div>
             )}
@@ -1713,9 +1713,9 @@ function AgentLandlordChatsTab() {
         </Button>
       </div>
 
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 border border-slate-800 rounded-2xl bg-[#070A12] overflow-hidden min-h-0">
+      <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 border border-slate-800 rounded-2xl bg-[#080F1C] overflow-hidden min-h-0">
         {/* Left Column: Thread Roster */}
-        <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#090D18]">
+        <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#0B1322]">
           <div className="p-3 border-b border-slate-800 flex items-center justify-between">
             <span className="text-xs font-bold text-slate-300">Lister Channels</span>
             <Badge className="bg-slate-800 text-slate-300 text-[10px]">{threads.length}</Badge>
@@ -1760,7 +1760,7 @@ function AgentLandlordChatsTab() {
         </div>
 
         {/* Right Column: Chat & Listing Grade Management */}
-        <div className="md:col-span-8 flex flex-col h-full bg-[#070A12]">
+        <div className="md:col-span-8 flex flex-col h-full bg-[#080F1C]">
           {selectedThread ? (
             <>
               {/* Header */}
@@ -1813,7 +1813,7 @@ function AgentLandlordChatsTab() {
                     {selectedThread.listings.map((l: any) => (
                       <div
                         key={l.id}
-                        className="bg-[#090D18] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
+                        className="bg-[#0B1322] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
                       >
                         <div className="font-bold text-white truncate">{l.title || 'Lodge'}</div>
                         <div className="text-[10px] text-slate-400 truncate">
@@ -1823,10 +1823,10 @@ function AgentLandlordChatsTab() {
                           <Badge
                             className={`text-[9px] font-bold ${
                               l.grade === 'GRADE_III' || l.physicallyVerified
-                                ? 'bg-amber-400 text-amber-950 border-amber-300'
+                                ? 'bg-amber-400 text-amber-950 border-amber-200'
                                 : l.grade === 'GRADE_II'
                                 ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
-                                : 'bg-stone-500/20 text-stone-300 border-stone-500/30'
+                                : 'bg-slate-500/20 text-slate-300 border-slate-500/30'
                             }`}
                           >
                             {l.grade === 'GRADE_III' || l.physicallyVerified ? '⭐ Grade III' : l.grade === 'GRADE_II' ? 'Grade II' : 'Grade I'}
@@ -1850,7 +1850,7 @@ function AgentLandlordChatsTab() {
               )}
 
               {/* Messages Body */}
-              <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#070A12]/40">
+              <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#080F1C]/40">
                 {messages.map((m) => {
                   const isAdmin = m.senderRole === 'ADMIN'
                   return (
@@ -1869,7 +1869,7 @@ function AgentLandlordChatsTab() {
                       <div
                         className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
                           isAdmin
-                            ? 'bg-[#78350F] text-white rounded-br-xs'
+                            ? 'bg-[#3B6FE0] text-white rounded-br-xs'
                             : 'bg-slate-800 text-slate-100 rounded-bl-xs border border-slate-700/60'
                         }`}
                       >
@@ -1892,7 +1892,7 @@ function AgentLandlordChatsTab() {
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder="Type response to agent/landlord..."
-                  className="flex-1 h-9 text-xs bg-[#070A12] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
+                  className="flex-1 h-9 text-xs bg-[#080F1C] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
                 />
                 <Button
                   type="submit"
@@ -1941,7 +1941,7 @@ const CATEGORY_MAP: Record<string, { label: string; badgeClass: string }> = {
   FAKE_LISTING: { label: 'Fake Lodge / Fraud', badgeClass: 'bg-rose-950/80 border-rose-600/70 text-rose-300' },
   CAUTION_FEE: { label: 'Caution Fee Dispute', badgeClass: 'bg-blue-950/80 border-blue-600/70 text-blue-300' },
   FACILITY_FAILURE: { label: 'Facility Breakdown', badgeClass: 'bg-purple-950/80 border-purple-600/70 text-purple-300' },
-  AGENT_CONDUCT: { label: 'Agent Conduct / Harassment', badgeClass: 'bg-orange-950/80 border-orange-600/70 text-orange-300' },
+  AGENT_CONDUCT: { label: 'Agent Conduct / Harassment', badgeClass: 'bg-amber-950/80 border-amber-600/70 text-amber-300' },
   OTHER: { label: 'General Dispute / App Issue', badgeClass: 'bg-slate-900 border-slate-700 text-slate-300' },
 }
 
@@ -2091,7 +2091,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-white tracking-tight">Customer Complaints & Disputes</h1>
-              <Badge variant="outline" className="bg-[#2A1810] border-amber-600/70 text-amber-300 text-xs px-2">
+              <Badge variant="outline" className="bg-[#16233A] border-amber-600/70 text-amber-300 text-xs px-2">
                 Live Supabase Feed
               </Badge>
             </div>
@@ -2104,7 +2104,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
             size="sm"
             onClick={() => fetchComplaints(true)}
             disabled={refreshing || loading}
-            className="h-8 text-xs border-slate-800 bg-[#070A12] text-slate-200 hover:border-amber-600/60 hover:text-white cursor-pointer"
+            className="h-8 text-xs border-slate-800 bg-[#080F1C] text-slate-200 hover:border-amber-600/60 hover:text-white cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 text-amber-400 ${refreshing || loading ? 'animate-spin' : ''}`} />
             {refreshing ? 'Refreshing...' : 'Refresh Complaints'}
@@ -2135,12 +2135,12 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
             label="Total tickets"
             value={String(counts.total)}
             icon={<LifeBuoy className="h-4 w-4" />}
-            accent="bg-[#2A1810] border border-[#523018] text-amber-300"
+            accent="bg-[#16233A] border border-[#223250] text-amber-300"
           />
         </div>
 
         {/* Filters and search */}
-        <div className="bg-[#070A12] border border-slate-800 rounded-xl p-3.5 mb-4 space-y-3">
+        <div className="bg-[#080F1C] border border-slate-800 rounded-xl p-3.5 mb-4 space-y-3">
           <div className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
@@ -2148,13 +2148,13 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                 placeholder="Search ticket #MAP, tenant, lodge name, email, or accused agent..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-9 text-xs bg-[#090D18] border-slate-800 text-white placeholder:text-slate-500 focus:border-[#78350F]"
+                className="pl-9 h-9 text-xs bg-[#0B1322] border-slate-800 text-white placeholder:text-slate-500 focus:border-[#3B6FE0]"
               />
             </div>
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-9 px-3 rounded-md text-xs bg-[#090D18] border border-slate-800 text-slate-300 focus:border-[#78350F] outline-none cursor-pointer"
+              className="h-9 px-3 rounded-md text-xs bg-[#0B1322] border border-slate-800 text-slate-300 focus:border-[#3B6FE0] outline-none cursor-pointer"
             >
               <option value="ALL">All Categories</option>
               <option value="EXCESS_FEES">Illegal Agent Fees (&gt;5%)</option>
@@ -2173,8 +2173,8 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                 onClick={() => setStatusFilter(st)}
                 className={`px-3 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                   statusFilter === st
-                    ? 'bg-[#78350F] dark:bg-[#B45309] text-white shadow-sm'
-                    : 'bg-[#090D18] border border-slate-800 text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#3B6FE0] dark:bg-[#2E5CCB] text-white shadow-sm'
+                    : 'bg-[#0B1322] border border-slate-800 text-slate-400 hover:text-slate-200'
                 }`}
               >
                 {st === 'ALL' ? 'All Status' : st.replace('_', ' ')}
@@ -2190,12 +2190,12 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
 
         {/* Complaints list */}
         {loading && complaints.length === 0 ? (
-          <div className="rounded-xl border border-slate-800 bg-[#070A12] p-12 text-center text-slate-400">
+          <div className="rounded-xl border border-slate-800 bg-[#080F1C] p-12 text-center text-slate-400">
             <Loader2 className="h-8 w-8 animate-spin mx-auto text-amber-500 mb-3" />
             <p className="text-sm font-semibold text-white">Loading customer complaints from Supabase...</p>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-xl border border-slate-800 bg-[#070A12] p-12 text-center text-slate-400">
+          <div className="rounded-xl border border-slate-800 bg-[#080F1C] p-12 text-center text-slate-400">
             <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto mb-2" />
             <p className="text-sm font-semibold text-white">No complaints match your criteria</p>
             <p className="text-xs text-slate-500 mt-1">
@@ -2213,12 +2213,12 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
               return (
                 <div
                   key={ticket.ticketId}
-                  className="rounded-2xl border border-slate-800 bg-[#070A12] p-5 shadow-lg transition hover:border-slate-700 space-y-4"
+                  className="rounded-2xl border border-slate-800 bg-[#080F1C] p-5 shadow-lg transition hover:border-slate-700 space-y-4"
                 >
                   {/* Top row */}
                   <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-800/80">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-mono font-bold text-amber-400 bg-[#2A1810] border border-[#523018] px-2 py-0.5 rounded-md">
+                      <span className="text-xs font-mono font-bold text-amber-400 bg-[#16233A] border border-[#223250] px-2 py-0.5 rounded-md">
                         #{ticket.ticketId}
                       </span>
                       <Badge variant="outline" className={`text-xs ${catInfo.badgeClass}`}>
@@ -2282,7 +2282,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                   {/* Subject and narrative */}
                   <div>
                     <h3 className="text-base font-bold text-white">{ticket.subject}</h3>
-                    <div className="mt-2 p-3.5 rounded-xl bg-[#090D18] border border-slate-800 text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">
+                    <div className="mt-2 p-3.5 rounded-xl bg-[#0B1322] border border-slate-800 text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">
                       {ticket.description}
                     </div>
                   </div>
@@ -2290,7 +2290,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                   {/* Complainant & Incident Meta Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                     {/* Complainant */}
-                    <div className="p-2.5 rounded-xl bg-[#090D18] border border-slate-800/80">
+                    <div className="p-2.5 rounded-xl bg-[#0B1322] border border-slate-800/80">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Complainant</span>
                       <div className="font-semibold text-white">{ticket.userName}</div>
                       <div className="text-[11px] text-slate-400 truncate mt-0.5">{ticket.userEmail}</div>
@@ -2300,7 +2300,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                     </div>
 
                     {/* Affected Lodge */}
-                    <div className="p-2.5 rounded-xl bg-[#090D18] border border-slate-800/80">
+                    <div className="p-2.5 rounded-xl bg-[#0B1322] border border-slate-800/80">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Lodge / Property</span>
                       <div className="font-semibold text-white">
                         {ticket.lodgeName || <span className="text-slate-500 italic">Not specified</span>}
@@ -2308,7 +2308,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                     </div>
 
                     {/* Accused Person */}
-                    <div className="p-2.5 rounded-xl bg-[#090D18] border border-slate-800/80">
+                    <div className="p-2.5 rounded-xl bg-[#0B1322] border border-slate-800/80">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Accused Landlord / Agent</span>
                       <div className="font-semibold text-white">
                         {ticket.accusedPerson || <span className="text-slate-500 italic">Not specified</span>}
@@ -2316,7 +2316,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                     </div>
 
                     {/* Disputed Amount */}
-                    <div className="p-2.5 rounded-xl bg-[#090D18] border border-slate-800/80">
+                    <div className="p-2.5 rounded-xl bg-[#0B1322] border border-slate-800/80">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Disputed Amount</span>
                       <div className="font-extrabold text-amber-400 text-sm">
                         {ticket.disputedAmount ? formatNaira(ticket.disputedAmount) : 'None reported'}
@@ -2326,7 +2326,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
 
                   {/* Resolution notes if already resolved / investigating */}
                   {ticket.resolutionNotes && (
-                    <div className="p-3 rounded-xl bg-[#2A1810] border border-[#523018] text-xs space-y-1">
+                    <div className="p-3 rounded-xl bg-[#16233A] border border-[#223250] text-xs space-y-1">
                       <div className="flex items-center gap-1.5 font-bold text-amber-300">
                         <CheckCircle2 className="h-3.5 w-3.5 text-amber-400" />
                         <span>Admin Resolution Note</span>
@@ -2359,7 +2359,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-7 text-xs border-slate-800 bg-[#090D18] text-slate-300 hover:text-white"
+                          className="h-7 text-xs border-slate-800 bg-[#0B1322] text-slate-300 hover:text-white"
                           asChild
                         >
                           <a href={`tel:${ticket.userPhone}`}>
@@ -2371,7 +2371,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-7 text-xs border-slate-800 bg-[#090D18] text-slate-300 hover:text-white"
+                          className="h-7 text-xs border-slate-800 bg-[#0B1322] text-slate-300 hover:text-white"
                           asChild
                         >
                           <a href={`mailto:${ticket.userEmail}?subject=Mapstar%20Dispute%20Resolution%20Ticket%20%23${ticket.ticketId}`}>
@@ -2432,7 +2432,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
 
         {/* Resolution Dialog Modal */}
         <Dialog open={Boolean(resolvingTicket)} onOpenChange={(open) => { if (!open) setResolvingTicket(null) }}>
-          <DialogContent className="max-w-lg bg-[#090D18] border border-slate-800 text-white shadow-2xl">
+          <DialogContent className="max-w-lg bg-[#0B1322] border border-slate-800 text-white shadow-2xl">
             <DialogHeader>
               <DialogTitle className="text-base font-bold text-white flex items-center gap-2">
                 {targetStatus === 'RESOLVED' ? (
@@ -2456,7 +2456,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
 
             {resolvingTicket && (
               <div className="space-y-4 pt-2">
-                <div className="p-3 rounded-xl bg-[#070A12] border border-slate-800 text-xs space-y-1">
+                <div className="p-3 rounded-xl bg-[#080F1C] border border-slate-800 text-xs space-y-1">
                   <div className="font-semibold text-white">{resolvingTicket.subject}</div>
                   <div className="text-slate-400">
                     Complainant: <span className="text-slate-200">{resolvingTicket.userName}</span>
@@ -2479,7 +2479,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                     }
                     value={resolutionNotes}
                     onChange={(e) => setResolutionNotes(e.target.value)}
-                    className="w-full p-2.5 rounded-lg bg-[#070A12] border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:border-[#78350F] focus:outline-none"
+                    className="w-full p-2.5 rounded-lg bg-[#080F1C] border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:border-[#3B6FE0] focus:outline-none"
                   />
                 </div>
 
@@ -2488,7 +2488,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                     variant="outline"
                     size="sm"
                     onClick={() => setResolvingTicket(null)}
-                    className="h-8 text-xs border-slate-800 bg-[#070A12] text-slate-300 hover:bg-slate-800"
+                    className="h-8 text-xs border-slate-800 bg-[#080F1C] text-slate-300 hover:bg-slate-800"
                   >
                     Cancel
                   </Button>
@@ -2732,7 +2732,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
 
       {/* Metrics Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-[#0D1322] border border-slate-800 rounded-xl p-3 shadow-sm">
+        <div className="bg-[#0B1322] border border-slate-800 rounded-xl p-3 shadow-sm">
           <span className="text-[10px] uppercase font-bold text-slate-400">Total Appeals</span>
           <div className="text-lg font-bold text-slate-100 mt-0.5">{appeals.length}</div>
         </div>
@@ -2757,14 +2757,14 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#0D1322] border border-slate-800 rounded-xl p-3">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#0B1322] border border-slate-800 rounded-xl p-3">
         <div className="relative flex-1 w-full">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by group name, owner, phone, or statement..."
-            className="pl-8 h-8 text-xs bg-[#090D18] border-slate-700 text-slate-100 placeholder:text-slate-500 rounded-lg w-full"
+            className="pl-8 h-8 text-xs bg-[#0B1322] border-slate-700 text-slate-100 placeholder:text-slate-500 rounded-lg w-full"
           />
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto">
@@ -2775,7 +2775,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
               className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 filter === st
                   ? 'bg-amber-600 text-white'
-                  : 'bg-[#090D18] border border-slate-800 text-slate-400 hover:text-slate-200'
+                  : 'bg-[#0B1322] border border-slate-800 text-slate-400 hover:text-slate-200'
               }`}
             >
               {st === 'ALL' ? 'All' : st}
@@ -2791,7 +2791,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
           return (
             <div
               key={appeal.appealId}
-              className="bg-[#0D1322] border border-slate-800 hover:border-slate-700 rounded-xl p-4 transition space-y-3"
+              className="bg-[#0B1322] border border-slate-800 hover:border-slate-700 rounded-xl p-4 transition space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
                 <div className="flex items-center gap-2">
@@ -2843,7 +2843,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
               </div>
 
               {/* Statement */}
-              <div className="bg-[#090D18] border border-slate-800 rounded-lg p-3 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap">
+              <div className="bg-[#0B1322] border border-slate-800 rounded-lg p-3 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap">
                 <span className="font-bold text-slate-200 block mb-1">Owner Appeal Statement:</span>
                 {appeal.explanation}
               </div>
@@ -2910,7 +2910,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
         })}
 
         {filteredAppeals.length === 0 && !loading && (
-          <div className="bg-[#0D1322] border border-slate-800 rounded-xl p-12 text-center text-slate-400">
+          <div className="bg-[#0B1322] border border-slate-800 rounded-xl p-12 text-center text-slate-400">
             <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto mb-2" />
             <p className="text-sm font-bold text-slate-200">No Appeals Found</p>
             <p className="text-xs text-slate-400 mt-1">There are no sanction appeals matching the current filter.</p>
@@ -2921,7 +2921,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
       {/* Resolution Confirmation Modal */}
       {selectedAppeal && resolvingAction && (
         <Dialog open={Boolean(selectedAppeal)} onOpenChange={() => { setSelectedAppeal(null); setResolvingAction(null) }}>
-          <DialogContent className="max-w-md bg-[#0D1322] border-slate-800 text-slate-100 rounded-2xl p-5 shadow-2xl">
+          <DialogContent className="max-w-md bg-[#0B1322] border-slate-800 text-slate-100 rounded-2xl p-5 shadow-2xl">
             <DialogHeader>
               <DialogTitle className="text-sm font-bold flex items-center gap-2">
                 {resolvingAction === 'APPROVE' ? (
@@ -2957,7 +2957,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
                       ? 'e.g. Corrective steps verified. Group reinstated with standard monitoring.'
                       : 'e.g. Tenancy fee violations confirmed. Ban upheld.'
                   }
-                  className="w-full p-2.5 rounded-xl bg-[#090D18] border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 outline-none"
+                  className="w-full p-2.5 rounded-xl bg-[#0B1322] border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 outline-none"
                 />
               </div>
 
@@ -3168,11 +3168,11 @@ function OmniChatVaultTab() {
       {/* Metrics */}
       {metrics && (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="bg-[#0D1322] border border-slate-800 rounded-xl p-3 shadow-sm">
+          <div className="bg-[#0B1322] border border-slate-800 rounded-xl p-3 shadow-sm">
             <span className="text-[10px] uppercase font-bold text-slate-400">Total Messages</span>
             <div className="text-lg font-bold text-slate-100 mt-0.5">{metrics.totalMessages}</div>
           </div>
-          <div className="bg-[#0D1322] border border-slate-800 rounded-xl p-3 shadow-sm">
+          <div className="bg-[#0B1322] border border-slate-800 rounded-xl p-3 shadow-sm">
             <span className="text-[10px] uppercase font-bold text-slate-400">Total Threads</span>
             <div className="text-lg font-bold text-slate-100 mt-0.5">{metrics.totalThreads}</div>
           </div>
@@ -3194,7 +3194,7 @@ function OmniChatVaultTab() {
       {/* Split Surveillance Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 h-[650px] min-h-0">
         {/* Left Column: Thread Browser (4 cols) */}
-        <div className="lg:col-span-4 flex flex-col bg-[#0D1322] border border-slate-800 rounded-2xl overflow-hidden min-h-0">
+        <div className="lg:col-span-4 flex flex-col bg-[#0B1322] border border-slate-800 rounded-2xl overflow-hidden min-h-0">
           <div className="p-3 border-b border-slate-800/80 space-y-2.5">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
@@ -3202,7 +3202,7 @@ function OmniChatVaultTab() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search threads, names, or IDs..."
-                className="pl-8 h-8 text-xs bg-[#090D18] border-slate-700 text-slate-100 placeholder:text-slate-500 rounded-lg w-full"
+                className="pl-8 h-8 text-xs bg-[#0B1322] border-slate-700 text-slate-100 placeholder:text-slate-500 rounded-lg w-full"
               />
             </div>
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
@@ -3219,7 +3219,7 @@ function OmniChatVaultTab() {
                   className={`px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
                     typeFilter === tab.id
                       ? 'bg-amber-600 text-white'
-                      : 'bg-[#090D18] text-slate-400 hover:text-slate-200'
+                      : 'bg-[#0B1322] text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   {tab.label}
@@ -3265,11 +3265,11 @@ function OmniChatVaultTab() {
         </div>
 
         {/* Right Column: Live Message Transcript & Actions (8 cols) */}
-        <div className="lg:col-span-8 flex flex-col bg-[#0D1322] border border-slate-800 rounded-2xl overflow-hidden min-h-0">
+        <div className="lg:col-span-8 flex flex-col bg-[#0B1322] border border-slate-800 rounded-2xl overflow-hidden min-h-0">
           {selectedThread ? (
             <>
               {/* Thread Context Header */}
-              <div className="p-3.5 border-b border-slate-800/80 flex items-center justify-between gap-3 bg-[#090D18]">
+              <div className="p-3.5 border-b border-slate-800/80 flex items-center justify-between gap-3 bg-[#0B1322]">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h2 className="text-sm font-bold text-slate-100 truncate">{selectedThread.title}</h2>
@@ -3325,7 +3325,7 @@ function OmniChatVaultTab() {
               </div>
 
               {/* Message Transcript Stream */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#080C16]">
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#080F1C]">
                 {loadingMessages && messages.length === 0 ? (
                   <div className="text-center py-16 text-xs text-slate-500">Loading transcript…</div>
                 ) : messages.length === 0 ? (
@@ -3334,7 +3334,7 @@ function OmniChatVaultTab() {
                   messages.map((m) => (
                     <div
                       key={m.id}
-                      className="p-3 rounded-xl bg-[#0D1322] border border-slate-800/80 space-y-1.5 group"
+                      className="p-3 rounded-xl bg-[#0B1322] border border-slate-800/80 space-y-1.5 group"
                     >
                       <div className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2">
@@ -3373,7 +3373,7 @@ function OmniChatVaultTab() {
       {/* Moderation Modal for Omni-Chat Vault */}
       {modModalOpen && selectedThread && (
         <Dialog open={modModalOpen} onOpenChange={setModModalOpen}>
-          <DialogContent className="max-w-md bg-[#0D1322] border-slate-800 text-slate-100 rounded-2xl p-5 shadow-2xl">
+          <DialogContent className="max-w-md bg-[#0B1322] border-slate-800 text-slate-100 rounded-2xl p-5 shadow-2xl">
             <DialogHeader>
               <DialogTitle className="text-sm font-bold flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-rose-500" />
@@ -3401,7 +3401,7 @@ function OmniChatVaultTab() {
                       className={`p-2 rounded-xl border text-xs font-bold transition cursor-pointer text-left ${
                         modStatus === act.id
                           ? 'border-amber-500 bg-amber-950/40 text-amber-300'
-                          : 'bg-[#090D18] border-slate-800 text-slate-400'
+                          : 'bg-[#0B1322] border-slate-800 text-slate-400'
                       }`}
                     >
                       {act.label}
@@ -3419,7 +3419,7 @@ function OmniChatVaultTab() {
                   value={modReason}
                   onChange={(e) => setModReason(e.target.value)}
                   placeholder="e.g. Tenancy fee violations, unverified lodge listings, hate speech, or scam solicitation."
-                  className="w-full p-2.5 rounded-xl bg-[#090D18] border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 outline-none"
+                  className="w-full p-2.5 rounded-xl bg-[#0B1322] border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 outline-none"
                 />
               </div>
 

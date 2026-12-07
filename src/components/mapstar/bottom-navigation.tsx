@@ -86,7 +86,7 @@ export default function BottomNavigation({
   return (
     <nav
       aria-label="Bottom Navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 w-full bg-white/95 dark:bg-[#1A120B]/95 border-t border-[#E5DAC8] dark:border-[#382618] backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.08)] transition-colors py-1.5 px-2 sm:px-6 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+      className="fixed bottom-0 left-0 right-0 z-50 w-full bg-white/95 dark:bg-[#101A2B]/95 border-t border-[#DCE7F7] dark:border-[#223250] backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.08)] transition-colors py-1.5 px-2 sm:px-6 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
     >
       <div className="max-w-lg mx-auto flex items-center justify-around">
         {tabs.map((tab) => {
@@ -158,7 +158,7 @@ export default function BottomNavigation({
                 <div
                   className={`relative h-11 w-11 rounded-2xl bg-gradient-to-br from-yellow-300 via-amber-400 to-amber-500 p-0.5 shadow-lg shadow-amber-500/50 border border-yellow-100/90 dark:border-yellow-200/90 backdrop-blur-md transition-all duration-200 group-hover:scale-108 ${
                     isActive
-                      ? 'scale-110 ring-2 ring-yellow-400 ring-offset-2 ring-offset-white dark:ring-offset-[#1A120B] shadow-amber-400/80'
+                      ? 'scale-110 ring-2 ring-yellow-400 ring-offset-2 ring-offset-white dark:ring-offset-[#101A2B] shadow-amber-400/80'
                       : ''
                   }`}
                 >
@@ -181,14 +181,14 @@ export default function BottomNavigation({
                 <span
                   className={`text-[10px] mt-1 tracking-tight font-extrabold transition-colors ${
                     isActive
-                      ? 'text-[#78350F] dark:text-[#E0904E] scale-105'
+                      ? 'text-[#3B6FE0] dark:text-[#7FA8FF] scale-105'
                       : 'text-amber-800 dark:text-amber-300/90'
                   }`}
                 >
                   Star Power
                 </span>
                 {isActive && (
-                  <span className="absolute -bottom-1 w-6 h-0.5 bg-[#78350F] dark:bg-[#E0904E] rounded-full" />
+                  <span className="absolute -bottom-1 w-6 h-0.5 bg-[#3B6FE0] dark:bg-[#7FA8FF] rounded-full" />
                 )}
               </button>
             )
@@ -203,8 +203,8 @@ export default function BottomNavigation({
               onClick={() => onTabChange(tab.id)}
               className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2.5 rounded-xl transition-all cursor-pointer relative min-w-[46px] sm:min-w-[56px] ${
                 isActive
-                  ? 'text-[#78350F] dark:text-[#E0904E] font-bold'
-                  : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598] dark:hover:text-[#FAF6F0] font-medium'
+                  ? 'text-[#3B6FE0] dark:text-[#7FA8FF] font-bold'
+                  : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF] font-medium'
               }`}
             >
               <div className="relative">
@@ -214,7 +214,7 @@ export default function BottomNavigation({
                   }`}
                 />
                 {tab.badge && (
-                  <span className="absolute -top-1 -right-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#78350F] dark:bg-[#B45309] text-[9px] font-bold text-white shadow-xs">
+                  <span className="absolute -top-1 -right-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#3B6FE0] dark:bg-[#2E5CCB] text-[9px] font-bold text-white shadow-xs">
                     {tab.badge}
                   </span>
                 )}
@@ -223,7 +223,7 @@ export default function BottomNavigation({
                 {tab.label}
               </span>
               {isActive && (
-                <span className="absolute bottom-0 w-8 h-0.5 bg-[#78350F] dark:bg-[#E0904E] rounded-full" />
+                <span className="absolute bottom-0 w-8 h-0.5 bg-[#3B6FE0] dark:bg-[#7FA8FF] rounded-full" />
               )}
             </button>
           )

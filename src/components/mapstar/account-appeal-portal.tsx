@@ -311,15 +311,15 @@ export default function AccountAppealPortal({
       {/* Existing Appeals & Admin Responses */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0] flex items-center gap-1.5">
-            <Scale className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />
+          <h4 className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF] flex items-center gap-1.5">
+            <Scale className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
             <span>Your Appeals &amp; Admin Responses ({appeals.length})</span>
           </h4>
           {hasPendingAppeal && accountStatus !== 'ACTIVE' && (
             <button
               type="button"
               onClick={() => setShowNewForm((prev) => !prev)}
-              className="text-[11px] font-semibold text-[#78350F] dark:text-[#E0904E] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              className="text-[11px] font-semibold text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline inline-flex items-center gap-1 cursor-pointer"
             >
               <Plus className="h-3 w-3" />
               {showNewForm ? 'Hide Form' : 'Submit Follow-Up Appeal'}
@@ -328,11 +328,11 @@ export default function AccountAppealPortal({
         </div>
 
         {loading && appeals.length === 0 ? (
-          <div className="py-4 text-center text-xs text-[#7C6859] dark:text-[#B8A598] flex items-center justify-center gap-2">
+          <div className="py-4 text-center text-xs text-[#5F7291] dark:text-[#93A7C4] flex items-center justify-center gap-2">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading appeal status...
           </div>
         ) : appeals.length === 0 ? (
-          <div className="rounded-xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618] p-3 text-[11px] text-[#7C6859] dark:text-[#B8A598]">
+          <div className="rounded-xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] p-3 text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
             You have not submitted an appeal yet. Use the form below to send your appeal directly to Mapstar Star Power Admin Review.
           </div>
         ) : (
@@ -343,16 +343,16 @@ export default function AccountAppealPortal({
               return (
                 <div
                   key={appeal.appealId}
-                  className="rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618] p-3 space-y-2.5"
+                  className="rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] p-3 space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold text-[#78350F] dark:text-[#E0904E]">
+                    <span className="font-mono text-[10px] font-bold text-[#3B6FE0] dark:text-[#7FA8FF]">
                       #{appeal.appealId}
                     </span>
                     <Badge
                       className={`text-[10px] font-bold ${
                         isPending
-                          ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                          ? 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
                           : isApproved
                           ? 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                           : 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
@@ -362,7 +362,7 @@ export default function AccountAppealPortal({
                     </Badge>
                   </div>
 
-                  <div className="text-[11px] text-[#271810] dark:text-[#FAF6F0] bg-white dark:bg-[#1A120B] border border-[#E5DAC8]/80 dark:border-[#382618] rounded-xl p-2.5 italic">
+                  <div className="text-[11px] text-[#0F1B2D] dark:text-[#EAF2FF] bg-white dark:bg-[#101A2B] border border-[#DCE7F7]/80 dark:border-[#223250] rounded-xl p-2.5 italic">
                     &ldquo;{appeal.explanation}&rdquo;
                   </div>
 
@@ -376,9 +376,9 @@ export default function AccountAppealPortal({
 
       {/* Submit Appeal Form */}
       {shouldShowForm && (
-        <form onSubmit={handleSubmitAppeal} className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
+        <form onSubmit={handleSubmitAppeal} className="space-y-3 pt-2 border-t border-[#DCE7F7] dark:border-[#223250]">
           <div>
-            <label className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0] block mb-1">
+            <label className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF] block mb-1">
               Submit Account Ban Appeal to Star Power *
             </label>
             <textarea
@@ -387,24 +387,24 @@ export default function AccountAppealPortal({
               value={explanation}
               onChange={(e) => setExplanation(e.target.value)}
               placeholder="Explain why your account should be reinstated, clarify what happened, or describe corrective steps taken..."
-              className="w-full p-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618] text-xs text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309] outline-none"
+              className="w-full p-2.5 rounded-xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] text-xs text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB] outline-none"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="text-[11px] font-bold text-[#271810] dark:text-[#FAF6F0] block mb-1">
+              <label className="text-[11px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] block mb-1">
                 WhatsApp / Phone:
               </label>
               <Input
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="+234 803 123 4567"
-                className="h-8 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] rounded-xl"
+                className="h-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl"
               />
             </div>
             <div>
-              <label className="text-[11px] font-bold text-[#271810] dark:text-[#FAF6F0] block mb-1">
+              <label className="text-[11px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] block mb-1">
                 Contact Email:
               </label>
               <Input
@@ -412,7 +412,7 @@ export default function AccountAppealPortal({
                 value={contactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="h-8 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] rounded-xl"
+                className="h-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl"
               />
             </div>
           </div>
@@ -435,7 +435,7 @@ export default function AccountAppealPortal({
               type="submit"
               size="sm"
               disabled={submitting}
-              className="h-8 px-4 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer"
+              className="h-8 px-4 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer"
             >
               {submitting ? (
                 <>

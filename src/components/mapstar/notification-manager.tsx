@@ -164,7 +164,7 @@ export default function NotificationManager({
             // B. Interactive in-app toast for when user is browsing other parts of the app
             toast(notif.title, {
               description: notif.body,
-              icon: <MessageSquare className="h-4 w-4 text-[#78350F]" />,
+              icon: <MessageSquare className="h-4 w-4 text-[#3B6FE0]" />,
               duration: 5000,
               action: onNavigateConversation
                 ? {
@@ -195,26 +195,26 @@ export default function NotificationManager({
   }
 
   return (
-    <div className="fixed top-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-50 bg-[#FAF7F2] dark:bg-[#1A120B] border-2 border-[#78350F] text-[#271810] dark:text-[#FAF6F0] rounded-2xl p-3.5 shadow-2xl animate-in slide-in-from-top duration-300">
+    <div className="fixed top-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-50 bg-[#F6F9FF] dark:bg-[#101A2B] border-2 border-[#3B6FE0] text-[#0F1B2D] dark:text-[#EAF2FF] rounded-2xl p-3.5 shadow-2xl animate-in slide-in-from-top duration-300">
       <div className="flex items-start gap-3">
-        <div className="h-9 w-9 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300 text-[#78350F] dark:text-amber-400 flex items-center justify-center shrink-0">
+        <div className="h-9 w-9 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 text-[#3B6FE0] dark:text-amber-400 flex items-center justify-center shrink-0">
           <Bell className="h-4 w-4 animate-bounce" />
         </div>
         <div className="flex-1 min-w-0 pr-1">
-          <h4 className="text-xs font-bold text-[#271810] dark:text-white">Enable Phone Screen Alerts</h4>
-          <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] mt-0.5 leading-snug">
+          <h4 className="text-xs font-bold text-[#0F1B2D] dark:text-white">Enable Phone Screen Alerts</h4>
+          <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-0.5 leading-snug">
             Get instant popup notifications on your phone screen even when the app is closed or your screen is locked.
           </p>
           <div className="flex items-center gap-2 mt-2.5">
             <button
               onClick={handleEnableNotifications}
-              className="px-3 py-1 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold rounded-lg shadow-xs transition cursor-pointer"
+              className="px-3 py-1 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold rounded-lg shadow-xs transition cursor-pointer"
             >
               Allow Notifications
             </button>
             <button
               onClick={() => setShowPromptBanner(false)}
-              className="px-2.5 py-1 text-xs text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] transition cursor-pointer"
+              className="px-2.5 py-1 text-xs text-[#5F7291] dark:text-[#93A7C4] hover:text-[#0F1B2D] transition cursor-pointer"
             >
               Later
             </button>
@@ -222,7 +222,7 @@ export default function NotificationManager({
         </div>
         <button
           onClick={() => setShowPromptBanner(false)}
-          className="text-[#7C6859] hover:text-[#271810] p-1 cursor-pointer shrink-0"
+          className="text-[#5F7291] hover:text-[#0F1B2D] p-1 cursor-pointer shrink-0"
           title="Dismiss"
         >
           <X className="h-4 w-4" />

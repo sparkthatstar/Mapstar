@@ -142,7 +142,7 @@ export default function EmojiPicker({ onSelect, disabled = false }: EmojiPickerP
           variant="ghost"
           size="sm"
           disabled={disabled}
-          className="h-9 w-9 p-0 text-[#78350F] hover:bg-[#FAF7F2] rounded-xl shrink-0 cursor-pointer"
+          className="h-9 w-9 p-0 text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl shrink-0 cursor-pointer"
           title="Add emoji"
           aria-label="Add emoji"
         >
@@ -154,9 +154,9 @@ export default function EmojiPicker({ onSelect, disabled = false }: EmojiPickerP
         align="start"
         side="top"
         sideOffset={8}
-        className="w-[320px] p-0 bg-white border-[#E5DAC8] rounded-2xl shadow-xl overflow-hidden z-[9999]"
+        className="w-[320px] p-0 bg-white border-[#DCE7F7] rounded-2xl shadow-xl overflow-hidden z-[9999]"
       >
-        <div className="flex items-center gap-0.5 px-2 pt-2 pb-1 border-b border-[#F0E6D8] overflow-x-auto">
+        <div className="flex items-center gap-0.5 px-2 pt-2 pb-1 border-b border-[#EDF3FD] overflow-x-auto">
           {CATEGORIES.map((category) => (
             <button
               key={category.id}
@@ -167,8 +167,8 @@ export default function EmojiPicker({ onSelect, disabled = false }: EmojiPickerP
               aria-pressed={category.id === activeCategory.id}
               className={`h-8 w-8 shrink-0 rounded-lg text-base leading-none flex items-center justify-center transition-colors cursor-pointer ${
                 category.id === activeCategory.id
-                  ? 'bg-[#78350F]'
-                  : 'hover:bg-[#FAF7F2]'
+                  ? 'bg-[#3B6FE0]'
+                  : 'hover:bg-[#F6F9FF]'
               }`}
             >
               {category.icon}
@@ -179,7 +179,7 @@ export default function EmojiPicker({ onSelect, disabled = false }: EmojiPickerP
         <div className="max-h-[248px] overflow-y-auto p-2">
           {recents.length > 0 && (
             <>
-              <div className="flex items-center gap-1.5 px-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[#7C6859]">
+              <div className="flex items-center gap-1.5 px-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-[#5F7291]">
                 <Clock className="h-3 w-3" />
                 Recently used
               </div>
@@ -191,13 +191,13 @@ export default function EmojiPicker({ onSelect, disabled = false }: EmojiPickerP
                     onClick={() => handleSelect(emoji)}
                     title={emoji}
                     aria-label={emoji}
-                    className="h-8 w-8 text-lg leading-none flex items-center justify-center rounded-lg hover:bg-[#FAF7F2] active:scale-95 transition"
+                    className="h-8 w-8 text-lg leading-none flex items-center justify-center rounded-lg hover:bg-[#F6F9FF] active:scale-95 transition"
                   >
                     {emoji}
                   </button>
                 ))}
               </div>
-              <div className="mx-1 mb-1 border-t border-[#F0E6D8]" />
+              <div className="mx-1 mb-1 border-t border-[#EDF3FD]" />
             </>
           )}
 
@@ -209,7 +209,7 @@ export default function EmojiPicker({ onSelect, disabled = false }: EmojiPickerP
                 onClick={() => handleSelect(emoji)}
                 title={emoji}
                 aria-label={emoji}
-                className="h-8 w-8 text-lg leading-none flex items-center justify-center rounded-lg hover:bg-[#FAF7F2] active:scale-95 transition"
+                className="h-8 w-8 text-lg leading-none flex items-center justify-center rounded-lg hover:bg-[#F6F9FF] active:scale-95 transition"
               >
                 {emoji}
               </button>
@@ -217,7 +217,7 @@ export default function EmojiPicker({ onSelect, disabled = false }: EmojiPickerP
           </div>
         </div>
 
-        <div className="px-3 py-1.5 border-t border-[#F0E6D8] text-[10px] text-[#7C6859]">
+        <div className="px-3 py-1.5 border-t border-[#EDF3FD] text-[10px] text-[#5F7291]">
           Windows tip: <kbd className="font-mono font-semibold">Win</kbd> +{' '}
           <kbd className="font-mono font-semibold">.</kbd> opens the system emoji keyboard too.
         </div>

@@ -13,7 +13,7 @@ export function MapstarAppIcon({
   ...props
 }: MapstarAppIconProps) {
   const id = React.useId().replace(/:/g, '')
-  const bgGradId = `mapstar-brown-bg-${id}`
+  const bgGradId = `mapstar-blue-bg-${id}`
   const goldChainId = `mapstar-gold-chain-${id}`
   const pendantFillId = `mapstar-pendant-fill-${id}`
   const starShadowId = `star-soft-shadow-${id}`
@@ -30,48 +30,48 @@ export function MapstarAppIcon({
       {...props}
     >
       <defs>
-        {/* Rich Furniture Brown Gradient Background */}
+        {/* Soft Blue Gradient Background */}
         <linearGradient id={bgGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#854D0E" />
-          <stop offset="35%" stopColor="#78350F" />
-          <stop offset="100%" stopColor="#451A03" />
+          <stop offset="0%" stopColor="#6B9BFF" />
+          <stop offset="45%" stopColor="#3B6FE0" />
+          <stop offset="100%" stopColor="#2A54BF" />
         </linearGradient>
 
-        {/* Warm Amber Gold Gradient for Necklace Chain & Pin Trim */}
+        {/* Gold Gradient for Necklace Chain & Pin Trim */}
         <linearGradient id={goldChainId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FDE047" />
-          <stop offset="50%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#B45309" />
+          <stop offset="0%" stopColor="#F8E6AD" />
+          <stop offset="50%" stopColor="#D4AF37" />
+          <stop offset="100%" stopColor="#B9962E" />
         </linearGradient>
 
-        {/* Furniture Brown Gradient for Location Pendant */}
+        {/* Deep Navy Gradient for the Location Pendant */}
         <linearGradient id={pendantFillId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#854D0E" />
-          <stop offset="100%" stopColor="#5C2607" />
+          <stop offset="0%" stopColor="#1E3355" />
+          <stop offset="100%" stopColor="#0F1B2D" />
         </linearGradient>
 
         {/* Soft Ambient Shadow for White Star */}
         <filter id={starShadowId} x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" floodColor="#241002" floodOpacity="0.55" />
+          <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" floodColor="#0B1220" floodOpacity="0.55" />
         </filter>
 
-        {/* Drop Shadow for Location Pendant on the Star */}
+        {/* Drop Shadow for the Location Pendant */}
         <filter id={pendantShadowId} x="-30%" y="-30%" width="160%" height="160%">
-          <feDropShadow dx="0" dy="1.2" stdDeviation="0.8" floodColor="#3D1804" floodOpacity="0.45" />
+          <feDropShadow dx="0" dy="1.2" stdDeviation="0.8" floodColor="#0B1220" floodOpacity="0.5" />
         </filter>
       </defs>
 
-      {/* 1. Brown Background: Furniture Brown Rounded Squircle Shield */}
+      {/* 1. Soft Blue Rounded Squircle Shield */}
       <rect width="64" height="64" rx="15" fill={`url(#${bgGradId})`} />
-      {/* Delicate Warm Amber Rim Accent */}
+      {/* Delicate Gold Rim Accent */}
       <rect
         x="0.75"
         y="0.75"
         width="62.5"
         height="62.5"
         rx="14.25"
-        stroke="#F59E0B"
-        strokeOpacity="0.35"
+        stroke="#E4C268"
+        strokeOpacity="0.55"
         strokeWidth="1.5"
         fill="none"
       />
@@ -90,7 +90,7 @@ export function MapstarAppIcon({
              L 9.2 26.5
              L 25.8 25.5 Z"
           fill="#FFFFFF"
-          stroke="#FAF7F2"
+          stroke="#EAF2FF"
           strokeWidth="0.5"
           strokeLinejoin="round"
         />
@@ -105,8 +105,8 @@ export function MapstarAppIcon({
         strokeLinecap="round"
       />
       {/* Necklace Jewel Beads */}
-      <circle cx="26.2" cy="26.8" r="1.1" fill="#FEF08A" />
-      <circle cx="37.8" cy="26.8" r="1.1" fill="#FEF08A" />
+      <circle cx="26.2" cy="26.8" r="1.1" fill="#F8E6AD" />
+      <circle cx="37.8" cy="26.8" r="1.1" fill="#F8E6AD" />
       {/* Pendant Bail Ring */}
       <circle
         cx="32"

@@ -1141,8 +1141,8 @@ export default function StarPowerView({
 
   if (user?.role !== 'ADMIN') {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 bg-[#070A12] text-slate-100">
-        <div className="max-w-md w-full bg-[#090D18] border border-slate-800 rounded-3xl p-8 text-center shadow-xl">
+      <div className="flex-1 flex items-center justify-center p-6 bg-[#080F1C] text-slate-100">
+        <div className="max-w-md w-full bg-[#0B1322] border border-slate-800 rounded-3xl p-8 text-center shadow-xl">
           <div className="h-16 w-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto mb-4">
             <Lock className="h-8 w-8" />
           </div>
@@ -1159,9 +1159,9 @@ export default function StarPowerView({
   // MAIN STAR POWER DASHBOARD: ACTIVE WHEN USER IS ADMIN
   // =========================================================================
   return (
-    <div data-star-power="true" data-no-swipe="true" className={`flex-1 flex flex-col min-h-0 overflow-hidden transition-colors duration-300 ${starLight ? 'bg-[#F6F0DF] text-[#4A3525]' : 'bg-[#070A12] text-slate-100'}`}>
+    <div data-star-power="true" data-no-swipe="true" className={`flex-1 flex flex-col min-h-0 overflow-hidden transition-colors duration-300 ${starLight ? 'bg-[#F6F9FF] text-[#223250]' : 'bg-[#080F1C] text-slate-100'}`}>
       {/* Top Glassy Star Power Banner */}
-      <div className={`shrink-0 border-b px-4 py-3 sm:px-6 relative overflow-hidden shadow-lg transition-colors duration-300 ${starLight ? 'bg-gradient-to-r from-[#FFFDF6] via-[#F3E5C4] to-[#E6C985] border-[#C8A75A]/50' : 'bg-gradient-to-r from-[#090D18] via-[#10182E] to-[#090D18] border-amber-500/20'}`}>
+      <div className={`shrink-0 border-b px-4 py-3 sm:px-6 relative overflow-hidden shadow-lg transition-colors duration-300 ${starLight ? 'bg-gradient-to-r from-[#FFFFFF] via-[#F0F6FF] to-[#DCE7F7] border-[#C9A227]/40' : 'bg-gradient-to-r from-[#0B1322] via-[#101A2B] to-[#0B1322] border-amber-500/20'}`}>
         {/* Ambient gold glow */}
         <div className="absolute -top-12 left-1/3 w-96 h-24 bg-amber-500/10 blur-3xl pointer-events-none" />
 
@@ -1205,7 +1205,7 @@ export default function StarPowerView({
 
           {/* Quick Actions */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className={`flex items-center gap-2 h-8 px-2.5 rounded-lg border ${starLight ? 'bg-[#FFFDF6]/90 border-[#C8A75A] text-[#5D472F]' : 'bg-slate-900/80 border-slate-700 text-slate-200'}`}>
+            <div className={`flex items-center gap-2 h-8 px-2.5 rounded-lg border ${starLight ? 'bg-[#FFFFFF]/90 border-[#C9A227] text-[#2E4364]' : 'bg-slate-900/80 border-slate-700 text-slate-200'}`}>
               <Star className={`h-3.5 w-3.5 ${starLight ? 'fill-amber-400 text-amber-500' : 'text-amber-300'}`} />
               <span className="text-[10px] font-bold whitespace-nowrap">Star Light</span>
               <Switch
@@ -1254,7 +1254,7 @@ export default function StarPowerView({
 
       {/* Active module navigation */}
       {activeTab !== null && (
-      <div className={`shrink-0 border-b px-4 sm:px-6 transition-colors duration-300 ${starLight ? 'bg-[#FFFDF6] border-[#C8A75A]/40' : 'bg-[#090D18] border-slate-800/80'}`}>
+      <div className={`shrink-0 border-b px-4 sm:px-6 transition-colors duration-300 ${starLight ? 'bg-[#FFFFFF] border-[#C9A227]/40' : 'bg-[#0B1322] border-slate-800/80'}`}>
         <div className="max-w-7xl mx-auto flex items-center gap-1 sm:gap-2 overflow-x-auto py-2">
           <button
             onClick={() => setActiveTab('users')}
@@ -1300,7 +1300,7 @@ export default function StarPowerView({
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
           >
-            <Shield className="h-3.5 w-3.5 text-[#E0904E]" />
+            <Shield className="h-3.5 w-3.5 text-[#7FA8FF]" />
             <span>Applications to List Properties</span>
             {verifications.filter((v) => v.status === 'PENDING').length > 0 && (
               <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px] ml-1">
@@ -1441,20 +1441,20 @@ export default function StarPowerView({
           {activeTab === null && (
             <section className="min-h-full flex flex-col items-center justify-center py-6 sm:py-10">
               <div className="text-center mb-7 sm:mb-9">
-                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-bold tracking-[0.18em] uppercase mb-3 ${starLight ? 'border-[#C8A75A]/60 bg-[#F3E5C4] text-[#765B2E]' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>
+                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-bold tracking-[0.18em] uppercase mb-3 ${starLight ? 'border-[#C9A227]/60 bg-[#FBF3DC] text-[#8C6D1F]' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>
                   <Star className="h-3 w-3 fill-amber-300" /> Star Power Command
                 </div>
-                <h2 className={`text-xl sm:text-3xl font-black tracking-tight ${starLight ? 'text-[#4A3525]' : 'text-white'}`}>
+                <h2 className={`text-xl sm:text-3xl font-black tracking-tight ${starLight ? 'text-[#223250]' : 'text-white'}`}>
                   My Lord, which star power do you wish to use today?
                 </h2>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 w-full max-w-5xl">
                 {[
-                  { id: 'users' as const, title: 'Users & Login Activity', icon: Users, count: usersList.length, color: 'from-amber-400 via-orange-500 to-amber-700', shape: 'rounded-[28%_36%_26%_34%]' },
+                  { id: 'users' as const, title: 'Users & Login Activity', icon: Users, count: usersList.length, color: 'from-amber-400 via-amber-500 to-amber-700', shape: 'rounded-[28%_36%_26%_34%]' },
                   { id: 'appeals' as const, title: 'Account & Group Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
                   { id: 'verifications' as const, title: 'Applications to List Properties', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
-                  { id: 'agent_chats' as const, title: 'Agent/Landlord Chats', icon: Sparkles, count: agentChatThreads.length, color: 'from-yellow-200 via-amber-500 to-orange-800', shape: 'rounded-[36%_28%_38%_24%]' },
+                  { id: 'agent_chats' as const, title: 'Agent/Landlord Chats', icon: Sparkles, count: agentChatThreads.length, color: 'from-yellow-200 via-amber-500 to-amber-800', shape: 'rounded-[36%_28%_38%_24%]' },
                   { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
                   { id: 'database' as const, title: 'Database Hub', icon: Database, count: 0, color: 'from-violet-300 via-purple-600 to-slate-950', shape: 'rounded-[42%_24%_36%_26%]' },
                   { id: 'chats' as const, title: 'Chat Storage & Space', icon: MessageSquare, count: chatStats?.totalCount || 0, color: 'from-cyan-300 via-sky-600 to-blue-950', shape: 'rounded-[30%_38%_24%_34%]' },
@@ -1481,16 +1481,16 @@ export default function StarPowerView({
                       className="group flex flex-col items-center gap-3 text-center cursor-pointer"
                     >
                       <div className={`relative h-24 w-24 sm:h-28 sm:w-28 ${item.shape} bg-gradient-to-br ${item.color} p-[2px] shadow-xl shadow-black/40 transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-105 group-active:scale-95`}>
-                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center ${starLight ? 'bg-[#FFFDF6]/80 border-[#8A6940]/25' : 'bg-[#0B1020]/65 border-white/20'}`}>
+                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center ${starLight ? 'bg-[#FFFFFF]/80 border-[#8C6D1F]/25' : 'bg-[#080F1C]/65 border-white/20'}`}>
                           <Icon className="h-9 w-9 sm:h-10 sm:w-10 text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.8)]" />
                         </div>
                         {item.count > 0 && (
-                          <span className="absolute -top-1 -right-1 min-w-6 h-6 px-1.5 rounded-full bg-white text-[#271810] border-2 border-[#070A12] text-[10px] font-black flex items-center justify-center shadow-lg">
+                          <span className="absolute -top-1 -right-1 min-w-6 h-6 px-1.5 rounded-full bg-white text-[#0F1B2D] border-2 border-[#080F1C] text-[10px] font-black flex items-center justify-center shadow-lg">
                             {item.count}
                           </span>
                         )}
                       </div>
-                      <span className={`max-w-28 text-[11px] sm:text-xs font-bold leading-tight transition-colors ${starLight ? 'text-[#5D472F] group-hover:text-[#9A6A20]' : 'text-slate-200 group-hover:text-amber-300'}`}>
+                      <span className={`max-w-28 text-[11px] sm:text-xs font-bold leading-tight transition-colors ${starLight ? 'text-[#2E4364] group-hover:text-[#8C6D1F]' : 'text-slate-200 group-hover:text-amber-300'}`}>
                         {item.title}
                       </span>
                     </button>
@@ -1516,7 +1516,7 @@ export default function StarPowerView({
           {activeTab === 'users' && (
             <div className="space-y-5">
               {/* Toolbar */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <div className="relative flex-1 max-w-md">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                   <Input
@@ -1552,7 +1552,7 @@ export default function StarPowerView({
                   return (
                     <div
                       key={u.id}
-                      className="bg-[#090D18] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm space-y-3.5 relative group"
+                      className="bg-[#0B1322] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm space-y-3.5 relative group"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -1569,7 +1569,7 @@ export default function StarPowerView({
                                   u.role === 'ADMIN'
                                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                                     : u.role === 'LANDLORD'
-                                    ? 'bg-amber-500/20 text-amber-300 border-[#78350F]/30'
+                                    ? 'bg-amber-500/20 text-amber-300 border-[#3B6FE0]/30'
                                     : u.role === 'AGENT'
                                     ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
                                     : 'bg-slate-800 text-slate-300 border-slate-700'
@@ -1788,7 +1788,7 @@ export default function StarPowerView({
               </div>
 
               {filteredUsers.length === 0 && (
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                   <UserX className="h-10 w-10 mx-auto mb-2 text-slate-600" />
                   <p className="text-sm font-semibold">No users matching search</p>
                 </div>
@@ -1802,7 +1802,7 @@ export default function StarPowerView({
           {activeTab === 'appeals' && (
             <div className="space-y-5">
               {/* Toolbar */}
-              <div className="flex flex-col gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div className="flex flex-col gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                   <div className="relative flex-1 max-w-md">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
@@ -1908,7 +1908,7 @@ export default function StarPowerView({
                   return (
                     <div
                       key={appeal.appealId}
-                      className="bg-[#090D18] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-5 transition shadow-sm space-y-4"
+                      className="bg-[#0B1322] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-5 transition shadow-sm space-y-4"
                     >
                       {/* Appeal Card Header */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -2106,7 +2106,7 @@ export default function StarPowerView({
                 })}
 
                 {filteredAppeals.length === 0 && (
-                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400 space-y-2">
+                  <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400 space-y-2">
                     <Scale className="h-10 w-10 mx-auto text-slate-600" />
                     <p className="text-sm font-semibold">No sanction appeals in this category</p>
                     <p className="text-xs text-slate-500">
@@ -2124,10 +2124,10 @@ export default function StarPowerView({
           {activeTab === 'verifications' && (
             <div className="space-y-6">
               {/* Top Banner */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Shield className="h-4 w-4 text-[#E0904E]" />
+                    <Shield className="h-4 w-4 text-[#7FA8FF]" />
                     Applications to List Properties
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -2161,11 +2161,11 @@ export default function StarPowerView({
                 {verifications.map((app) => (
                   <div
                     key={app.id}
-                    className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
+                    className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <div className="h-9 w-9 rounded-xl bg-[#2A1810]/60 border border-[#523018]/60 flex items-center justify-center text-[#E0904E] font-bold">
+                        <div className="h-9 w-9 rounded-xl bg-[#16233A]/60 border border-[#223250]/60 flex items-center justify-center text-[#7FA8FF] font-bold">
                           {(app.fullName || app.userEmail || '?').charAt(0).toUpperCase()}
                         </div>
                         <div>
@@ -2223,7 +2223,7 @@ export default function StarPowerView({
                                 size="sm"
                                 onClick={() => handleProcessVerification(app.id, 'APPROVE_LANDLORD')}
                                 disabled={processingVerifId === app.id}
-                                className="h-8 text-xs bg-[#78350F] hover:bg-[#854D0E] text-white font-bold cursor-pointer"
+                                className="h-8 text-xs bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold cursor-pointer"
                               >
                                 <Building className="h-3.5 w-3.5 mr-1" /> Approve Landlord Listing Rights
                               </Button>
@@ -2264,7 +2264,7 @@ export default function StarPowerView({
                 ))}
 
                 {verifications.length === 0 && (
-                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+                  <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
                     <Shield className="h-8 w-8 mx-auto mb-2 text-slate-600" />
                     <p className="text-sm font-semibold">No pending listing applications</p>
                     <p className="text-xs text-slate-500 mt-1">
@@ -2292,7 +2292,7 @@ export default function StarPowerView({
                   {verifiedAccounts.map((acc) => (
                     <div
                       key={acc.id}
-                      className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm space-y-3"
+                      className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
@@ -2302,7 +2302,7 @@ export default function StarPowerView({
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-bold text-white">{acc.fullName}</span>
-                              <Badge className={acc.role === 'LANDLORD' ? 'bg-[#78350F] text-amber-200 text-[10px]' : 'bg-purple-600 text-white text-[10px]'}>
+                              <Badge className={acc.role === 'LANDLORD' ? 'bg-[#3B6FE0] text-white text-[10px]' : 'bg-purple-600 text-white text-[10px]'}>
                                 {acc.role}
                               </Badge>
                             </div>
@@ -2315,7 +2315,7 @@ export default function StarPowerView({
                           className={`text-[10px] ${
                             acc.isIdentityVerified
                               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                              : 'bg-stone-500/20 text-stone-300 border-stone-500/40'
+                              : 'bg-slate-500/20 text-slate-300 border-slate-500/40'
                           }`}
                         >
                           {acc.isIdentityVerified ? 'Persona Verified' : 'Unverified Identity'}
@@ -2348,7 +2348,7 @@ export default function StarPowerView({
                   ))}
 
                   {verifiedAccounts.length === 0 && (
-                    <div className="col-span-2 bg-[#090D18] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+                    <div className="col-span-2 bg-[#0B1322] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
                       <p className="text-sm font-semibold">No approved listing accounts yet</p>
                       <p className="text-xs text-slate-500 mt-1">
                         When listing applications are approved, accounts will appear here for privilege management.
@@ -2366,7 +2366,7 @@ export default function StarPowerView({
           {activeTab === 'agent_chats' && (
             <div className="space-y-4">
               {/* Header */}
-              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-amber-400" />
@@ -2388,9 +2388,9 @@ export default function StarPowerView({
               </div>
 
               {/* Two-Column Chat Container */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 h-[580px] bg-[#090D18] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 h-[580px] bg-[#0B1322] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
                 {/* Left Column: Thread List */}
-                <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#070A12]/80">
+                <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#080F1C]/80">
                   <div className="p-3 border-b border-slate-800 flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-300">Active Conversations</span>
                     <Badge className="bg-slate-800 text-slate-300 text-[10px] font-mono">
@@ -2446,7 +2446,7 @@ export default function StarPowerView({
                 </div>
 
                 {/* Right Column: Chat Window & Lodge Upgrade Actions */}
-                <div className="md:col-span-8 flex flex-col h-full bg-[#090D18]">
+                <div className="md:col-span-8 flex flex-col h-full bg-[#0B1322]">
                   {selectedAgentThread ? (
                     <>
                       {/* Active Contact Header */}
@@ -2499,7 +2499,7 @@ export default function StarPowerView({
                             {selectedAgentThread.listings.map((l: any) => (
                               <div
                                 key={l.id}
-                                className="bg-[#090D18] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
+                                className="bg-[#0B1322] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
                               >
                                 <div className="font-bold text-white truncate">{l.title || 'Lodge'}</div>
                                 <div className="text-[10px] text-slate-400 truncate">
@@ -2509,10 +2509,10 @@ export default function StarPowerView({
                                   <Badge
                                     className={`text-[9px] font-bold ${
                                       l.grade === 'GRADE_III' || l.physicallyVerified
-                                        ? 'bg-amber-400 text-amber-950 border-amber-300'
+                                        ? 'bg-amber-400 text-amber-950 border-amber-200'
                                         : l.grade === 'GRADE_II'
                                         ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
-                                        : 'bg-stone-500/20 text-stone-300 border-stone-500/30'
+                                        : 'bg-slate-500/20 text-slate-300 border-slate-500/30'
                                     }`}
                                   >
                                     {l.grade === 'GRADE_III' || l.physicallyVerified ? '⭐ Grade III' : l.grade === 'GRADE_II' ? 'Grade II' : 'Grade I'}
@@ -2536,7 +2536,7 @@ export default function StarPowerView({
                       )}
 
                       {/* Message Thread Body */}
-                      <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#070A12]/40">
+                      <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#080F1C]/40">
                         {agentChatMessages.map((msg: any) => {
                           const isAdminSender = msg.senderRole === 'ADMIN'
                           return (
@@ -2555,7 +2555,7 @@ export default function StarPowerView({
                               <div
                                 className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
                                   isAdminSender
-                                    ? 'bg-[#78350F] text-white rounded-br-xs'
+                                    ? 'bg-[#3B6FE0] text-white rounded-br-xs'
                                     : 'bg-slate-800 text-slate-100 rounded-bl-xs border border-slate-700/60'
                                 }`}
                               >
@@ -2578,7 +2578,7 @@ export default function StarPowerView({
                           value={adminReplyText}
                           onChange={(e) => setAdminReplyText(e.target.value)}
                           placeholder="Type response to lister regarding inspection or Grade III..."
-                          className="flex-1 h-9 text-xs bg-[#070A12] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
+                          className="flex-1 h-9 text-xs bg-[#080F1C] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
                         />
                         <Button
                           type="submit"
@@ -2632,7 +2632,7 @@ export default function StarPowerView({
               </div>
 
               {/* Listings Search and Count */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <div className="relative flex-1 max-w-md">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                   <Input
@@ -2663,7 +2663,7 @@ export default function StarPowerView({
                 {filteredListings.map((listing) => (
                   <div
                     key={listing.id}
-                    className="bg-[#090D18] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className="bg-[#0B1322] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     <div className="flex items-start gap-4 min-w-0">
                       <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl bg-slate-800 overflow-hidden relative shrink-0 border border-slate-700/60">
@@ -2787,7 +2787,7 @@ export default function StarPowerView({
                 ))}
 
                 {filteredListings.length === 0 && (
-                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                  <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                     <Building className="h-10 w-10 mx-auto mb-2 text-slate-600" />
                     <p className="text-sm font-semibold">No listings in database</p>
                     <p className="text-xs text-slate-500 mt-1">
@@ -2805,7 +2805,7 @@ export default function StarPowerView({
           {activeTab === 'database' && (
             <div className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Total Users</span>
                     <Users className="h-4 w-4 text-amber-400" />
@@ -2816,7 +2816,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-slate-500 mt-1 block">In Supabase DB</span>
                 </div>
 
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Active Listings</span>
                     <Building className="h-4 w-4 text-yellow-400" />
@@ -2827,7 +2827,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-slate-500 mt-1 block">Real-time properties</span>
                 </div>
 
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">DB Latency</span>
                     <Zap className="h-4 w-4 text-emerald-400" />
@@ -2838,18 +2838,18 @@ export default function StarPowerView({
                   <span className="text-[10px] text-emerald-400 mt-1 block">eu-west-1 fast pool</span>
                 </div>
 
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Dual-Tier Fallback</span>
-                    <Server className="h-4 w-4 text-[#E0904E]" />
+                    <Server className="h-4 w-4 text-[#7FA8FF]" />
                   </div>
                   <div className="text-2xl font-black text-white mt-2">Active</div>
-                  <span className="text-[10px] text-[#E0904E] mt-1 block">Prisma + Supabase REST</span>
+                  <span className="text-[10px] text-[#7FA8FF] mt-1 block">Prisma + Supabase REST</span>
                 </div>
               </div>
 
               {/* Connection Specs */}
-              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Database className="h-4 w-4 text-amber-400" />
                   Supabase PostgreSQL Infrastructure
@@ -2937,7 +2937,7 @@ export default function StarPowerView({
 
               {/* Chat Storage Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Total Chat Messages</span>
                     <MessageSquare className="h-4 w-4 text-amber-400" />
@@ -2948,7 +2948,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-slate-500 mt-1 block">Stored in Supabase Postgres</span>
                 </div>
 
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Active Channels</span>
                     <Radio className="h-4 w-4 text-yellow-400" />
@@ -2959,7 +2959,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-slate-500 mt-1 block">World, Groups, DMs & Channels</span>
                 </div>
 
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Oldest Message</span>
                     <Clock className="h-4 w-4 text-emerald-400" />
@@ -2972,7 +2972,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-emerald-400 mt-1 block">Timestamp tracked</span>
                 </div>
 
-                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Direct Messages (DMs)</span>
                     <Lock className="h-4 w-4 text-amber-400" />
@@ -3034,7 +3034,7 @@ export default function StarPowerView({
               </div>
 
               {/* Channels Breakdown & Direct Purging Table */}
-              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Database className="h-4 w-4 text-amber-400" />
@@ -3094,7 +3094,7 @@ export default function StarPowerView({
           {activeTab === 'complaints' && (
             <div className="space-y-5">
               {/* Complaints Header */}
-              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <ShieldAlert className="h-4 w-4 text-rose-400" />
@@ -3111,7 +3111,7 @@ export default function StarPowerView({
                       onClick={() => setModerationSubTab('channels')}
                       className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                         moderationSubTab === 'channels'
-                          ? 'bg-[#78350F] text-white shadow'
+                          ? 'bg-[#3B6FE0] text-white shadow'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -3121,7 +3121,7 @@ export default function StarPowerView({
                       onClick={() => setModerationSubTab('users')}
                       className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                         moderationSubTab === 'users'
-                          ? 'bg-[#78350F] text-white shadow'
+                          ? 'bg-[#3B6FE0] text-white shadow'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -3131,7 +3131,7 @@ export default function StarPowerView({
                       onClick={() => setModerationSubTab('complaints')}
                       className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                         moderationSubTab === 'complaints'
-                          ? 'bg-[#78350F] text-white shadow'
+                          ? 'bg-[#3B6FE0] text-white shadow'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -3161,7 +3161,7 @@ export default function StarPowerView({
                   {channelReports.map((r) => (
                     <div
                       key={r.reportId}
-                      className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
+                      className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -3266,7 +3266,7 @@ export default function StarPowerView({
                   ))}
 
                   {channelReports.length === 0 && !loadingChannelReports && (
-                    <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                    <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                       <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500 mb-2" />
                       <p className="text-sm font-semibold">No Channel Reports Pending</p>
                       <p className="text-xs text-slate-500 mt-1">
@@ -3283,7 +3283,7 @@ export default function StarPowerView({
                   {userReports.map((r) => (
                     <div
                       key={r.reportId}
-                      className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
+                      className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
@@ -3389,7 +3389,7 @@ export default function StarPowerView({
                   ))}
 
                   {userReports.length === 0 && !loadingUserReports && (
-                    <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                    <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                       <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500 mb-2" />
                       <p className="text-sm font-semibold">No User Account Reports Pending</p>
                       <p className="text-xs text-slate-500 mt-1">
@@ -3406,7 +3406,7 @@ export default function StarPowerView({
                 {complaints.map((c) => (
                   <div
                     key={c.ticketId}
-                    className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
+                    className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -3508,7 +3508,7 @@ export default function StarPowerView({
                 ))}
 
                 {complaints.length === 0 && !loadingComplaints && (
-                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                  <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                     <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500 mb-2" />
                     <p className="text-sm font-semibold">No Customer Complaints Pending</p>
                     <p className="text-xs text-slate-500 mt-1">
@@ -3526,7 +3526,7 @@ export default function StarPowerView({
              ========================================================================= */}
           {activeTab === 'activity' && (
             <div className="space-y-5">
-              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Activity className="h-4 w-4 text-emerald-400" />
@@ -3591,7 +3591,7 @@ export default function StarPowerView({
           {activeTab === 'calls' && (
             <div className="space-y-6">
               {/* Header Banner */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#0C1527] via-[#0E1B33] to-[#0A1120] border border-cyan-500/20 shadow-xl">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#0B1322] via-[#0E1B33] to-[#080F1C] border border-cyan-500/20 shadow-xl">
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="h-8 w-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
@@ -3637,7 +3637,7 @@ export default function StarPowerView({
               {/* 4 Stat Overview Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
                 {/* Total Calls */}
-                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
+                <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Calls</span>
                     <div className="h-7 w-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
@@ -3649,7 +3649,7 @@ export default function StarPowerView({
                 </div>
 
                 {/* Completed Calls */}
-                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
+                <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Completed</span>
                     <div className="h-7 w-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
@@ -3665,7 +3665,7 @@ export default function StarPowerView({
                 </div>
 
                 {/* Missed / Declined */}
-                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
+                <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unanswered</span>
                     <div className="h-7 w-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
@@ -3681,7 +3681,7 @@ export default function StarPowerView({
                 </div>
 
                 {/* Talk Time */}
-                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
+                <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Talk Time</span>
                     <div className="h-7 w-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
@@ -3698,7 +3698,7 @@ export default function StarPowerView({
               </div>
 
               {/* Filters and Search Bar */}
-              <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80 space-y-3">
+              <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80 space-y-3">
                 <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
                   {/* Search */}
                   <div className="relative flex-1">
@@ -3747,12 +3747,12 @@ export default function StarPowerView({
               {/* Call Records Stream */}
               <div className="space-y-3">
                 {loadingCalls && callHistory.length === 0 ? (
-                  <div className="p-12 text-center rounded-3xl bg-[#090D18] border border-slate-800">
+                  <div className="p-12 text-center rounded-3xl bg-[#0B1322] border border-slate-800">
                     <Loader2 className="h-6 w-6 text-cyan-400 animate-spin mx-auto mb-2" />
                     <p className="text-xs text-slate-400">Loading call history logs...</p>
                   </div>
                 ) : filteredCalls.length === 0 ? (
-                  <div className="p-12 text-center rounded-3xl bg-[#090D18] border border-slate-800">
+                  <div className="p-12 text-center rounded-3xl bg-[#0B1322] border border-slate-800">
                     <Phone className="h-8 w-8 text-slate-600 mx-auto mb-2.5" />
                     <h3 className="text-sm font-bold text-white mb-1">No call records found</h3>
                     <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -3765,7 +3765,7 @@ export default function StarPowerView({
                   filteredCalls.map((call) => (
                     <div
                       key={call.callId}
-                      className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80 hover:border-cyan-500/30 transition shadow-sm"
+                      className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80 hover:border-cyan-500/30 transition shadow-sm"
                     >
                       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3.5">
                         {/* Participants (Caller -> Callee) */}
@@ -3908,7 +3908,7 @@ export default function StarPowerView({
         open={Boolean(confirmDeleteUser)}
         onOpenChange={(open) => !open && setConfirmDeleteUser(null)}
       >
-        <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6">
+        <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <AlertTriangle className="h-6 w-6" />
@@ -3950,7 +3950,7 @@ export default function StarPowerView({
         open={confirmClearAllListings}
         onOpenChange={setConfirmClearAllListings}
       >
-        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/30 text-slate-100 rounded-3xl p-6">
+        <DialogContent className="max-w-md bg-[#0B1322] border border-rose-500/30 text-slate-100 rounded-3xl p-6">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <Trash2 className="h-6 w-6" />
@@ -3991,7 +3991,7 @@ export default function StarPowerView({
         open={confirmWipeModal}
         onOpenChange={setConfirmWipeModal}
       >
-        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/40 text-slate-100 rounded-3xl p-6 shadow-2xl">
+        <DialogContent className="max-w-md bg-[#0B1322] border border-rose-500/40 text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <AlertTriangle className="h-6 w-6" />
@@ -4035,7 +4035,7 @@ export default function StarPowerView({
         open={confirmPurgeAllChats}
         onOpenChange={setConfirmPurgeAllChats}
       >
-        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/40 text-slate-100 rounded-3xl p-6 shadow-2xl">
+        <DialogContent className="max-w-md bg-[#0B1322] border border-rose-500/40 text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <Trash2 className="h-6 w-6" />
@@ -4079,7 +4079,7 @@ export default function StarPowerView({
         open={Boolean(confirmPurgeChannelId)}
         onOpenChange={(open) => !open && setConfirmPurgeChannelId(null)}
       >
-        <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6">
+        <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <Trash2 className="h-6 w-6" />
@@ -4117,7 +4117,7 @@ export default function StarPowerView({
       {/* Moderation Dialog: Suspend / Ban / Reinstate Personal User Account */}
       {moderatingUser && (
         <Dialog open={Boolean(moderatingUser)} onOpenChange={(open) => !open && setModeratingUser(null)}>
-          <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
+          <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
             <DialogHeader>
               <div className="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-2 mx-auto">
                 {moderationTargetStatus === 'BANNED' ? (
@@ -4232,7 +4232,7 @@ export default function StarPowerView({
           : resolvingAppeal.channelName || resolvingAppeal.channelId
         return (
         <Dialog open={Boolean(resolvingAppeal)} onOpenChange={(open) => !open && setResolvingAppeal(null)}>
-          <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
+          <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
             <DialogHeader>
               <div className="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-2 mx-auto">
                 <Scale className="h-6 w-6" />
@@ -4350,7 +4350,7 @@ export default function StarPowerView({
           : replyingAppeal.channelName || replyingAppeal.channelId
         return (
           <Dialog open={Boolean(replyingAppeal)} onOpenChange={(open) => !open && setReplyingAppeal(null)}>
-            <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
+            <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
               <DialogHeader>
                 <div className="h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 mb-2 mx-auto">
                   <MessageSquareReply className="h-6 w-6" />
@@ -4404,7 +4404,7 @@ export default function StarPowerView({
       })()}
       {/* Confirmation Dialog: Clear All Voice Call History */}
       <Dialog open={confirmClearCallsModal} onOpenChange={setConfirmClearCallsModal}>
-        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/30 text-slate-100 rounded-3xl p-6 shadow-2xl">
+        <DialogContent className="max-w-md bg-[#0B1322] border border-rose-500/30 text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <Trash2 className="h-6 w-6" />

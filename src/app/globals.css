@@ -43,75 +43,95 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* Mapstar palette: white, soft blue and restrained gold.
+   Gold is reserved for ratings, verified badges and fine accents. */
+@theme {
+  --color-amber-50: #F4F8FF;
+  --color-amber-100: #E9F1FE;
+  --color-amber-200: #D6E5FC;
+  --color-amber-300: #F1D98F;
+  --color-amber-400: #E4C268;
+  --color-amber-500: #D4AF37;
+  --color-amber-600: #B9962E;
+  --color-amber-700: #8C6D1F;
+  --color-amber-800: #1E3355;
+  --color-amber-900: #16233A;
+  --color-amber-950: #1B2B45;
+}
+
 :root {
   --radius: 0.625rem;
-  /* Furniture Brown & White Accents (Light) */
-  --background: #FAF7F2;
-  --foreground: #271810;
+  /* White & Soft Blue (Light) */
+  --background: #F6F9FF;
+  --foreground: #0F1B2D;
   --card: #FFFFFF;
-  --card-foreground: #271810;
+  --card-foreground: #0F1B2D;
   --popover: #FFFFFF;
-  --popover-foreground: #271810;
-  --primary: #78350F;
+  --popover-foreground: #0F1B2D;
+  --primary: #3B6FE0;
   --primary-foreground: #FFFFFF;
-  --secondary: #F3ECE2;
-  --secondary-foreground: #3B2314;
-  --muted: #F3ECE2;
-  --muted-foreground: #7C6859;
-  --accent: #EFE4D4;
-  --accent-foreground: #3B2314;
+  --secondary: #EAF1FC;
+  --secondary-foreground: #1E3355;
+  --muted: #EEF3FB;
+  --muted-foreground: #5F7291;
+  --accent: #E8F0FE;
+  --accent-foreground: #1E3355;
   --destructive: #B91C1C;
-  --border: #E5DAC8;
-  --input: #EFE8DC;
-  --ring: #854D0E;
-  --chart-1: #78350F;
-  --chart-2: #A16207;
-  --chart-3: #CA8A04;
-  --chart-4: #D97706;
-  --chart-5: #B45309;
-  --sidebar: #FAF7F2;
-  --sidebar-foreground: #271810;
-  --sidebar-primary: #78350F;
+  --border: #DCE7F7;
+  --input: #E8F0FB;
+  --ring: #3B6FE0;
+  --gold: #C9A227;
+  --gold-soft: #F6E7B5;
+  --chart-1: #3B6FE0;
+  --chart-2: #6B9BFF;
+  --chart-3: #C9A227;
+  --chart-4: #2E5CCB;
+  --chart-5: #8C6D1F;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #0F1B2D;
+  --sidebar-primary: #3B6FE0;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EFE4D4;
-  --sidebar-accent-foreground: #3B2314;
-  --sidebar-border: #E5DAC8;
-  --sidebar-ring: #854D0E;
+  --sidebar-accent: #E8F0FE;
+  --sidebar-accent-foreground: #1E3355;
+  --sidebar-border: #DCE7F7;
+  --sidebar-ring: #3B6FE0;
 }
 
 .dark {
-  /* Furniture Walnut & White Accents (Dark) */
-  --background: #120C08;
-  --foreground: #FAF6F0;
-  --card: #1A120B;
-  --card-foreground: #FAF6F0;
-  --popover: #1A120B;
-  --popover-foreground: #FAF6F0;
-  --primary: #C2783B;
+  /* Deep Navy & Soft Blue (Dark) */
+  --background: #0B1220;
+  --foreground: #EAF2FF;
+  --card: #101A2B;
+  --card-foreground: #EAF2FF;
+  --popover: #101A2B;
+  --popover-foreground: #EAF2FF;
+  --primary: #4B7BE5;
   --primary-foreground: #FFFFFF;
-  --secondary: #271A12;
-  --secondary-foreground: #FAF6F0;
-  --muted: #271A12;
-  --muted-foreground: #A8988B;
-  --accent: #322218;
-  --accent-foreground: #FAF6F0;
+  --secondary: #16233A;
+  --secondary-foreground: #EAF2FF;
+  --muted: #152238;
+  --muted-foreground: #93A7C4;
+  --accent: #1B2B45;
+  --accent-foreground: #EAF2FF;
   --destructive: #DC2626;
-  --border: #382618;
-  --input: #2B1C13;
-  --ring: #C2783B;
-  --chart-1: #C2783B;
-  --chart-2: #E0904E;
-  --chart-3: #B45309;
-  --chart-4: #92400E;
-  --chart-5: #78350F;
-  --sidebar: #160F0A;
-  --sidebar-foreground: #FAF6F0;
-  --sidebar-primary: #C2783B;
+  --border: #223250;
+  --input: #16233A;
+  --ring: #6B9BFF;
+  --gold: #D4AF37;
+  --gold-soft: #2E2408;
+  --chart-1: #6B9BFF;
+  --chart-2: #3B6FE0;
+  --chart-3: #D4AF37;
+  --chart-4: #93A7C4;
+  --chart-5: #8C6D1F;
+  --sidebar: #0B1220;
+  --sidebar-foreground: #EAF2FF;
+  --sidebar-primary: #4B7BE5;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #271A12;
-  --sidebar-accent-foreground: #FAF6F0;
-  --sidebar-border: #382618;
-  --sidebar-ring: #C2783B;
+  --sidebar-accent: #16233A;
+  --sidebar-accent-foreground: #EAF2FF;
+  --sidebar-border: #223250;
+  --sidebar-ring: #6B9BFF;
 }
 
 @layer base {
@@ -121,9 +141,17 @@
   body {
     @apply bg-background text-foreground;
   }
+  ::selection {
+    background: #D6E5FC;
+    color: #0F1B2D;
+  }
+  .dark ::selection {
+    background: #2E5CCB;
+    color: #FFFFFF;
+  }
 }
 
-/* Custom Scrollbars in Furniture Brown */
+/* Custom Scrollbars in Soft Blue */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -132,15 +160,15 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D5C8B5;
+  background: #C9D8EA;
   border-radius: 9999px;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: #3A281C;
+  background: #223250;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #B59E85;
+  background: #A9BFDB;
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #5A3E2B;
+  background: #2E4364;
 }

@@ -166,28 +166,28 @@ export default function SettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-white dark:bg-[#1A120B] border border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] rounded-3xl p-6 shadow-2xl">
+      <DialogContent className="max-w-md bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] rounded-3xl p-6 shadow-2xl">
         <DialogHeader>
-          <DialogTitle className="text-lg font-bold text-[#271810] dark:text-white">
+          <DialogTitle className="text-lg font-bold text-[#0F1B2D] dark:text-white">
             Settings & Preferences
           </DialogTitle>
-          <DialogDescription className="text-xs text-[#7C6859] dark:text-[#B8A598]">
+          <DialogDescription className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
             Manage your account session, device permissions, and platform policies.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5 mt-4">
           {/* 1. Authentication & Account Management */}
-          <div className="rounded-2xl border border-[#E5DAC8] dark:border-[#382618] p-4 bg-[#FAF7F2]/70 dark:bg-[#120C08]/70">
-            <div className="text-xs font-bold text-[#271810] dark:text-white mb-2">
+          <div className="rounded-2xl border border-[#DCE7F7] dark:border-[#223250] p-4 bg-[#F6F9FF]/70 dark:bg-[#0B1220]/70">
+            <div className="text-xs font-bold text-[#0F1B2D] dark:text-white mb-2">
               Account & Session
             </div>
 
             {user ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#7C6859] dark:text-[#B8A598]">Signed in as</span>
-                  <span className="font-semibold text-[#271810] dark:text-[#FAF6F0] truncate max-w-[200px]">
+                  <span className="text-[#5F7291] dark:text-[#93A7C4]">Signed in as</span>
+                  <span className="font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] truncate max-w-[200px]">
                     {user.email}
                   </span>
                 </div>
@@ -198,14 +198,14 @@ export default function SettingsDialog({
                     onLogout()
                     onOpenChange(false)
                   }}
-                  className="w-full h-9 border-[#E5DAC8] dark:border-[#382618] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold cursor-pointer"
+                  className="w-full h-9 border-[#DCE7F7] dark:border-[#223250] text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5 mr-2" /> Sign Out
                 </Button>
               </div>
             ) : (
               <div className="space-y-2">
-                <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] mb-3">
+                <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mb-3">
                   Sign in to save lodges, contact landlords directly, and chat with verified agents.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -215,7 +215,7 @@ export default function SettingsDialog({
                       onOpenChange(false)
                       onOpenAuth('login')
                     }}
-                    className="h-9 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-xs shadow-md shadow-[#78350F]/25 cursor-pointer"
+                    className="h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
                   >
                     <LogIn className="h-3.5 w-3.5 mr-1.5" /> Sign In
                   </Button>
@@ -226,7 +226,7 @@ export default function SettingsDialog({
                       onOpenChange(false)
                       onOpenAuth('signup')
                     }}
-                    className="h-9 border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] hover:bg-[#FAF7F2] dark:hover:bg-[#24160E] text-xs font-semibold cursor-pointer"
+                    className="h-9 border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] hover:bg-[#F6F9FF] dark:hover:bg-[#14213A] text-xs font-semibold cursor-pointer"
                   >
                     <UserPlus className="h-3.5 w-3.5 mr-1.5" /> Sign Up
                   </Button>
@@ -236,27 +236,27 @@ export default function SettingsDialog({
           </div>
 
           {/* 2. Device & App Permissions */}
-          <div className="rounded-2xl border border-[#E5DAC8] dark:border-[#382618] p-4 bg-[#FAF7F2]/70 dark:bg-[#120C08]/70">
+          <div className="rounded-2xl border border-[#DCE7F7] dark:border-[#223250] p-4 bg-[#F6F9FF]/70 dark:bg-[#0B1220]/70">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-[#271810] dark:text-white">
+              <span className="text-xs font-bold text-[#0F1B2D] dark:text-white">
                 Device & System Permissions
               </span>
-              <span className="text-[10px] text-[#7C6859] dark:text-[#B8A598]">
+              <span className="text-[10px] text-[#5F7291] dark:text-[#93A7C4]">
                 GPS & Alerts
               </span>
             </div>
 
             <div className="space-y-3">
               {/* Geolocation Row */}
-              <div className="p-2.5 rounded-xl bg-white dark:bg-[#1A120B] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-2">
+              <div className="p-2.5 rounded-xl bg-white dark:bg-[#101A2B] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-[#78350F] dark:text-[#E0904E] shrink-0 mt-0.5">
+                    <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0 mt-0.5">
                       <Compass className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0]">
+                        <span className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                           GPS Location
                         </span>
                         {locationStatus === 'granted' && (
@@ -275,7 +275,7 @@ export default function SettingsDialog({
                           </span>
                         )}
                       </div>
-                      <p className="text-[10.5px] text-[#7C6859] dark:text-[#B8A598] leading-tight mt-0.5">
+                      <p className="text-[10.5px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
                         Powers the spinning GPS map tool and live distance calculation.
                       </p>
                     </div>
@@ -289,7 +289,7 @@ export default function SettingsDialog({
                     className={`h-7 px-2.5 text-[11px] font-semibold shrink-0 rounded-lg cursor-pointer transition ${
                       locationStatus === 'granted'
                         ? 'border-emerald-200 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
-                        : 'border-[#E5DAC8] dark:border-[#382618] text-[#78350F] dark:text-[#E0904E] hover:bg-[#FAF7F2] dark:hover:bg-[#24160E]'
+                        : 'border-[#DCE7F7] dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#F6F9FF] dark:hover:bg-[#14213A]'
                     }`}
                   >
                     {locationStatus === 'granted' ? 'Allowed' : 'Enable'}
@@ -298,7 +298,7 @@ export default function SettingsDialog({
 
                 {/* Unblock Guidance if blocked by browser settings */}
                 {showLocationHelp && locationStatus === 'denied' && (
-                  <div className="p-2.5 rounded-lg bg-amber-50/90 dark:bg-[#251710] border border-amber-300 dark:border-amber-900/60 text-xs text-[#78350F] dark:text-[#E0904E] space-y-2 animate-in fade-in duration-200">
+                  <div className="p-2.5 rounded-lg bg-amber-50/90 dark:bg-[#14213A] border border-amber-200 dark:border-amber-900/60 text-xs text-[#3B6FE0] dark:text-[#7FA8FF] space-y-2 animate-in fade-in duration-200">
                     <div className="flex items-start gap-2 text-[11px] leading-relaxed">
                       <span className="text-sm">🔒</span>
                       <div>
@@ -311,7 +311,7 @@ export default function SettingsDialog({
                         checkPermissions()
                         requestLocation()
                       }}
-                      className="w-full h-7 text-[11px] font-semibold bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] text-white cursor-pointer"
+                      className="w-full h-7 text-[11px] font-semibold bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white cursor-pointer"
                     >
                       <RefreshCw className="h-3 w-3 mr-1.5" /> Re-check & Enable Location
                     </Button>
@@ -320,15 +320,15 @@ export default function SettingsDialog({
               </div>
 
               {/* Push Notifications Row */}
-              <div className="p-2.5 rounded-xl bg-white dark:bg-[#1A120B] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-2">
+              <div className="p-2.5 rounded-xl bg-white dark:bg-[#101A2B] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-[#78350F] dark:text-[#E0904E] shrink-0 mt-0.5">
+                    <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0 mt-0.5">
                       <BellRing className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0]">
+                        <span className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                           Notifications
                         </span>
                         {notificationStatus === 'granted' && (
@@ -347,7 +347,7 @@ export default function SettingsDialog({
                           </span>
                         )}
                       </div>
-                      <p className="text-[10.5px] text-[#7C6859] dark:text-[#B8A598] leading-tight mt-0.5">
+                      <p className="text-[10.5px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
                         Get instant alerts on price reductions and agent message replies.
                       </p>
                     </div>
@@ -360,7 +360,7 @@ export default function SettingsDialog({
                     className={`h-7 px-2.5 text-[11px] font-semibold shrink-0 rounded-lg cursor-pointer transition ${
                       notificationStatus === 'granted'
                         ? 'border-emerald-200 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
-                        : 'border-[#E5DAC8] dark:border-[#382618] text-[#78350F] dark:text-[#E0904E] hover:bg-[#FAF7F2] dark:hover:bg-[#24160E]'
+                        : 'border-[#DCE7F7] dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#F6F9FF] dark:hover:bg-[#14213A]'
                     }`}
                   >
                     {notificationStatus === 'granted' ? 'Send Test' : 'Enable'}
@@ -369,7 +369,7 @@ export default function SettingsDialog({
 
                 {/* Unblock Guidance if blocked by browser settings */}
                 {showNotificationHelp && notificationStatus === 'denied' && (
-                  <div className="p-2.5 rounded-lg bg-amber-50/90 dark:bg-[#251710] border border-amber-300 dark:border-amber-900/60 text-xs text-[#78350F] dark:text-[#E0904E] space-y-2 animate-in fade-in duration-200">
+                  <div className="p-2.5 rounded-lg bg-amber-50/90 dark:bg-[#14213A] border border-amber-200 dark:border-amber-900/60 text-xs text-[#3B6FE0] dark:text-[#7FA8FF] space-y-2 animate-in fade-in duration-200">
                     <div className="flex items-start gap-2 text-[11px] leading-relaxed">
                       <span className="text-sm">🔒</span>
                       <div>
@@ -382,7 +382,7 @@ export default function SettingsDialog({
                         checkPermissions()
                         requestNotification()
                       }}
-                      className="w-full h-7 text-[11px] font-semibold bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] text-white cursor-pointer"
+                      className="w-full h-7 text-[11px] font-semibold bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white cursor-pointer"
                     >
                       <RefreshCw className="h-3 w-3 mr-1.5" /> Re-check & Enable Notifications
                     </Button>
@@ -391,7 +391,7 @@ export default function SettingsDialog({
               </div>
 
               {permissionNotice && (
-                <div className="text-[11px] px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-[#251710] border border-amber-200/80 dark:border-amber-900/60 text-[#78350F] dark:text-[#E0904E] animate-in fade-in duration-200">
+                <div className="text-[11px] px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-[#14213A] border border-amber-200/80 dark:border-amber-900/60 text-[#3B6FE0] dark:text-[#7FA8FF] animate-in fade-in duration-200">
                   {permissionNotice}
                 </div>
               )}
@@ -407,16 +407,16 @@ export default function SettingsDialog({
                 onOpenChange(false)
                 onOpenGuide()
               }}
-              className="w-full h-9 justify-start text-xs border-[#E5DAC8] dark:border-[#382618] text-[#3B2314] dark:text-[#FAF6F0] hover:bg-[#FAF7F2] dark:hover:bg-[#24160E] cursor-pointer"
+              className="w-full h-9 justify-start text-xs border-[#DCE7F7] dark:border-[#223250] text-[#1E3355] dark:text-[#EAF2FF] hover:bg-[#F6F9FF] dark:hover:bg-[#14213A] cursor-pointer"
             >
-              <HelpCircle className="h-4 w-4 mr-2 text-[#78350F] dark:text-[#E0904E]" />
+              <HelpCircle className="h-4 w-4 mr-2 text-[#3B6FE0] dark:text-[#7FA8FF]" />
               How Mapstar Works (User Guide)
             </Button>
           </div>
 
           {/* Fee Policy Footnote */}
-          <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-[#2A1810] border border-amber-300 dark:border-[#523018] text-[11px] text-[#78350F] dark:text-[#E0904E] flex items-start gap-2">
-            <Scale className="h-4 w-4 shrink-0 mt-0.5 text-[#78350F] dark:text-[#E0904E]" />
+          <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-[#16233A] border border-amber-200 dark:border-[#223250] text-[11px] text-[#3B6FE0] dark:text-[#7FA8FF] flex items-start gap-2">
+            <Scale className="h-4 w-4 shrink-0 mt-0.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
             <span>
               <strong>Regulated Fees Guarantee:</strong> Agent inspection and finding fees are legally capped at 5%. Direct landlord tenancies are 100% free of agent charges.
             </span>

@@ -22,15 +22,15 @@ export const PIN_COLORS = {
     primary: '#10B981',
     dark: '#047857',
     houseFill: '#064E3B',
-    starFill: '#FBBF24', // golden star or crisp white
+    starFill: '#DFBE52', // golden star or crisp white
     halo: '#34D399',
   },
   COMING_SOON: {
-    primary: '#F59E0B',
-    dark: '#B45309',
-    houseFill: '#78350F',
+    primary: '#D4AF37',
+    dark: '#2E5CCB',
+    houseFill: '#3B6FE0',
     starFill: '#FFFFFF',
-    halo: '#FBBF24',
+    halo: '#DFBE52',
   },
   UNAVAILABLE: {
     primary: '#EF4444',
@@ -54,7 +54,7 @@ export const PIN_COLORS = {
  */
 export function generateStarHouseSvg(state: PinState, featured = false): string {
   const colors = PIN_COLORS[state]
-  const strokeHighlight = featured ? '#FDE047' : '#FFFFFF'
+  const strokeHighlight = featured ? '#F2CA5C' : '#FFFFFF'
   const strokeWidth = featured ? 2.5 : 1.8
 
   return `<svg width="48" height="58" viewBox="0 0 48 58" xmlns="http://www.w3.org/2000/svg">

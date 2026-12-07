@@ -235,16 +235,16 @@ export default function SettingsView({
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#FAF7F2] dark:bg-[#070A12] overflow-y-auto p-4 sm:p-6 pb-28">
+    <div className="flex-1 flex flex-col h-full bg-[#F6F9FF] dark:bg-[#080F1C] overflow-y-auto p-4 sm:p-6 pb-28">
       <div className="max-w-3xl mx-auto w-full space-y-6">
         {/* Page Header */}
-        <div className="bg-white dark:bg-[#1A120B] border border-[#E5DAC8] dark:border-[#382618] rounded-3xl p-5 sm:p-6 shadow-sm">
+        <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl sm:text-2xl font-black text-[#271810] dark:text-[#FAF6F0] tracking-tight flex items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-black text-[#0F1B2D] dark:text-[#EAF2FF] tracking-tight flex items-center gap-2">
                 Settings & Preferences
               </h1>
-              <p className="text-xs text-[#7C6859] dark:text-[#B8A598] mt-1">
+              <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1">
                 Manage your device permissions, account synchronization, and explore platform standards.
               </p>
             </div>
@@ -265,7 +265,7 @@ export default function SettingsView({
                 <Button
                   size="sm"
                   onClick={() => onOpenAuth('login')}
-                  className="h-9 px-4 text-xs font-bold bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white rounded-xl shadow-sm cursor-pointer"
+                  className="h-9 px-4 text-xs font-bold bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white rounded-xl shadow-sm cursor-pointer"
                 >
                   <LogIn className="h-3.5 w-3.5 mr-1.5" /> Log In / Register
                 </Button>
@@ -275,11 +275,11 @@ export default function SettingsView({
         </div>
 
         {/* 1. Device Permissions Section */}
-        <div className="bg-white dark:bg-[#1A120B] border border-[#E5DAC8] dark:border-[#382618] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-[#E5DAC8]/70 dark:border-[#382618] pb-3">
+        <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-[#DCE7F7]/70 dark:border-[#223250] pb-3">
             <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
-              <h2 className="text-sm font-bold text-[#271810] dark:text-[#FAF6F0]">
+              <Compass className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+              <h2 className="text-sm font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                 Device Access & Hardware Controls
               </h2>
             </div>
@@ -287,7 +287,7 @@ export default function SettingsView({
               variant="ghost"
               size="sm"
               onClick={checkPermissions}
-              className="h-7 px-2 text-[11px] text-[#78350F] dark:text-[#E0904E] cursor-pointer"
+              className="h-7 px-2 text-[11px] text-[#3B6FE0] dark:text-[#7FA8FF] cursor-pointer"
             >
               <RefreshCw className="h-3 w-3 mr-1" /> Re-check
             </Button>
@@ -295,15 +295,15 @@ export default function SettingsView({
 
           <div className="space-y-3">
             {/* GPS Location Row */}
-            <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-2.5">
+            <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="p-2 rounded-xl bg-amber-100/70 dark:bg-amber-950/60 text-[#78350F] dark:text-[#E0904E] shrink-0 mt-0.5">
+                  <div className="p-2 rounded-xl bg-amber-100/70 dark:bg-amber-950/60 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0 mt-0.5">
                     <MapPin className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0]">
+                      <span className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                         GPS Geolocation
                       </span>
                       {locationStatus === 'granted' && (
@@ -322,7 +322,7 @@ export default function SettingsView({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-tight mt-0.5">
+                    <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
                       Powers live distance calculations, walk-time estimates, and campus radar proximity.
                     </p>
                   </div>
@@ -335,7 +335,7 @@ export default function SettingsView({
                   className={`h-8 px-3 text-xs font-semibold shrink-0 rounded-xl cursor-pointer transition ${
                     locationStatus === 'granted'
                       ? 'border-emerald-200 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
-                      : 'border-[#E5DAC8] dark:border-[#382618] text-[#78350F] dark:text-[#E0904E] hover:bg-white dark:hover:bg-[#1A120B]'
+                      : 'border-[#DCE7F7] dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-white dark:hover:bg-[#101A2B]'
                   }`}
                 >
                   {locationStatus === 'granted' ? 'Refresh GPS' : 'Enable GPS'}
@@ -343,7 +343,7 @@ export default function SettingsView({
               </div>
 
               {showLocationHelp && locationStatus === 'denied' && (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-[#251710] border border-amber-300 dark:border-amber-900/60 text-xs text-[#78350F] dark:text-[#E0904E] space-y-2">
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-[#14213A] border border-amber-200 dark:border-amber-900/60 text-xs text-[#3B6FE0] dark:text-[#7FA8FF] space-y-2">
                   <p className="text-[11px] leading-relaxed">
                     <strong>To unblock in your browser:</strong> Click the lock or settings icon in your URL address bar, set Location to <strong>Allow</strong>, then tap Re-check.
                   </p>
@@ -353,7 +353,7 @@ export default function SettingsView({
                       checkPermissions()
                       requestLocation()
                     }}
-                    className="w-full h-8 text-xs font-semibold bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] text-white rounded-lg cursor-pointer"
+                    className="w-full h-8 text-xs font-semibold bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white rounded-lg cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-check & Enable Location
                   </Button>
@@ -362,15 +362,15 @@ export default function SettingsView({
             </div>
 
             {/* Push Notifications Row */}
-            <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-2.5">
+            <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
-                  <div className="p-2 rounded-xl bg-amber-100/70 dark:bg-amber-950/60 text-[#78350F] dark:text-[#E0904E] shrink-0 mt-0.5">
+                  <div className="p-2 rounded-xl bg-amber-100/70 dark:bg-amber-950/60 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0 mt-0.5">
                     <BellRing className="h-4 w-4" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0]">
+                      <span className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                         Push Notifications
                       </span>
                       {notificationStatus === 'granted' && (
@@ -384,7 +384,7 @@ export default function SettingsView({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-tight mt-0.5">
+                    <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
                       Receive instant alerts on lodge price cuts, new vacancies, and landlord replies.
                     </p>
                   </div>
@@ -397,7 +397,7 @@ export default function SettingsView({
                   className={`h-8 px-3 text-xs font-semibold shrink-0 rounded-xl cursor-pointer transition ${
                     notificationStatus === 'granted'
                       ? 'border-emerald-200 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
-                      : 'border-[#E5DAC8] dark:border-[#382618] text-[#78350F] dark:text-[#E0904E] hover:bg-white dark:hover:bg-[#1A120B]'
+                      : 'border-[#DCE7F7] dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-white dark:hover:bg-[#101A2B]'
                   }`}
                 >
                   {notificationStatus === 'granted' ? 'Send Test' : 'Enable Alerts'}
@@ -405,7 +405,7 @@ export default function SettingsView({
               </div>
 
               {showNotificationHelp && notificationStatus === 'denied' && (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-[#251710] border border-amber-300 dark:border-amber-900/60 text-xs text-[#78350F] dark:text-[#E0904E] space-y-2">
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-[#14213A] border border-amber-200 dark:border-amber-900/60 text-xs text-[#3B6FE0] dark:text-[#7FA8FF] space-y-2">
                   <p className="text-[11px] leading-relaxed">
                     <strong>To unblock in your browser:</strong> Click the lock icon in your URL address bar, change Notifications to <strong>Allow</strong>, then tap Re-check.
                   </p>
@@ -415,7 +415,7 @@ export default function SettingsView({
                       checkPermissions()
                       requestNotification()
                     }}
-                    className="w-full h-8 text-xs font-semibold bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] text-white rounded-lg cursor-pointer"
+                    className="w-full h-8 text-xs font-semibold bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white rounded-lg cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-check & Enable Notifications
                   </Button>
@@ -424,7 +424,7 @@ export default function SettingsView({
             </div>
 
             {/* Microphone Permission Row */}
-            <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-2.5">
+            <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-2.5">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="p-2 rounded-xl bg-cyan-100/70 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-400 shrink-0 mt-0.5">
@@ -432,7 +432,7 @@ export default function SettingsView({
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-[#271810] dark:text-[#FAF6F0]">
+                      <span className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                         Microphone Hardware Access
                       </span>
                       {micStatus === 'granted' && (
@@ -451,7 +451,7 @@ export default function SettingsView({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-tight mt-0.5">
+                    <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
                       Required to place and receive encrypted voice calls with verified landlords, agents, and tenants.
                     </p>
                   </div>
@@ -464,7 +464,7 @@ export default function SettingsView({
                   className={`h-8 px-3 text-xs font-semibold shrink-0 rounded-xl cursor-pointer transition ${
                     micStatus === 'granted'
                       ? 'border-emerald-200 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
-                      : 'border-[#E5DAC8] dark:border-[#382618] text-[#78350F] dark:text-[#E0904E] hover:bg-white dark:hover:bg-[#1A120B]'
+                      : 'border-[#DCE7F7] dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-white dark:hover:bg-[#101A2B]'
                   }`}
                 >
                   {micStatus === 'granted' ? 'Mic Ready' : 'Enable Mic'}
@@ -472,7 +472,7 @@ export default function SettingsView({
               </div>
 
               {showMicHelp && micStatus === 'denied' && (
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-[#251710] border border-amber-300 dark:border-amber-900/60 text-xs text-[#78350F] dark:text-[#E0904E] space-y-2">
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-[#14213A] border border-amber-200 dark:border-amber-900/60 text-xs text-[#3B6FE0] dark:text-[#7FA8FF] space-y-2">
                   <p className="text-[11px] leading-relaxed">
                     <strong>To unblock in your phone or browser:</strong> Tap the lock or tune icon in your browser address bar (or on mobile: Phone Settings &gt; Apps &gt; Browser &gt; Permissions &gt; Microphone), set to <strong>Allow</strong>, then tap Re-check below.
                   </p>
@@ -482,7 +482,7 @@ export default function SettingsView({
                       checkPermissions()
                       requestMicrophone()
                     }}
-                    className="w-full h-8 text-xs font-semibold bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] text-white rounded-lg cursor-pointer"
+                    className="w-full h-8 text-xs font-semibold bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white rounded-lg cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-check & Enable Microphone
                   </Button>
@@ -491,7 +491,7 @@ export default function SettingsView({
             </div>
 
             {permissionNotice && (
-              <div className="text-xs px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-[#251710] border border-amber-200 text-[#78350F] dark:text-[#E0904E] animate-in fade-in duration-200">
+              <div className="text-xs px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-[#14213A] border border-amber-200 text-[#3B6FE0] dark:text-[#7FA8FF] animate-in fade-in duration-200">
                 {permissionNotice}
               </div>
             )}
@@ -499,73 +499,73 @@ export default function SettingsView({
         </div>
 
         {/* 2. ABOUT MAPSTAR SECTION (Replacing Regulated Fee Guarantee, including Rights & FAQs) */}
-        <div className="bg-white dark:bg-[#1A120B] border border-[#E5DAC8] dark:border-[#382618] rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
-          <div className="border-b border-[#E5DAC8]/70 dark:border-[#382618] pb-3">
+        <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="border-b border-[#DCE7F7]/70 dark:border-[#223250] pb-3">
             <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
-              <h2 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">
+              <Info className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+              <h2 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                 About Mapstar
               </h2>
             </div>
-            <p className="text-xs text-[#7C6859] dark:text-[#B8A598] mt-1 leading-relaxed">
+            <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
               Nigeria&apos;s verified lodge network and student tenancy platform. Built to bring safety, fairness, and transparent fee standards to campus accommodation.
             </p>
           </div>
 
           {/* Core Rights & Consumer Protections */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] flex items-center gap-1.5">
-              <Scale className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Tenant Rights & Fee Regulations
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
+              <Scale className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Tenant Rights & Fee Regulations
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-1">
-                <span className="text-xs font-extrabold text-[#271810] dark:text-white flex items-center gap-1.5">
+              <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-1">
+                <span className="text-xs font-extrabold text-[#0F1B2D] dark:text-white flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> 5% Legal Agent Fee Cap
                 </span>
-                <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-relaxed">
+                <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
                   Certified agents are legally restricted to maximum 5% finding fees. Unapproved inspection or registration charges are prohibited.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-1">
-                <span className="text-xs font-extrabold text-[#271810] dark:text-white flex items-center gap-1.5">
+              <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-1">
+                <span className="text-xs font-extrabold text-[#0F1B2D] dark:text-white flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Caution Deposit Trust
                 </span>
-                <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-relaxed">
+                <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
                   Caution fees must be held securely and refunded in full within 14 days of move-out unless verified damage is proven with receipts.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-1">
-                <span className="text-xs font-extrabold text-[#271810] dark:text-white flex items-center gap-1.5">
-                  <Building className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" /> 0% Fee Direct Landlord Lodges
+              <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-1">
+                <span className="text-xs font-extrabold text-[#0F1B2D] dark:text-white flex items-center gap-1.5">
+                  <Building className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" /> 0% Fee Direct Landlord Lodges
                 </span>
-                <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-relaxed">
+                <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
                   Direct landlord tenancies carry 0% agent fee. Tenants connect straight to verified property owners with transparent pricing.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-1">
-                <span className="text-xs font-extrabold text-[#271810] dark:text-white flex items-center gap-1.5">
+              <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-1">
+                <span className="text-xs font-extrabold text-[#0F1B2D] dark:text-white flex items-center gap-1.5">
                   <Sparkles className="h-4 w-4 text-amber-500" /> Physical Verification (Grade III)
                 </span>
-                <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-relaxed">
+                <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
                   Properties inspected on-site by Mapstar personnel receive Grade III status, verifying actual light, water, and building integrity.
                 </p>
               </div>
             </div>
           </div>
 
-          <Separator className="bg-[#E5DAC8]/70 dark:bg-[#382618]" />
+          <Separator className="bg-[#DCE7F7]/70 dark:bg-[#223250]" />
 
           {/* Frequently Asked Questions (FAQ) Accordion */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] flex items-center gap-1.5">
-              <HelpCircle className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Frequently Asked Questions (FAQs)
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
+              <HelpCircle className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Frequently Asked Questions (FAQs)
             </h3>
 
-            <div className="space-y-2 divide-y divide-[#E5DAC8]/50 dark:divide-[#382618]/60">
+            <div className="space-y-2 divide-y divide-[#DCE7F7]/50 dark:divide-[#223250]/60">
               {FAQS.map((faq, idx) => {
                 const isOpen = expandedFaq === idx
                 return (
@@ -573,17 +573,17 @@ export default function SettingsView({
                     <button
                       type="button"
                       onClick={() => setExpandedFaq(isOpen ? null : idx)}
-                      className="w-full py-2.5 flex items-center justify-between gap-3 text-left font-bold text-xs text-[#271810] dark:text-[#FAF6F0] hover:text-[#78350F] dark:hover:text-[#E0904E] transition cursor-pointer"
+                      className="w-full py-2.5 flex items-center justify-between gap-3 text-left font-bold text-xs text-[#0F1B2D] dark:text-[#EAF2FF] hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF] transition cursor-pointer"
                     >
                       <span>{faq.question}</span>
                       <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-[#7C6859] transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-[#78350F] dark:text-[#E0904E]' : ''
+                        className={`h-4 w-4 shrink-0 text-[#5F7291] transition-transform duration-200 ${
+                          isOpen ? 'rotate-180 text-[#3B6FE0] dark:text-[#7FA8FF]' : ''
                         }`}
                       />
                     </button>
                     {isOpen && (
-                      <p className="pb-3 text-xs leading-relaxed text-[#7C6859] dark:text-[#B8A598] animate-in fade-in duration-150">
+                      <p className="pb-3 text-xs leading-relaxed text-[#5F7291] dark:text-[#93A7C4] animate-in fade-in duration-150">
                         {faq.answer}
                       </p>
                     )}
@@ -598,7 +598,7 @@ export default function SettingsView({
             <Button
               variant="outline"
               onClick={onOpenGuide}
-              className="w-full h-10 rounded-2xl border-[#E5DAC8] dark:border-[#382618] text-[#78350F] dark:text-[#E0904E] hover:bg-[#FAF7F2] dark:hover:bg-[#120C08] text-xs font-bold cursor-pointer shadow-2xs"
+              className="w-full h-10 rounded-2xl border-[#DCE7F7] dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#F6F9FF] dark:hover:bg-[#0B1220] text-xs font-bold cursor-pointer shadow-2xs"
             >
               <HelpCircle className="h-4 w-4 mr-2" />
               Launch Interactive Walkthrough & Guide
