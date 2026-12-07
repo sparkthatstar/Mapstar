@@ -57,7 +57,10 @@ function cleanExpiredResetTokens(): void {
 }
 
 function getSecret(): string {
-  const secret = (process.env.USER_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET || 'mapstar-user-session-fallback-secret-2026')?.trim()
+  const secret = process.env.USER_SESSION_SECRET?.trim()
+  if (!secret) {
+    throw new Error('USER_SESSION_SECRET environment variable is required')
+  }
   return secret
 }
 
@@ -283,12 +286,11 @@ export async function authenticateUser(email: string, password: string): Promise
 
   // Master Admin auto-fallback & sync:
   // If logging in as the designated master administrator, ensure ADMIN role is active
-  const adminEmail = (process.env.ADMIN_EMAIL || 'mapstar777@gmail.com').trim().toLowerCase()
-  const isMasterAdmin = normalizedEmail === adminEmail || normalizedEmail === 'admin@mapstar.ng'
-  const isMasterPassword =
-    password === 'Mapking001' ||
-    password === 'Mapstar777!#Secure$Admin2026' ||
-    Boolean(process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD)
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  const isMasterAdmin = Boolean(adminEmail && normalizedEmail === adminEmail)
+  const isMasterPassword = Boolean(
+    process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD
+  )
 
   const user = await findUserByEmail(normalizedEmail)
   if (!user || !user.passwordHash) {

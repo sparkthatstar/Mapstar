@@ -4,7 +4,11 @@ import { createClient } from '@supabase/supabase-js'
 
 export const dynamic = 'force-dynamic'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://xklwwldxapbxjpnnxbcd.supabase.co'
+const supabaseUrl = (() => {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+  if (!url) throw new Error('NEXT_PUBLIC_SUPABASE_URL environment variable is required')
+  return url
+})()
 const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
 
 /**

@@ -4,42 +4,11 @@ import { getUserSession } from '@/lib/user-auth'
 
 export const dynamic = 'force-dynamic'
 
-async function resolveUser(req: NextRequest, body?: any) {
-  let user: any = null
-  try {
-    user = await getUserSession()
-  } catch {}
-
-  const { searchParams } = new URL(req.url)
-  const userIdQuery = searchParams.get('userId') || body?.userId
-  if (!user && userIdQuery) {
-    try {
-      const u = await db.user.findFirst({
-        where: {
-          OR: [
-            { id: userIdQuery },
-            { email: userIdQuery },
-            { phone: userIdQuery },
-          ],
-        },
-        select: { id: true, email: true, fullName: true, role: true, phone: true },
-      })
-      if (u) user = u
-    } catch {}
-  }
-  return user
-}
-
-/**
- * GET /api/notifications
- * - action=prefs: Retrieves user notification preferences
- * - action=check-unseen: Real-time background query for new unseen messages directed to this user
- */
 export async function GET(req: NextRequest) {
   try {
-    const user = await resolveUser(req)
+    const user = await getUserSession().catch(() => null)
     if (!user) {
-      return NextResponse.json({ mutedChannels: [], notifications: [] })
+      return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
     }
 
     const { searchParams } = new URL(req.url)
@@ -247,7 +216,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const user = await resolveUser(req, body)
+    const user = await getUserSession().catch(() => null)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

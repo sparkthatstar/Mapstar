@@ -81,29 +81,50 @@ delete from "User" where role != 'ADMIN';
 
 -- 9. Row-Level Security (RLS) Policies & Schema Permissions for Mapstar
 grant usage on schema public to anon, authenticated, service_role;
-grant all on all tables in schema public to anon, authenticated, service_role;
-grant all on all sequences in schema public to anon, authenticated, service_role;
-grant all on all routines in schema public to anon, authenticated, service_role;
 
 alter table "User" enable row level security;
 drop policy if exists "Mapstar full user access" on "User";
-create policy "Mapstar full user access" on "User" for all using (true) with check (true);
+create policy "User select own" on "User" for select using (auth.uid()::text = id);
+create policy "User insert own" on "User" for insert with check (auth.uid()::text = id);
+create policy "User update own" on "User" for update using (auth.uid()::text = id) with check (auth.uid()::text = id);
 
 alter table "Property" enable row level security;
 drop policy if exists "Mapstar full property access" on "Property";
-create policy "Mapstar full property access" on "Property" for all using (true) with check (true);
+create policy "Property select public" on "Property" for select using (true);
+create policy "Property insert owner" on "Property" for insert with check (auth.uid()::text = "sellerId");
+create policy "Property update owner" on "Property" for update using (auth.uid()::text = "sellerId") with check (auth.uid()::text = "sellerId");
+create policy "Property delete owner or admin" on "Property" for delete using (
+  auth.uid()::text = "sellerId"
+  or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
 
 alter table "Listing" enable row level security;
 drop policy if exists "Mapstar full listing access" on "Listing";
-create policy "Mapstar full listing access" on "Listing" for all using (true) with check (true);
+create policy "Listing select public" on "Listing" for select using (true);
+create policy "Listing insert owner" on "Listing" for insert with check (auth.uid()::text = "sellerId");
+create policy "Listing update owner" on "Listing" for update using (auth.uid()::text = "sellerId") with check (auth.uid()::text = "sellerId");
+create policy "Listing delete owner or admin" on "Listing" for delete using (
+  auth.uid()::text = "sellerId"
+  or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
 
 alter table "VerificationApplication" enable row level security;
 drop policy if exists "Mapstar full verification access" on "VerificationApplication";
-create policy "Mapstar full verification access" on "VerificationApplication" for all using (true) with check (true);
+create policy "Verification select own" on "VerificationApplication" for select using (auth.uid()::text = "userId");
+create policy "Verification insert own" on "VerificationApplication" for insert with check (auth.uid()::text = "userId");
+create policy "Verification update admin only" on "VerificationApplication" for update using (
+  exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
 
 alter table "FeeConfig" enable row level security;
 drop policy if exists "Mapstar full feeconfig access" on "FeeConfig";
-create policy "Mapstar full feeconfig access" on "FeeConfig" for all using (true) with check (true);
+create policy "FeeConfig select public" on "FeeConfig" for select using (true);
+create policy "FeeConfig insert admin only" on "FeeConfig" for insert with check (
+  exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
+create policy "FeeConfig update admin only" on "FeeConfig" for update using (
+  exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
 
 -- 10. Spatial Query Helper — listings within radius
 create or replace function listings_within_radius(

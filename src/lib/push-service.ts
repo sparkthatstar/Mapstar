@@ -2,22 +2,30 @@
 import webpush from 'web-push'
 import { db } from '@/lib/db'
 
-export const VAPID_PUBLIC_KEY =
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
-  'BDWcbuU0QtoTIfXix4XPrGxLVEr2KbEpXJUiM8xyiGCQGmVkZuTDzXxIf1YqRXW9bMG8hGsVGUHITqHnR5d8Ec0'
+export function getVapidPublicKey(): string {
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()
+  if (!publicKey) throw new Error('NEXT_PUBLIC_VAPID_PUBLIC_KEY environment variable is required')
+  return publicKey
+}
 
-export const VAPID_PRIVATE_KEY =
-  process.env.VAPID_PRIVATE_KEY ||
-  'OyLjA3ihz-OOqlrmOpAbtONWLLjJsQXObR3FZdMFgNE'
+function getVapidConfig() {
+  const publicKey = getVapidPublicKey()
+  const privateKey = process.env.VAPID_PRIVATE_KEY?.trim()
+  if (!publicKey) throw new Error('NEXT_PUBLIC_VAPID_PUBLIC_KEY environment variable is required')
+  if (!privateKey) throw new Error('VAPID_PRIVATE_KEY environment variable is required')
+  return {
+    publicKey,
+    privateKey,
+    subject: process.env.VAPID_SUBJECT || 'mailto:support@mapstar.app',
+  }
+}
 
-export const VAPID_SUBJECT =
-  process.env.VAPID_SUBJECT || 'mailto:support@mapstar.app'
-
-// Configure web-push details
-try {
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY)
-} catch (err) {
-  console.warn('[PushService] setVapidDetails error:', err)
+let vapidConfigured = false
+function ensureVapidConfigured() {
+  if (vapidConfigured) return
+  const { publicKey, privateKey, subject } = getVapidConfig()
+  webpush.setVapidDetails(subject, publicKey, privateKey)
+  vapidConfigured = true
 }
 
 export interface PushPayload {
@@ -139,6 +147,7 @@ export async function sendPushNotification(
       callerName: payload.callerName,
     })
 
+    ensureVapidConfigured()
     await webpush.sendNotification(subscription, dataString, {
       TTL: 60 * 60 * 24, // 24 hours
       urgency: 'high',

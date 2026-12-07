@@ -33,74 +33,24 @@ const memCalls: Map<string, ActiveCallSession> =
   (globalThis as any).__mapstar_active_calls ||
   ((globalThis as any).__mapstar_active_calls = new Map())
 
-async function resolveUser(req: NextRequest, body?: any) {
-  const { searchParams } = new URL(req.url)
-  const userIdQuery = searchParams.get('userId') || body?.userId
-
-  // 1. If explicit userId was supplied by client, find user in database
-  if (userIdQuery) {
-    try {
-      const u = await db.user.findFirst({
-        where: {
-          OR: [
-            { id: userIdQuery },
-            { email: userIdQuery },
-            { phone: userIdQuery },
-          ],
-        },
-        select: { id: true, email: true, fullName: true, role: true, phone: true },
-      })
-      if (u) return u
-    } catch {}
-  }
-
-  // 2. Cookie session fallback
+async function getAuthenticatedCallUser() {
   try {
     const sessionUser = await getUserSession()
     if (sessionUser) return sessionUser
   } catch {}
 
-  // 3. Admin session fallback
   try {
     const admin = await getAdminSession()
     if (admin) {
       return {
         id: 'admin',
-        email: 'admin@mapstar.ng',
+        email: admin.email,
         fullName: 'Administrator',
         role: 'ADMIN' as const,
         phone: null,
       }
     }
   } catch {}
-
-  // 4. Resilient client-user synchronization:
-  // If client provided a userId, ensure a user row exists in DB so that foreign key constraints on senderId NEVER fail!
-  if (userIdQuery) {
-    try {
-      const cleanEmail = (body?.userEmail || searchParams.get('userEmail') || `${userIdQuery}@mapstar.app`).toLowerCase()
-      const fallbackUser = await db.user.upsert({
-        where: { id: userIdQuery },
-        update: {},
-        create: {
-          id: userIdQuery,
-          email: cleanEmail,
-          fullName: body?.userName || searchParams.get('userName') || 'Mapstar User',
-          role: 'TENANT',
-        },
-        select: { id: true, email: true, fullName: true, role: true, phone: true },
-      })
-      return fallbackUser
-    } catch {
-      return {
-        id: userIdQuery,
-        email: `${userIdQuery}@mapstar.app`,
-        fullName: body?.userName || searchParams.get('userName') || 'Mapstar User',
-        role: 'TENANT' as const,
-        phone: null,
-      }
-    }
-  }
 
   return null
 }
@@ -118,18 +68,7 @@ export async function GET(req: NextRequest) {
     const callId = searchParams.get('callId')
     const since = parseInt(searchParams.get('since') || '0', 10)
 
-    let user = await resolveUser(req)
-
-    // For active call polling or history queries, keep connection resilient
-    if (!user && (action === 'poll' || action === 'history' || action === 'all')) {
-      user = {
-        id: 'guest',
-        email: 'guest@mapstar.app',
-        fullName: 'Mapstar User',
-        role: 'TENANT' as const,
-        phone: null,
-      }
-    }
+    const user = await getAuthenticatedCallUser()
 
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
@@ -580,19 +519,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    let user = await resolveUser(req, body)
-
-    // Fallback: If user session is not found, synthesize one so call actions never abort with 401
-    if (!user && (body.callId || body.userId)) {
-      const fallbackId = body.userId || `caller_${Date.now().toString(36)}`
-      user = {
-        id: fallbackId,
-        email: `${fallbackId}@mapstar.app`,
-        fullName: body.userName || 'Mapstar User',
-        role: 'TENANT' as const,
-        phone: null,
-      }
-    }
+    const user = await getAuthenticatedCallUser()
 
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
@@ -1070,7 +997,7 @@ export async function POST(req: NextRequest) {
  */
 export async function DELETE(req: NextRequest) {
   try {
-    const user = await resolveUser(req)
+    const user = await getAuthenticatedCallUser()
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

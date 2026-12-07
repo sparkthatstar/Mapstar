@@ -37,15 +37,12 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { code, token, expiresAt } = await createPasswordResetRequest(email)
+    // TODO: Move password reset tokens to DB in Phase 1
+    await createPasswordResetRequest(email)
 
     return NextResponse.json({
       ok: true,
-      message: `Password reset instructions sent to ${email}`,
-      // We include previewCode so demo users and testers can verify without configuring SMTP
-      previewCode: code,
-      token,
-      expiresAt,
+      message: 'If an account exists for that email, reset instructions have been sent.',
     })
   } catch (error: any) {
     console.error('Forgot password error:', error)

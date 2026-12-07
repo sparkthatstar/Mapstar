@@ -27,15 +27,8 @@ export async function GET(req: NextRequest) {
     try { adminSession = await getAdminSession() } catch {}
     try { currentUser = await getUserSession() } catch {}
 
-    const userIdQuery = searchParams.get('userId')
-    if (!currentUser && userIdQuery) {
-      try {
-        const u = await db.user.findUnique({
-          where: { id: userIdQuery },
-          select: { id: true, email: true, fullName: true, role: true },
-        })
-        if (u) currentUser = u
-      } catch {}
+    if (!currentUser && !adminSession) {
+      return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
     }
     const isAdmin = Boolean(adminSession || (currentUser && currentUser.role === 'ADMIN'))
 
@@ -925,14 +918,8 @@ export async function POST(req: NextRequest) {
     try { user = await getUserSession() } catch {}
 
     const body = await req.json()
-    if (!user && body.userId) {
-      try {
-        const u = await db.user.findUnique({
-          where: { id: body.userId },
-          select: { id: true, email: true, fullName: true, role: true, status: true, suspensionReason: true },
-        })
-        if (u) user = u
-      } catch {}
+    if (!user && !adminSession) {
+      return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
     }
     const isAdmin = Boolean(adminSession || (user && user.role === 'ADMIN'))
 
