@@ -86,8 +86,8 @@ export default function BottomNavigation({
   return (
     <nav
       aria-label="Bottom Navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 w-full bg-white/95 dark:bg-[#101A2B]/95 border-t border-[#DCE7F7] dark:border-[#223250] backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.08)] transition-colors py-1.5 px-2 sm:px-6 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
-    >
+      className="fixed bottom-0 left-0 right-0 z-50 w-full bg-white/92 dark:bg-[#101A2B]/95 backdrop-blur-xl shadow-[0_-18px_40px_-28px_rgba(13,26,46,0.45)] transition-colors py-1.5 px-2 sm:px-6 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#C9A227]/80 to-transparent" />
       <div className="max-w-lg mx-auto flex items-center justify-around">
         {tabs.map((tab) => {
           const isActive = currentTab === tab.id
@@ -108,27 +108,27 @@ export default function BottomNavigation({
                 className="relative flex flex-col items-center justify-center -mt-3.5 group cursor-pointer px-1 sm:px-1.5 focus:outline-none"
                 title="Post a new lodge listing (+ Silver Button)"
               >
-                {/* Outer Silver Glow / Aura */}
+                {/* Outer Champagne Gold Glow / Aura */}
                 <div
-                  className="absolute -inset-1 rounded-2xl bg-gradient-to-tr from-slate-200 via-slate-100 to-slate-300 dark:from-slate-600 dark:via-slate-500 dark:to-slate-700 opacity-60 blur-md group-hover:opacity-90 group-hover:scale-110 transition-all duration-300"
+                  className="absolute -inset-1 rounded-2xl bg-gradient-to-tr from-[#E4C35A] via-[#C9A227] to-[#F5E6B8] opacity-60 blur-md group-hover:opacity-100 group-hover:scale-110 transition-all duration-300"
                 />
 
-                {/* Shiny Glassy Silver Emblem (matching Star Power structure) */}
+                {/* Shiny Metallic Gold Emblem */}
                 <div
-                  className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-slate-100 via-slate-200 to-slate-300 dark:from-slate-700 dark:via-slate-600 dark:to-slate-700 p-0.5 shadow-lg shadow-slate-900/20 border border-slate-300/90 dark:border-slate-500 backdrop-blur-md transition-all duration-200 group-hover:scale-108 active:scale-95"
+                  className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#F8EECB] via-[#E4C35A] to-[#B08A1E] p-0.5 shadow-lg shadow-[#C9A227]/40 border border-[#F5E6B8] backdrop-blur-md transition-all duration-200 group-hover:scale-108 active:scale-95"
                 >
                   {/* Glossy sheen reflection */}
-                  <div className="absolute inset-0 rounded-[14px] bg-gradient-to-b from-white/80 via-white/30 to-transparent pointer-events-none" />
+                  <div className="absolute inset-0 rounded-[14px] bg-gradient-to-b from-white/85 via-white/25 to-transparent pointer-events-none" />
 
-                  <div className="h-full w-full rounded-[14px] flex items-center justify-center bg-gradient-to-b from-slate-100/60 to-slate-300/40 dark:from-slate-600/40 dark:to-slate-800/40 relative">
-                    <Plus className="h-6 w-6 stroke-[2.5] text-slate-800 dark:text-slate-100 filter drop-shadow-sm transition-transform group-hover:rotate-90 duration-200" />
+                  <div className="h-full w-full rounded-[14px] flex items-center justify-center bg-gradient-to-b from-[#F3E2AC]/70 to-[#B08A1E]/60 relative">
+                    <Plus className="h-6 w-6 stroke-[2.5] text-[#5C4506] filter drop-shadow-sm transition-transform group-hover:rotate-90 duration-200" />
                     {/* Sparkle Ping */}
                     <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-white shadow-xs animate-ping" />
                   </div>
                 </div>
 
                 {/* Label */}
-                <span className="text-[10px] mt-1 tracking-tight font-extrabold text-slate-700 dark:text-slate-200 transition-colors group-hover:text-slate-900 dark:group-hover:text-white">
+                <span className="text-[10px] mt-1 tracking-tight font-extrabold text-[#A9821A] dark:text-[#E4C35A] transition-colors group-hover:text-[#A9821A] dark:group-hover:text-[#F5E6B8]">
                   Post Listing
                 </span>
               </button>
@@ -219,11 +219,11 @@ export default function BottomNavigation({
                   </span>
                 )}
               </div>
-              <span className={`text-[10px] sm:text-[11px] mt-0.5 tracking-tight ${isActive ? 'font-bold' : 'font-medium'}`}>
+                <span className={`text-[10px] sm:text-[11px] mt-0.5 tracking-tight ${isActive ? 'font-bold' : 'font-medium'}`}>
                 {tab.label}
               </span>
               {isActive && (
-                <span className="absolute bottom-0 w-8 h-0.5 bg-[#3B6FE0] dark:bg-[#7FA8FF] rounded-full" />
+                <span className="absolute bottom-0 w-8 h-[2px] rounded-full bg-gradient-to-r from-[#E4C35A] via-[#C9A227] to-[#E4C35A] shadow-[0_0_6px_rgba(201,162,39,0.6)]" />
               )}
             </button>
           )

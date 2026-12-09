@@ -1184,15 +1184,15 @@ export default function StarPowerView({
 
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-lg sm:text-xl font-extrabold text-white tracking-tight flex items-center gap-1.5">
+                <h1 className={`text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-1.5 ${starLight ? 'text-[#223250]' : 'text-white'}`}>
                   Star Power
                   <span className="text-amber-400">⚡</span>
                 </h1>
-                <Badge className="bg-amber-500/20 text-amber-300 border-amber-400/40 font-mono text-[10px] uppercase font-bold tracking-wider">
+                <Badge className={`font-mono text-[10px] uppercase font-bold tracking-wider ${starLight ? 'gold-chip border border-[#E4C35A]' : 'bg-amber-500/20 text-amber-300 border-amber-400/40'}`}>
                   Admin DB Center
                 </Badge>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
+              <p className={`text-xs mt-0.5 flex items-center gap-2 ${starLight ? 'text-[#5F7291]' : 'text-slate-400'}`}>
                 <span>Direct Supabase PostgreSQL control</span>
                 <span className="text-slate-600">·</span>
                 <span className="text-emerald-400 flex items-center gap-1 font-mono text-[11px]">
@@ -1441,7 +1441,7 @@ export default function StarPowerView({
           {activeTab === null && (
             <section className="min-h-full flex flex-col items-center justify-center py-6 sm:py-10">
               <div className="text-center mb-7 sm:mb-9">
-                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-bold tracking-[0.18em] uppercase mb-3 ${starLight ? 'border-[#C9A227]/60 bg-[#FBF3DC] text-[#8C6D1F]' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>
+                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-bold tracking-[0.18em] uppercase mb-3 ${starLight ? 'border-[#C9A227]/60 bg-[#FBF3DC] text-[#A9821A]' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>
                   <Star className="h-3 w-3 fill-amber-300" /> Star Power Command
                 </div>
                 <h2 className={`text-xl sm:text-3xl font-black tracking-tight ${starLight ? 'text-[#223250]' : 'text-white'}`}>
@@ -1481,7 +1481,7 @@ export default function StarPowerView({
                       className="group flex flex-col items-center gap-3 text-center cursor-pointer"
                     >
                       <div className={`relative h-24 w-24 sm:h-28 sm:w-28 ${item.shape} bg-gradient-to-br ${item.color} p-[2px] shadow-xl shadow-black/40 transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-105 group-active:scale-95`}>
-                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center ${starLight ? 'bg-[#FFFFFF]/80 border-[#8C6D1F]/25' : 'bg-[#080F1C]/65 border-white/20'}`}>
+                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center ${starLight ? 'bg-[#FFFFFF]/80 border-[#A9821A]/25' : 'bg-[#080F1C]/65 border-white/20'}`}>
                           <Icon className="h-9 w-9 sm:h-10 sm:w-10 text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.8)]" />
                         </div>
                         {item.count > 0 && (
@@ -1490,7 +1490,7 @@ export default function StarPowerView({
                           </span>
                         )}
                       </div>
-                      <span className={`max-w-28 text-[11px] sm:text-xs font-bold leading-tight transition-colors ${starLight ? 'text-[#2E4364] group-hover:text-[#8C6D1F]' : 'text-slate-200 group-hover:text-amber-300'}`}>
+                      <span className={`max-w-28 text-[11px] sm:text-xs font-bold leading-tight transition-colors ${starLight ? 'text-[#2E4364] group-hover:text-[#A9821A]' : 'text-slate-200 group-hover:text-amber-300'}`}>
                         {item.title}
                       </span>
                     </button>

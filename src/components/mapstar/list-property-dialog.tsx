@@ -325,7 +325,7 @@ export default function ListPropertyDialog({
               </div>
               <Button
                 onClick={() => onOpenChange(false)}
-                className="w-full h-10 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white text-xs font-bold"
+                className="w-full h-10 btn-blue-luxe hover:brightness-105 text-white text-xs font-bold"
               >
                 Go to Profile &apos;Me&apos; to Apply
               </Button>
@@ -754,7 +754,7 @@ export default function ListPropertyDialog({
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 mt-3 cursor-pointer transition"
+                className="w-full h-10 btn-blue-luxe hover:brightness-105 text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 mt-3 cursor-pointer transition"
               >
                 {loading ? (
                   <>

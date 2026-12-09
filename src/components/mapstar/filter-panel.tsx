@@ -360,7 +360,7 @@ export default function FilterPanel({
           <Button
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="flex-1 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs h-9 shadow-md shadow-[#3B6FE0]/20"
+            className="flex-1 btn-blue-luxe hover:brightness-105 text-white font-semibold text-xs h-9 shadow-md shadow-[#3B6FE0]/20"
           >
             Apply Filters
           </Button>

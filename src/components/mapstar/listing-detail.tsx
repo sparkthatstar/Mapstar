@@ -117,7 +117,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             )}
 
             {listing.featured && (
-              <div className="absolute top-4 left-4 rounded-md bg-gradient-to-r from-[#3B6FE0] to-[#2E5CCB] px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white shadow-lg shadow-[#3B6FE0]/30 z-10">
+              <div className="absolute top-4 left-4 rounded-md bg-gradient-to-r from-[#E4C35A] via-[#C9A227] to-[#B08A1E] px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#3D2E05] shadow-lg shadow-[#C9A227]/40 z-10">
                 FEATURED LODGE
               </div>
             )}
@@ -185,6 +185,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 </div>
               </div>
             </DialogHeader>
+            <div className="gold-rule mb-4 opacity-80" />
 
             {/* Badges */}
             <div className="flex flex-wrap gap-1.5 mb-5">
@@ -319,7 +320,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-3">
               <Button
-                className="flex-1 h-11 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold text-sm shadow-md shadow-[#3B6FE0]/25 transition cursor-pointer"
+                className="flex-1 h-11 btn-blue-luxe hover:brightness-105 text-white font-semibold text-sm shadow-md shadow-[#3B6FE0]/25 transition cursor-pointer"
                 disabled={listing.status === 'RECENTLY_LET'}
               >
                 {listing.status === 'COMING_SOON' ? 'Notify me when ready' : 'Request Lodge Inspection'}

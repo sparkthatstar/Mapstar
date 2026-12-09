@@ -48,8 +48,8 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
       onClick={() => onSelect(listing.id)}
       className={`group w-full text-left rounded-xl border p-3.5 transition-all duration-200 cursor-pointer ${
         selected
-          ? 'bg-amber-50/80 border-[#3B6FE0] ring-1 ring-[#3B6FE0] shadow-md dark:bg-[#16233A] dark:border-[#2E5CCB] dark:ring-[#2E5CCB] dark:shadow-xl dark:shadow-[#16233A]/50 -translate-y-0.5'
-          : 'bg-white border-[#DCE7F7] shadow-2xs hover:bg-[#F6F9FF] hover:border-[#3B6FE0]/70 hover:shadow-md hover:-translate-y-0.5 dark:bg-[#101A2B] dark:border-[#223250] dark:hover:bg-[#14213A] dark:hover:border-[#2E5CCB]/70 dark:hover:shadow-lg dark:hover:shadow-black/60'
+          ? 'bg-white border-[#3B6FE0] ring-1 ring-[#C9A227]/60 shadow-[0_10px_30px_-18px_rgba(201,162,39,0.55)] dark:bg-[#16233A] dark:border-[#2E5CCB] dark:ring-[#C9A227]/50 dark:shadow-xl dark:shadow-[#16233A]/50 -translate-y-0.5'
+          : 'bg-white border-[#E6EDF9] shadow-2xs hover:bg-white hover:border-[#C9A227]/55 hover:shadow-[0_14px_34px_-24px_rgba(13,26,46,0.45)] hover:-translate-y-0.5 dark:bg-[#101A2B] dark:border-[#223250] dark:hover:bg-[#14213A] dark:hover:border-[#C9A227]/45 dark:hover:shadow-lg dark:hover:shadow-black/60'
       }`}
     >
       <div className="flex gap-3.5">
@@ -67,7 +67,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
           )}
 
           {listing.featured && (
-            <div className="absolute top-1.5 left-1.5 rounded bg-gradient-to-r from-[#3B6FE0] to-[#2E5CCB] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-white shadow-md shadow-[#3B6FE0]/40 z-10">
+            <div className="absolute top-1.5 left-1.5 rounded bg-gradient-to-r from-[#E4C35A] via-[#C9A227] to-[#B08A1E] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wider text-[#3D2E05] shadow-md shadow-[#C9A227]/40 z-10">
               FEATURED
             </div>
           )}
@@ -194,7 +194,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
               )}
             </div>
 
-            <div className="flex items-center text-[#3B6FE0] hover:text-[#8C6D1F] dark:text-[#7FA8FF] dark:group-hover:text-amber-200 font-semibold text-xs shrink-0">
+            <div className="flex items-center text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:group-hover:text-amber-200 font-semibold text-xs shrink-0">
               <span>Inspect</span>
               <ChevronRight className="h-3.5 w-3.5 ml-0.5 group-hover:translate-x-0.5 transition" />
             </div>

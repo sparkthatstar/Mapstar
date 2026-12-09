@@ -45,7 +45,7 @@ export default function SavedListingsSheet({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="h-9 w-9 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center shadow-md shadow-[#3B6FE0]/20">
-                <Bookmark className="h-4.5 w-4.5 fill-[#F8E6AD] text-[#F8E6AD]" />
+                <Bookmark className="h-4.5 w-4.5 fill-[#F5E3A8] text-[#F5E3A8]" />
               </div>
               <div>
                 <SheetTitle className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF] flex items-center gap-2">

@@ -598,8 +598,9 @@ export default function Home() {
           TOP HEADER: Pure, Centered Mapstar Brand Header
           (Search, filters, theme toggle, sign in/login, and list options moved)
          ========================================================================= */}
-      <header className="shrink-0 bg-white/95 dark:bg-[#101A2B]/95 border-b border-[#DCE7F7] dark:border-[#223250] py-3 px-4 z-20 backdrop-blur-md transition-colors shadow-2xs">
-        <div className="flex flex-col items-center justify-center text-center">
+      <header className="brand-header shrink-0 bg-white/90 dark:bg-[#101A2B]/95 py-3 px-4 z-20 backdrop-blur-xl transition-colors">
+        <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#FFFDF6] via-white/60 to-white/0 dark:from-[#1B2B45] dark:via-[#101A2B]/60 dark:to-transparent" />
+        <div className="relative flex flex-col items-center justify-center text-center">
           <div
             className="flex items-center gap-2.5 cursor-pointer group"
             onClick={() => {
@@ -607,19 +608,23 @@ export default function Home() {
               resetFilters()
             }}
           >
-            <MapstarAppIcon className="h-8 w-8 sm:h-9 sm:w-9 shadow-md shadow-amber-950/20 group-hover:scale-105 transition-transform" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl sm:text-2xl font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] tracking-tight">
+            <MapstarAppIcon className="h-9 w-9 sm:h-10 sm:w-10 drop-shadow-[0_4px_10px_rgba(201,162,39,0.35)] group-hover:scale-105 group-hover:-rotate-3 transition-transform duration-300" />
+            <div className="flex items-end gap-1.5">
+              <span className="brand-wordmark-gold text-[22px] sm:text-[26px] font-black tracking-tight leading-none pb-0.5">
                 Mapstar
               </span>
-              <span className="text-[10px] font-mono font-bold text-[#8C6D1F] dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.2 rounded border border-amber-300/80 dark:border-amber-700/40">
+              <span className="gold-chip text-[9px] font-mono font-black tracking-[0.18em] px-1.5 py-[3px] rounded-sm mb-0.5">
                 PRO
               </span>
             </div>
           </div>
-          <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-0.5 font-medium tracking-tight">
-            Verified Lodges · Regulated Fees
-          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#C9A227]/70" />
+            <p className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] font-semibold tracking-[0.16em] uppercase">
+              Verified Lodges · Regulated Fees
+            </p>
+            <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#C9A227]/70" />
+          </div>
         </div>
       </header>
 
@@ -749,8 +754,8 @@ export default function Home() {
                       onClick={() => setFilterOpen(true)}
                       className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         activeFilterCount > 0
-                          ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2E5CCB]'
-                          : 'bg-white dark:bg-[#F6F9FF] dark:bg-[#0B1220] text-[#1E3355] dark:text-[#EAF2FF] hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
+                          ? 'gold-chip border border-[#E4C35A] shadow-xs'
+                          : 'bg-white dark:bg-[#0B1220] text-[#1E3355] dark:text-[#EAF2FF] hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
                       }`}
                       title="Open advanced lodge filters"
                     >
@@ -814,10 +819,10 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => setShowQuickFilters((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] border border-[#DCE7F7]/80 dark:border-[#223250] transition-all cursor-pointer shrink-0 shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#8A6A10] dark:text-[#E4C35A] hover:bg-[#FCF9EF] dark:hover:bg-[#1B2B45] border border-[#E4C35A]/60 dark:border-[#C9A227]/40 transition-all cursor-pointer shrink-0 shadow-2xs"
                       title={showQuickFilters ? 'Hide quick filters to save space' : 'Show quick filters'}
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
+                      <Sparkles className="h-3.5 w-3.5 text-[#C9A227]" />
                       <span>Quick Filters</span>
                       {activeQuickFilterCount > 0 && (
                         <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#3B6FE0] text-white dark:bg-[#7FA8FF] dark:text-[#0B1220] text-[9px] font-extrabold">
@@ -1175,7 +1180,7 @@ function EmptyState({ onReset }: { onReset: () => void }) {
       <Button
         size="sm"
         onClick={onReset}
-        className="bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs px-4 h-9 shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
+        className="btn-blue-luxe hover:brightness-105 text-white font-semibold text-xs px-4 h-9 shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
       >
         Reset all filters
       </Button>

@@ -39,9 +39,9 @@ export function MapstarAppIcon({
 
         {/* Gold Gradient for Necklace Chain & Pin Trim */}
         <linearGradient id={goldChainId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#F8E6AD" />
+          <stop offset="0%" stopColor="#F5E3A8" />
           <stop offset="50%" stopColor="#D4AF37" />
-          <stop offset="100%" stopColor="#B9962E" />
+          <stop offset="100%" stopColor="#B88A16" />
         </linearGradient>
 
         {/* Deep Navy Gradient for the Location Pendant */}
@@ -105,8 +105,8 @@ export function MapstarAppIcon({
         strokeLinecap="round"
       />
       {/* Necklace Jewel Beads */}
-      <circle cx="26.2" cy="26.8" r="1.1" fill="#F8E6AD" />
-      <circle cx="37.8" cy="26.8" r="1.1" fill="#F8E6AD" />
+      <circle cx="26.2" cy="26.8" r="1.1" fill="#F5E3A8" />
+      <circle cx="37.8" cy="26.8" r="1.1" fill="#F5E3A8" />
       {/* Pendant Bail Ring */}
       <circle
         cx="32"

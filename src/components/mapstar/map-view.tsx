@@ -430,6 +430,9 @@ export default function MapView({
   // =========================================================================
   useEffect(() => {
     if (!mapContainerRef.current) return
+    // Without a Mapbox token the constructor throws and would crash the whole
+    // screen, so keep the surrounding UI alive and let the map stay blank.
+    if (!MAPBOX_TOKEN) return
 
     mapboxgl.accessToken = MAPBOX_TOKEN
 
@@ -1179,7 +1182,7 @@ export default function MapView({
 
                 <button
                   onClick={() => onSelect(activeLodge.id)}
-                  className="rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white px-3 py-1.5 text-xs font-semibold shadow-md shadow-[#3B6FE0]/30 transition cursor-pointer"
+                  className="rounded-xl btn-blue-luxe hover:brightness-105 text-white px-3 py-1.5 text-xs font-semibold shadow-md shadow-[#3B6FE0]/30 transition cursor-pointer"
                 >
                   Inspect
                 </button>

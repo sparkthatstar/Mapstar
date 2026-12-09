@@ -133,12 +133,13 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
   return (
     <div className="min-h-screen bg-[#080F1C] text-slate-100 flex flex-col">
       {/* Top bar */}
-      <header className="bg-[#0B1322] border-b border-slate-800 text-white shrink-0">
+      <header className="relative bg-[#0B1322] border-b border-[#C9A227]/30 text-white shrink-0">
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#C9A227]/70 to-transparent" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <MapstarAppIcon className="h-8 w-8 shadow-md shadow-[#3B6FE0]/25" />
+            <MapstarAppIcon className="h-8 w-8 shadow-md shadow-[#C9A227]/20" />
             <div>
-              <div className="text-sm font-semibold leading-none">Mapstar Admin</div>
+              <div className="brand-wordmark-gold text-sm font-bold leading-none">Mapstar Admin</div>
               <div className="text-[10px] text-slate-400 mt-0.5">Control panel</div>
             </div>
           </div>

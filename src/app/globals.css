@@ -43,17 +43,18 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* Mapstar palette: white, soft blue and restrained gold.
-   Gold is reserved for ratings, verified badges and fine accents. */
+/* Mapstar palette: white, royal soft blue and champagne gold.
+   The amber scale is remapped so gold accents stay metallic and warm,
+   never brown or cream. */
 @theme {
-  --color-amber-50: #F4F8FF;
-  --color-amber-100: #E9F1FE;
-  --color-amber-200: #D6E5FC;
-  --color-amber-300: #F1D98F;
-  --color-amber-400: #E4C268;
-  --color-amber-500: #D4AF37;
-  --color-amber-600: #B9962E;
-  --color-amber-700: #8C6D1F;
+  --color-amber-50: #FCF9EF;
+  --color-amber-100: #F8F1DC;
+  --color-amber-200: #EFE0B3;
+  --color-amber-300: #E6CB7A;
+  --color-amber-400: #DBB854;
+  --color-amber-500: #C9A227;
+  --color-amber-600: #B08A1E;
+  --color-amber-700: #A9821A;
   --color-amber-800: #1E3355;
   --color-amber-900: #16233A;
   --color-amber-950: #1B2B45;
@@ -61,44 +62,46 @@
 
 :root {
   --radius: 0.625rem;
-  /* White & Soft Blue (Light) */
-  --background: #F6F9FF;
-  --foreground: #0F1B2D;
+  /* White, soft blue and champagne gold (Light) */
+  --background: #F7FAFF;
+  --foreground: #0D1A2E;
   --card: #FFFFFF;
-  --card-foreground: #0F1B2D;
+  --card-foreground: #0D1A2E;
   --popover: #FFFFFF;
-  --popover-foreground: #0F1B2D;
+  --popover-foreground: #0D1A2E;
   --primary: #3B6FE0;
   --primary-foreground: #FFFFFF;
-  --secondary: #EAF1FC;
+  --secondary: #EDF3FE;
   --secondary-foreground: #1E3355;
-  --muted: #EEF3FB;
-  --muted-foreground: #5F7291;
-  --accent: #E8F0FE;
-  --accent-foreground: #1E3355;
+  --muted: #F2F6FD;
+  --muted-foreground: #5C6E8C;
+  --accent: #FBF6E6;
+  --accent-foreground: #8A6A10;
   --destructive: #B91C1C;
-  --border: #DCE7F7;
-  --input: #E8F0FB;
+  --border: #DFE8F6;
+  --input: #EDF3FC;
   --ring: #3B6FE0;
   --gold: #C9A227;
-  --gold-soft: #F6E7B5;
+  --gold-bright: #E4C35A;
+  --gold-soft: #F5E6B8;
+  --gold-deep: #A9821A;
   --chart-1: #3B6FE0;
   --chart-2: #6B9BFF;
   --chart-3: #C9A227;
   --chart-4: #2E5CCB;
-  --chart-5: #8C6D1F;
+  --chart-5: #A9821A;
   --sidebar: #FFFFFF;
-  --sidebar-foreground: #0F1B2D;
+  --sidebar-foreground: #0D1A2E;
   --sidebar-primary: #3B6FE0;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E8F0FE;
-  --sidebar-accent-foreground: #1E3355;
-  --sidebar-border: #DCE7F7;
+  --sidebar-accent: #FBF6E6;
+  --sidebar-accent-foreground: #8A6A10;
+  --sidebar-border: #DFE8F6;
   --sidebar-ring: #3B6FE0;
 }
 
 .dark {
-  /* Deep Navy & Soft Blue (Dark) */
+  /* Deep navy with champagne gold accents (Dark) */
   --background: #0B1220;
   --foreground: #EAF2FF;
   --card: #101A2B;
@@ -112,18 +115,20 @@
   --muted: #152238;
   --muted-foreground: #93A7C4;
   --accent: #1B2B45;
-  --accent-foreground: #EAF2FF;
+  --accent-foreground: #F5E6B8;
   --destructive: #DC2626;
   --border: #223250;
   --input: #16233A;
   --ring: #6B9BFF;
   --gold: #D4AF37;
-  --gold-soft: #2E2408;
+  --gold-bright: #E4C35A;
+  --gold-soft: #2A2106;
+  --gold-deep: #E6CB7A;
   --chart-1: #6B9BFF;
   --chart-2: #3B6FE0;
   --chart-3: #D4AF37;
   --chart-4: #93A7C4;
-  --chart-5: #8C6D1F;
+  --chart-5: #E6CB7A;
   --sidebar: #0B1220;
   --sidebar-foreground: #EAF2FF;
   --sidebar-primary: #4B7BE5;
@@ -142,16 +147,134 @@
     @apply bg-background text-foreground;
   }
   ::selection {
-    background: #D6E5FC;
-    color: #0F1B2D;
+    background: #F5E6B8;
+    color: #5C4506;
   }
   .dark ::selection {
-    background: #2E5CCB;
-    color: #FFFFFF;
+    background: #A9821A;
+    color: #FFF9E8;
   }
 }
 
-/* Custom Scrollbars in Soft Blue */
+/* Ambient white / blue / gold canvas */
+.mapstar-ambient {
+  background-color: #F7FAFF;
+  background-image:
+    radial-gradient(1100px 520px at 6% -12%, rgba(212, 175, 55, 0.13), transparent 62%),
+    radial-gradient(1050px 540px at 98% -16%, rgba(59, 111, 224, 0.13), transparent 64%),
+    linear-gradient(180deg, #FBFDFF 0%, #F7FAFF 46%, #F0F6FE 100%);
+  background-attachment: fixed;
+}
+
+/* Brand header with a fine gold hairline */
+.brand-header {
+  position: relative;
+}
+.brand-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(201, 162, 39, 0.35) 18%,
+    rgba(212, 175, 55, 0.9) 50%,
+    rgba(201, 162, 39, 0.35) 82%,
+    transparent 100%
+  );
+}
+
+/* Metallic gold wordmark / text */
+.brand-wordmark-gold {
+  background-image: linear-gradient(180deg, #EBD384 0%, #C9A227 52%, #A9821A 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Champagne chip with a gold edge */
+.gold-chip {
+  color: #A9821A;
+  border: 1px solid rgba(201, 162, 39, 0.55);
+  background-image: linear-gradient(180deg, #FCF6E2 0%, #F3E2AC 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 1px 2px rgba(138, 106, 16, 0.16);
+}
+
+/* Thin gold divider */
+.gold-rule {
+  height: 1px;
+  border: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(201, 162, 39, 0.35) 18%,
+    rgba(212, 175, 55, 0.85) 50%,
+    rgba(201, 162, 39, 0.35) 82%,
+    transparent 100%
+  );
+}
+
+/* Auth card with a champagne halo and gold top edge */
+.auth-card {
+  position: relative;
+  background: #FFFFFF;
+  border: 1px solid rgba(201, 162, 39, 0.28);
+  box-shadow:
+    0 30px 70px -34px rgba(13, 26, 46, 0.38),
+    0 12px 28px -22px rgba(138, 106, 16, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.auth-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  border-radius: 1rem 1rem 0 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #E4C35A 0%, #C9A227 45%, #A9821A 100%);
+}
+
+/* White card with a fine gold-lift shadow */
+.luxe-card {
+  background: #FFFFFF;
+  border: 1px solid #E4EBF7;
+  box-shadow:
+    0 1px 2px rgba(13, 26, 46, 0.04),
+    0 22px 48px -38px rgba(13, 26, 46, 0.5);
+}
+
+/* Blue call-to-action with a metallic inner highlight */
+.btn-blue-luxe {
+  color: #FFFFFF;
+  border: 1px solid rgba(42, 84, 191, 0.65);
+  background-image: linear-gradient(180deg, #5483EA 0%, #3B6FE0 48%, #2F5FD0 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 10px 24px -14px rgba(47, 95, 208, 0.85);
+}
+.btn-blue-luxe:hover {
+  background-image: linear-gradient(180deg, #6390F0 0%, #4677E6 48%, #3566DB 100%);
+}
+
+/* Gold-outline action */
+.btn-gold-outline {
+  color: #A9821A;
+  border: 1px solid rgba(201, 162, 39, 0.55);
+  background: #FFFDF8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.btn-gold-outline:hover {
+  background: #FCF9EF;
+  border-color: rgba(201, 162, 39, 0.85);
+}
+
+/* Custom Scrollbars in Soft Blue & Gold */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -160,15 +283,15 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C9D8EA;
+  background: #CFD9E8;
   border-radius: 9999px;
 }
 .dark ::-webkit-scrollbar-thumb {
   background: #223250;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #A9BFDB;
+  background: #C9A227;
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #2E4364;
+  background: #A9821A;
 }

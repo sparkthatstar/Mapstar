@@ -238,7 +238,8 @@ export default function SettingsView({
     <div className="flex-1 flex flex-col h-full bg-[#F6F9FF] dark:bg-[#080F1C] overflow-y-auto p-4 sm:p-6 pb-28">
       <div className="max-w-3xl mx-auto w-full space-y-6">
         {/* Page Header */}
-        <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm">
+        <div className="relative overflow-hidden bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm">
+          <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#C9A227]/80 to-transparent" />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-xl sm:text-2xl font-black text-[#0F1B2D] dark:text-[#EAF2FF] tracking-tight flex items-center gap-2">

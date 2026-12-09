@@ -96,7 +96,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
+    <div className="mapstar-ambient min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="mb-4">
           <Link
@@ -109,8 +109,9 @@ export default function ForgotPasswordPage() {
 
         <div className="flex items-center justify-center gap-2 mb-2">
           <MapstarAppIcon className="h-9 w-9 shadow-lg shadow-[#3B6FE0]/30" />
-          <span className="text-2xl font-black tracking-tight text-[#0F1B2D] dark:text-white">Mapstar</span>
+          <span className="brand-wordmark-gold text-2xl font-black tracking-tight">Mapstar</span>
         </div>
+        <div className="gold-rule mx-auto mt-3 w-28" />
         <h2 className="text-center text-xl font-bold tracking-tight text-[#0F1B2D] dark:text-white">
           Reset your password
         </h2>
@@ -120,7 +121,7 @@ export default function ForgotPasswordPage() {
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white dark:bg-[#101A2B] py-8 px-4 shadow-2xl sm:rounded-2xl sm:px-10 border border-[#DCE7F7] dark:border-[#223250]">
+        <div className="auth-card bg-white dark:bg-[#101A2B] py-8 px-4 sm:rounded-2xl sm:px-10">
           {error && (
             <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/40 p-3 text-xs dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 text-red-500 dark:text-red-400 mt-0.5" />
@@ -151,7 +152,7 @@ export default function ForgotPasswordPage() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-2 cursor-pointer transition"
+                className="w-full h-10 btn-blue-luxe hover:brightness-105 font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-2 cursor-pointer transition"
               >
                 {loading ? (
                   <>
@@ -266,7 +267,7 @@ export default function ForgotPasswordPage() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-2 cursor-pointer transition"
+                className="w-full h-10 btn-blue-luxe hover:brightness-105 font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-2 cursor-pointer transition"
               >
                 {loading ? (
                   <>
@@ -292,7 +293,7 @@ export default function ForgotPasswordPage() {
               </p>
               <Button
                 asChild
-                className="w-full h-10 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold cursor-pointer"
+                className="w-full h-10 btn-blue-luxe hover:brightness-105 text-white font-semibold cursor-pointer"
               >
                 <Link href="/login">Proceed to Sign In</Link>
               </Button>

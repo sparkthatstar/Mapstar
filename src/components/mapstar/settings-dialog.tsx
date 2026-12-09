@@ -215,7 +215,7 @@ export default function SettingsDialog({
                       onOpenChange(false)
                       onOpenAuth('login')
                     }}
-                    className="h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
+                    className="h-9 btn-blue-luxe hover:brightness-105 text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
                   >
                     <LogIn className="h-3.5 w-3.5 mr-1.5" /> Sign In
                   </Button>

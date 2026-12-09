@@ -41,7 +41,7 @@ export default function AdminLoginForm() {
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
           <MapstarAppIcon className="h-14 w-14 shadow-xl shadow-[#3B6FE0]/30" />
-          <h1 className="mt-4 text-2xl font-bold text-white tracking-tight">Mapstar Admin</h1>
+          <h1 className="brand-wordmark-gold mt-4 text-2xl font-bold tracking-tight">Mapstar Admin</h1>
           <p className="mt-1 text-xs text-slate-400">
             Restricted access · Authorized personnel only
           </p>
@@ -50,7 +50,7 @@ export default function AdminLoginForm() {
         {/* Login card */}
         <form
           onSubmit={submit}
-          className="rounded-2xl bg-[#0B1322] p-6 shadow-2xl border border-slate-800"
+          className="rounded-2xl bg-[#0B1322] p-6 shadow-2xl border border-[#C9A227]/30"
         >
           <h2 className="text-lg font-semibold text-white mb-1">Administrator Portal</h2>
           <p className="text-xs text-slate-400 mb-5">

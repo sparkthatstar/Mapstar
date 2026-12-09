@@ -2004,7 +2004,8 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       {/* =========================================================================
           TOP APP BAR: Header, Star Power Space Controls, & Connection
          ========================================================================= */}
-      <header className="shrink-0 bg-white border-b border-[#DCE7F7] px-3 sm:px-4 py-2.5 flex items-center justify-between">
+      <header className="relative shrink-0 bg-white border-b border-[#DCE7F7] px-3 sm:px-4 py-2.5 flex items-center justify-between">
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#C9A227]/60 to-transparent" />
         <div className="flex items-center gap-2 min-w-0">
           {activeChatOpen && (
             <button
@@ -2254,12 +2255,12 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
               onClick={openWorldChat}
               className={`p-3 sm:p-3.5 cursor-pointer transition-all flex items-start gap-3 border-b border-[#DCE7F7] shrink-0 ${
                 activeChatOpen && activeTab === 'world'
-                  ? 'bg-amber-100/70 border-l-4 border-l-[#3B6FE0]'
-                  : 'bg-gradient-to-r from-amber-50/90 via-white to-amber-50/40 hover:bg-amber-50'
+                  ? 'bg-[#FDFBF2] border-l-4 border-l-[#C9A227]'
+                  : 'bg-gradient-to-r from-[#FEFCF6] via-white to-[#FEFCF6] hover:bg-[#FCF9EF]'
               }`}
             >
               <div className="relative shrink-0">
-                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#3B6FE0]/20">
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#3B6FE0]/20 ring-1 ring-[#C9A227]/50 ring-offset-1 ring-offset-white">
                   <Globe className="h-5 w-5 text-white/90" />
                 </div>
                 <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-white animate-pulse" title="Live Global Feed" />

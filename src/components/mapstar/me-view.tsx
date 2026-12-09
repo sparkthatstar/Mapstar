@@ -353,8 +353,8 @@ export default function MeView({
   if (!user) {
     return (
       <div className="flex-1 flex items-center justify-center p-6 bg-[#F8FAFC] dark:bg-[#080F1C]">
-        <div className="max-w-md w-full bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-8 text-center shadow-xl">
-          <div className="mx-auto h-16 w-16 rounded-2xl bg-amber-50 dark:bg-[#16233A]/60 border border-amber-200 dark:border-[#223250]/60 flex items-center justify-center mb-5 shadow-inner">
+        <div className="auth-card max-w-md w-full bg-white dark:bg-[#0B1322] rounded-3xl p-8 text-center">
+          <div className="mx-auto h-16 w-16 rounded-2xl bg-gradient-to-br from-[#FCF6E2] to-[#F3E2AC] dark:from-[#16233A]/80 dark:to-[#1B2B45] border border-[#E4C35A]/70 dark:border-[#C9A227]/30 flex items-center justify-center mb-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
             <User className="h-8 w-8 text-[#3B6FE0] dark:text-[#7FA8FF]" />
           </div>
 
@@ -438,9 +438,10 @@ export default function MeView({
         )}
 
         {/* Profile Card */}
-        <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+        <div className="relative overflow-hidden bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+          <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#C9A227]/80 to-transparent" />
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-            <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-[#3B6FE0]/25 border border-amber-600/30 shrink-0">
+            <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-[#3B6FE0]/25 ring-2 ring-[#C9A227]/45 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1322] border border-[#E4C35A]/40 shrink-0">
               {(user.fullName || user.email || '?').charAt(0).toUpperCase()}
             </div>
 

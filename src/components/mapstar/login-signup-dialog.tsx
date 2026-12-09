@@ -356,7 +356,7 @@ export default function LoginSignupDialog({
                           setTab('forgot')
                           setError(null)
                         }}
-                        className="text-[11px] text-[#3B6FE0] hover:text-[#8C6D1F] dark:text-[#7FA8FF] dark:hover:text-amber-200 hover:underline cursor-pointer"
+                        className="text-[11px] text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200 hover:underline cursor-pointer"
                       >
                         Forgot password?
                       </button>
@@ -391,7 +391,7 @@ export default function LoginSignupDialog({
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-1 cursor-pointer transition"
+                    className="w-full h-9 btn-blue-luxe hover:brightness-105 text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-1 cursor-pointer transition"
                   >
                     {loading ? (
                       <>
@@ -498,7 +498,7 @@ export default function LoginSignupDialog({
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-1 cursor-pointer transition"
+                    className="w-full h-9 btn-blue-luxe hover:brightness-105 text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-1 cursor-pointer transition"
                   >
                     {loading ? (
                       <>
@@ -570,7 +570,7 @@ export default function LoginSignupDialog({
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
+                    className="w-full h-9 btn-blue-luxe hover:brightness-105 text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
                   >
                     {loading ? (
                       <>
@@ -648,7 +648,7 @@ export default function LoginSignupDialog({
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
+                    className="w-full h-9 btn-blue-luxe hover:brightness-105 text-xs font-semibold text-white shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
                   >
                     {loading ? (
                       <>

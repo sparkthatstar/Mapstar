@@ -55,7 +55,7 @@ export default function NewUserBanner({ onOpenGuide }: NewUserBannerProps) {
             <div className="mt-2.5 flex items-center gap-2">
               <button
                 onClick={onOpenGuide}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#3B6FE0] hover:text-[#8C6D1F] dark:text-[#7FA8FF] dark:hover:text-amber-200 bg-white dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] px-2.5 py-1 rounded-lg shadow-2xs hover:shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200 bg-white dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] px-2.5 py-1 rounded-lg shadow-2xs hover:shadow-xs transition cursor-pointer"
               >
                 <HelpCircle className="h-3.5 w-3.5" />
                 <span>Show Me the Ropes (1-Min Tour)</span>

@@ -436,7 +436,7 @@ export default function WelcomeOnboardingModal({
                 <Button
                   size="sm"
                   onClick={handleNext}
-                  className="h-9 px-4 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 cursor-pointer transition"
+                  className="h-9 px-4 btn-blue-luxe hover:brightness-105 text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 cursor-pointer transition"
                 >
                   {currentStep === 5 ? (
                     <>

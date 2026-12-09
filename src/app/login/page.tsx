@@ -91,7 +91,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
+    <div className="mapstar-ambient min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Back to map link */}
         <div className="mb-4">
@@ -106,21 +106,22 @@ export default function LoginPage() {
         {/* Brand header */}
         <div className="flex items-center justify-center gap-2 mb-2">
           <MapstarAppIcon className="h-9 w-9 shadow-lg shadow-[#3B6FE0]/30" />
-          <span className="text-2xl font-black tracking-tight text-[#0F1B2D] dark:text-white">Mapstar</span>
+          <span className="brand-wordmark-gold text-2xl font-black tracking-tight">Mapstar</span>
         </div>
+        <div className="gold-rule mx-auto mt-3 w-28" />
         <h2 className="text-center text-xl font-bold tracking-tight text-[#0F1B2D] dark:text-white">
           Sign in to your account
         </h2>
         <p className="mt-1 text-center text-xs text-[#5F7291] dark:text-[#93A7C4]">
           Or{' '}
-          <Link href="/signup" className="font-semibold text-[#3B6FE0] hover:text-[#8C6D1F] dark:text-[#7FA8FF] dark:hover:text-amber-200">
+          <Link href="/signup" className="font-semibold text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200">
             create a new account
           </Link>
         </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white dark:bg-[#101A2B] py-8 px-4 shadow-2xl sm:rounded-2xl sm:px-8 border border-[#DCE7F7] dark:border-[#223250]">
+        <div className="auth-card bg-white dark:bg-[#101A2B] py-8 px-4 sm:rounded-2xl sm:px-8">
           {sanctionedInfo ? (
             <AccountAppealPortal
               sanctionedUser={sanctionedInfo.user}
@@ -166,7 +167,7 @@ export default function LoginPage() {
                 </Label>
                 <Link
                   href="/forgot-password"
-                  className="text-xs text-[#3B6FE0] hover:text-[#8C6D1F] dark:text-[#7FA8FF] dark:hover:text-amber-200 hover:underline cursor-pointer"
+                  className="text-xs text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200 hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </Link>
@@ -201,7 +202,7 @@ export default function LoginPage() {
             <Button
               type="submit"
               disabled={loading}
-              className="w-full h-10 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-2 cursor-pointer transition"
+              className="w-full h-10 btn-blue-luxe hover:brightness-105 font-semibold text-white shadow-md shadow-[#3B6FE0]/25 mt-2 cursor-pointer transition"
             >
               {loading ? (
                 <>

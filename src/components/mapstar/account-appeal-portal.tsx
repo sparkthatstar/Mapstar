@@ -435,7 +435,7 @@ export default function AccountAppealPortal({
               type="submit"
               size="sm"
               disabled={submitting}
-              className="h-8 px-4 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer"
+              className="h-8 px-4 btn-blue-luxe hover:brightness-105 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer"
             >
               {submitting ? (
                 <>
