@@ -76,7 +76,7 @@ export default function SignupPage() {
         </div>
 
         <div className="flex items-center justify-center gap-2 mb-2">
-          <MapstarAppIcon className="h-9 w-9 shadow-lg shadow-[#3B6FE0]/30" />
+          <MapstarAppIcon className="h-9 w-9 shadow-lg shadow-[#C9A227]/35" />
           <span className="brand-wordmark-gold text-2xl font-black tracking-tight">Mapstar</span>
         </div>
         <div className="gold-rule mx-auto mt-3 w-28" />

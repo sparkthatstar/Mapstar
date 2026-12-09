@@ -146,8 +146,8 @@ export default function SettingsDialog({
           if (reg && reg.showNotification) {
             reg.showNotification('Mapstar Phone Alerts Active 🔔', {
               body: 'You will receive real-time notifications even when the app is closed.',
-              icon: '/icon.svg',
-              badge: '/icon.svg',
+              icon: '/icon-192.png',
+              badge: '/icon-192.png',
               vibrate: [200, 100, 200],
             } as NotificationOptions)
           }

@@ -153,8 +153,8 @@ export default function NotificationManager({
                     body: notif.body,
                     data: { url: `/?tab=chat&channelId=${notif.channelId}`, channelId: notif.channelId, tab: notif.type },
                     tag: `mapstar-${notif.channelId}`,
-                    icon: '/icon.svg',
-                    badge: '/icon.svg',
+                    icon: '/icon-192.png',
+                    badge: '/icon-192.png',
                     vibrate: [200, 100, 200],
                   },
                 })

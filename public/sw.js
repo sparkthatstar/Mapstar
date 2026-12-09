@@ -1,5 +1,5 @@
 // Mapstar Service Worker for Push & In-App Notifications
-const CACHE_NAME = 'mapstar-sw-v2'
+const CACHE_NAME = 'mapstar-sw-v3'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -14,8 +14,8 @@ self.addEventListener('push', (event) => {
   let data = {
     title: 'Mapstar Notification',
     body: 'You have a new update on Mapstar',
-    icon: '/icon.svg',
-    badge: '/icon.svg',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
     url: '/',
     tag: 'mapstar-general',
   }
@@ -63,8 +63,8 @@ self.addEventListener('push', (event) => {
 
     const callOptions = {
       body: data.body || `Incoming voice call from ${callerName}. Tap Answer to speak.`,
-      icon: data.icon || '/icon.svg',
-      badge: data.badge || '/icon.svg',
+      icon: data.icon || '/icon-192.png',
+      badge: data.badge || '/icon-192.png',
       tag: `incoming-call-${targetCallId}`,
       renotify: true,
       requireInteraction: true, // Keeps the incoming call pinned on the phone screen & lock screen!
@@ -108,8 +108,8 @@ self.addEventListener('push', (event) => {
   // 3. Regular chat or system notification
   const options = {
     body: data.body,
-    icon: data.icon || '/icon.svg',
-    badge: data.badge || '/icon.svg',
+    icon: data.icon || '/icon-192.png',
+    badge: data.badge || '/icon-192.png',
     vibrate: [200, 100, 200],
     data: {
       url: data.url || (data.channelId ? `/?tab=chat&channelId=${data.channelId}` : '/?tab=chat'),
@@ -132,8 +132,8 @@ self.addEventListener('message', (event) => {
     const { title, options } = event.data
     const notifOptions = {
       body: options?.body || '',
-      icon: options?.icon || '/icon.svg',
-      badge: options?.badge || '/icon.svg',
+      icon: options?.icon || '/icon-192.png',
+      badge: options?.badge || '/icon-192.png',
       vibrate: options?.vibrate || [200, 100, 200],
       data: options?.data || { url: '/?tab=chat' },
       tag: options?.tag || `mapstar-${Date.now()}`,

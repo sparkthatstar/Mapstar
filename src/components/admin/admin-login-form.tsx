@@ -40,7 +40,7 @@ export default function AdminLoginForm() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
-          <MapstarAppIcon className="h-14 w-14 shadow-xl shadow-[#3B6FE0]/30" />
+          <MapstarAppIcon className="h-14 w-14 shadow-xl shadow-[#C9A227]/35" />
           <h1 className="brand-wordmark-gold mt-4 text-2xl font-bold tracking-tight">Mapstar Admin</h1>
           <p className="mt-1 text-xs text-slate-400">
             Restricted access · Authorized personnel only

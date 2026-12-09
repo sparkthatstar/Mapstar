@@ -33,10 +33,10 @@ export function MapstarAppIcon({
       <defs>
         {/* Metallic Gold Tile */}
         <linearGradient id={bgGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FDF6DA" />
-          <stop offset="30%" stopColor="#F2D976" />
-          <stop offset="62%" stopColor="#DDB23F" />
-          <stop offset="100%" stopColor="#B0821A" />
+          <stop offset="0%" stopColor="#FFF9E4" />
+          <stop offset="30%" stopColor="#F8E49B" />
+          <stop offset="62%" stopColor="#E9C55F" />
+          <stop offset="100%" stopColor="#C9A227" />
         </linearGradient>
 
         {/* Diagonal light sweep for a polished metal look */}
@@ -48,9 +48,9 @@ export function MapstarAppIcon({
 
         {/* Deep Bronze for Rim & Pin Outline */}
         <linearGradient id={bronzeId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#9A7414" />
-          <stop offset="50%" stopColor="#7A5C0C" />
-          <stop offset="100%" stopColor="#5C4506" />
+          <stop offset="0%" stopColor="#C9A227" />
+          <stop offset="50%" stopColor="#A9821A" />
+          <stop offset="100%" stopColor="#A9821A" />
         </linearGradient>
 
         {/* Deep Navy Pendant (quiet blue accent only) */}
@@ -61,12 +61,12 @@ export function MapstarAppIcon({
 
         {/* Warm shadow under the white star */}
         <filter id={starShadowId} x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" floodColor="#7A5C0C" floodOpacity="0.45" />
+          <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" floodColor="#A9821A" floodOpacity="0.45" />
         </filter>
 
         {/* Drop Shadow for the Location Pendant */}
         <filter id={pendantShadowId} x="-30%" y="-30%" width="160%" height="160%">
-          <feDropShadow dx="0" dy="1.2" stdDeviation="0.8" floodColor="#5C4506" floodOpacity="0.45" />
+          <feDropShadow dx="0" dy="1.2" stdDeviation="0.8" floodColor="#A9821A" floodOpacity="0.45" />
         </filter>
       </defs>
 
@@ -80,7 +80,7 @@ export function MapstarAppIcon({
         width="62.5"
         height="62.5"
         rx="14.25"
-        stroke="#7A5C0C"
+        stroke="#A9821A"
         strokeOpacity="0.45"
         strokeWidth="1.25"
         fill="none"

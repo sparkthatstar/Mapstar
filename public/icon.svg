@@ -2,10 +2,10 @@
   <defs>
     <!-- Metallic Gold Tile -->
     <linearGradient id="mapstar-gold-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FDF6DA" />
-      <stop offset="30%" stop-color="#F2D976" />
-      <stop offset="62%" stop-color="#DDB23F" />
-      <stop offset="100%" stop-color="#B0821A" />
+      <stop offset="0%" stop-color="#FFF9E4" />
+      <stop offset="30%" stop-color="#F8E49B" />
+      <stop offset="62%" stop-color="#E9C55F" />
+      <stop offset="100%" stop-color="#C9A227" />
     </linearGradient>
 
     <!-- Diagonal light sweep for a polished metal look -->
@@ -17,9 +17,9 @@
 
     <!-- Deep Bronze for Rim & Pin Outline -->
     <linearGradient id="mapstar-bronze" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#9A7414" />
-      <stop offset="50%" stop-color="#7A5C0C" />
-      <stop offset="100%" stop-color="#5C4506" />
+      <stop offset="0%" stop-color="#C9A227" />
+      <stop offset="50%" stop-color="#A9821A" />
+      <stop offset="100%" stop-color="#A9821A" />
     </linearGradient>
 
     <!-- Deep Navy Pendant (quiet blue accent only) -->
@@ -30,12 +30,12 @@
 
     <!-- Warm shadow under the white star -->
     <filter id="star-soft-shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#7A5C0C" flood-opacity="0.45" />
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#A9821A" flood-opacity="0.45" />
     </filter>
 
     <!-- Drop Shadow for the Location Pendant -->
     <filter id="pendant-drop-shadow" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="1.2" stdDeviation="0.8" flood-color="#5C4506" flood-opacity="0.45" />
+      <feDropShadow dx="0" dy="1.2" stdDeviation="0.8" flood-color="#A9821A" flood-opacity="0.45" />
     </filter>
   </defs>
 
@@ -43,7 +43,7 @@
   <rect width="64" height="64" rx="15" fill="url(#mapstar-gold-bg)" />
   <rect width="64" height="64" rx="15" fill="url(#mapstar-gold-sheen)" />
   <!-- Engraved bronze rim + inner light catch -->
-  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="#7A5C0C" stroke-opacity="0.45" stroke-width="1.25" fill="none" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="#A9821A" stroke-opacity="0.45" stroke-width="1.25" fill="none" />
   <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="12.4" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="0.75" fill="none" />
 
   <!-- 2. Pure White Star -->
