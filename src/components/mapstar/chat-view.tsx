@@ -539,6 +539,10 @@ export default function ChatView({
   // Instant scroll position state on channel switch (no visual jump from top)
   const [isChatReady, setIsChatReady] = useState(false)
   const isChannelSwitchingRef = useRef(true)
+  // Messages that were just sent but are not yet confirmed by a server fetch.
+  // Poll responses that left before the insert are stale; keeping these here
+  // prevents a just-sent bubble from vanishing until the next poll.
+  const pendingMessagesRef = useRef<Map<string, ChatMessage>>(new Map())
 
   // Scroll to bottom smoothly or instantly (defaults to instant auto to prevent visible scrolling from top)
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
@@ -1027,6 +1031,35 @@ export default function ChatView({
     })
   }, [])
 
+  // Merge server messages with optimistic sends that a response cannot include
+  // yet (in-flight POST or a poll that left before the insert landed). Without
+  // this, the feed briefly drops your own message right after sending it.
+  function mergeWithPending(serverMessages: ChatMessage[], channelId: string): ChatMessage[] {
+    const pending = pendingMessagesRef.current
+    const serverIds = new Set(serverMessages.map((m) => m.id))
+    const merged = [...serverMessages]
+
+    for (const [id, msg] of Array.from(pending.entries())) {
+      if (msg.channelId !== channelId) {
+        pending.delete(id)
+        continue
+      }
+      if (serverIds.has(id)) {
+        pending.delete(id)
+        continue
+      }
+      // Give the write a minute to become visible, then stop shadowing the server.
+      if (Date.now() - new Date(msg.createdAt).getTime() > 60_000) {
+        pending.delete(id)
+        continue
+      }
+      merged.push(msg)
+    }
+
+    merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    return merged
+  }
+
   // Fetch messages from Supabase via /api/chat
   async function fetchMessages(channelId: string, showToast = false) {
     if (!channelId) {
@@ -1040,10 +1073,19 @@ export default function ChatView({
       if (res.ok) {
         const data = await res.json()
         if (data.messages) {
+<<<<<<< HEAD
           // Filter out internal metadata messages
           const clean = data.messages.filter((m: ChatMessage) => !m.content.startsWith('[CHANNEL_META:'))
           setMessages(clean)
           clean.forEach((m: ChatMessage) => knownMessageIdsRef.current.add(m.id))
+=======
+          // Filter out internal metadata/signaling records (including the raw
+          // "[INCOMING_CALL]" rows that used to appear after a call).
+          const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
+          const merged = mergeWithPending(clean, channelId)
+          setMessages(merged)
+          merged.forEach((m: ChatMessage) => knownMessageIdsRef.current.add(m.id))
+>>>>>>> 46d25d2faf8574f0c7b09cf7283ae04088858ca1
         } else {
           setMessages([])
         }
@@ -1171,15 +1213,15 @@ export default function ChatView({
             })
 
             isInitialLoadRef.current = false
+            const merged = mergeWithPending(clean, currentChannelId)
             setMessages((prev) => {
-              if (prev.length === clean.length && prev.length > 0) {
-                const lastPrev = prev[prev.length - 1]
-                const lastClean = clean[clean.length - 1]
-                if (lastPrev.id === lastClean.id && lastPrev.content === lastClean.content) {
-                  return prev
-                }
+              if (
+                prev.length === merged.length &&
+                prev.every((m, i) => m.id === merged[i].id && m.content === merged[i].content)
+              ) {
+                return prev
               }
-              return clean
+              return merged
             })
           }
 
@@ -1237,6 +1279,7 @@ export default function ChatView({
     isAtBottomRef.current = true
     setShowScrollBottomBtn(false)
     setUnreadCountBelow(0)
+    pendingMessagesRef.current.set(optimisticMsg.id, optimisticMsg)
     setMessages((prev) => [...prev, optimisticMsg])
     setTimeout(() => {
       scrollToBottom('auto')
@@ -1263,10 +1306,14 @@ export default function ChatView({
 
       const data = await res.json()
       if (data.message) {
+        pendingMessagesRef.current.delete(optimisticMsg.id)
+        pendingMessagesRef.current.set(data.message.id, data.message)
         setMessages((prev) => prev.map((m) => (m.id === optimisticMsg.id ? data.message : m)))
       }
     } catch (err: any) {
       toast.error(err.message || 'Could not send message')
+      pendingMessagesRef.current.delete(optimisticMsg.id)
+      setMessages((prev) => prev.filter((m) => m.id !== optimisticMsg.id))
       setInput(trimmed)
     } finally {
       setSending(false)
@@ -1302,6 +1349,7 @@ export default function ChatView({
         throw new Error(data.error || 'Failed to delete message')
       }
       setMessages((prev) => prev.filter((m) => m.id !== id))
+      pendingMessagesRef.current.delete(id)
       toast.success('Message deleted from database.')
     } catch (err: any) {
       toast.error(err.message || 'Error deleting message')
