@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
-  VAPID_PUBLIC_KEY,
+  getVapidPublicKey,
   savePushSubscription,
   removePushSubscription,
   sendPushNotification,
@@ -10,7 +10,7 @@ import { getUserSession } from '@/lib/user-auth'
 
 export async function GET() {
   return NextResponse.json({
-    vapidPublicKey: VAPID_PUBLIC_KEY,
+    vapidPublicKey: getVapidPublicKey(),
   })
 }
 
@@ -22,11 +22,11 @@ export async function POST(req: NextRequest) {
     } catch {}
 
     const body = await req.json()
-    const targetUserId = body.userId || user?.id
+    const targetUserId = user?.id
 
     if (!targetUserId) {
       return NextResponse.json(
-        { error: 'User ID is required to register push subscription' },
+        { error: 'Unauthorized: User session required' },
         { status: 401 }
       )
     }
@@ -80,11 +80,11 @@ export async function DELETE(req: NextRequest) {
     } catch {}
 
     const body = await req.json().catch(() => ({}))
-    const targetUserId = body.userId || user?.id
+    const targetUserId = user?.id
     const endpoint = body.endpoint
 
     if (!targetUserId) {
-      return NextResponse.json({ error: 'User ID is required' }, { status: 400 })
+      return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
     }
 
     await removePushSubscription(targetUserId, endpoint)

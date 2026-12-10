@@ -3,8 +3,15 @@ import { getUserSession } from '@/lib/user-auth'
 
 export const dynamic = 'force-dynamic'
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://xklwwldxapbxjpnnxbcd.supabase.co'
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+function getSupabaseUrl(): string {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+  if (!url) throw new Error('NEXT_PUBLIC_SUPABASE_URL environment variable is required')
+  return url
+}
+
+function getSupabaseKey(): string {
+  return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+}
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024 // 50 MB
@@ -84,6 +91,8 @@ export async function POST(req: NextRequest) {
     const fileName = `${type}s/${user.id}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`
 
     // 1. Upload directly to storage endpoint using fetch
+    const supabaseUrl = getSupabaseUrl()
+    const supabaseKey = getSupabaseKey()
     if (supabaseUrl && supabaseKey) {
       try {
         const uploadUrl = `${supabaseUrl}/storage/v1/object/listings/${fileName}`

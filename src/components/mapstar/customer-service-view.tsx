@@ -325,7 +325,7 @@ export default function CustomerServiceView({
     switch (status) {
       case 'OPEN':
         return (
-          <Badge className="bg-amber-100 text-[#3B6FE0] border border-amber-200 font-bold text-[10px]">
+          <Badge className="bg-amber-100 text-[#78350F] border border-amber-300 font-bold text-[10px]">
             🟡 OPEN · UNDER REVIEW
           </Badge>
         )
@@ -344,7 +344,7 @@ export default function CustomerServiceView({
       case 'DISMISSED':
       default:
         return (
-          <Badge className="bg-slate-100 text-slate-700 border border-slate-300 font-bold text-[10px]">
+          <Badge className="bg-stone-100 text-stone-700 border border-stone-300 font-bold text-[10px]">
             ⚪ CLOSED
           </Badge>
         )
@@ -362,20 +362,20 @@ export default function CustomerServiceView({
         )
       case 'HIGH':
         return (
-          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
+          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-300">
             HIGH
           </span>
         )
       case 'MEDIUM':
         return (
-          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-[#3B6FE0] border border-amber-200">
+          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-50 text-[#78350F] border border-amber-200">
             MEDIUM
           </span>
         )
       case 'LOW':
       default:
         return (
-          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 border border-stone-200">
             ROUTINE
           </span>
         )
@@ -383,25 +383,25 @@ export default function CustomerServiceView({
   }
 
   return (
-    <div className="h-full flex flex-col bg-[#F6F9FF] text-[#0F1B2D] overflow-hidden select-none">
+    <div className="h-full flex flex-col bg-[#FAF7F2] text-[#271810] overflow-hidden select-none">
       {/* =========================================================================
           TOP APP BAR: Customer Service Center Brand & Fast Support Links
          ========================================================================= */}
-      <header className="shrink-0 bg-white border-b border-[#DCE7F7] px-4 py-3 flex items-center justify-between shadow-2xs">
+      <header className="shrink-0 bg-white border-b border-[#E5DAC8] px-4 py-3 flex items-center justify-between shadow-2xs">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2E5CCB] text-white flex items-center justify-center shrink-0 shadow-xs">
-            <LifeBuoy className="h-4 w-4 text-white/90" />
+          <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#78350F] to-[#B45309] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <LifeBuoy className="h-4 w-4 text-amber-200" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-extrabold text-[#0F1B2D] truncate">
+              <h1 className="text-sm sm:text-base font-extrabold text-[#271810] truncate">
                 {isAdmin ? 'Admin Complaints Desk' : 'Customer Service Center'}
               </h1>
-              <Badge className={isAdmin ? "bg-amber-100 text-[#3B6FE0] border border-amber-200 text-[9px] font-bold" : "bg-emerald-50 text-emerald-800 border border-emerald-300 text-[9px] font-semibold"}>
+              <Badge className={isAdmin ? "bg-amber-100 text-[#78350F] border border-amber-300 text-[9px] font-bold" : "bg-emerald-50 text-emerald-800 border border-emerald-300 text-[9px] font-semibold"}>
                 {isAdmin ? '🛡️ Admin Center' : <><span className="h-1.5 w-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse" /> Live Desk</>}
               </Badge>
             </div>
-            <p className="text-[10px] text-[#5F7291] truncate">
+            <p className="text-[10px] text-[#7C6859] truncate">
               {isAdmin
                 ? 'Review, investigate, and enforce resolutions on tenant complaints & fee disputes'
                 : 'Dispute resolution · 5% fee cap protection · Fraud reporting · 24/7 assistance'}
@@ -423,7 +423,7 @@ export default function CustomerServiceView({
 
           <a
             href="tel:+2348000000000"
-            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold shadow-xs transition"
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold shadow-xs transition"
           >
             <Phone className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Hotline</span>
@@ -434,9 +434,9 @@ export default function CustomerServiceView({
       {/* =========================================================================
           NAVIGATION TABS: Admin Investigation vs Student Complaint / FAQ
          ========================================================================= */}
-      <nav className="shrink-0 bg-white border-b border-[#DCE7F7] px-4 py-1.5">
+      <nav className="shrink-0 bg-white border-b border-[#E5DAC8] px-4 py-1.5">
         {isAdmin ? (
-          <div className="flex items-center gap-1.5 bg-[#F6F9FF] p-1 rounded-xl max-w-lg mx-auto sm:mx-0">
+          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl max-w-lg mx-auto sm:mx-0">
             <button
               onClick={() => {
                 setActiveTab('investigate')
@@ -444,8 +444,8 @@ export default function CustomerServiceView({
               }}
               className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                 activeTab === 'investigate'
-                  ? 'bg-[#3B6FE0] text-white shadow-xs'
-                  : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                  ? 'bg-[#78350F] text-white shadow-xs'
+                  : 'text-[#7C6859] hover:text-[#271810]'
               }`}
             >
               <ShieldAlert className="h-3.5 w-3.5" />
@@ -461,8 +461,8 @@ export default function CustomerServiceView({
               onClick={() => setActiveTab('faq')}
               className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                 activeTab === 'faq'
-                  ? 'bg-[#3B6FE0] text-white shadow-xs'
-                  : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                  ? 'bg-[#78350F] text-white shadow-xs'
+                  : 'text-[#7C6859] hover:text-[#271810]'
               }`}
             >
               <Scale className="h-3.5 w-3.5" />
@@ -470,13 +470,13 @@ export default function CustomerServiceView({
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-1.5 bg-[#F6F9FF] p-1 rounded-xl max-w-lg mx-auto sm:mx-0">
+          <div className="flex items-center gap-1.5 bg-[#FAF7F2] p-1 rounded-xl max-w-lg mx-auto sm:mx-0">
             <button
               onClick={() => setActiveTab('file')}
               className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                 activeTab === 'file'
-                  ? 'bg-[#3B6FE0] text-white shadow-xs'
-                  : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                  ? 'bg-[#78350F] text-white shadow-xs'
+                  : 'text-[#7C6859] hover:text-[#271810]'
               }`}
             >
               <ShieldAlert className="h-3.5 w-3.5" />
@@ -490,8 +490,8 @@ export default function CustomerServiceView({
               }}
               className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition relative ${
                 activeTab === 'track'
-                  ? 'bg-[#3B6FE0] text-white shadow-xs'
-                  : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                  ? 'bg-[#78350F] text-white shadow-xs'
+                  : 'text-[#7C6859] hover:text-[#271810]'
               }`}
             >
               <FileText className="h-3.5 w-3.5" />
@@ -507,8 +507,8 @@ export default function CustomerServiceView({
               onClick={() => setActiveTab('faq')}
               className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition ${
                 activeTab === 'faq'
-                  ? 'bg-[#3B6FE0] text-white shadow-xs'
-                  : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                  ? 'bg-[#78350F] text-white shadow-xs'
+                  : 'text-[#7C6859] hover:text-[#271810]'
               }`}
             >
               <Scale className="h-3.5 w-3.5" />
@@ -523,8 +523,8 @@ export default function CustomerServiceView({
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition border ${
                   activeTab === 'agent_chat'
-                    ? 'bg-[#3B6FE0] text-white shadow-xs border-[#3B6FE0]'
-                    : 'bg-amber-50/70 text-[#3B6FE0] border-amber-200 hover:bg-amber-100/70'
+                    ? 'bg-[#78350F] text-white shadow-xs border-[#78350F]'
+                    : 'bg-amber-50/70 text-[#78350F] border-amber-200 hover:bg-amber-100/70'
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5 text-amber-500" />
@@ -548,9 +548,9 @@ export default function CustomerServiceView({
             <div className="space-y-4">
               {/* Admin Metrics */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="bg-white border border-[#DCE7F7] rounded-xl p-3 shadow-2xs">
-                  <span className="text-[10px] uppercase font-bold text-[#5F7291]">Total Cases</span>
-                  <div className="text-lg font-extrabold text-[#0F1B2D] mt-0.5">{tickets.length}</div>
+                <div className="bg-white border border-[#E5DAC8] rounded-xl p-3 shadow-2xs">
+                  <span className="text-[10px] uppercase font-bold text-[#7C6859]">Total Cases</span>
+                  <div className="text-lg font-extrabold text-[#271810] mt-0.5">{tickets.length}</div>
                 </div>
                 <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-3 shadow-2xs">
                   <span className="text-[10px] uppercase font-bold text-rose-800">Open Disputes</span>
@@ -560,7 +560,7 @@ export default function CustomerServiceView({
                 </div>
                 <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3 shadow-2xs">
                   <span className="text-[10px] uppercase font-bold text-amber-800">Investigating</span>
-                  <div className="text-lg font-extrabold text-[#3B6FE0] mt-0.5">
+                  <div className="text-lg font-extrabold text-[#78350F] mt-0.5">
                     {tickets.filter((t) => t.status === 'INVESTIGATING').length}
                   </div>
                 </div>
@@ -573,14 +573,14 @@ export default function CustomerServiceView({
               </div>
 
               {/* Search & Filter Bar */}
-              <div className="bg-white border border-[#DCE7F7] rounded-2xl p-3 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <div className="bg-white border border-[#E5DAC8] rounded-2xl p-3 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-2.5">
                 <div className="relative flex-1 w-full">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291]" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859]" />
                   <Input
                     value={ticketSearch}
                     onChange={(e) => setTicketSearch(e.target.value)}
                     placeholder="Search by ticket #, tenant, phone, lodge, or accused..."
-                    className="pl-8 h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl w-full"
+                    className="pl-8 h-8 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl w-full"
                   />
                 </div>
 
@@ -591,8 +591,8 @@ export default function CustomerServiceView({
                       onClick={() => setAdminStatusFilter(st)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                         adminStatusFilter === st
-                          ? 'bg-[#3B6FE0] text-white'
-                          : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
+                          ? 'bg-[#78350F] text-white'
+                          : 'bg-[#FAF7F2] text-[#7C6859] hover:text-[#271810]'
                       }`}
                     >
                       {st === 'ALL' ? 'All' : st.replace('_', ' ')}
@@ -603,7 +603,7 @@ export default function CustomerServiceView({
                     variant="outline"
                     onClick={fetchTickets}
                     disabled={loadingTickets}
-                    className="h-7 text-xs border-[#DCE7F7] text-[#3B6FE0] hover:bg-[#F6F9FF] shrink-0"
+                    className="h-7 text-xs border-[#E5DAC8] text-[#78350F] hover:bg-[#FAF7F2] shrink-0"
                   >
                     <RefreshCw className={`h-3 w-3 ${loadingTickets ? 'animate-spin' : ''}`} />
                   </Button>
@@ -634,48 +634,48 @@ export default function CustomerServiceView({
                     return (
                       <div
                         key={t.ticketId}
-                        className="bg-white border border-[#DCE7F7] hover:border-[#3B6FE0] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3 transition"
+                        className="bg-white border border-[#E5DAC8] hover:border-[#78350F] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3 transition"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#DCE7F7]/60">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#E5DAC8]/60">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-bold text-[#3B6FE0]">
+                            <span className="font-mono text-xs font-bold text-[#78350F]">
                               #{t.ticketId}
                             </span>
                             {renderStatusBadge(t.status)}
                             {renderUrgencyBadge(t.urgency)}
-                            <Badge className="bg-[#F6F9FF] text-[#3B6FE0] border border-[#DCE7F7] text-[10px]">
+                            <Badge className="bg-[#FAF7F2] text-[#78350F] border border-[#E5DAC8] text-[10px]">
                               {t.category}
                             </Badge>
                           </div>
-                          <span className="text-[10px] text-[#5F7291]">
+                          <span className="text-[10px] text-[#7C6859]">
                             {new Date(t.createdAt).toLocaleDateString()} {new Date(t.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
 
                         <div>
-                          <h3 className="text-sm font-bold text-[#0F1B2D]">{t.subject}</h3>
-                          <div className="mt-1.5 p-3 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] leading-relaxed whitespace-pre-wrap">
+                          <h3 className="text-sm font-bold text-[#271810]">{t.subject}</h3>
+                          <div className="mt-1.5 p-3 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs text-[#271810] leading-relaxed whitespace-pre-wrap">
                             {t.description}
                           </div>
                         </div>
 
                         {/* Complainant & Incident Meta */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                            <span className="text-[10px] uppercase font-bold text-[#5F7291] block">Complainant</span>
-                            <div className="font-bold text-[#0F1B2D]">{t.userName}</div>
-                            <div className="text-[11px] text-[#5F7291] truncate">{t.userEmail}</div>
+                          <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
+                            <span className="text-[10px] uppercase font-bold text-[#7C6859] block">Complainant</span>
+                            <div className="font-bold text-[#271810]">{t.userName}</div>
+                            <div className="text-[11px] text-[#7C6859] truncate">{t.userEmail}</div>
                             {t.userPhone && <div className="text-[11px] font-mono text-amber-800">{t.userPhone}</div>}
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                            <span className="text-[10px] uppercase font-bold text-[#5F7291] block">Property & Opposing Party</span>
-                            <div className="font-bold text-[#3B6FE0]">{t.lodgeName || 'Lodge not specified'}</div>
+                          <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
+                            <span className="text-[10px] uppercase font-bold text-[#7C6859] block">Property & Opposing Party</span>
+                            <div className="font-bold text-[#78350F]">{t.lodgeName || 'Lodge not specified'}</div>
                             <div className="text-[11px] text-rose-700 font-semibold">{t.accusedPerson ? `Accused: ${t.accusedPerson}` : 'No person specified'}</div>
                           </div>
 
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                            <span className="text-[10px] uppercase font-bold text-[#5F7291] block">Disputed Amount</span>
+                          <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
+                            <span className="text-[10px] uppercase font-bold text-[#7C6859] block">Disputed Amount</span>
                             <div className="font-extrabold text-amber-800 text-sm">
                               {t.disputedAmount ? formatNaira(t.disputedAmount) : 'None reported'}
                             </div>
@@ -693,7 +693,7 @@ export default function CustomerServiceView({
                         )}
 
                         {/* Admin Action Bar */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCE7F7]/60">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5DAC8]/60">
                           <div className="flex items-center gap-1.5">
                             {waLink && (
                               <a
@@ -708,7 +708,7 @@ export default function CustomerServiceView({
                             {t.userPhone && (
                               <a
                                 href={`tel:${t.userPhone}`}
-                                className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-[#F6F9FF] border border-[#DCE7F7] text-[#0F1B2D] text-xs font-semibold hover:bg-white transition"
+                                className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-[#FAF7F2] border border-[#E5DAC8] text-[#271810] text-xs font-semibold hover:bg-white transition"
                               >
                                 <Phone className="h-3 w-3" /> Call
                               </a>
@@ -722,7 +722,7 @@ export default function CustomerServiceView({
                                 variant="outline"
                                 onClick={() => handleAdminUpdateStatus(t, 'INVESTIGATING', 'Officer assigned and investigating claim.')}
                                 disabled={updatingTicket}
-                                className="h-7 text-xs border-amber-200 bg-amber-50 text-[#3B6FE0] hover:bg-amber-100 cursor-pointer"
+                                className="h-7 text-xs border-amber-300 bg-amber-50 text-[#78350F] hover:bg-amber-100 cursor-pointer"
                               >
                                 <Clock className="h-3 w-3 mr-1" /> Mark Investigating
                               </Button>
@@ -751,7 +751,7 @@ export default function CustomerServiceView({
                                   setResolutionNotesInput('')
                                 }}
                                 disabled={updatingTicket}
-                                className="h-7 text-xs text-[#5F7291] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                className="h-7 text-xs text-[#7C6859] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                               >
                                 Dismiss
                               </Button>
@@ -763,10 +763,10 @@ export default function CustomerServiceView({
                   })}
 
                 {tickets.length === 0 && !loadingTickets && (
-                  <div className="bg-white border border-[#DCE7F7] rounded-2xl p-12 text-center text-[#5F7291]">
+                  <div className="bg-white border border-[#E5DAC8] rounded-2xl p-12 text-center text-[#7C6859]">
                     <CheckCircle2 className="h-10 w-10 text-emerald-600 mx-auto mb-2" />
-                    <p className="text-sm font-bold text-[#0F1B2D]">No Complaints Filed</p>
-                    <p className="text-xs text-[#5F7291] mt-1">All complaints filed from customer service will appear here for review.</p>
+                    <p className="text-sm font-bold text-[#271810]">No Complaints Filed</p>
+                    <p className="text-xs text-[#7C6859] mt-1">All complaints filed from customer service will appear here for review.</p>
                   </div>
                 )}
               </div>
@@ -779,12 +779,12 @@ export default function CustomerServiceView({
           {activeTab === 'file' && (
             <div className="space-y-6">
               {/* Complaint Submission Form Card */}
-              <div className="bg-white border border-[#DCE7F7] rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+              <div className="bg-white border border-[#E5DAC8] rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
                 <div>
-                  <h2 className="text-base font-extrabold text-[#0F1B2D]">
+                  <h2 className="text-base font-extrabold text-[#271810]">
                     Submit a Formal Complaint or Dispute
                   </h2>
-                  <p className="text-xs text-[#5F7291] mt-0.5">
+                  <p className="text-xs text-[#7C6859] mt-0.5">
                     Provide details below. A unique tracking reference will be generated for your case.
                   </p>
                 </div>
@@ -792,7 +792,7 @@ export default function CustomerServiceView({
                 <form onSubmit={handleSubmitComplaint} className="space-y-4">
                   {/* Category Selection */}
                   <div>
-                    <label className="text-xs font-bold text-[#0F1B2D] block mb-2">
+                    <label className="text-xs font-bold text-[#271810] block mb-2">
                       Complaint Category *
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -804,12 +804,12 @@ export default function CustomerServiceView({
                             onClick={() => setCategory(cat.id)}
                             className={`p-3 rounded-xl border cursor-pointer transition flex flex-col justify-between ${
                               isSelected
-                                ? 'bg-amber-50/80 border-[#3B6FE0] ring-1 ring-[#3B6FE0] shadow-2xs'
-                                : 'bg-[#F6F9FF]/50 border-[#DCE7F7] hover:bg-[#F6F9FF]'
+                                ? 'bg-amber-50/80 border-[#78350F] ring-1 ring-[#78350F] shadow-2xs'
+                                : 'bg-[#FAF7F2]/50 border-[#E5DAC8] hover:bg-[#FAF7F2]'
                             }`}
                           >
-                            <span className="text-xs font-bold text-[#0F1B2D]">{cat.label}</span>
-                            <span className="text-[10px] text-[#5F7291] mt-1 line-clamp-2">{cat.desc}</span>
+                            <span className="text-xs font-bold text-[#271810]">{cat.label}</span>
+                            <span className="text-[10px] text-[#7C6859] mt-1 line-clamp-2">{cat.desc}</span>
                           </div>
                         )
                       })}
@@ -818,14 +818,14 @@ export default function CustomerServiceView({
 
                   {/* Subject */}
                   <div>
-                    <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                    <label className="text-xs font-bold text-[#271810] block mb-1">
                       Subject / Complaint Title *
                     </label>
                     <Input
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
                       placeholder="e.g. Agent demanded ₦20,000 inspection fee for Silver Crest Lodge"
-                      className="h-10 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl focus:border-[#3B6FE0]"
+                      className="h-10 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl focus:border-[#78350F]"
                       required
                     />
                   </div>
@@ -833,26 +833,26 @@ export default function CustomerServiceView({
                   {/* Optional Lodge Name & Accused Person */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                      <label className="text-xs font-bold text-[#271810] block mb-1">
                         Lodge / Property Name (Optional)
                       </label>
                       <Input
                         value={lodgeName}
                         onChange={(e) => setLodgeName(e.target.value)}
                         placeholder="e.g. Silver Crest Lodge or Hilltop Villa"
-                        className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
+                        className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                      <label className="text-xs font-bold text-[#271810] block mb-1">
                         Agent or Landlord Name / Phone (Optional)
                       </label>
                       <Input
                         value={accusedPerson}
                         onChange={(e) => setAccusedPerson(e.target.value)}
                         placeholder="e.g. Victor O. (+234 809...)"
-                        className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
+                        className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
                       />
                     </div>
                   </div>
@@ -860,7 +860,7 @@ export default function CustomerServiceView({
                   {/* Disputed Amount & Urgency */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                      <label className="text-xs font-bold text-[#271810] block mb-1">
                         Disputed Amount in Naira (Optional)
                       </label>
                       <Input
@@ -868,18 +868,18 @@ export default function CustomerServiceView({
                         value={disputedAmount}
                         onChange={(e) => setDisputedAmount(e.target.value)}
                         placeholder="e.g. 25000"
-                        className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
+                        className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                      <label className="text-xs font-bold text-[#271810] block mb-1">
                         Urgency Level *
                       </label>
                       <select
                         value={urgency}
                         onChange={(e: any) => setUrgency(e.target.value)}
-                        className="w-full h-9 text-xs bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl px-2.5 text-[#0F1B2D] font-semibold"
+                        className="w-full h-9 text-xs bg-[#FAF7F2] border border-[#E5DAC8] rounded-xl px-2.5 text-[#271810] font-semibold"
                       >
                         <option value="LOW">Routine (General Inquiry / Feedback)</option>
                         <option value="MEDIUM">Medium (Standard 24h Review)</option>
@@ -891,14 +891,14 @@ export default function CustomerServiceView({
 
                   {/* Description */}
                   <div>
-                    <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                    <label className="text-xs font-bold text-[#271810] block mb-1">
                       Detailed Explanation of What Happened *
                     </label>
                     <Textarea
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Please state what happened in detail, including dates, terms agreed, amount paid, and receipts available..."
-                      className="text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl resize-none h-28 leading-relaxed"
+                      className="text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl resize-none h-28 leading-relaxed"
                       required
                     />
                   </div>
@@ -906,19 +906,19 @@ export default function CustomerServiceView({
                   {/* Contact Phone & Email */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                      <label className="text-xs font-bold text-[#271810] block mb-1">
                         Your WhatsApp / Phone Number
                       </label>
                       <Input
                         value={contactPhone}
                         onChange={(e) => setContactPhone(e.target.value)}
                         placeholder="e.g. +234 803 123 4567"
-                        className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
+                        className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                      <label className="text-xs font-bold text-[#271810] block mb-1">
                         Your Email Address
                       </label>
                       <Input
@@ -926,20 +926,20 @@ export default function CustomerServiceView({
                         value={contactEmail}
                         onChange={(e) => setContactEmail(e.target.value)}
                         placeholder="e.g. student@gmail.com"
-                        className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
+                        className="h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8] rounded-xl"
                       />
                     </div>
                   </div>
 
                   <div className="pt-2 flex items-center justify-between gap-3">
-                    <p className="text-[11px] text-[#5F7291]">
+                    <p className="text-[11px] text-[#7C6859]">
                       Submitted complaints are securely stored in the Mapstar legal audit vault.
                     </p>
 
                     <Button
                       type="submit"
                       disabled={submitting}
-                      className="h-10 px-6 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer shrink-0"
+                      className="h-10 px-6 bg-[#78350F] hover:bg-[#854D0E] text-white font-extrabold text-xs rounded-xl shadow-md cursor-pointer shrink-0"
                     >
                       {submitting ? 'Submitting…' : 'Submit Formal Complaint'}
                     </Button>
@@ -956,12 +956,12 @@ export default function CustomerServiceView({
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291]" />
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#7C6859]" />
                   <Input
                     value={ticketSearch}
                     onChange={(e) => setTicketSearch(e.target.value)}
                     placeholder="Search by ticket # or subject..."
-                    className="pl-8 h-8 text-xs bg-white border-[#DCE7F7] rounded-xl"
+                    className="pl-8 h-8 text-xs bg-white border-[#E5DAC8] rounded-xl"
                   />
                 </div>
 
@@ -970,7 +970,7 @@ export default function CustomerServiceView({
                   variant="outline"
                   onClick={fetchTickets}
                   disabled={loadingTickets}
-                  className="h-8 text-xs border-[#DCE7F7] text-[#3B6FE0] hover:bg-white cursor-pointer"
+                  className="h-8 text-xs border-[#E5DAC8] text-[#78350F] hover:bg-white cursor-pointer"
                 >
                   <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loadingTickets ? 'animate-spin' : ''}`} />
                   Refresh
@@ -990,33 +990,33 @@ export default function CustomerServiceView({
                     <div
                       key={t.ticketId}
                       onClick={() => setSelectedTicket(t)}
-                      className="bg-white border border-[#DCE7F7] hover:border-[#3B6FE0] rounded-2xl p-4 sm:p-5 transition shadow-2xs cursor-pointer space-y-3"
+                      className="bg-white border border-[#E5DAC8] hover:border-[#78350F] rounded-2xl p-4 sm:p-5 transition shadow-2xs cursor-pointer space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-[#3B6FE0]">
+                          <span className="font-mono text-xs font-bold text-[#78350F]">
                             #{t.ticketId}
                           </span>
                           {renderStatusBadge(t.status)}
                           {renderUrgencyBadge(t.urgency)}
                         </div>
-                        <span className="text-[10px] text-[#5F7291]">
+                        <span className="text-[10px] text-[#7C6859]">
                           Filed on {new Date(t.createdAt).toLocaleDateString()} at{' '}
                           {new Date(t.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>
                       </div>
 
                       <div>
-                        <h3 className="text-sm font-bold text-[#0F1B2D]">{t.subject}</h3>
-                        <p className="text-xs text-[#5F7291] line-clamp-2 mt-1 leading-relaxed">
+                        <h3 className="text-sm font-bold text-[#271810]">{t.subject}</h3>
+                        <p className="text-xs text-[#7C6859] line-clamp-2 mt-1 leading-relaxed">
                           {t.description}
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between pt-2 border-t border-[#DCE7F7]/60 text-xs text-[#5F7291] gap-2">
+                      <div className="flex flex-wrap items-center justify-between pt-2 border-t border-[#E5DAC8]/60 text-xs text-[#7C6859] gap-2">
                         <div className="flex items-center gap-3">
                           {t.lodgeName && (
-                            <span className="flex items-center gap-1 text-[#3B6FE0] font-semibold">
+                            <span className="flex items-center gap-1 text-[#78350F] font-semibold">
                               <Building className="h-3 w-3" /> {t.lodgeName}
                             </span>
                           )}
@@ -1027,7 +1027,7 @@ export default function CustomerServiceView({
                           )}
                         </div>
 
-                        <span className="text-[11px] font-bold text-[#3B6FE0] flex items-center gap-1">
+                        <span className="text-[11px] font-bold text-[#78350F] flex items-center gap-1">
                           View Case Details <ChevronRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
@@ -1035,16 +1035,16 @@ export default function CustomerServiceView({
                   ))}
 
                 {tickets.length === 0 && !loadingTickets && (
-                  <div className="bg-white border border-[#DCE7F7] rounded-2xl p-12 text-center text-[#5F7291]">
+                  <div className="bg-white border border-[#E5DAC8] rounded-2xl p-12 text-center text-[#7C6859]">
                     <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-600 mb-2" />
-                    <p className="text-sm font-bold text-[#0F1B2D]">No Complaints Logged</p>
-                    <p className="text-xs text-[#5F7291] mt-1">
+                    <p className="text-sm font-bold text-[#271810]">No Complaints Logged</p>
+                    <p className="text-xs text-[#7C6859] mt-1">
                       You currently have no active complaints or dispute cases.
                     </p>
                     <Button
                       size="sm"
                       onClick={() => setActiveTab('file')}
-                      className="mt-4 h-8 bg-[#3B6FE0] text-white text-xs font-bold"
+                      className="mt-4 h-8 bg-[#78350F] text-white text-xs font-bold"
                     >
                       File a New Complaint
                     </Button>
@@ -1059,15 +1059,15 @@ export default function CustomerServiceView({
              ===================================================================== */}
           {activeTab === 'faq' && (
             <div className="space-y-4">
-              <div className="bg-white border border-[#DCE7F7] rounded-2xl p-5 shadow-xs space-y-4">
-                <h3 className="text-sm font-bold text-[#0F1B2D] flex items-center gap-2">
-                  <Scale className="h-4 w-4 text-[#3B6FE0]" />
+              <div className="bg-white border border-[#E5DAC8] rounded-2xl p-5 shadow-xs space-y-4">
+                <h3 className="text-sm font-bold text-[#271810] flex items-center gap-2">
+                  <Scale className="h-4 w-4 text-[#78350F]" />
                   Tenants Protection & Fee Regulations Guide
                 </h3>
 
-                <div className="space-y-3 divide-y divide-[#DCE7F7]/60 text-xs text-[#5F7291]">
+                <div className="space-y-3 divide-y divide-[#E5DAC8]/60 text-xs text-[#7C6859]">
                   <div className="pt-3 first:pt-0 space-y-1">
-                    <h4 className="font-bold text-[#0F1B2D] text-xs">
+                    <h4 className="font-bold text-[#271810] text-xs">
                       What is the legal 5% Mapstar Agent Fee Cap?
                     </h4>
                     <p className="leading-relaxed">
@@ -1076,7 +1076,7 @@ export default function CustomerServiceView({
                   </div>
 
                   <div className="pt-3 space-y-1">
-                    <h4 className="font-bold text-[#0F1B2D] text-xs">
+                    <h4 className="font-bold text-[#271810] text-xs">
                       What should I do if a lodge photos were fake or scam?
                     </h4>
                     <p className="leading-relaxed">
@@ -1085,7 +1085,7 @@ export default function CustomerServiceView({
                   </div>
 
                   <div className="pt-3 space-y-1">
-                    <h4 className="font-bold text-[#0F1B2D] text-xs">
+                    <h4 className="font-bold text-[#271810] text-xs">
                       How are caution fees refunded?
                     </h4>
                     <p className="leading-relaxed">
@@ -1094,7 +1094,7 @@ export default function CustomerServiceView({
                   </div>
 
                   <div className="pt-3 space-y-1">
-                    <h4 className="font-bold text-[#0F1B2D] text-xs">
+                    <h4 className="font-bold text-[#271810] text-xs">
                       How long does dispute resolution take?
                     </h4>
                     <p className="leading-relaxed">
@@ -1112,7 +1112,7 @@ export default function CustomerServiceView({
           {activeTab === 'agent_chat' && (
             <div className="space-y-4">
               {/* Header Banner */}
-              <div className="bg-gradient-to-r from-amber-900 via-[#3B6FE0] to-[#2E5CCB] text-white rounded-2xl p-4 sm:p-5 shadow-sm space-y-2">
+              <div className="bg-gradient-to-r from-amber-900 via-[#78350F] to-[#B45309] text-white rounded-2xl p-4 sm:p-5 shadow-sm space-y-2">
                 <div className="flex items-center gap-2.5">
                   <div className="h-9 w-9 rounded-xl bg-white/10 backdrop-blur-xs flex items-center justify-center border border-white/20">
                     <Sparkles className="h-5 w-5 text-amber-300" />
@@ -1125,24 +1125,8 @@ export default function CustomerServiceView({
                       </Badge>
                     </h2>
                     <p className="text-xs text-amber-100/90">
-                      Direct line with Mapstar personnel to schedule physical lodge inspections and unlock Grade III status.
+                      Direct line with Mapstar support for approved agents and marketplace inquiries.
                     </p>
-                  </div>
-                </div>
-
-                {/* Grade System Explainer Banner */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 text-[11px] border-t border-white/15">
-                  <div className="p-2 rounded-xl bg-white/10 backdrop-blur-xs">
-                    <span className="font-extrabold text-slate-300 block">GRADE I · Approved Lister</span>
-                    <span className="text-amber-100 text-[10px]">Unverified identity, active listing privileges</span>
-                  </div>
-                  <div className="p-2 rounded-xl bg-white/10 backdrop-blur-xs">
-                    <span className="font-extrabold text-sky-200 block">GRADE II · Identity Verified</span>
-                    <span className="text-amber-100 text-[10px]">Persona verified account, verified badge</span>
-                  </div>
-                  <div className="p-2 rounded-xl bg-amber-400/20 border border-amber-200/40">
-                    <span className="font-black text-amber-300 block">GRADE III · Physically Confirmed</span>
-                    <span className="text-amber-100 text-[10px]">Inspected on-site by Mapstar personnel</span>
                   </div>
                 </div>
               </div>
@@ -1152,19 +1136,19 @@ export default function CustomerServiceView({
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => handleSendAgentChat("Hello Mapstar Agent, I would like to schedule a physical lodge inspection to upgrade my listing to Grade III.")}
+                  onClick={() => handleSendAgentChat("Hello Mapstar Support, I have an inquiry regarding my listing.")}
                   disabled={sendingAgentChat}
-                  className="h-8 text-xs bg-white border-[#DCE7F7] hover:bg-amber-50 text-[#3B6FE0] font-semibold rounded-xl"
+                  className="h-8 text-xs bg-white border-[#E5DAC8] hover:bg-amber-50 text-[#78350F] font-semibold rounded-xl"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                  Request Grade III Physical Inspection
+                  Message Mapstar Support
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => handleSendAgentChat("Hello, when will a Mapstar field representative be available in my area?")}
                   disabled={sendingAgentChat}
-                  className="h-8 text-xs bg-white border-[#DCE7F7] hover:bg-amber-50 text-[#3B6FE0] font-semibold rounded-xl"
+                  className="h-8 text-xs bg-white border-[#E5DAC8] hover:bg-amber-50 text-[#78350F] font-semibold rounded-xl"
                 >
                   <Clock className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
                   Ask Field Agent Availability
@@ -1174,7 +1158,7 @@ export default function CustomerServiceView({
                   variant="outline"
                   onClick={() => handleSendAgentChat("I have uploaded new photos and walkthrough video of my lodge for review.")}
                   disabled={sendingAgentChat}
-                  className="h-8 text-xs bg-white border-[#DCE7F7] hover:bg-amber-50 text-[#3B6FE0] font-semibold rounded-xl"
+                  className="h-8 text-xs bg-white border-[#E5DAC8] hover:bg-amber-50 text-[#78350F] font-semibold rounded-xl"
                 >
                   <MessageSquare className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
                   Notify Photos/Video Uploaded
@@ -1182,21 +1166,21 @@ export default function CustomerServiceView({
               </div>
 
               {/* Chat Thread Container */}
-              <div className="bg-white border border-[#DCE7F7] rounded-2xl shadow-xs flex flex-col h-[460px] overflow-hidden">
+              <div className="bg-white border border-[#E5DAC8] rounded-2xl shadow-xs flex flex-col h-[460px] overflow-hidden">
                 {/* Messages Body */}
-                <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#F6F9FF]/40">
+                <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#FAF7F2]/40">
                   {loadingAgentChat && agentChatMessages.length === 0 ? (
-                    <div className="h-full flex items-center justify-center text-xs text-[#5F7291]">
-                      <Loader2 className="h-5 w-5 animate-spin mr-2 text-[#3B6FE0]" />
+                    <div className="h-full flex items-center justify-center text-xs text-[#7C6859]">
+                      <Loader2 className="h-5 w-5 animate-spin mr-2 text-[#78350F]" />
                       Loading messages with Mapstar Agent...
                     </div>
                   ) : agentChatMessages.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#5F7291]">
-                      <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-[#3B6FE0] mb-3">
+                    <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#7C6859]">
+                      <div className="h-12 w-12 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-[#78350F] mb-3">
                         <MessageCircle className="h-6 w-6" />
                       </div>
-                      <p className="text-sm font-bold text-[#0F1B2D]">No messages yet</p>
-                      <p className="text-xs max-w-sm mt-1 text-[#5F7291]">
+                      <p className="text-sm font-bold text-[#271810]">No messages yet</p>
+                      <p className="text-xs max-w-sm mt-1 text-[#7C6859]">
                         Send a message or click a prompt above to connect with a Mapstar Agent to coordinate listing verification.
                       </p>
                     </div>
@@ -1210,23 +1194,23 @@ export default function CustomerServiceView({
                           className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                         >
                           <div className="flex items-center gap-1.5 mb-1 px-1">
-                            <span className="text-[10px] font-bold text-[#5F7291]">
+                            <span className="text-[10px] font-bold text-[#7C6859]">
                               {isMe ? 'You' : msg.senderName}
                             </span>
                             {isAdminMsg && (
-                              <Badge className="bg-[#3B6FE0] text-amber-100 text-[9px] px-1 py-0 font-bold">
+                              <Badge className="bg-[#78350F] text-amber-100 text-[9px] px-1 py-0 font-bold">
                                 Mapstar Admin
                               </Badge>
                             )}
-                            <span className="text-[9px] text-[#93A7C4]">
+                            <span className="text-[9px] text-[#A8988B]">
                               {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </div>
                           <div
                             className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${
                               isMe
-                                ? 'bg-[#3B6FE0] text-white rounded-br-xs'
-                                : 'bg-white text-[#0F1B2D] border border-[#DCE7F7] rounded-bl-xs'
+                                ? 'bg-[#78350F] text-white rounded-br-xs'
+                                : 'bg-white text-[#271810] border border-[#E5DAC8] rounded-bl-xs'
                             }`}
                           >
                             <p className="whitespace-pre-wrap">{msg.content}</p>
@@ -1243,18 +1227,18 @@ export default function CustomerServiceView({
                     e.preventDefault()
                     handleSendAgentChat()
                   }}
-                  className="p-3 bg-white border-t border-[#DCE7F7] flex items-center gap-2"
+                  className="p-3 bg-white border-t border-[#E5DAC8] flex items-center gap-2"
                 >
                   <Input
                     value={agentChatInput}
                     onChange={(e) => setAgentChatInput(e.target.value)}
                     placeholder="Type your message to Mapstar Agent..."
-                    className="flex-1 h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] focus:border-[#3B6FE0] rounded-xl"
+                    className="flex-1 h-9 text-xs bg-[#FAF7F2] border-[#E5DAC8] focus:border-[#78350F] rounded-xl"
                   />
                   <Button
                     type="submit"
                     disabled={sendingAgentChat || !agentChatInput.trim()}
-                    className="h-9 px-4 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold rounded-xl cursor-pointer shadow-xs shrink-0"
+                    className="h-9 px-4 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold rounded-xl cursor-pointer shadow-xs shrink-0"
                   >
                     {sendingAgentChat ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1278,10 +1262,10 @@ export default function CustomerServiceView({
          ========================================================================= */}
       {selectedTicket && (
         <Dialog open={Boolean(selectedTicket)} onOpenChange={() => setSelectedTicket(null)}>
-          <DialogContent className="max-w-lg bg-white border-[#DCE7F7] text-[#0F1B2D] rounded-2xl p-5">
+          <DialogContent className="max-w-lg bg-white border-[#E5DAC8] text-[#271810] rounded-2xl p-5">
             <DialogHeader>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold text-[#3B6FE0]">
+                <span className="font-mono text-xs font-bold text-[#78350F]">
                   Case #{selectedTicket.ticketId}
                 </span>
                 {renderStatusBadge(selectedTicket.status)}
@@ -1289,40 +1273,40 @@ export default function CustomerServiceView({
               <DialogTitle className="text-base font-bold mt-1">
                 {selectedTicket.subject}
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#5F7291]">
+              <DialogDescription className="text-xs text-[#7C6859]">
                 Filed by {selectedTicket.userName} on {new Date(selectedTicket.createdAt).toLocaleDateString()}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3.5 mt-3 text-xs">
-              <div className="p-3 bg-[#F6F9FF] rounded-xl border border-[#DCE7F7] space-y-1.5">
+              <div className="p-3 bg-[#FAF7F2] rounded-xl border border-[#E5DAC8] space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[#5F7291]">Category:</span>
-                  <span className="font-bold text-[#0F1B2D]">{selectedTicket.category}</span>
+                  <span className="text-[#7C6859]">Category:</span>
+                  <span className="font-bold text-[#271810]">{selectedTicket.category}</span>
                 </div>
                 {selectedTicket.lodgeName && (
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#5F7291]">Lodge:</span>
-                    <span className="font-bold text-[#3B6FE0]">{selectedTicket.lodgeName}</span>
+                    <span className="text-[#7C6859]">Lodge:</span>
+                    <span className="font-bold text-[#78350F]">{selectedTicket.lodgeName}</span>
                   </div>
                 )}
                 {selectedTicket.accusedPerson && (
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#5F7291]">Opposing Party:</span>
+                    <span className="text-[#7C6859]">Opposing Party:</span>
                     <span className="font-bold text-rose-700">{selectedTicket.accusedPerson}</span>
                   </div>
                 )}
                 {selectedTicket.disputedAmount && (
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#5F7291]">Amount Disputed:</span>
+                    <span className="text-[#7C6859]">Amount Disputed:</span>
                     <span className="font-bold text-amber-800">{formatNaira(selectedTicket.disputedAmount)}</span>
                   </div>
                 )}
               </div>
 
               <div>
-                <span className="font-bold text-[#0F1B2D] block mb-1">Full Statement:</span>
-                <p className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-700 leading-relaxed whitespace-pre-wrap">
+                <span className="font-bold text-[#271810] block mb-1">Full Statement:</span>
+                <p className="bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-700 leading-relaxed whitespace-pre-wrap">
                   {selectedTicket.description}
                 </p>
               </div>
@@ -1382,7 +1366,7 @@ export default function CustomerServiceView({
          ========================================================================= */}
       {resolvingTicket && (
         <Dialog open={Boolean(resolvingTicket)} onOpenChange={() => setResolvingTicket(null)}>
-          <DialogContent className="max-w-md bg-white border-[#DCE7F7] text-[#0F1B2D] rounded-2xl p-5 shadow-xl">
+          <DialogContent className="max-w-md bg-white border-[#E5DAC8] text-[#271810] rounded-2xl p-5 shadow-xl">
             <DialogHeader>
               <DialogTitle className="text-sm font-bold flex items-center gap-1.5">
                 {resolutionAction === 'RESOLVED' ? (
@@ -1397,7 +1381,7 @@ export default function CustomerServiceView({
                   </>
                 )}
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#5F7291]">
+              <DialogDescription className="text-xs text-[#7C6859]">
                 {resolutionAction === 'RESOLVED'
                   ? 'Record settlement, excess fee refund, or disciplinary warning to landlord/agent.'
                   : 'Document legal reason for dismissing this complaint.'}
@@ -1405,16 +1389,16 @@ export default function CustomerServiceView({
             </DialogHeader>
 
             <div className="space-y-3 mt-2 text-xs">
-              <div className="p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] space-y-1">
-                <div className="font-bold text-[#0F1B2D]">{resolvingTicket.subject}</div>
-                <div className="text-[11px] text-[#5F7291]">
-                  Complainant: <span className="font-semibold text-[#0F1B2D]">{resolvingTicket.userName}</span>
+              <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] space-y-1">
+                <div className="font-bold text-[#271810]">{resolvingTicket.subject}</div>
+                <div className="text-[11px] text-[#7C6859]">
+                  Complainant: <span className="font-semibold text-[#271810]">{resolvingTicket.userName}</span>
                   {resolvingTicket.disputedAmount ? ` · Disputed: ${formatNaira(resolvingTicket.disputedAmount)}` : ''}
                 </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                <label className="text-xs font-bold text-[#271810] block mb-1">
                   {resolutionAction === 'RESOLVED' ? 'Resolution & Refund Notes (Visible to Customer):' : 'Dismissal Justification:'}
                 </label>
                 <textarea
@@ -1426,7 +1410,7 @@ export default function CustomerServiceView({
                       ? 'e.g. Landlord refunded ₦38,888 excess inspection fees. Official sanction issued to agent.'
                       : 'e.g. Tenancy fee within 5% cap. Complaint unsubstantiated.'
                   }
-                  className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
+                  className="w-full p-2.5 rounded-xl bg-[#FAF7F2] border border-[#E5DAC8] text-xs text-[#271810] placeholder:text-[#7C6859] focus:border-[#78350F] outline-none"
                 />
               </div>
 

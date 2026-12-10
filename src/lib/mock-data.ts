@@ -14,7 +14,13 @@ export type PinStatus =
 
 export interface MockListing {
   id: string
-  propertyId: string
+  category?: 'REAL_ESTATE' | 'CARS'
+  propertyId: string | null
+  sellerId?: string | null
+  sellerName?: string | null
+  sellerRole?: string | null
+  sellerApprovalStatus?: string | null
+  details?: Record<string, any> | null
   title: string
   description: string
   propertyType: string
@@ -51,11 +57,10 @@ export interface MockListing {
   hasVideoWalkthrough: boolean
   fairPriceBadge: boolean
   inspectionCount: number
-  rating: number
+  rating: number | null
   reviewsCount: number
   photoUrls: string[]
   videoUrl?: string
-  grade?: 'GRADE_I' | 'GRADE_II' | 'GRADE_III'
 }
 
 // Median rent by neighborhood for Fair Price computation

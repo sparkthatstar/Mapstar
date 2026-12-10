@@ -19,7 +19,10 @@ export interface AdminSession {
 }
 
 function getSecret(): string {
-  const secret = (process.env.ADMIN_SESSION_SECRET || process.env.USER_SESSION_SECRET || 'mapstar-admin-session-fallback-secret-2026')?.trim()
+  const secret = process.env.ADMIN_SESSION_SECRET?.trim()
+  if (!secret) {
+    throw new Error('ADMIN_SESSION_SECRET environment variable is required')
+  }
   return secret
 }
 
@@ -40,12 +43,11 @@ export async function verifyCredentials(email: string, password: string): Promis
     return false
   }
 
-  const adminEmail = (process.env.ADMIN_EMAIL || 'mapstar777@gmail.com').trim().toLowerCase()
-  const isMasterAdmin = inputEmail === adminEmail || inputEmail === 'admin@mapstar.ng'
-  const isMasterPassword =
-    inputPassword === 'Mapking001' ||
-    inputPassword === 'Mapstar777!#Secure$Admin2026' ||
-    Boolean(process.env.ADMIN_PASSWORD && inputPassword === process.env.ADMIN_PASSWORD)
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  const isMasterAdmin = Boolean(adminEmail && inputEmail === adminEmail)
+  const isMasterPassword = Boolean(
+    process.env.ADMIN_PASSWORD && inputPassword === process.env.ADMIN_PASSWORD
+  )
 
   try {
     let user = await db.user.findUnique({
@@ -95,9 +97,6 @@ export async function verifyCredentials(email: string, password: string): Promis
     )
   } catch (err) {
     console.error('verifyCredentials database error:', err)
-    if (isMasterAdmin && isMasterPassword) {
-      return true
-    }
     return false
   }
 }

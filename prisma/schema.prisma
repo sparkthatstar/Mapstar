@@ -18,6 +18,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // ---------------------------------------------------------------------
@@ -35,13 +36,19 @@ model User {
   suspensionReason String?
   ninVerified  Boolean  @default(false)
   bvnVerified  Boolean  @default(false)
+  canSellCars  Boolean  @default(true)
   avatarUrl    String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @default(now()) @updatedAt
 
   landlord      Landlord?
   agent         Agent?
-  reviewsGiven  Review[]      @relation("ReviewAuthor")
+  listings         Listing[]
+  reputations      ReputationProfile[]
+  dealsAsBuyer     Deal[]              @relation("BuyerDeals")
+  dealsAsSeller    Deal[]              @relation("SellerDeals")
+  reviewsGiven     Review[]            @relation("ReviewAuthor")
+  reviewsReceived  Review[]            @relation("Reviewee")
   savedSearches SavedSearch[]
   reports       Report[]      @relation("ReportAuthor")
   referrals     Referral[]
@@ -86,18 +93,36 @@ model Landlord {
 // ---------------------------------------------------------------------
 
 model Agent {
-  id                  String    @id @default(cuid())
-  userId              String    @unique
-  user                User      @relation(fields: [userId], references: [id])
+  id                  String              @id @default(cuid())
+  userId              String              @unique
+  user                User                @relation(fields: [userId], references: [id])
+  approvalStatus      AgentApprovalStatus @default(PENDING)
+  approvedAt          DateTime?
+  approvedBy          String?
+  rejectionReason     String?
+  bio                 String?
+  agencyName          String?
+  agencyLogo          String?
   licenseNumber       String?
-  backgroundCheck     Boolean   @default(false)
-  referencesCount     Int       @default(0)
+  backgroundCheck     Boolean             @default(false)
+  referencesCount     Int                 @default(0)
   verifiedAt          DateTime?
   verificationExpires DateTime?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @default(now()) @updatedAt
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @default(now()) @updatedAt
 
   properties Property[]
+}
+
+enum AgentApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ListingCategory {
+  REAL_ESTATE
+  CARS
 }
 
 // ---------------------------------------------------------------------
@@ -119,6 +144,7 @@ model Property {
   address          String
   latitude         Float
   longitude        Float
+  geom             Unsupported("geography(Point, 4326)")?
   geoText          String?
   bedrooms         Int          @default(0)
   bathrooms        Int          @default(0)
@@ -161,10 +187,14 @@ enum PropertyType {
 // ---------------------------------------------------------------------
 
 model Listing {
-  id                  String        @id @default(cuid())
-  propertyId          String
-  property            Property      @relation(fields: [propertyId], references: [id])
-  status              ListingStatus @default(AVAILABLE)
+  id                  String          @id @default(cuid())
+  category            ListingCategory @default(REAL_ESTATE)
+  propertyId          String?
+  property            Property?       @relation(fields: [propertyId], references: [id])
+  sellerId            String?
+  seller              User?           @relation(fields: [sellerId], references: [id])
+  details             Json?
+  status              ListingStatus   @default(AVAILABLE)
   annualRent          Int
   cautionFee          Int           @default(0)
   legalFee            Int           @default(0)
@@ -189,10 +219,30 @@ model Listing {
 
   transactions Transaction[]
   agreements   Agreement[]
+  deals        Deal[]
+  reviews      Review[]
 
   @@index([status])
+  @@index([category, status])
+  @@index([sellerId])
   @@index([featured])
   @@index([comingSoon])
+}
+
+model ReputationProfile {
+  id                  String          @id @default(cuid())
+  userId              String
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category            ListingCategory
+  overallRating       Float?
+  ratingCount         Int             @default(0)
+  reviewCount         Int             @default(0)
+  completedDealsCount Int             @default(0)
+  tier                String          @default("NEW")
+  updatedAt           DateTime        @default(now()) @updatedAt
+
+  @@unique([userId, category])
+  @@index([userId])
 }
 
 enum ListingStatus {
@@ -313,22 +363,65 @@ model StampDutyReceipt {
   createdAt     DateTime  @default(now())
 }
 
+enum DealStatus {
+  INITIATED
+  INSPECTION_SCHEDULED
+  INSPECTION_COMPLETED
+  DEAL_COMPLETED
+  CANCELLED
+}
+
+model Deal {
+  id          String          @id @default(cuid())
+  status      DealStatus      @default(INITIATED)
+  category    ListingCategory @default(REAL_ESTATE)
+  listingId   String
+  listing     Listing         @relation(fields: [listingId], references: [id])
+  buyerId     String
+  buyer       User            @relation("BuyerDeals", fields: [buyerId], references: [id])
+  sellerId    String
+  seller      User            @relation("SellerDeals", fields: [sellerId], references: [id])
+  agreedPrice Int
+  completedAt DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @default(now()) @updatedAt
+  reviews     Review[]
+
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([listingId])
+}
+
 // ---------------------------------------------------------------------
-// Reviews (two-way: tenant ↔ landlord)
+// Reviews (transaction-gated, category-specific)
 // ---------------------------------------------------------------------
 
 model Review {
-  id           String   @id @default(cuid())
-  authorId     String
-  author       User     @relation("ReviewAuthor", fields: [authorId], references: [id])
-  propertyId   String
-  property     Property @relation(fields: [propertyId], references: [id])
-  rating       Int
-  comment      String
-  isAnonymous  Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  id              String          @id @default(cuid())
+  authorId        String
+  author          User            @relation("ReviewAuthor", fields: [authorId], references: [id])
+  revieweeId      String?
+  reviewee        User?           @relation("Reviewee", fields: [revieweeId], references: [id])
+  dealId          String?
+  deal            Deal?           @relation(fields: [dealId], references: [id])
+  listingId       String?
+  listing         Listing?        @relation(fields: [listingId], references: [id])
+  propertyId      String?
+  property        Property?       @relation(fields: [propertyId], references: [id])
+  category        ListingCategory @default(REAL_ESTATE)
+  rating          Int
+  professionalism Int             @default(5)
+  responsiveness  Int             @default(5)
+  accuracy        Int             @default(5)
+  value           Int             @default(5)
+  comment         String
+  isAnonymous     Boolean         @default(false)
+  createdAt       DateTime        @default(now())
 
+  @@unique([dealId, authorId, revieweeId])
   @@index([propertyId])
+  @@index([revieweeId, category])
 }
 
 // ---------------------------------------------------------------------

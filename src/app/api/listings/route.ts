@@ -8,6 +8,7 @@ import {
   USER_COOKIE_OPTIONS,
 } from '@/lib/user-auth'
 import { db } from '@/lib/db'
+import { getStateCenter } from '@/lib/nigeria-states'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,6 +35,7 @@ const AREA_COORDINATES: Record<string, [number, number]> = {
  */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
+  const categoryParam = searchParams.get('category')
   const city = searchParams.get('city')
   const area = searchParams.get('area')
   const type = searchParams.get('type')
@@ -51,19 +53,54 @@ export async function GET(req: NextRequest) {
   const userLat = searchParams.get('userLat') ? Number(searchParams.get('userLat')) : null
   const userLng = searchParams.get('userLng') ? Number(searchParams.get('userLng')) : null
 
+  const mineOnly = searchParams.get('mine') === 'true'
+  let mineUserId: string | null = null
+  if (mineOnly) {
+    const sessionUser = await getUserSession().catch(() => null)
+    if (!sessionUser) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+    }
+    mineUserId = sessionUser.id
+  }
+
   let results: MockListing[] = []
 
   // Fetch live listings from Supabase PostgreSQL via Prisma
   try {
+    const whereClause: any = {}
+    if (categoryParam === 'CARS' || categoryParam === 'REAL_ESTATE') {
+      whereClause.category = categoryParam
+    }
+    if (mineUserId) {
+      whereClause.OR = [
+        { sellerId: mineUserId },
+        { property: { agent: { userId: mineUserId } } },
+        { property: { landlord: { userId: mineUserId } } },
+      ]
+    }
+
     const dbListings = await db.listing.findMany({
+      where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
       include: {
+        seller: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+            ninVerified: true,
+            bvnVerified: true,
+            agent: { select: { id: true, approvalStatus: true, agencyName: true } },
+            reputations: true,
+          },
+        },
         property: {
           include: {
             landlord: {
-              include: { user: true },
+              include: { user: { include: { reputations: true } } },
             },
             agent: {
-              include: { user: true },
+              include: { user: { include: { reputations: true } } },
             },
           },
         },
@@ -81,26 +118,91 @@ export async function GET(req: NextRequest) {
         photos = []
       }
 
+      const category: 'REAL_ESTATE' | 'CARS' = l.category === 'CARS' ? 'CARS' : 'REAL_ESTATE'
+      const details = (l.details && typeof l.details === 'object') ? l.details : {}
+
+      const ownerUser =
+        l.seller ||
+        l.property?.agent?.user ||
+        l.property?.landlord?.user ||
+        null
+
+      const repForCategory = Array.isArray(ownerUser?.reputations)
+        ? ownerUser.reputations.find((r: any) => r.category === category)
+        : null
+
       const isOwnerVerified = Boolean(
-        l.property.landlord?.user?.ninVerified ||
-        l.property.landlord?.user?.bvnVerified ||
-        l.property.agent?.user?.ninVerified ||
-        l.property.agent?.user?.bvnVerified ||
-        l.property.landlord?.verifiedAt ||
-        l.property.agent?.verifiedAt ||
-        l.property.landlord?.user?.role === 'ADMIN' ||
-        l.property.agent?.user?.role === 'ADMIN'
+        ownerUser?.ninVerified ||
+        ownerUser?.bvnVerified ||
+        l.property?.landlord?.verifiedAt ||
+        l.property?.agent?.verifiedAt ||
+        ownerUser?.role === 'ADMIN'
       )
 
-      const grade: 'GRADE_I' | 'GRADE_II' | 'GRADE_III' = l.physicallyVerified
-        ? 'GRADE_III'
-        : isOwnerVerified
-        ? 'GRADE_II'
-        : 'GRADE_I'
+      if (category === 'CARS' || !l.property) {
+        const carCity = details.city || 'Lagos'
+        const coords = AREA_COORDINATES[details.area || carCity] || AREA_COORDINATES[carCity] || getStateCenter(details.state || carCity)
+        return {
+          id: l.id,
+          category: 'CARS',
+          propertyId: null,
+          sellerId: ownerUser?.id || l.sellerId || null,
+          sellerName: ownerUser?.fullName || ownerUser?.email || 'Mapstar Seller',
+          sellerRole: ownerUser?.role || 'TENANT',
+          sellerApprovalStatus: null,
+          details,
+          title: details.title || `${details.year || ''} ${details.make || ''} ${details.model || ''}`.trim() || 'Vehicle Listing',
+          description: details.description || '',
+          propertyType: details.condition || 'Vehicle',
+          city: carCity,
+          state: details.state || carCity,
+          area: details.area || carCity,
+          address: `${details.area || carCity}, ${carCity}`,
+          latitude: coords[0],
+          longitude: coords[1],
+          bedrooms: 0,
+          bathrooms: 0,
+          toilets: 0,
+          parkingSpaces: 0,
+          furnished: false,
+          hasBorehole: false,
+          hasPrepaidMeter: false,
+          hasInsideToilet: false,
+          hasCCTV: false,
+          hasGenerator: false,
+          hasWiFi: false,
+          status: l.status as any,
+          annualRent: l.annualRent,
+          cautionFee: 0,
+          legalFee: 0,
+          agentFeeCap: 0,
+          availableFrom: l.availableFrom ? l.availableFrom.toISOString() : new Date().toISOString(),
+          vacatingDate: undefined,
+          comingSoon: false,
+          featured: l.featured,
+          physicallyVerified: false,
+          lastVerifiedAt: undefined,
+          photoCount: l.photoCount || photos.length,
+          has360Tour: false,
+          hasVideoWalkthrough: Boolean(l.videoUrl || l.hasVideoWalkthrough),
+          videoUrl: l.videoUrl || undefined,
+          fairPriceBadge: false,
+          inspectionCount: l.inspectionCount || 0,
+          rating: repForCategory?.overallRating ?? null,
+          reviewsCount: repForCategory?.reviewCount ?? 0,
+          photoUrls: photos.length > 0 ? photos : ['/lodge-exterior.jpg'],
+        }
+      }
 
       return {
         id: l.id,
+        category: 'REAL_ESTATE',
         propertyId: l.propertyId,
+        sellerId: ownerUser?.id || l.sellerId || null,
+        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || ownerUser?.email || 'Mapstar Agent',
+        sellerRole: ownerUser?.role || 'AGENT',
+        sellerApprovalStatus: ownerUser?.agent?.approvalStatus || l.property?.agent?.approvalStatus || null,
+        details,
         title: l.property.title,
         description: l.property.description,
         propertyType: l.property.propertyType,
@@ -138,10 +240,9 @@ export async function GET(req: NextRequest) {
         videoUrl: l.videoUrl || undefined,
         fairPriceBadge: l.fairPriceBadge,
         inspectionCount: l.inspectionCount,
-        rating: 4.8,
-        reviewsCount: 0,
+        rating: repForCategory?.overallRating ?? null,
+        reviewsCount: repForCategory?.reviewCount ?? 0,
         photoUrls: photos.length > 0 ? photos : ['/lodge-exterior.jpg', '/lodge-room.jpg'],
-        grade,
       }
     })
   } catch (err: any) {
@@ -209,42 +310,128 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Block banned or suspended accounts from posting listings
-    if (user.status === 'BANNED' || user.status === 'SUSPENDED') {
-      const isBanned = user.status === 'BANNED'
-      const reason = user.suspensionReason || 'Terms of Service violation'
-      return NextResponse.json(
-        {
-          error: isBanned
-            ? `Your account has been permanently banned (${reason}). You cannot post listings.`
-            : `Your account has been temporarily suspended (${reason}). You cannot post listings while suspended.`,
-        },
-        { status: 403 }
-      )
-    }
-
-    // Enforce listing permission: only Admin, Landlord, or Agent can post listings
-    const isAuthorized = user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'
-    if (!isAuthorized) {
-      return NextResponse.json(
-        {
-          error:
-            'Only approved Landlords, Verified Agents, and Administrators can post listings on Mapstar. Please apply for Landlord or Agent verification under your profile in "Me".',
-        },
-        { status: 403 }
-      )
-    }
-
+    // Enforce listing permission by category:
+    // - REAL_ESTATE: Only Admin or Agent with approvalStatus === 'APPROVED'
+    // - CARS: Any active registered user with canSellCars === true
     const body = await req.json()
+    const category = body.category === 'CARS' ? 'CARS' : 'REAL_ESTATE'
+
+    const dbUser = await db.user.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true,
+        role: true,
+        status: true,
+        canSellCars: true,
+        ninVerified: true,
+        bvnVerified: true,
+        agent: { select: { id: true, approvalStatus: true } },
+      },
+    })
+
+    if (!dbUser || dbUser.status !== 'ACTIVE') {
+      return NextResponse.json(
+        { error: 'Your account is not active.' },
+        { status: 403 }
+      )
+    }
+
+    if (category === 'REAL_ESTATE') {
+      const isApprovedAgent = dbUser.agent?.approvalStatus === 'APPROVED'
+      if (dbUser.role !== 'ADMIN' && !isApprovedAgent) {
+        return NextResponse.json(
+          {
+            error:
+              'Only approved Property Agents and Administrators can publish real estate listings. Please apply for Agent approval under "Me".',
+          },
+          { status: 403 }
+        )
+      }
+    } else {
+      if (dbUser.role !== 'ADMIN' && !dbUser.canSellCars) {
+        return NextResponse.json(
+          { error: 'Vehicle listing privileges are currently suspended for this account.' },
+          { status: 403 }
+        )
+      }
+
+      const {
+        title,
+        description = '',
+        make,
+        model,
+        year,
+        mileage,
+        transmission,
+        fuelType,
+        condition,
+        price,
+        city,
+        state,
+        area,
+        photos = [],
+        videoUrl = '',
+      } = body
+
+      if (!title || !make || !model || !year || !price || !city) {
+        return NextResponse.json(
+          { error: 'Missing required vehicle fields (title, make, model, year, price, city)' },
+          { status: 400 }
+        )
+      }
+
+      if (!Array.isArray(photos) || photos.length === 0) {
+        return NextResponse.json(
+          { error: 'At least one photo of the vehicle is required.' },
+          { status: 400 }
+        )
+      }
+
+      const createdCar = await db.listing.create({
+        data: {
+          category: 'CARS',
+          propertyId: null,
+          sellerId: user.id,
+          status: 'AVAILABLE',
+          annualRent: Number(price),
+          photoCount: photos.length,
+          hasVideoWalkthrough: Boolean(videoUrl),
+          photoUrlsJson: JSON.stringify(photos),
+          videoUrl: videoUrl || null,
+          details: {
+            title: String(title).trim(),
+            description: String(description || '').trim(),
+            make: String(make).trim(),
+            model: String(model).trim(),
+            year: Number(year),
+            mileage: mileage ? Number(mileage) : null,
+            transmission: transmission || 'Automatic',
+            fuelType: fuelType || 'Petrol',
+            condition: condition || 'Foreign Used',
+            city: String(city).trim(),
+            state: String(state || city).trim(),
+            area: String(area || city).trim(),
+          },
+        },
+      })
+
+      return NextResponse.json({
+        success: true,
+        listing: createdCar,
+        message: 'Vehicle listing published successfully.',
+      }, { status: 201 })
+    }
 
     const {
       title,
       description = '',
       propertyType,
       city,
+      state,
       area,
       address,
       annualRent,
+      agentFee: rawAgentFee,
       cautionFee,
       furnished,
       hasBorehole,
@@ -253,8 +440,8 @@ export async function POST(req: NextRequest) {
       hasCCTV,
       hasGenerator,
       hasWiFi,
+      customAmenities = [],
       status,
-      role,
       photos = [],
       videoUrl = '',
     } = body
@@ -273,40 +460,39 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const assignedRole = user.role === 'ADMIN' ? (role === 'AGENT' ? 'AGENT' : 'LANDLORD') : user.role
+    const rentNumber = Number(annualRent)
+    const cautionNumber = Number(cautionFee) || 0
+    const agentFee = rawAgentFee !== undefined && rawAgentFee !== null && rawAgentFee !== ''
+      ? Math.max(0, Number(rawAgentFee) || 0)
+      : Math.round(rentNumber * 0.05)
+    const sanitizedCustomAmenities = Array.isArray(customAmenities)
+      ? customAmenities.map((a: any) => String(a).trim()).filter(Boolean).slice(0, 20)
+      : []
 
     // Determine approximate coordinates with a slight random jitter
-    const baseCoords = AREA_COORDINATES[area] || AREA_COORDINATES[city] || [5.497, 7.025]
+    const resolvedState = String(state || (city === 'Owerri' ? 'Imo' : city === 'Enugu' ? 'Enugu' : 'FCT Abuja')).trim()
+    const baseCoords = AREA_COORDINATES[area] || AREA_COORDINATES[city] || getStateCenter(resolvedState)
     const jitterLat = (Math.random() - 0.5) * 0.008
     const jitterLng = (Math.random() - 0.5) * 0.008
-
-    const rentNumber = Number(annualRent)
-    const cautionNumber = Number(cautionFee) || Math.round(rentNumber * 0.1)
-    const agentFee = assignedRole === 'AGENT' ? Math.round(rentNumber * 0.05) : 0
     const finalLat = Number((baseCoords[0] + jitterLat).toFixed(6))
     const finalLng = Number((baseCoords[1] + jitterLng).toFixed(6))
 
-    // Classify Grade: Grade II if user account is verified (NIN/BVN verified or Admin); Grade I if unverified
-    let isUserIdentityVerified = Boolean(user.ninVerified || user.bvnVerified || user.role === 'ADMIN')
-    if (!isUserIdentityVerified) {
-      const dbUser = await db.user.findUnique({
-        where: { id: user.id },
-        select: { ninVerified: true, bvnVerified: true, role: true },
-      })
-      if (dbUser?.ninVerified || dbUser?.bvnVerified || dbUser?.role === 'ADMIN') {
-        isUserIdentityVerified = true
-      }
-    }
-    const initialGrade: 'GRADE_I' | 'GRADE_II' = isUserIdentityVerified ? 'GRADE_II' : 'GRADE_I'
+    const propertyId = `prop_${Date.now()}`
 
     const newListing: MockListing = {
       id: `list_${Date.now()}`,
-      propertyId: `prop_${Date.now()}`,
+      category: 'REAL_ESTATE',
+      propertyId,
+      sellerId: user.id,
+      sellerName: user.fullName || user.email,
+      sellerRole: dbUser.role,
+      sellerApprovalStatus: dbUser.agent?.approvalStatus || (dbUser.role === 'ADMIN' ? 'APPROVED' : null),
+      details: sanitizedCustomAmenities.length > 0 ? { customAmenities: sanitizedCustomAmenities } : null,
       title: title.trim(),
-      description: description.trim() || `Verified ${propertyType} listing in ${area}, ${city}. Direct listing on Mapstar.`,
+      description: description.trim() || `${propertyType} listing in ${area}, ${city}.`,
       propertyType,
-      city,
-      state: city === 'Owerri' ? 'Imo' : 'Enugu',
+      city: city.trim(),
+      state: resolvedState,
       area: area.trim(),
       address: address?.trim() || `${area}, ${city}`,
       latitude: finalLat,
@@ -337,51 +523,31 @@ export async function POST(req: NextRequest) {
       videoUrl: videoUrl || undefined,
       fairPriceBadge: true,
       inspectionCount: 0,
-      rating: 5,
+      rating: null,
       reviewsCount: 0,
       photoUrls: photos,
-      grade: initialGrade,
     }
 
-    // Link or create landlord/agent profile so listing ownership verification persists in DB
-    let landlordId: string | undefined = undefined
-    let agentId: string | undefined = undefined
-
-    try {
-      if (assignedRole === 'AGENT') {
-        const agent = await db.agent.upsert({
-          where: { userId: user.id },
-          update: {
-            verifiedAt: isUserIdentityVerified ? new Date() : undefined,
-          },
-          create: {
-            userId: user.id,
-            verifiedAt: isUserIdentityVerified ? new Date() : null,
-          },
-        })
-        agentId = agent.id
-      } else {
-        const landlord = await db.landlord.upsert({
-          where: { userId: user.id },
-          update: {
-            verifiedAt: isUserIdentityVerified ? new Date() : undefined,
-          },
-          create: {
-            userId: user.id,
-            verifiedAt: isUserIdentityVerified ? new Date() : null,
-          },
-        })
-        landlordId = landlord.id
-      }
-    } catch (e) {
-      console.warn('Could not upsert landlord/agent profile:', e)
+    // Link approved agent profile (never create Landlord profile)
+    let agentId: string | undefined = dbUser.agent?.id
+    if (!agentId) {
+      const agent = await db.agent.upsert({
+        where: { userId: user.id },
+        update: {},
+        create: {
+          userId: user.id,
+          approvalStatus: dbUser.role === 'ADMIN' ? 'APPROVED' : 'PENDING',
+          approvedAt: dbUser.role === 'ADMIN' ? new Date() : null,
+          approvedBy: dbUser.role === 'ADMIN' ? user.email : null,
+        },
+      })
+      agentId = agent.id
     }
 
     // Persist directly to Supabase PostgreSQL via Prisma
     await db.property.create({
       data: {
-        id: newListing.propertyId,
-        landlordId,
+        id: propertyId,
         agentId,
         title: newListing.title,
         description: newListing.description,
@@ -406,6 +572,9 @@ export async function POST(req: NextRequest) {
         listings: {
           create: {
             id: newListing.id,
+            category: 'REAL_ESTATE',
+            sellerId: user.id,
+            details: sanitizedCustomAmenities.length > 0 ? { customAmenities: sanitizedCustomAmenities } : undefined,
             status: newListing.status as any,
             annualRent: newListing.annualRent,
             cautionFee: newListing.cautionFee,
@@ -423,18 +592,7 @@ export async function POST(req: NextRequest) {
       },
     })
 
-    // Update user role if needed
-    let updatedUser = user
-    const response = NextResponse.json({ ok: true, listing: newListing, user: updatedUser })
-
-    if (user && user.role !== assignedRole) {
-      const updated = await updateUserRole(user.id, assignedRole)
-      if (updated) {
-        updatedUser = updated
-        const newSessionCookie = createUserSessionCookie(updated)
-        response.cookies.set(USER_COOKIE_NAME, newSessionCookie, USER_COOKIE_OPTIONS)
-      }
-    }
+    const response = NextResponse.json({ ok: true, listing: newListing, user })
 
     return response
   } catch (err: any) {
@@ -494,6 +652,72 @@ export async function PATCH(req: NextRequest) {
   } catch (err: any) {
     console.error('PATCH /api/listings error:', err)
     return NextResponse.json({ error: err.message || 'Failed to update listing' }, { status: 500 })
+  }
+}
+
+/**
+ * DELETE /api/listings?listingId=<id>
+ * Allows listing owner or administrator to delist/delete a listing.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    let adminSession = null
+    let user = null
+    try { adminSession = await getAdminSession() } catch {}
+    try { user = await getUserSession() } catch {}
+    const isAdmin = Boolean(adminSession || (user && user.role === 'ADMIN'))
+
+    if (!isAdmin && !user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+    }
+
+    const { searchParams } = new URL(req.url)
+    const listingId = searchParams.get('listingId')?.trim()
+    if (!listingId) {
+      return NextResponse.json({ error: 'listingId is required' }, { status: 400 })
+    }
+
+    const existing = await db.listing.findUnique({
+      where: { id: listingId },
+      include: {
+        property: {
+          include: {
+            agent: { select: { userId: true } },
+            landlord: { select: { userId: true } },
+          },
+        },
+      },
+    })
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Listing not found' }, { status: 404 })
+    }
+
+    const ownerUserId =
+      existing.sellerId ||
+      existing.property?.agent?.userId ||
+      existing.property?.landlord?.userId
+
+    if (!isAdmin && (!user || ownerUserId !== user.id)) {
+      return NextResponse.json(
+        { error: 'Forbidden: You can only delete your own listings.' },
+        { status: 403 }
+      )
+    }
+
+    await db.listing.update({
+      where: { id: listingId },
+      data: { status: 'DELISTED' },
+    })
+
+    return NextResponse.json({
+      success: true,
+      message: 'Listing has been delisted.',
+      listingId,
+    })
+  } catch (err: any) {
+    console.error('DELETE /api/listings error:', err)
+    return NextResponse.json({ error: err.message || 'Failed to delete listing' }, { status: 500 })
   }
 }
 

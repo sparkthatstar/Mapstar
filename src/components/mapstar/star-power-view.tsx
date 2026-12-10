@@ -45,8 +45,6 @@ import {
   ArrowRight,
   Mail,
   MessageCircle,
-  MessageSquareReply,
-  User,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -75,21 +73,7 @@ export default function StarPowerView({
   user,
   onOpenListingDetail,
 }: StarPowerViewProps) {
-  const [activeTab, setActiveTab] = useState<StarPowerTab | null>(null)
-  const [starLight, setStarLight] = useState(false)
-
-  useEffect(() => {
-    try {
-      setStarLight(localStorage.getItem('mapstar_star_power_light') === 'true')
-    } catch {}
-  }, [])
-
-  function toggleStarLight(next: boolean) {
-    setStarLight(next)
-    try {
-      localStorage.setItem('mapstar_star_power_light', String(next))
-    } catch {}
-  }
+  const [activeTab, setActiveTab] = useState<StarPowerTab>('users')
 
   // Database status state
   const [dbStatus, setDbStatus] = useState<any>(null)
@@ -149,29 +133,22 @@ export default function StarPowerView({
   const [appealsList, setAppealsList] = useState<any[]>([])
   const [loadingAppeals, setLoadingAppeals] = useState(false)
   const [appealFilter, setAppealFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING')
-  const [appealTypeFilter, setAppealTypeFilter] = useState<'ALL' | 'ACCOUNT' | 'CHANNEL'>('ALL')
   const [appealSearch, setAppealSearch] = useState('')
   const [resolvingAppeal, setResolvingAppeal] = useState<any | null>(null)
   const [appealDecision, setAppealDecision] = useState<'APPROVE' | 'REJECT'>('APPROVE')
   const [appealAdminNotes, setAppealAdminNotes] = useState('')
   const [submittingResolution, setSubmittingResolution] = useState(false)
-  const [replyingAppeal, setReplyingAppeal] = useState<any | null>(null)
-  const [appealReplyMessage, setAppealReplyMessage] = useState('')
-  const [submittingReply, setSubmittingReply] = useState(false)
 
   // Complaints / Customer Service state
   const [complaints, setComplaints] = useState<any[]>([])
   const [loadingComplaints, setLoadingComplaints] = useState(false)
   const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null)
 
-  // Channel Reports & User Reports state (Feature 3)
+  // Channel Reports state (Feature 3)
   const [channelReports, setChannelReports] = useState<any[]>([])
   const [loadingChannelReports, setLoadingChannelReports] = useState(false)
-  const [userReports, setUserReports] = useState<any[]>([])
-  const [loadingUserReports, setLoadingUserReports] = useState(false)
-  const [moderationSubTab, setModerationSubTab] = useState<'channels' | 'users' | 'complaints'>('channels')
+  const [moderationSubTab, setModerationSubTab] = useState<'complaints' | 'channels'>('channels')
   const [resolvingReportId, setResolvingReportId] = useState<string | null>(null)
-  const [resolvingUserReportId, setResolvingUserReportId] = useState<string | null>(null)
 
   // Voice Call History Tracker state
   const [callHistory, setCallHistory] = useState<any[]>([])
@@ -202,7 +179,6 @@ export default function StarPowerView({
       fetchChatStats()
       fetchComplaints()
       fetchChannelReports()
-      fetchUserReports()
       fetchCallHistory()
     }
   }, [user?.role])
@@ -365,7 +341,6 @@ export default function StarPowerView({
     e.preventDefault()
     if (!resolvingAppeal) return
     setSubmittingResolution(true)
-    const isAccountAppeal = resolvingAppeal.appealType === 'ACCOUNT' || !resolvingAppeal.channelId
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -382,17 +357,12 @@ export default function StarPowerView({
       if (res.ok && data.success) {
         toast.success(
           appealDecision === 'APPROVE'
-            ? isAccountAppeal
-              ? `Appeal approved! ${resolvingAppeal.ownerName || resolvingAppeal.ownerEmail}'s account has been reinstated.`
-              : `Appeal approved! ${resolvingAppeal.channelName || resolvingAppeal.channelId} has been reinstated.`
+            ? `Appeal approved! ${resolvingAppeal.channelName || resolvingAppeal.channelId} has been reinstated.`
             : `Appeal rejected.`
         )
         setResolvingAppeal(null)
         setAppealAdminNotes('')
         fetchAppeals()
-        if (isAccountAppeal && appealDecision === 'APPROVE') {
-          fetchUsers()
-        }
       } else {
         toast.error(data.error || 'Failed to resolve appeal')
       }
@@ -400,37 +370,6 @@ export default function StarPowerView({
       toast.error('Error resolving appeal: ' + err.message)
     } finally {
       setSubmittingResolution(false)
-    }
-  }
-
-  // Handle Send Direct Admin Response to Appeal
-  async function handleRespondAppealSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!replyingAppeal || !appealReplyMessage.trim()) return
-    setSubmittingReply(true)
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'respond-appeal',
-          appealId: replyingAppeal.appealId,
-          message: appealReplyMessage.trim(),
-        }),
-      })
-      const data = await res.json()
-      if (res.ok && data.success) {
-        toast.success('Response sent! The user can now see your message.')
-        setReplyingAppeal(null)
-        setAppealReplyMessage('')
-        fetchAppeals()
-      } else {
-        toast.error(data.error || 'Failed to send response')
-      }
-    } catch (err: any) {
-      toast.error('Error sending response: ' + err.message)
-    } finally {
-      setSubmittingReply(false)
     }
   }
 
@@ -496,7 +435,6 @@ export default function StarPowerView({
       const data = await res.json()
       if (res.ok && data.success) {
         toast.success(data.message || 'Listing privileges revoked.')
-        setUsersList((prev) => prev.map((u) => (u.id === userId ? { ...u, role: 'TENANT' } : u)))
         fetchVerifications()
         fetchUsers()
       } else {
@@ -504,31 +442,6 @@ export default function StarPowerView({
       }
     } catch {
       toast.error('Error revoking privileges.')
-    } finally {
-      setRevokingUserId(null)
-    }
-  }
-
-  // Action: Grant listing privilege directly (Landlord or Agent)
-  async function handleGrantListingPrivilege(userId: string, targetRole: 'LANDLORD' | 'AGENT') {
-    setRevokingUserId(userId)
-    try {
-      const res = await fetch('/api/admin/verifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'GRANT_USER', userId, role: targetRole }),
-      })
-      const data = await res.json()
-      if (res.ok && data.success) {
-        toast.success(data.message || `Listing privileges granted as ${targetRole}.`)
-        setUsersList((prev) => prev.map((u) => (u.id === userId ? { ...u, role: targetRole } : u)))
-        fetchVerifications()
-        fetchUsers()
-      } else {
-        toast.error(data.error || 'Failed to grant listing privileges.')
-      }
-    } catch {
-      toast.error('Error granting listing privileges.')
     } finally {
       setRevokingUserId(null)
     }
@@ -987,54 +900,6 @@ export default function StarPowerView({
     }
   }
 
-  // 6c. Fetch Reported Users
-  async function fetchUserReports() {
-    setLoadingUserReports(true)
-    try {
-      const res = await fetch('/api/chat?action=user-reports')
-      if (res.ok) {
-        const data = await res.json()
-        setUserReports(data.reports || [])
-      }
-    } catch {
-      toast.error('Failed to load user reports')
-    } finally {
-      setLoadingUserReports(false)
-    }
-  }
-
-  async function handleResolveUserReport(reportId: string, targetUserId: string, resolution: string, banOrSuspend?: string) {
-    setResolvingUserReportId(reportId)
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'resolve-user-report',
-          reportId,
-          targetUserId,
-          resolution,
-          banOrSuspend,
-          notes: `Action ${resolution} taken from Star Power admin moderation board`,
-        }),
-      })
-      const data = await res.json()
-      if (res.ok && data.success) {
-        toast.success(data.message || `User report ${resolution}`)
-        fetchUserReports()
-        if (banOrSuspend) {
-          fetchUsers()
-        }
-      } else {
-        toast.error(data.error || 'Failed to update user report')
-      }
-    } catch (err: any) {
-      toast.error('Error: ' + err.message)
-    } finally {
-      setResolvingUserReportId(null)
-    }
-  }
-
   // 6. Fetch Customer Complaints
   async function fetchComplaints() {
     setLoadingComplaints(true)
@@ -1121,28 +986,25 @@ export default function StarPowerView({
   const filteredAppeals = useMemo(() => {
     return appealsList.filter((a) => {
       const status = a.status || 'PENDING'
-      const type = a.appealType || (a.channelId ? 'CHANNEL' : 'ACCOUNT')
-      if (appealTypeFilter !== 'ALL' && type !== appealTypeFilter) return false
       if (appealFilter !== 'ALL' && status !== appealFilter) return false
       if (appealSearch.trim()) {
         const query = appealSearch.toLowerCase()
-        const matchesId = (a.appealId || '').toLowerCase().includes(query)
         const matchesName = (a.channelName || '').toLowerCase().includes(query)
         const matchesOwner = (a.ownerName || '').toLowerCase().includes(query)
         const matchesEmail = (a.ownerEmail || '').toLowerCase().includes(query)
         const matchesPhone = (a.ownerPhone || '').toLowerCase().includes(query)
         const matchesReason = (a.sanctionReason || '').toLowerCase().includes(query)
         const matchesExplanation = (a.explanation || '').toLowerCase().includes(query)
-        return matchesId || matchesName || matchesOwner || matchesEmail || matchesPhone || matchesReason || matchesExplanation
+        return matchesName || matchesOwner || matchesEmail || matchesPhone || matchesReason || matchesExplanation
       }
       return true
     })
-  }, [appealsList, appealTypeFilter, appealFilter, appealSearch])
+  }, [appealsList, appealFilter, appealSearch])
 
   if (user?.role !== 'ADMIN') {
     return (
-      <div className="flex-1 flex items-center justify-center p-6 bg-[#080F1C] text-slate-100">
-        <div className="max-w-md w-full bg-[#0B1322] border border-slate-800 rounded-3xl p-8 text-center shadow-xl">
+      <div className="flex-1 flex items-center justify-center p-6 bg-[#070A12] text-slate-100">
+        <div className="max-w-md w-full bg-[#090D18] border border-slate-800 rounded-3xl p-8 text-center shadow-xl">
           <div className="h-16 w-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto mb-4">
             <Lock className="h-8 w-8" />
           </div>
@@ -1159,9 +1021,9 @@ export default function StarPowerView({
   // MAIN STAR POWER DASHBOARD: ACTIVE WHEN USER IS ADMIN
   // =========================================================================
   return (
-    <div data-star-power="true" data-no-swipe="true" className={`flex-1 flex flex-col min-h-0 overflow-hidden transition-colors duration-300 ${starLight ? 'bg-[#F6F9FF] text-[#223250]' : 'bg-[#080F1C] text-slate-100'}`}>
+    <div data-star-power="true" data-no-swipe="true" className="flex-1 flex flex-col min-h-0 bg-[#070A12] text-slate-100 overflow-hidden">
       {/* Top Glassy Star Power Banner */}
-      <div className={`shrink-0 border-b px-4 py-3 sm:px-6 relative overflow-hidden shadow-lg transition-colors duration-300 ${starLight ? 'bg-gradient-to-r from-[#FFFFFF] via-[#F0F6FF] to-[#DCE7F7] border-[#C9A227]/40' : 'bg-gradient-to-r from-[#0B1322] via-[#101A2B] to-[#0B1322] border-amber-500/20'}`}>
+      <div className="shrink-0 bg-gradient-to-r from-[#090D18] via-[#10182E] to-[#090D18] border-b border-amber-500/20 px-4 py-3 sm:px-6 relative overflow-hidden shadow-lg">
         {/* Ambient gold glow */}
         <div className="absolute -top-12 left-1/3 w-96 h-24 bg-amber-500/10 blur-3xl pointer-events-none" />
 
@@ -1184,15 +1046,15 @@ export default function StarPowerView({
 
             <div>
               <div className="flex items-center gap-2">
-                <h1 className={`text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-1.5 ${starLight ? 'text-[#223250]' : 'text-white'}`}>
+                <h1 className="text-lg sm:text-xl font-extrabold text-white tracking-tight flex items-center gap-1.5">
                   Star Power
                   <span className="text-amber-400">⚡</span>
                 </h1>
-                <Badge className={`font-mono text-[10px] uppercase font-bold tracking-wider ${starLight ? 'gold-chip border border-[#E4C35A]' : 'bg-amber-500/20 text-amber-300 border-amber-400/40'}`}>
+                <Badge className="bg-amber-500/20 text-amber-300 border-amber-400/40 font-mono text-[10px] uppercase font-bold tracking-wider">
                   Admin DB Center
                 </Badge>
               </div>
-              <p className={`text-xs mt-0.5 flex items-center gap-2 ${starLight ? 'text-[#5F7291]' : 'text-slate-400'}`}>
+              <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-2">
                 <span>Direct Supabase PostgreSQL control</span>
                 <span className="text-slate-600">·</span>
                 <span className="text-emerald-400 flex items-center gap-1 font-mono text-[11px]">
@@ -1205,16 +1067,6 @@ export default function StarPowerView({
 
           {/* Quick Actions */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className={`flex items-center gap-2 h-8 px-2.5 rounded-lg border ${starLight ? 'bg-[#FFFFFF]/90 border-[#C9A227] text-[#2E4364]' : 'bg-slate-900/80 border-slate-700 text-slate-200'}`}>
-              <Star className={`h-3.5 w-3.5 ${starLight ? 'fill-amber-400 text-amber-500' : 'text-amber-300'}`} />
-              <span className="text-[10px] font-bold whitespace-nowrap">Star Light</span>
-              <Switch
-                checked={starLight}
-                onCheckedChange={toggleStarLight}
-                aria-label="Toggle Star Light theme"
-                className="data-[state=checked]:bg-amber-500"
-              />
-            </div>
             <Button
               size="sm"
               variant="outline"
@@ -1225,7 +1077,6 @@ export default function StarPowerView({
                 fetchListings()
                 fetchChatStats()
                 fetchComplaints()
-                fetchAppeals()
                 toast.success('Database state synchronized!')
               }}
               disabled={loadingDb || loadingUsers || loadingListings}
@@ -1252,9 +1103,8 @@ export default function StarPowerView({
         </div>
       </div>
 
-      {/* Active module navigation */}
-      {activeTab !== null && (
-      <div className={`shrink-0 border-b px-4 sm:px-6 transition-colors duration-300 ${starLight ? 'bg-[#FFFFFF] border-[#C9A227]/40' : 'bg-[#0B1322] border-slate-800/80'}`}>
+      {/* Navigation Sub-Tabs */}
+      <div className="shrink-0 bg-[#090D18] border-b border-slate-800/80 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex items-center gap-1 sm:gap-2 overflow-x-auto py-2">
           <button
             onClick={() => setActiveTab('users')}
@@ -1280,7 +1130,7 @@ export default function StarPowerView({
             }`}
           >
             <Scale className="h-3.5 w-3.5 text-rose-400" />
-            <span>Account &amp; Group Appeals</span>
+            <span>Group &amp; Channel Appeals</span>
             {pendingAppealsCount > 0 ? (
               <Badge className="bg-rose-500 text-white font-extrabold text-[10px] ml-1 animate-pulse">
                 {pendingAppealsCount} new
@@ -1300,7 +1150,7 @@ export default function StarPowerView({
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
             }`}
           >
-            <Shield className="h-3.5 w-3.5 text-[#7FA8FF]" />
+            <Shield className="h-3.5 w-3.5 text-[#E0904E]" />
             <span>Applications to List Properties</span>
             {verifications.filter((v) => v.status === 'PENDING').length > 0 && (
               <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px] ml-1">
@@ -1381,7 +1231,6 @@ export default function StarPowerView({
               setActiveTab('complaints')
               fetchComplaints()
               fetchChannelReports()
-              fetchUserReports()
             }}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
               activeTab === 'complaints'
@@ -1391,9 +1240,9 @@ export default function StarPowerView({
           >
             <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />
             <span>Complaints & Moderation</span>
-            {(complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length) > 0 && (
+            {(complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length) > 0 && (
               <Badge className="bg-rose-500 text-white font-bold text-[10px] ml-1">
-                {complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length} new
+                {complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length} new
               </Badge>
             )}
           </button>
@@ -1432,83 +1281,10 @@ export default function StarPowerView({
           </button>
         </div>
       </div>
-      )}
 
       {/* Main Content Body */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
         <div className="max-w-7xl mx-auto space-y-6">
-
-          {activeTab === null && (
-            <section className="min-h-full flex flex-col items-center justify-center py-6 sm:py-10">
-              <div className="text-center mb-7 sm:mb-9">
-                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-bold tracking-[0.18em] uppercase mb-3 ${starLight ? 'border-[#C9A227]/60 bg-[#FBF3DC] text-[#A9821A]' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>
-                  <Star className="h-3 w-3 fill-amber-300" /> Star Power Command
-                </div>
-                <h2 className={`text-xl sm:text-3xl font-black tracking-tight ${starLight ? 'text-[#223250]' : 'text-white'}`}>
-                  My Lord, which star power do you wish to use today?
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 w-full max-w-5xl">
-                {[
-                  { id: 'users' as const, title: 'Users & Login Activity', icon: Users, count: usersList.length, color: 'from-amber-400 via-amber-500 to-amber-700', shape: 'rounded-[28%_36%_26%_34%]' },
-                  { id: 'appeals' as const, title: 'Account & Group Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
-                  { id: 'verifications' as const, title: 'Applications to List Properties', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
-                  { id: 'agent_chats' as const, title: 'Agent/Landlord Chats', icon: Sparkles, count: agentChatThreads.length, color: 'from-yellow-200 via-amber-500 to-amber-800', shape: 'rounded-[36%_28%_38%_24%]' },
-                  { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
-                  { id: 'database' as const, title: 'Database Hub', icon: Database, count: 0, color: 'from-violet-300 via-purple-600 to-slate-950', shape: 'rounded-[42%_24%_36%_26%]' },
-                  { id: 'chats' as const, title: 'Chat Storage & Space', icon: MessageSquare, count: chatStats?.totalCount || 0, color: 'from-cyan-300 via-sky-600 to-blue-950', shape: 'rounded-[30%_38%_24%_34%]' },
-                  { id: 'complaints' as const, title: 'Complaints & Moderation', icon: ShieldAlert, count: complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length, color: 'from-red-300 via-red-600 to-rose-950', shape: 'rounded-[38%_26%_40%_22%]' },
-                  { id: 'activity' as const, title: 'Audit Stream', icon: Activity, count: loginActivity.length, color: 'from-lime-300 via-emerald-600 to-green-950', shape: 'rounded-[26%_34%_38%_30%]' },
-                  { id: 'calls' as const, title: 'Call History Tracker', icon: Phone, count: callHistory.length, color: 'from-slate-200 via-cyan-500 to-teal-950', shape: 'rounded-[34%_30%_24%_42%]' },
-                ].map((item) => {
-                  const Icon = item.icon
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveTab(item.id)
-                        if (item.id === 'agent_chats') fetchAgentChatThreads()
-                        if (item.id === 'chats') fetchChatStats()
-                        if (item.id === 'complaints') {
-                          fetchComplaints()
-                          fetchChannelReports()
-                          fetchUserReports()
-                        }
-                        if (item.id === 'calls') fetchCallHistory()
-                      }}
-                      className="group flex flex-col items-center gap-3 text-center cursor-pointer"
-                    >
-                      <div className={`relative h-24 w-24 sm:h-28 sm:w-28 ${item.shape} bg-gradient-to-br ${item.color} p-[2px] shadow-xl shadow-black/40 transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-105 group-active:scale-95`}>
-                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center ${starLight ? 'bg-[#FFFFFF]/80 border-[#A9821A]/25' : 'bg-[#080F1C]/65 border-white/20'}`}>
-                          <Icon className="h-9 w-9 sm:h-10 sm:w-10 text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.8)]" />
-                        </div>
-                        {item.count > 0 && (
-                          <span className="absolute -top-1 -right-1 min-w-6 h-6 px-1.5 rounded-full bg-white text-[#0F1B2D] border-2 border-[#080F1C] text-[10px] font-black flex items-center justify-center shadow-lg">
-                            {item.count}
-                          </span>
-                        )}
-                      </div>
-                      <span className={`max-w-28 text-[11px] sm:text-xs font-bold leading-tight transition-colors ${starLight ? 'text-[#2E4364] group-hover:text-[#A9821A]' : 'text-slate-200 group-hover:text-amber-300'}`}>
-                        {item.title}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
-          )}
-
-          {activeTab !== null && (
-            <button
-              type="button"
-              onClick={() => setActiveTab(null)}
-              className="mb-1 inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900/80 text-xs font-bold text-slate-200 hover:text-amber-300 hover:border-amber-500/40 transition cursor-pointer"
-            >
-              ← Star Power Command
-            </button>
-          )}
 
           {/* =========================================================================
               TAB 1: USERS & LOGIN ACTIVITY
@@ -1516,7 +1292,7 @@ export default function StarPowerView({
           {activeTab === 'users' && (
             <div className="space-y-5">
               {/* Toolbar */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <div className="relative flex-1 max-w-md">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                   <Input
@@ -1552,7 +1328,7 @@ export default function StarPowerView({
                   return (
                     <div
                       key={u.id}
-                      className="bg-[#0B1322] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm space-y-3.5 relative group"
+                      className="bg-[#090D18] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm space-y-3.5 relative group"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -1569,7 +1345,7 @@ export default function StarPowerView({
                                   u.role === 'ADMIN'
                                     ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                                     : u.role === 'LANDLORD'
-                                    ? 'bg-amber-500/20 text-amber-300 border-[#3B6FE0]/30'
+                                    ? 'bg-amber-500/20 text-amber-300 border-[#78350F]/30'
                                     : u.role === 'AGENT'
                                     ? 'bg-purple-500/20 text-purple-300 border-purple-500/30'
                                     : 'bg-slate-800 text-slate-300 border-slate-700'
@@ -1683,47 +1459,8 @@ export default function StarPowerView({
 
                       {/* Personal Account Moderation (Suspend / Ban / Reinstate) */}
                       {!isMasterAdmin && (
-                        <div className="space-y-2 pt-2 border-t border-slate-800/60">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] text-slate-500 uppercase font-semibold">Listing Ability:</span>
-                            <div className="flex items-center gap-1.5">
-                              {u.role === 'LANDLORD' || u.role === 'AGENT' ? (
-                                <button
-                                  onClick={() => handleRevokeListingPrivilege(u.id)}
-                                  disabled={revokingUserId === u.id}
-                                  className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-rose-950/60 border-rose-800/80 text-rose-300 hover:bg-rose-900 disabled:opacity-50"
-                                  title="Revoke ability to post property listings (reverts user to Tenant)"
-                                >
-                                  <Building className="h-3 w-3" />
-                                  {revokingUserId === u.id ? 'Revoking…' : 'Revoke Listing'}
-                                </button>
-                              ) : (
-                                <>
-                                  <button
-                                    onClick={() => handleGrantListingPrivilege(u.id, 'LANDLORD')}
-                                    disabled={revokingUserId === u.id}
-                                    className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-emerald-950/60 border-emerald-800/80 text-emerald-300 hover:bg-emerald-900 disabled:opacity-50"
-                                    title="Grant Landlord listing ability"
-                                  >
-                                    <Building className="h-3 w-3" />
-                                    Grant Landlord
-                                  </button>
-                                  <button
-                                    onClick={() => handleGrantListingPrivilege(u.id, 'AGENT')}
-                                    disabled={revokingUserId === u.id}
-                                    className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-purple-950/60 border-purple-800/80 text-purple-300 hover:bg-purple-900 disabled:opacity-50"
-                                    title="Grant Agent listing ability"
-                                  >
-                                    <Building className="h-3 w-3" />
-                                    Grant Agent
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[10px] text-slate-500 uppercase font-semibold">Account Moderation:</span>
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/60">
+                          <span className="text-[10px] text-slate-500 uppercase font-semibold">Account Moderation:</span>
                           <div className="flex items-center gap-1.5">
                             {u.status === 'ACTIVE' || !u.status ? (
                               <>
@@ -1779,7 +1516,6 @@ export default function StarPowerView({
                               </>
                             )}
                           </div>
-                          </div>
                         </div>
                       )}
                     </div>
@@ -1788,7 +1524,7 @@ export default function StarPowerView({
               </div>
 
               {filteredUsers.length === 0 && (
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                   <UserX className="h-10 w-10 mx-auto mb-2 text-slate-600" />
                   <p className="text-sm font-semibold">No users matching search</p>
                 </div>
@@ -1797,100 +1533,68 @@ export default function StarPowerView({
           )}
 
           {/* =========================================================================
-              TAB: ACCOUNT BAN & GROUP/CHANNEL SANCTION APPEALS
+              TAB: CREATOR SANCTION APPEALS & ADMIN REVIEW BOARD
              ========================================================================= */}
           {activeTab === 'appeals' && (
             <div className="space-y-5">
               {/* Toolbar */}
-              <div className="flex flex-col gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                  <div className="relative flex-1 max-w-md">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-                    <Input
-                      placeholder="Search appeals by account name, email, phone, channel, reason..."
-                      value={appealSearch}
-                      onChange={(e) => setAppealSearch(e.target.value)}
-                      className="h-9 pl-10 text-xs bg-slate-900 border-slate-800 text-white rounded-xl focus:border-amber-400"
-                    />
-                    {appealSearch && (
-                      <button
-                        onClick={() => setAppealSearch('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Status Filter Tabs */}
-                  <div className="flex items-center gap-1.5 overflow-x-auto">
-                    {(['PENDING', 'ALL', 'APPROVED', 'REJECTED'] as const).map((filter) => {
-                      const count =
-                        filter === 'ALL'
-                          ? appealsList.length
-                          : appealsList.filter((a) => (a.status || 'PENDING') === filter).length
-                      return (
-                        <button
-                          key={filter}
-                          onClick={() => setAppealFilter(filter)}
-                          className={`text-xs px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                            appealFilter === filter
-                              ? 'bg-amber-500 text-slate-950 shadow-sm'
-                              : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
-                          }`}
-                        >
-                          <span>{filter === 'ALL' ? 'All' : filter.charAt(0) + filter.slice(1).toLowerCase()}</span>
-                          <span
-                            className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                              appealFilter === filter ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
-                            }`}
-                          >
-                            {count}
-                          </span>
-                        </button>
-                      )
-                    })}
-
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={fetchAppeals}
-                      disabled={loadingAppeals}
-                      className="h-8 border-slate-800 text-slate-400 hover:text-white ml-2"
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
+                <div className="relative flex-1 max-w-md">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+                  <Input
+                    placeholder="Search appeals by channel name, creator, email, phone..."
+                    value={appealSearch}
+                    onChange={(e) => setAppealSearch(e.target.value)}
+                    className="h-9 pl-10 text-xs bg-slate-900 border-slate-800 text-white rounded-xl focus:border-amber-400"
+                  />
+                  {appealSearch && (
+                    <button
+                      onClick={() => setAppealSearch('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
                     >
-                      <RefreshCw className={`h-3.5 w-3.5 ${loadingAppeals ? 'animate-spin' : ''}`} />
-                    </Button>
-                  </div>
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
 
-                {/* Appeal Category Filter (All / Account Bans / Groups & Channels) */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-slate-800/80">
-                  {([
-                    { id: 'ALL' as const, label: 'All Appeals' },
-                    { id: 'ACCOUNT' as const, label: 'Account Bans' },
-                    { id: 'CHANNEL' as const, label: 'Groups & Channels' },
-                  ]).map((t) => {
-                    const typeCount =
-                      t.id === 'ALL'
+                {/* Status Filter Tabs */}
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {(['PENDING', 'ALL', 'APPROVED', 'REJECTED'] as const).map((filter) => {
+                    const count =
+                      filter === 'ALL'
                         ? appealsList.length
-                        : appealsList.filter((a) => (a.appealType || (a.channelId ? 'CHANNEL' : 'ACCOUNT')) === t.id).length
+                        : appealsList.filter((a) => (a.status || 'PENDING') === filter).length
                     return (
                       <button
-                        key={t.id}
-                        onClick={() => setAppealTypeFilter(t.id)}
-                        className={`text-[11px] px-3 py-1 rounded-lg font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                          appealTypeFilter === t.id
-                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                            : 'bg-slate-900/70 border border-slate-800 text-slate-400 hover:text-white'
+                        key={filter}
+                        onClick={() => setAppealFilter(filter)}
+                        className={`text-xs px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                          appealFilter === filter
+                            ? 'bg-amber-500 text-slate-950 shadow-sm'
+                            : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
                         }`}
                       >
-                        <span>{t.label}</span>
-                        <span className="text-[10px] px-1.5 rounded-full bg-slate-800 text-slate-300">
-                          {typeCount}
+                        <span>{filter === 'ALL' ? 'All' : filter.charAt(0) + filter.slice(1).toLowerCase()}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                            appealFilter === filter ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {count}
                         </span>
                       </button>
                     )
                   })}
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={fetchAppeals}
+                    disabled={loadingAppeals}
+                    className="h-8 border-slate-800 text-slate-400 hover:text-white ml-2"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${loadingAppeals ? 'animate-spin' : ''}`} />
+                  </Button>
                 </div>
               </div>
 
@@ -1899,54 +1603,27 @@ export default function StarPowerView({
                 {filteredAppeals.map((appeal) => {
                   const isPending = (appeal.status || 'PENDING') === 'PENDING'
                   const isApproved = appeal.status === 'APPROVED'
-                  const isAccountAppeal = appeal.appealType === 'ACCOUNT' || !appeal.channelId
-                  const targetLabel = isAccountAppeal
-                    ? appeal.ownerName || appeal.ownerEmail || 'Banned Account'
-                    : appeal.channelName || appeal.channelId
-                  const adminResponses: any[] = Array.isArray(appeal.responses) ? appeal.responses : []
+                  const isRejected = appeal.status === 'REJECTED'
 
                   return (
                     <div
                       key={appeal.appealId}
-                      className="bg-[#0B1322] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-5 transition shadow-sm space-y-4"
+                      className="bg-[#090D18] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-5 transition shadow-sm space-y-4"
                     >
                       {/* Appeal Card Header */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2.5">
-                          <div
-                            className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
-                              isAccountAppeal
-                                ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
-                                : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
-                            }`}
-                          >
-                            {isAccountAppeal ? <UserX className="h-5 w-5" /> : <Scale className="h-5 w-5" />}
+                          <div className="h-10 w-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                            <Scale className="h-5 w-5" />
                           </div>
                           <div>
-                            <div className="flex items-center gap-2 flex-wrap">
+                            <div className="flex items-center gap-2">
                               <h3 className="text-sm font-bold text-white">
-                                {targetLabel}
+                                {appeal.channelName || appeal.channelId}
                               </h3>
-                              <Badge
-                                className={`text-[10px] ${
-                                  isAccountAppeal
-                                    ? 'bg-rose-500/15 border-rose-500/30 text-rose-300'
-                                    : 'bg-slate-800 border-slate-700 text-slate-300'
-                                }`}
-                              >
-                                {isAccountAppeal
-                                  ? appeal.sanctionType === 'SUSPENDED'
-                                    ? 'Personal Account Suspension'
-                                    : 'Personal Account Ban'
-                                  : appeal.channelType === 'channel'
-                                  ? 'Broadcast Channel'
-                                  : 'Community Group'}
+                              <Badge className="bg-slate-800 border-slate-700 text-slate-300 text-[10px]">
+                                {appeal.channelType === 'channel' ? 'Broadcast Channel' : 'Community Group'}
                               </Badge>
-                              {isAccountAppeal && appeal.userRole && (
-                                <Badge className="bg-slate-800 border-slate-700 text-slate-300 text-[10px]">
-                                  {appeal.userRole}
-                                </Badge>
-                              )}
                               <Badge
                                 className={`text-[10px] font-bold ${
                                   isPending
@@ -1966,54 +1643,35 @@ export default function StarPowerView({
                         </div>
 
                         {/* Quick Action Buttons for Admin */}
-                        <div className="flex items-center gap-2 flex-wrap shrink-0">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setReplyingAppeal(appeal)
-                              setAppealReplyMessage('')
-                            }}
-                            className="h-8 px-3 bg-sky-500/10 hover:bg-sky-500/20 border-sky-500/30 text-sky-300 font-bold text-xs rounded-xl cursor-pointer inline-flex items-center gap-1.5"
-                          >
-                            <MessageSquareReply className="h-3.5 w-3.5" />
-                            <span>Respond</span>
-                          </Button>
+                        {isPending && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setResolvingAppeal(appeal)
+                                setAppealDecision('APPROVE')
+                                setAppealAdminNotes(`Appeal approved after compliance review. Group '${appeal.channelName || appeal.channelId}' has been reinstated.`)
+                              }}
+                              className="h-8 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>Approve &amp; Reinstate</span>
+                            </Button>
 
-                          {isPending && (
-                            <>
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  setResolvingAppeal(appeal)
-                                  setAppealDecision('APPROVE')
-                                  setAppealAdminNotes(
-                                    isAccountAppeal
-                                      ? `Appeal approved after Trust & Safety review. Account for '${targetLabel}' has been reinstated to Active status.`
-                                      : `Appeal approved after compliance review. ${appeal.channelType === 'channel' ? 'Channel' : 'Group'} '${targetLabel}' has been reinstated.`
-                                  )
-                                }}
-                                className="h-8 px-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>Approve &amp; Reinstate</span>
-                              </Button>
-
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  setResolvingAppeal(appeal)
-                                  setAppealDecision('REJECT')
-                                  setAppealAdminNotes(`Appeal rejected after review: repeated policy violations on Mapstar Trust & Safety guidelines.`)
-                                }}
-                                className="h-8 px-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
-                              >
-                                <XCircle className="h-3.5 w-3.5" />
-                                <span>Reject</span>
-                              </Button>
-                            </>
-                          )}
-                        </div>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setResolvingAppeal(appeal)
+                                setAppealDecision('REJECT')
+                                setAppealAdminNotes(`Appeal rejected after review: repeated policy violations on Mapstar Trust & Safety guidelines.`)
+                              }}
+                              className="h-8 px-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              <span>Reject</span>
+                            </Button>
+                          </div>
+                        )}
                       </div>
 
                       {/* Sanction Details Box */}
@@ -2023,16 +1681,16 @@ export default function StarPowerView({
                             Sanction Reason:
                           </span>
                           <span className="text-rose-400 font-medium">
-                            {appeal.sanctionType || (isAccountAppeal ? 'BANNED' : 'SUSPENDED')}: {appeal.sanctionReason || 'Terms violation'}
+                            {appeal.sanctionType || 'SUSPENDED'}: {appeal.sanctionReason || 'Terms violation'}
                           </span>
                         </div>
 
                         <div>
                           <span className="text-[10px] text-slate-500 uppercase font-semibold block mb-0.5">
-                            {isAccountAppeal ? 'Account Owner:' : 'Creator / Owner:'}
+                            Creator / Owner:
                           </span>
-                          <div className="flex items-center gap-2 text-slate-300 flex-wrap">
-                            <span className="font-semibold">{appeal.ownerName || 'User'}</span>
+                          <div className="flex items-center gap-2 text-slate-300">
+                            <span className="font-semibold">{appeal.ownerName || 'Creator'}</span>
                             <span className="text-slate-500">({appeal.ownerEmail})</span>
                             {appeal.ownerPhone && (
                               <a
@@ -2049,43 +1707,20 @@ export default function StarPowerView({
                         </div>
                       </div>
 
-                      {/* Explanation Provided by Appellant */}
+                      {/* Explanation Provided by Creator */}
                       <div className="space-y-1">
                         <span className="text-[10px] text-slate-400 uppercase font-semibold">
-                          {isAccountAppeal
-                            ? "User's Account Appeal Statement:"
-                            : "Creator's Appeal Statement & Corrective Steps:"}
+                          Creator&apos;s Appeal Statement &amp; Corrective Steps:
                         </span>
                         <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/90 text-xs text-slate-200 leading-relaxed italic">
                           &ldquo;{appeal.explanation}&rdquo;
                         </div>
                       </div>
 
-                      {/* Admin Responses Thread */}
-                      {adminResponses.length > 0 && (
-                        <div className="space-y-2">
-                          <span className="text-[10px] text-sky-400 uppercase font-semibold block">
-                            Admin Responses Sent to User ({adminResponses.length}):
-                          </span>
-                          {adminResponses.map((resp, idx) => (
-                            <div
-                              key={resp.responseId || `${appeal.appealId}-resp-${idx}`}
-                              className="p-3 rounded-xl bg-sky-950/30 border border-sky-800/50 text-xs space-y-1"
-                            >
-                              <div className="flex items-center justify-between text-[10px] text-sky-300 font-semibold">
-                                <span>{resp.respondedByName || resp.respondedBy || 'Mapstar Admin'}</span>
-                                <span>{resp.respondedAt ? new Date(resp.respondedAt).toLocaleString() : ''}</span>
-                              </div>
-                              <p className="text-slate-200 whitespace-pre-wrap">{resp.message}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
                       {/* Resolution Details (if resolved) */}
                       {!isPending && (
                         <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1 text-xs">
-                          <div className="flex items-center justify-between text-slate-400 text-[11px] flex-wrap gap-1">
+                          <div className="flex items-center justify-between text-slate-400 text-[11px]">
                             <span className="font-bold text-white">
                               Admin Decision: {appeal.status}
                             </span>
@@ -2106,11 +1741,11 @@ export default function StarPowerView({
                 })}
 
                 {filteredAppeals.length === 0 && (
-                  <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400 space-y-2">
+                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400 space-y-2">
                     <Scale className="h-10 w-10 mx-auto text-slate-600" />
                     <p className="text-sm font-semibold">No sanction appeals in this category</p>
                     <p className="text-xs text-slate-500">
-                      When banned/suspended users or group/channel creators submit an appeal, it will appear here for Admin review.
+                      When banned or suspended group/channel creators submit an appeal, it will appear here for Admin review.
                     </p>
                   </div>
                 )}
@@ -2124,14 +1759,14 @@ export default function StarPowerView({
           {activeTab === 'verifications' && (
             <div className="space-y-6">
               {/* Top Banner */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Shield className="h-4 w-4 text-[#7FA8FF]" />
+                    <Shield className="h-4 w-4 text-[#E0904E]" />
                     Applications to List Properties
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    User identity verification is handled securely via Persona API. Admin reviews requests to list properties as Landlord or Agent.
+                    Identity verification is separate from listing approval. Admin reviews requests to publish real estate as an Approved Property Agent.
                   </p>
                 </div>
 
@@ -2161,11 +1796,11 @@ export default function StarPowerView({
                 {verifications.map((app) => (
                   <div
                     key={app.id}
-                    className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
+                    className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <div className="h-9 w-9 rounded-xl bg-[#16233A]/60 border border-[#223250]/60 flex items-center justify-center text-[#7FA8FF] font-bold">
+                        <div className="h-9 w-9 rounded-xl bg-[#2A1810]/60 border border-[#523018]/60 flex items-center justify-center text-[#E0904E] font-bold">
                           {(app.fullName || app.userEmail || '?').charAt(0).toUpperCase()}
                         </div>
                         <div>
@@ -2218,25 +1853,14 @@ export default function StarPowerView({
                       <div className="flex flex-wrap items-center gap-2">
                         {app.status === 'PENDING' && (
                           <>
-                            {app.type === 'LANDLORD' ? (
-                              <Button
-                                size="sm"
-                                onClick={() => handleProcessVerification(app.id, 'APPROVE_LANDLORD')}
-                                disabled={processingVerifId === app.id}
-                                className="h-8 text-xs bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold cursor-pointer"
-                              >
-                                <Building className="h-3.5 w-3.5 mr-1" /> Approve Landlord Listing Rights
-                              </Button>
-                            ) : (
-                              <Button
-                                size="sm"
-                                onClick={() => handleProcessVerification(app.id, 'APPROVE_AGENT')}
-                                disabled={processingVerifId === app.id}
-                                className="h-8 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
-                              >
-                                <BadgeCheck className="h-3.5 w-3.5 mr-1" /> Approve Verified Agent Rights
-                              </Button>
-                            )}
+                            <Button
+                              size="sm"
+                              onClick={() => handleProcessVerification(app.id, 'APPROVE_AGENT')}
+                              disabled={processingVerifId === app.id}
+                              className="h-8 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
+                            >
+                              <Shield className="h-3.5 w-3.5 mr-1" /> Approve Property Agent
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -2264,7 +1888,7 @@ export default function StarPowerView({
                 ))}
 
                 {verifications.length === 0 && (
-                  <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
                     <Shield className="h-8 w-8 mx-auto mb-2 text-slate-600" />
                     <p className="text-sm font-semibold">No pending listing applications</p>
                     <p className="text-xs text-slate-500 mt-1">
@@ -2280,7 +1904,7 @@ export default function StarPowerView({
                   <div>
                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                       <BadgeCheck className="h-4 w-4 text-emerald-400" />
-                      Verified Agents &amp; Landlords ({verifiedAccounts.length})
+                      Approved Property Agents ({verifiedAccounts.length})
                     </h4>
                     <p className="text-xs text-slate-400 mt-0.5">
                       Classified roster of accounts granted listing privileges. Privileges can be revoked here at any time.
@@ -2292,7 +1916,7 @@ export default function StarPowerView({
                   {verifiedAccounts.map((acc) => (
                     <div
                       key={acc.id}
-                      className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm space-y-3"
+                      className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm space-y-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
@@ -2302,7 +1926,7 @@ export default function StarPowerView({
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-bold text-white">{acc.fullName}</span>
-                              <Badge className={acc.role === 'LANDLORD' ? 'bg-[#3B6FE0] text-white text-[10px]' : 'bg-purple-600 text-white text-[10px]'}>
+                              <Badge className={acc.role === 'LANDLORD' ? 'bg-[#78350F] text-amber-200 text-[10px]' : 'bg-purple-600 text-white text-[10px]'}>
                                 {acc.role}
                               </Badge>
                             </div>
@@ -2315,7 +1939,7 @@ export default function StarPowerView({
                           className={`text-[10px] ${
                             acc.isIdentityVerified
                               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                              : 'bg-slate-500/20 text-slate-300 border-slate-500/40'
+                              : 'bg-stone-500/20 text-stone-300 border-stone-500/40'
                           }`}
                         >
                           {acc.isIdentityVerified ? 'Persona Verified' : 'Unverified Identity'}
@@ -2348,7 +1972,7 @@ export default function StarPowerView({
                   ))}
 
                   {verifiedAccounts.length === 0 && (
-                    <div className="col-span-2 bg-[#0B1322] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
+                    <div className="col-span-2 bg-[#090D18] border border-slate-800 rounded-2xl p-8 text-center text-slate-400">
                       <p className="text-sm font-semibold">No approved listing accounts yet</p>
                       <p className="text-xs text-slate-500 mt-1">
                         When listing applications are approved, accounts will appear here for privilege management.
@@ -2366,7 +1990,7 @@ export default function StarPowerView({
           {activeTab === 'agent_chats' && (
             <div className="space-y-4">
               {/* Header */}
-              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-amber-400" />
@@ -2388,9 +2012,9 @@ export default function StarPowerView({
               </div>
 
               {/* Two-Column Chat Container */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 h-[580px] bg-[#0B1322] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 h-[580px] bg-[#090D18] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
                 {/* Left Column: Thread List */}
-                <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#080F1C]/80">
+                <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#070A12]/80">
                   <div className="p-3 border-b border-slate-800 flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-300">Active Conversations</span>
                     <Badge className="bg-slate-800 text-slate-300 text-[10px] font-mono">
@@ -2446,7 +2070,7 @@ export default function StarPowerView({
                 </div>
 
                 {/* Right Column: Chat Window & Lodge Upgrade Actions */}
-                <div className="md:col-span-8 flex flex-col h-full bg-[#0B1322]">
+                <div className="md:col-span-8 flex flex-col h-full bg-[#090D18]">
                   {selectedAgentThread ? (
                     <>
                       {/* Active Contact Header */}
@@ -2488,10 +2112,10 @@ export default function StarPowerView({
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1">
                               <Building className="h-3.5 w-3.5 text-amber-400" />
-                              Lodge Listings ({selectedAgentThread.listings.length})
+                              Property Listings ({selectedAgentThread.listings.length})
                             </span>
                             <span className="text-slate-400 text-[10px]">
-                              Verify on-site to upgrade to Grade III
+                              Confirm listing on-site
                             </span>
                           </div>
 
@@ -2499,33 +2123,31 @@ export default function StarPowerView({
                             {selectedAgentThread.listings.map((l: any) => (
                               <div
                                 key={l.id}
-                                className="bg-[#0B1322] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
+                                className="bg-[#090D18] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
                               >
-                                <div className="font-bold text-white truncate">{l.title || 'Lodge'}</div>
+                                <div className="font-bold text-white truncate">{l.title || 'Property'}</div>
                                 <div className="text-[10px] text-slate-400 truncate">
                                   {l.area}, {l.city} · {formatNaira(l.annualRent)}/yr
                                 </div>
                                 <div className="flex items-center justify-between pt-1">
                                   <Badge
                                     className={`text-[9px] font-bold ${
-                                      l.grade === 'GRADE_III' || l.physicallyVerified
-                                        ? 'bg-amber-400 text-amber-950 border-amber-200'
-                                        : l.grade === 'GRADE_II'
-                                        ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
-                                        : 'bg-slate-500/20 text-slate-300 border-slate-500/30'
+                                      l.physicallyVerified
+                                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                        : 'bg-stone-500/20 text-stone-300 border-stone-500/30'
                                     }`}
                                   >
-                                    {l.grade === 'GRADE_III' || l.physicallyVerified ? '⭐ Grade III' : l.grade === 'GRADE_II' ? 'Grade II' : 'Grade I'}
+                                    {l.physicallyVerified ? 'Physically Confirmed' : 'Active'}
                                   </Badge>
 
-                                  {!l.physicallyVerified && l.grade !== 'GRADE_III' && (
+                                  {!l.physicallyVerified && (
                                     <Button
                                       size="sm"
                                       onClick={() => handleUpgradeListingToGradeIII(l.id)}
                                       disabled={upgradingListingId === l.id}
                                       className="h-6 px-2 text-[10px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg cursor-pointer shadow-xs"
                                     >
-                                      {upgradingListingId === l.id ? 'Upgrading…' : 'Upgrade Grade III'}
+                                      {upgradingListingId === l.id ? 'Confirming…' : 'Confirm On-Site'}
                                     </Button>
                                   )}
                                 </div>
@@ -2536,7 +2158,7 @@ export default function StarPowerView({
                       )}
 
                       {/* Message Thread Body */}
-                      <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#080F1C]/40">
+                      <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#070A12]/40">
                         {agentChatMessages.map((msg: any) => {
                           const isAdminSender = msg.senderRole === 'ADMIN'
                           return (
@@ -2555,7 +2177,7 @@ export default function StarPowerView({
                               <div
                                 className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
                                   isAdminSender
-                                    ? 'bg-[#3B6FE0] text-white rounded-br-xs'
+                                    ? 'bg-[#78350F] text-white rounded-br-xs'
                                     : 'bg-slate-800 text-slate-100 rounded-bl-xs border border-slate-700/60'
                                 }`}
                               >
@@ -2578,7 +2200,7 @@ export default function StarPowerView({
                           value={adminReplyText}
                           onChange={(e) => setAdminReplyText(e.target.value)}
                           placeholder="Type response to lister regarding inspection or Grade III..."
-                          className="flex-1 h-9 text-xs bg-[#080F1C] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
+                          className="flex-1 h-9 text-xs bg-[#070A12] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
                         />
                         <Button
                           type="submit"
@@ -2632,7 +2254,7 @@ export default function StarPowerView({
               </div>
 
               {/* Listings Search and Count */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#090D18] border border-slate-800 rounded-2xl p-4 shadow-sm">
                 <div className="relative flex-1 max-w-md">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
                   <Input
@@ -2663,7 +2285,7 @@ export default function StarPowerView({
                 {filteredListings.map((listing) => (
                   <div
                     key={listing.id}
-                    className="bg-[#0B1322] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className="bg-[#090D18] border border-slate-800 hover:border-slate-700/80 rounded-2xl p-4 sm:p-5 transition shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     <div className="flex items-start gap-4 min-w-0">
                       <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-xl bg-slate-800 overflow-hidden relative shrink-0 border border-slate-700/60">
@@ -2787,7 +2409,7 @@ export default function StarPowerView({
                 ))}
 
                 {filteredListings.length === 0 && (
-                  <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                     <Building className="h-10 w-10 mx-auto mb-2 text-slate-600" />
                     <p className="text-sm font-semibold">No listings in database</p>
                     <p className="text-xs text-slate-500 mt-1">
@@ -2805,7 +2427,7 @@ export default function StarPowerView({
           {activeTab === 'database' && (
             <div className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Total Users</span>
                     <Users className="h-4 w-4 text-amber-400" />
@@ -2816,7 +2438,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-slate-500 mt-1 block">In Supabase DB</span>
                 </div>
 
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Active Listings</span>
                     <Building className="h-4 w-4 text-yellow-400" />
@@ -2827,7 +2449,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-slate-500 mt-1 block">Real-time properties</span>
                 </div>
 
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">DB Latency</span>
                     <Zap className="h-4 w-4 text-emerald-400" />
@@ -2838,18 +2460,18 @@ export default function StarPowerView({
                   <span className="text-[10px] text-emerald-400 mt-1 block">eu-west-1 fast pool</span>
                 </div>
 
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Dual-Tier Fallback</span>
-                    <Server className="h-4 w-4 text-[#7FA8FF]" />
+                    <Server className="h-4 w-4 text-[#E0904E]" />
                   </div>
                   <div className="text-2xl font-black text-white mt-2">Active</div>
-                  <span className="text-[10px] text-[#7FA8FF] mt-1 block">Prisma + Supabase REST</span>
+                  <span className="text-[10px] text-[#E0904E] mt-1 block">Prisma + Supabase REST</span>
                 </div>
               </div>
 
               {/* Connection Specs */}
-              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Database className="h-4 w-4 text-amber-400" />
                   Supabase PostgreSQL Infrastructure
@@ -2937,7 +2559,7 @@ export default function StarPowerView({
 
               {/* Chat Storage Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Total Chat Messages</span>
                     <MessageSquare className="h-4 w-4 text-amber-400" />
@@ -2948,7 +2570,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-slate-500 mt-1 block">Stored in Supabase Postgres</span>
                 </div>
 
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Active Channels</span>
                     <Radio className="h-4 w-4 text-yellow-400" />
@@ -2959,7 +2581,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-slate-500 mt-1 block">World, Groups, DMs & Channels</span>
                 </div>
 
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Oldest Message</span>
                     <Clock className="h-4 w-4 text-emerald-400" />
@@ -2972,7 +2594,7 @@ export default function StarPowerView({
                   <span className="text-[10px] text-emerald-400 mt-1 block">Timestamp tracked</span>
                 </div>
 
-                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-slate-400">Direct Messages (DMs)</span>
                     <Lock className="h-4 w-4 text-amber-400" />
@@ -3034,7 +2656,7 @@ export default function StarPowerView({
               </div>
 
               {/* Channels Breakdown & Direct Purging Table */}
-              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Database className="h-4 w-4 text-amber-400" />
@@ -3094,7 +2716,7 @@ export default function StarPowerView({
           {activeTab === 'complaints' && (
             <div className="space-y-5">
               {/* Complaints Header */}
-              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <ShieldAlert className="h-4 w-4 text-rose-400" />
@@ -3111,27 +2733,17 @@ export default function StarPowerView({
                       onClick={() => setModerationSubTab('channels')}
                       className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                         moderationSubTab === 'channels'
-                          ? 'bg-[#3B6FE0] text-white shadow'
+                          ? 'bg-[#78350F] text-white shadow'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       Channel Reports ({channelReports.length})
                     </button>
                     <button
-                      onClick={() => setModerationSubTab('users')}
-                      className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
-                        moderationSubTab === 'users'
-                          ? 'bg-[#3B6FE0] text-white shadow'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      User Reports ({userReports.length})
-                    </button>
-                    <button
                       onClick={() => setModerationSubTab('complaints')}
                       className={`px-3 py-1 text-xs font-semibold rounded-lg transition cursor-pointer ${
                         moderationSubTab === 'complaints'
-                          ? 'bg-[#3B6FE0] text-white shadow'
+                          ? 'bg-[#78350F] text-white shadow'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -3145,12 +2757,11 @@ export default function StarPowerView({
                     onClick={() => {
                       fetchComplaints()
                       fetchChannelReports()
-                      fetchUserReports()
                     }}
-                    disabled={loadingComplaints || loadingChannelReports || loadingUserReports}
+                    disabled={loadingComplaints || loadingChannelReports}
                     className="h-8 text-xs border-slate-700 bg-slate-900 text-slate-200"
                   >
-                    <RefreshCw className={`h-3 w-3 mr-1 ${(loadingComplaints || loadingChannelReports || loadingUserReports) ? 'animate-spin' : ''}`} /> Refresh
+                    <RefreshCw className={`h-3 w-3 mr-1 ${(loadingComplaints || loadingChannelReports) ? 'animate-spin' : ''}`} /> Refresh
                   </Button>
                 </div>
               </div>
@@ -3161,7 +2772,7 @@ export default function StarPowerView({
                   {channelReports.map((r) => (
                     <div
                       key={r.reportId}
-                      className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
+                      className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -3266,134 +2877,11 @@ export default function StarPowerView({
                   ))}
 
                   {channelReports.length === 0 && !loadingChannelReports && (
-                    <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                    <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                       <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500 mb-2" />
                       <p className="text-sm font-semibold">No Channel Reports Pending</p>
                       <p className="text-xs text-slate-500 mt-1">
                         Reports submitted by users against public channels and groups will appear here for review and enforcement.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* USER REPORTS VIEW */}
-              {moderationSubTab === 'users' && (
-                <div className="space-y-3">
-                  {userReports.map((r) => (
-                    <div
-                      key={r.reportId}
-                      className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-amber-400">
-                            #{r.reportId}
-                          </span>
-                          <Badge
-                            className={`text-[9px] font-bold ${
-                              r.status === 'OPEN'
-                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                                : r.status === 'BANNED'
-                                ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                                : r.status === 'SUSPENDED'
-                                ? 'bg-amber-600/20 text-amber-400 border-amber-600/30'
-                                : r.status === 'RESOLVED'
-                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                                : 'bg-slate-800 text-slate-400'
-                            }`}
-                          >
-                            {r.status}
-                          </Badge>
-                          <Badge className="bg-slate-900 text-slate-300 border border-slate-700 text-[9px]">
-                            User: {r.targetUserName} ({r.targetUserRole})
-                          </Badge>
-                        </div>
-
-                        <span className="text-[10px] text-slate-500 font-mono">
-                          {new Date(r.createdAt).toLocaleDateString()} · {new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Flag className="h-3.5 w-3.5 text-rose-400" />
-                          <h4 className="text-sm font-bold text-white">Reason: {r.reason}</h4>
-                        </div>
-                        {r.details && (
-                          <p className="text-xs text-slate-300 mt-1 leading-relaxed bg-slate-900/60 p-3 rounded-xl border border-slate-800/80">
-                            {r.details}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-400 pt-1">
-                        <div>
-                          <span className="text-slate-500 block text-[10px]">Reported Account:</span>
-                          <strong className="text-amber-200">{r.targetUserName}</strong>{' '}
-                          {r.targetUserEmail && <span className="text-slate-400">({r.targetUserEmail})</span>}
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block text-[10px]">Submitted By:</span>
-                          <strong className="text-white">{r.reporterName}</strong> ({r.reporterRole})
-                        </div>
-                      </div>
-
-                      {r.resolutionNotes && (
-                        <div className="p-2.5 bg-emerald-950/30 border border-emerald-800/50 rounded-xl text-xs text-emerald-300">
-                          <strong>Admin Action Note:</strong> {r.resolutionNotes}
-                        </div>
-                      )}
-
-                      {/* Admin Moderation Actions */}
-                      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-800/80">
-                        {r.status === 'OPEN' && (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() => handleResolveUserReport(r.reportId, r.targetUserId, 'BANNED', 'BANNED')}
-                              disabled={resolvingUserReportId === r.reportId}
-                              className="h-7 text-xs bg-rose-700 hover:bg-rose-600 text-white font-semibold cursor-pointer"
-                            >
-                              Ban User
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={() => handleResolveUserReport(r.reportId, r.targetUserId, 'SUSPENDED', 'SUSPENDED')}
-                              disabled={resolvingUserReportId === r.reportId}
-                              className="h-7 text-xs bg-amber-700 hover:bg-amber-600 text-white font-semibold cursor-pointer"
-                            >
-                              Suspend User
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={() => handleResolveUserReport(r.reportId, r.targetUserId, 'RESOLVED')}
-                              disabled={resolvingUserReportId === r.reportId}
-                              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
-                            >
-                              Resolve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleResolveUserReport(r.reportId, r.targetUserId, 'DISMISSED')}
-                              disabled={resolvingUserReportId === r.reportId}
-                              className="h-7 text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
-                            >
-                              Dismiss
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-
-                  {userReports.length === 0 && !loadingUserReports && (
-                    <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
-                      <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500 mb-2" />
-                      <p className="text-sm font-semibold">No User Account Reports Pending</p>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Reports submitted by users against other personal accounts will appear here for review and enforcement.
                       </p>
                     </div>
                   )}
@@ -3406,7 +2894,7 @@ export default function StarPowerView({
                 {complaints.map((c) => (
                   <div
                     key={c.ticketId}
-                    className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
+                    className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -3508,7 +2996,7 @@ export default function StarPowerView({
                 ))}
 
                 {complaints.length === 0 && !loadingComplaints && (
-                  <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
+                  <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-12 text-center text-slate-400">
                     <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500 mb-2" />
                     <p className="text-sm font-semibold">No Customer Complaints Pending</p>
                     <p className="text-xs text-slate-500 mt-1">
@@ -3526,7 +3014,7 @@ export default function StarPowerView({
              ========================================================================= */}
           {activeTab === 'activity' && (
             <div className="space-y-5">
-              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+              <div className="bg-[#090D18] border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Activity className="h-4 w-4 text-emerald-400" />
@@ -3591,7 +3079,7 @@ export default function StarPowerView({
           {activeTab === 'calls' && (
             <div className="space-y-6">
               {/* Header Banner */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#0B1322] via-[#0E1B33] to-[#080F1C] border border-cyan-500/20 shadow-xl">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-gradient-to-r from-[#0C1527] via-[#0E1B33] to-[#0A1120] border border-cyan-500/20 shadow-xl">
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="h-8 w-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
@@ -3637,7 +3125,7 @@ export default function StarPowerView({
               {/* 4 Stat Overview Cards */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
                 {/* Total Calls */}
-                <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80">
+                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Calls</span>
                     <div className="h-7 w-7 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
@@ -3649,7 +3137,7 @@ export default function StarPowerView({
                 </div>
 
                 {/* Completed Calls */}
-                <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80">
+                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Completed</span>
                     <div className="h-7 w-7 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
@@ -3665,7 +3153,7 @@ export default function StarPowerView({
                 </div>
 
                 {/* Missed / Declined */}
-                <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80">
+                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Unanswered</span>
                     <div className="h-7 w-7 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
@@ -3681,7 +3169,7 @@ export default function StarPowerView({
                 </div>
 
                 {/* Talk Time */}
-                <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80">
+                <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Talk Time</span>
                     <div className="h-7 w-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
@@ -3698,7 +3186,7 @@ export default function StarPowerView({
               </div>
 
               {/* Filters and Search Bar */}
-              <div className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80 space-y-3">
+              <div className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80 space-y-3">
                 <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
                   {/* Search */}
                   <div className="relative flex-1">
@@ -3747,12 +3235,12 @@ export default function StarPowerView({
               {/* Call Records Stream */}
               <div className="space-y-3">
                 {loadingCalls && callHistory.length === 0 ? (
-                  <div className="p-12 text-center rounded-3xl bg-[#0B1322] border border-slate-800">
+                  <div className="p-12 text-center rounded-3xl bg-[#090D18] border border-slate-800">
                     <Loader2 className="h-6 w-6 text-cyan-400 animate-spin mx-auto mb-2" />
                     <p className="text-xs text-slate-400">Loading call history logs...</p>
                   </div>
                 ) : filteredCalls.length === 0 ? (
-                  <div className="p-12 text-center rounded-3xl bg-[#0B1322] border border-slate-800">
+                  <div className="p-12 text-center rounded-3xl bg-[#090D18] border border-slate-800">
                     <Phone className="h-8 w-8 text-slate-600 mx-auto mb-2.5" />
                     <h3 className="text-sm font-bold text-white mb-1">No call records found</h3>
                     <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -3765,7 +3253,7 @@ export default function StarPowerView({
                   filteredCalls.map((call) => (
                     <div
                       key={call.callId}
-                      className="p-4 rounded-2xl bg-[#0B1322]/90 border border-slate-800/80 hover:border-cyan-500/30 transition shadow-sm"
+                      className="p-4 rounded-2xl bg-[#090D18]/90 border border-slate-800/80 hover:border-cyan-500/30 transition shadow-sm"
                     >
                       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3.5">
                         {/* Participants (Caller -> Callee) */}
@@ -3908,7 +3396,7 @@ export default function StarPowerView({
         open={Boolean(confirmDeleteUser)}
         onOpenChange={(open) => !open && setConfirmDeleteUser(null)}
       >
-        <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6">
+        <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <AlertTriangle className="h-6 w-6" />
@@ -3950,7 +3438,7 @@ export default function StarPowerView({
         open={confirmClearAllListings}
         onOpenChange={setConfirmClearAllListings}
       >
-        <DialogContent className="max-w-md bg-[#0B1322] border border-rose-500/30 text-slate-100 rounded-3xl p-6">
+        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/30 text-slate-100 rounded-3xl p-6">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <Trash2 className="h-6 w-6" />
@@ -3991,7 +3479,7 @@ export default function StarPowerView({
         open={confirmWipeModal}
         onOpenChange={setConfirmWipeModal}
       >
-        <DialogContent className="max-w-md bg-[#0B1322] border border-rose-500/40 text-slate-100 rounded-3xl p-6 shadow-2xl">
+        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/40 text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <AlertTriangle className="h-6 w-6" />
@@ -4035,7 +3523,7 @@ export default function StarPowerView({
         open={confirmPurgeAllChats}
         onOpenChange={setConfirmPurgeAllChats}
       >
-        <DialogContent className="max-w-md bg-[#0B1322] border border-rose-500/40 text-slate-100 rounded-3xl p-6 shadow-2xl">
+        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/40 text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <Trash2 className="h-6 w-6" />
@@ -4079,7 +3567,7 @@ export default function StarPowerView({
         open={Boolean(confirmPurgeChannelId)}
         onOpenChange={(open) => !open && setConfirmPurgeChannelId(null)}
       >
-        <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6">
+        <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <Trash2 className="h-6 w-6" />
@@ -4117,7 +3605,7 @@ export default function StarPowerView({
       {/* Moderation Dialog: Suspend / Ban / Reinstate Personal User Account */}
       {moderatingUser && (
         <Dialog open={Boolean(moderatingUser)} onOpenChange={(open) => !open && setModeratingUser(null)}>
-          <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
+          <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
             <DialogHeader>
               <div className="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-2 mx-auto">
                 {moderationTargetStatus === 'BANNED' ? (
@@ -4225,14 +3713,9 @@ export default function StarPowerView({
       )}
 
       {/* Resolve Appeal Dialog: Admin Decision & Response */}
-      {resolvingAppeal && (() => {
-        const isAccountAppeal = resolvingAppeal.appealType === 'ACCOUNT' || !resolvingAppeal.channelId
-        const targetLabel = isAccountAppeal
-          ? resolvingAppeal.ownerName || resolvingAppeal.ownerEmail
-          : resolvingAppeal.channelName || resolvingAppeal.channelId
-        return (
+      {resolvingAppeal && (
         <Dialog open={Boolean(resolvingAppeal)} onOpenChange={(open) => !open && setResolvingAppeal(null)}>
-          <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
+          <DialogContent className="max-w-md bg-[#090D18] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
             <DialogHeader>
               <div className="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-2 mx-auto">
                 <Scale className="h-6 w-6" />
@@ -4241,15 +3724,7 @@ export default function StarPowerView({
                 Respond to Sanction Appeal
               </DialogTitle>
               <DialogDescription className="text-center text-xs text-slate-400 mt-1">
-                {isAccountAppeal ? (
-                  <>
-                    Account: <strong className="text-white">{targetLabel}</strong> ({resolvingAppeal.ownerEmail})
-                  </>
-                ) : (
-                  <>
-                    Channel: <strong className="text-white">{targetLabel}</strong> ({resolvingAppeal.channelType || 'group'})
-                  </>
-                )}
+                Channel: <strong className="text-white">{resolvingAppeal.channelName || resolvingAppeal.channelId}</strong> ({resolvingAppeal.channelType || 'group'})
               </DialogDescription>
             </DialogHeader>
 
@@ -4262,11 +3737,7 @@ export default function StarPowerView({
                     onClick={() => {
                       setAppealDecision('APPROVE')
                       if (!appealAdminNotes || appealAdminNotes.includes('rejected')) {
-                        setAppealAdminNotes(
-                          isAccountAppeal
-                            ? `Appeal approved after Trust & Safety review. Account for '${targetLabel}' has been reinstated to Active status.`
-                            : `Appeal approved after compliance review. ${resolvingAppeal.channelType === 'channel' ? 'Channel' : 'Group'} '${targetLabel}' has been reinstated.`
-                        )
+                        setAppealAdminNotes(`Appeal approved after compliance review. Group '${resolvingAppeal.channelName || resolvingAppeal.channelId}' has been reinstated.`)
                       }
                     }}
                     className={`p-2.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5 ${
@@ -4301,7 +3772,7 @@ export default function StarPowerView({
 
               <div>
                 <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                  Admin Response Note (Visible to {isAccountAppeal ? 'Account Owner' : 'Channel Creator'}):
+                  Admin Response Note (Sent to Channel Creator):
                 </label>
                 <textarea
                   rows={4}
@@ -4339,72 +3810,10 @@ export default function StarPowerView({
             </form>
           </DialogContent>
         </Dialog>
-        )
-      })()}
-
-      {/* Direct Admin Response Dialog (Reply to Appeal without changing status) */}
-      {replyingAppeal && (() => {
-        const isAccountAppeal = replyingAppeal.appealType === 'ACCOUNT' || !replyingAppeal.channelId
-        const targetLabel = isAccountAppeal
-          ? replyingAppeal.ownerName || replyingAppeal.ownerEmail
-          : replyingAppeal.channelName || replyingAppeal.channelId
-        return (
-          <Dialog open={Boolean(replyingAppeal)} onOpenChange={(open) => !open && setReplyingAppeal(null)}>
-            <DialogContent className="max-w-md bg-[#0B1322] border border-slate-800 text-slate-100 rounded-3xl p-6 shadow-2xl">
-              <DialogHeader>
-                <div className="h-12 w-12 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 mb-2 mx-auto">
-                  <MessageSquareReply className="h-6 w-6" />
-                </div>
-                <DialogTitle className="text-center text-lg font-bold text-white">
-                  Send Response to Appellant
-                </DialogTitle>
-                <DialogDescription className="text-center text-xs text-slate-400 mt-1">
-                  Replying to <strong className="text-white">{targetLabel}</strong> · Appeal #{replyingAppeal.appealId}
-                </DialogDescription>
-              </DialogHeader>
-
-              <form onSubmit={handleRespondAppealSubmit} className="space-y-4 my-2 text-xs">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-300 block mb-1">
-                    Message from Admin (Visible to User):
-                  </label>
-                  <textarea
-                    rows={4}
-                    required
-                    value={appealReplyMessage}
-                    onChange={(e) => setAppealReplyMessage(e.target.value)}
-                    placeholder="Write your response, request clarification, or explain next steps to the user..."
-                    className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white placeholder:text-slate-500 focus:border-sky-400 outline-none"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2.5 pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="border-slate-800 text-xs"
-                    onClick={() => setReplyingAppeal(null)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={submittingReply}
-                    className="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
-                  >
-                    {submittingReply ? 'Sending…' : 'Send Response to User'}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        )
-      })()}
+      )}
       {/* Confirmation Dialog: Clear All Voice Call History */}
       <Dialog open={confirmClearCallsModal} onOpenChange={setConfirmClearCallsModal}>
-        <DialogContent className="max-w-md bg-[#0B1322] border border-rose-500/30 text-slate-100 rounded-3xl p-6 shadow-2xl">
+        <DialogContent className="max-w-md bg-[#090D18] border border-rose-500/30 text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-3 mx-auto">
               <Trash2 className="h-6 w-6" />

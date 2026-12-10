@@ -24,18 +24,11 @@ import {
   HelpCircle,
   Plus,
   Bookmark,
-  Scale,
-  ShieldAlert,
+  Car,
+  Home as HomeIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,24 +46,24 @@ import ListPropertyDialog from '@/components/mapstar/list-property-dialog'
 import WelcomeOnboardingModal from '@/components/mapstar/welcome-onboarding-modal'
 import NewUserBanner from '@/components/mapstar/new-user-banner'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
-import ChatView from '@/components/mapstar/chat-view'
+import ChatView, { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import MeView from '@/components/mapstar/me-view'
 import StarPowerView from '@/components/mapstar/star-power-view'
 import SettingsView from '@/components/mapstar/settings-view'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import NotificationManager from '@/components/mapstar/notification-manager'
-import AccountAppealPortal from '@/components/mapstar/account-appeal-portal'
+import PermissionDialog from '@/components/mapstar/permission-dialog'
+import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
-import { primeAudioContext } from '@/lib/notifications'
 import { toast } from 'sonner'
 
 // Interactive Google Maps & Turn-by-Turn Directions Component
 const MapView = dynamic(() => import('@/components/mapstar/map-view'), {
   ssr: false,
   loading: () => (
-    <div className="h-full w-full flex flex-col items-center justify-center bg-[#F6F9FF] dark:bg-[#0B1220] text-sm text-[#5F7291] dark:text-[#93A7C4] gap-2">
-      <div className="h-6 w-6 border-2 border-[#3B6FE0] border-t-transparent rounded-full animate-spin" />
+    <div className="h-full w-full flex flex-col items-center justify-center bg-[#FAF7F2] dark:bg-[#120C08] text-sm text-[#7C6859] dark:text-[#B8A598] gap-2">
+      <div className="h-6 w-6 border-2 border-[#78350F] border-t-transparent rounded-full animate-spin" />
       <span>Loading Google Maps Navigation…</span>
     </div>
   ),
@@ -85,6 +78,7 @@ const CITIES = [
 
 export default function Home() {
   const [view, setView] = useState<ViewMode>('list')
+  const [activeCategory, setActiveCategory] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
   const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS })
   const [filterOpen, setFilterOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -108,6 +102,9 @@ export default function Home() {
   // Interactive Onboarding & User Guide Modal state
   const [onboardingOpen, setOnboardingOpen] = useState(false)
 
+  // Hardware Permissions Request Modal state
+  const [permissionPromptOpen, setPermissionPromptOpen] = useState(false)
+
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
 
@@ -115,68 +112,48 @@ export default function Home() {
   const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
   const handleCallClosed = useCallback(() => setActiveCallTarget(null), [])
 
-  // Functional saved / bookmarked listings state (isolated per authenticated user)
+  // Direct messaging from listing detail -> ChatView
+  const [pendingDirectMessage, setPendingDirectMessage] = useState<PendingDirectMessage | null>(null)
+  const [sellerProfileOpen, setSellerProfileOpen] = useState(false)
+  const [sellerProfileUser, setSellerProfileUser] = useState<UserProfileData | null>(null)
+
+  // Functional saved / bookmarked listings state
   const [savedListingIds, setSavedListingIds] = useState<string[]>([])
   const [savedSheetOpen, setSavedSheetOpen] = useState(false)
-  const [accountAppealOpen, setAccountAppealOpen] = useState(false)
 
-  // Unlock the shared audio context on the first interaction so incoming call
-  // ringtones are audible (mobile browsers keep it suspended until a gesture).
+  // Load saved listings from localStorage on mount
   useEffect(() => {
-    const unlock = () => primeAudioContext()
-    window.addEventListener('pointerdown', unlock, { once: true })
-    window.addEventListener('keydown', unlock, { once: true })
-    window.addEventListener('touchstart', unlock, { once: true })
-    return () => {
-      window.removeEventListener('pointerdown', unlock)
-      window.removeEventListener('keydown', unlock)
-      window.removeEventListener('touchstart', unlock)
-    }
+    try {
+      const stored = localStorage.getItem('mapstar_saved_listings')
+      if (stored) {
+        const parsed = JSON.parse(stored)
+        if (Array.isArray(parsed)) {
+          setSavedListingIds(parsed)
+        }
+      }
+    } catch {}
   }, [])
 
-  useEffect(() => {
-    if (!user) {
-      setSavedListingIds([])
-      return
-    }
-
-    try {
-      const stored = localStorage.getItem(`mapstar_saved_listings:${user.id}`)
-      const parsed = stored ? JSON.parse(stored) : []
-      setSavedListingIds(Array.isArray(parsed) ? parsed : [])
-    } catch {
-      setSavedListingIds([])
-    }
-  }, [user?.id])
-
   function toggleSaveListing(id: string) {
-    if (!user) {
-      setAuthMode('login')
-      setAuthOpen(true)
-      toast.info('Log in to save listings')
-      return
-    }
-
     setSavedListingIds((prev) => {
       const exists = prev.includes(id)
       const next = exists ? prev.filter((item) => item !== id) : [...prev, id]
       try {
-        localStorage.setItem(`mapstar_saved_listings:${user.id}`, JSON.stringify(next))
+        localStorage.setItem('mapstar_saved_listings', JSON.stringify(next))
       } catch {}
       if (exists) {
         toast.info('Lodge removed from saved list')
       } else {
-        toast.success('Lodge saved to your account')
+        toast.success('Lodge saved! Access anytime from the floating Saved label on bottom left.')
       }
       return next
     })
   }
 
   function clearAllSaved() {
-    if (!user) return
     setSavedListingIds([])
     try {
-      localStorage.removeItem(`mapstar_saved_listings:${user.id}`)
+      localStorage.removeItem('mapstar_saved_listings')
     } catch {}
     toast.info('All saved lodges cleared')
   }
@@ -226,6 +203,20 @@ export default function Home() {
     } catch {}
   }, [])
 
+  // Prompt user for Location and Microphone permissions on first visits
+  useEffect(() => {
+    try {
+      const hasSeenPerm = localStorage.getItem('mapstar_has_seen_perm_prompt')
+      if (!hasSeenPerm) {
+        const timer = setTimeout(() => {
+          setPermissionPromptOpen(true)
+          localStorage.setItem('mapstar_has_seen_perm_prompt', 'true')
+        }, 3000)
+        return () => clearTimeout(timer)
+      }
+    } catch {}
+  }, [])
+
   // Load fee config (admin-regulated) for the listing detail fee breakdown
   useEffect(() => {
     fetch('/api/fees', { cache: 'no-store' })
@@ -246,7 +237,7 @@ export default function Home() {
       .catch(() => {})
   }, [])
 
-  // Load current user on mount with instant local cache rehydration + sync on focus
+  // Load current user on mount with instant local cache rehydration
   useEffect(() => {
     try {
       const cached = localStorage.getItem('mapstar_user')
@@ -255,23 +246,17 @@ export default function Home() {
       }
     } catch {}
 
-    const syncUser = () => {
-      fetch('/api/auth/me', { cache: 'no-store' })
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.user) {
-            setUser(d.user)
-            try {
-              localStorage.setItem('mapstar_user', JSON.stringify(d.user))
-            } catch {}
-          }
-        })
-        .catch(() => {})
-    }
-
-    syncUser()
-    window.addEventListener('focus', syncUser)
-    return () => window.removeEventListener('focus', syncUser)
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.user) {
+          setUser(d.user)
+          try {
+            localStorage.setItem('mapstar_user', JSON.stringify(d.user))
+          } catch {}
+        }
+      })
+      .catch(() => {})
   }, [])
 
   function updateUser(newUser: AuthedUser | null) {
@@ -304,6 +289,7 @@ export default function Home() {
   // Filtered listings
   const filtered = useMemo(() => {
     let r = listingsData.filter((l) => {
+      if ((l.category || 'REAL_ESTATE') !== activeCategory) return false
       if (activeCity && l.city !== activeCity) return false
       if (filters.city && l.city !== filters.city) return false
       if (filters.propertyTypes.length && !filters.propertyTypes.includes(l.propertyType)) return false
@@ -369,38 +355,9 @@ export default function Home() {
     }
   }, [selected, fees])
 
-  async function openListing(id: string) {
+  function openListing(id: string) {
     setSelectedId(id)
     setDetailOpen(true)
-
-    // A chat attachment can point at a listing that was created after this
-    // tab loaded (or after a failed catalogue fetch). Pull the fresh catalogue
-    // and merge it so both the sender and receiver can open the same lodge.
-    if (listingsData.some((l) => l.id === id)) return
-
-    // Demo/legacy attachments reference the bundled catalogue. Ensure that
-    // listing is actually present in the modal's data source too.
-    const mockListing = MOCK_LISTINGS.find((l) => l.id === id)
-    if (mockListing) {
-      setListingsData((prev) =>
-        prev.some((l) => l.id === mockListing.id) ? prev : [mockListing, ...prev]
-      )
-      return
-    }
-
-    try {
-      const res = await fetch('/api/listings', { cache: 'no-store' })
-      if (res.ok) {
-        const data = await res.json()
-        if (Array.isArray(data.listings) && data.listings.length > 0) {
-          setListingsData((prev) => {
-            const map = new Map(prev.map((l) => [l.id, l]))
-            data.listings.forEach((l: MockListing) => map.set(l.id, l))
-            return Array.from(map.values())
-          })
-        }
-      }
-    } catch {}
   }
 
   function handleSelectFromCard(id: string) {
@@ -592,15 +549,14 @@ export default function Home() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] overflow-hidden transition-colors duration-200"
+      className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] overflow-hidden transition-colors duration-200"
     >
       {/* =========================================================================
           TOP HEADER: Pure, Centered Mapstar Brand Header
           (Search, filters, theme toggle, sign in/login, and list options moved)
          ========================================================================= */}
-      <header className="brand-header shrink-0 bg-white/90 dark:bg-[#101A2B]/95 py-3 px-4 z-20 backdrop-blur-xl transition-colors">
-        <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#FFFDF6] via-white/60 to-white/0 dark:from-[#1B2B45] dark:via-[#101A2B]/60 dark:to-transparent" />
-        <div className="relative flex flex-col items-center justify-center text-center">
+      <header className="shrink-0 bg-white/95 dark:bg-[#1A120B]/95 border-b border-[#E5DAC8] dark:border-[#382618] py-3 px-4 z-20 backdrop-blur-md transition-colors shadow-2xs">
+        <div className="flex flex-col items-center justify-center text-center">
           <div
             className="flex items-center gap-2.5 cursor-pointer group"
             onClick={() => {
@@ -608,47 +564,21 @@ export default function Home() {
               resetFilters()
             }}
           >
-            <MapstarAppIcon className="h-9 w-9 sm:h-10 sm:w-10 drop-shadow-[0_4px_10px_rgba(201,162,39,0.35)] group-hover:scale-105 group-hover:-rotate-3 transition-transform duration-300" />
-            <div className="flex items-end gap-1.5">
-              <span className="brand-wordmark-gold text-[22px] sm:text-[26px] font-black tracking-tight leading-none pb-0.5">
+            <MapstarAppIcon className="h-8 w-8 sm:h-9 sm:w-9 shadow-md shadow-amber-950/20 group-hover:scale-105 transition-transform" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-xl sm:text-2xl font-extrabold text-[#271810] dark:text-[#FAF6F0] tracking-tight">
                 Mapstar
               </span>
-              <span className="gold-chip text-[9px] font-mono font-black tracking-[0.18em] px-1.5 py-[3px] rounded-sm mb-0.5">
+              <span className="text-[10px] font-mono font-bold text-[#78350F] dark:text-[#E0904E] bg-amber-100/90 dark:bg-[#382618] px-1.5 py-0.2 rounded border border-amber-300 dark:border-amber-700/50">
                 PRO
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="h-px w-8 bg-gradient-to-r from-transparent to-[#C9A227]/70" />
-            <p className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] font-semibold tracking-[0.16em] uppercase">
-              Verified Lodges · Regulated Fees
-            </p>
-            <span className="h-px w-8 bg-gradient-to-l from-transparent to-[#C9A227]/70" />
-          </div>
+          <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] mt-0.5 font-medium tracking-tight">
+            Verified Lodges · Regulated Fees
+          </p>
         </div>
       </header>
-
-      {/* Account Sanction Banner (if currently logged-in account is BANNED or SUSPENDED) */}
-      {user && (user.status === 'BANNED' || user.status === 'SUSPENDED') && (
-        <div className="shrink-0 bg-rose-600 text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 z-20 shadow-md">
-          <div className="flex items-center gap-2 min-w-0">
-            <ShieldAlert className="h-4 w-4 shrink-0" />
-            <span className="font-semibold truncate">
-              Your account is {user.status === 'BANNED' ? 'permanently banned' : 'temporarily suspended'}
-              {user.suspensionReason ? `: ${user.suspensionReason}` : '.'}
-            </span>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setAccountAppealOpen(true)}
-            className="h-7 px-3 bg-white text-rose-700 hover:bg-rose-50 font-bold text-[11px] rounded-lg shrink-0 cursor-pointer inline-flex items-center gap-1"
-          >
-            <Scale className="h-3 w-3" />
-            <span>Appeal / View Admin Response</span>
-          </Button>
-        </div>
-      )}
 
       {/* Main Content Area: WhatsApp-style Sliding Carousel Track */}
       <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16">
@@ -670,13 +600,14 @@ export default function Home() {
               {tab === 'chat' && (
                 <ChatView
                   user={user}
-                  active={bottomTab === 'chat'}
                   onOpenAuth={(mode) => {
                     setAuthMode(mode || 'login')
                     setAuthOpen(true)
                   }}
                   onOpenListingDetail={openListing}
                   onStartVoiceCall={(target) => setActiveCallTarget(target)}
+                  pendingDirectMessage={pendingDirectMessage}
+                  onConsumePendingDirectMessage={() => setPendingDirectMessage(null)}
                 />
               )}
 
@@ -728,22 +659,26 @@ export default function Home() {
             {/* =========================================================================
                 MIDDLE ROW: Search + Filter Bar
                ========================================================================= */}
-            <div className="shrink-0 bg-white dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
+            <div className="shrink-0 bg-white dark:bg-[#1A120B] border-b border-[#E5DAC8] dark:border-[#382618] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
               <div className="flex flex-col gap-2.5 max-w-full mx-auto">
                 {/* Unified Search & Filter Command Bar */}
                 <div className="w-full flex items-center">
                   <div className="relative flex-1 flex items-center">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F7291] dark:text-[#93A7C4] pointer-events-none" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7C6859] dark:text-[#B8A598] pointer-events-none" />
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search lodge, area (e.g. Eziobodo, New Haven, Ikenegbu)..."
-                      className="h-10 pl-10 pr-24 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-slate-900 dark:text-slate-100 placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB] rounded-xl shadow-2xs"
+                      placeholder={
+                        activeCategory === 'CARS'
+                          ? 'Search make, model, year, state, or city (e.g. Toyota Camry, Lagos)...'
+                          : 'Search property, state, city, or area (e.g. Lekki, Wuse, Eziobodo)...'
+                      }
+                      className="h-10 pl-10 pr-24 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-slate-900 dark:text-slate-100 placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309] rounded-xl shadow-2xs"
                     />
                     {searchQuery && (
                       <button
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#5F7291] dark:text-slate-500 dark:hover:text-slate-300 p-1"
+                        className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#7C6859] dark:text-slate-500 dark:hover:text-slate-300 p-1"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -754,15 +689,15 @@ export default function Home() {
                       onClick={() => setFilterOpen(true)}
                       className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         activeFilterCount > 0
-                          ? 'gold-chip border border-[#E4C35A] shadow-xs'
-                          : 'bg-white dark:bg-[#0B1220] text-[#1E3355] dark:text-[#EAF2FF] hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
+                          ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                          : 'bg-white dark:bg-[#FAF7F2] dark:bg-[#120C08] text-[#3B2314] dark:text-[#FAF6F0] hover:text-[#78350F] dark:hover:text-[#E0904E] border border-[#E5DAC8] dark:border-[#382618] shadow-2xs'
                       }`}
-                      title="Open advanced lodge filters"
+                      title="Open advanced filters"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
                       <span>Filters</span>
                       {activeFilterCount > 0 && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#3B6FE0] text-[9px] font-bold">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#78350F] text-[9px] font-bold">
                           {activeFilterCount}
                         </span>
                       )}
@@ -770,62 +705,126 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* View Switcher taking the full row */}
-                <div className="w-full">
-                  <div className="flex items-center w-full rounded-2xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1 shadow-sm">
-                    <button
-                      type="button"
-                      onClick={() => setView('list')}
-                      className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        view === 'list'
-                          ? 'bg-[#3B6FE0] text-white shadow-md shadow-[#3B6FE0]/25 dark:bg-[#2E5CCB]'
-                          : 'text-[#5F7291] dark:text-[#93A7C4] hover:text-[#0F1B2D] dark:hover:text-[#EAF2FF]'
-                      }`}
-                      title="Switch to Full Listings Gallery"
-                    >
-                      <LayoutGrid className="h-4 w-4" />
-                      <span>Listings</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                          view === 'list'
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[#DCE7F7]/60 dark:bg-[#16233A] text-[#3B6FE0] dark:text-[#7FA8FF]'
+                {/* Split View Switcher: Houses Section vs Vehicles Section */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+                  {/* Houses Section */}
+                  <div
+                    className={`rounded-2xl border p-1.5 transition ${
+                      activeCategory === 'REAL_ESTATE'
+                        ? 'border-[#78350F]/60 bg-amber-50/50 dark:border-[#B45309]/70 dark:bg-[#24160E]'
+                        : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between px-2 pb-1">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#78350F] dark:text-[#E0904E] flex items-center gap-1">
+                        <HomeIcon className="h-3 w-3" /> Houses
+                      </span>
+                      <span className="text-[10px] font-mono text-[#7C6859] dark:text-[#B8A598]">
+                        {listingsData.filter((l) => (l.category || 'REAL_ESTATE') === 'REAL_ESTATE').length}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('REAL_ESTATE')
+                          setView('list')
+                        }}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          activeCategory === 'REAL_ESTATE' && view === 'list'
+                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
                         }`}
                       >
-                        {filtered.length}
-                      </span>
-                    </button>
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        <span>Listings</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('REAL_ESTATE')
+                          setView('map')
+                        }}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          activeCategory === 'REAL_ESTATE' && view === 'map'
+                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                        }`}
+                      >
+                        <MapIcon className="h-3.5 w-3.5" />
+                        <span>Map View</span>
+                      </button>
+                    </div>
+                  </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setView('map')}
-                      className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        view === 'map'
-                          ? 'bg-[#3B6FE0] text-white shadow-md shadow-[#3B6FE0]/25 dark:bg-[#2E5CCB]'
-                          : 'text-[#5F7291] dark:text-[#93A7C4] hover:text-[#0F1B2D] dark:hover:text-[#EAF2FF]'
-                      }`}
-                      title="Switch to Full Interactive Map with GPS Tools & Radar Scan"
-                    >
-                      <MapIcon className="h-4 w-4" />
-                      <span>Map View</span>
-                    </button>
+                  {/* Vehicles Section */}
+                  <div
+                    className={`rounded-2xl border p-1.5 transition ${
+                      activeCategory === 'CARS'
+                        ? 'border-[#78350F]/60 bg-amber-50/50 dark:border-[#B45309]/70 dark:bg-[#24160E]'
+                        : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between px-2 pb-1">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#78350F] dark:text-[#E0904E] flex items-center gap-1">
+                        <Car className="h-3 w-3" /> Vehicles
+                      </span>
+                      <span className="text-[10px] font-mono text-[#7C6859] dark:text-[#B8A598]">
+                        {listingsData.filter((l) => l.category === 'CARS').length}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('CARS')
+                          setView('list')
+                        }}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          activeCategory === 'CARS' && view === 'list'
+                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                        }`}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        <span>Listings</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('CARS')
+                          setView('map')
+                        }}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          activeCategory === 'CARS' && view === 'map'
+                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                        }`}
+                      >
+                        <MapIcon className="h-3.5 w-3.5" />
+                        <span>Map View</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
 
-                {/* Collapsible Quick Filters & Lodge Availability Bar */}
-                <div className="pt-1.5 border-t border-[#DCE7F7]/70 dark:border-[#223250]">
+                {/* Quick Filters (Property-specific) */}
+                {activeCategory === 'REAL_ESTATE' && (
+                  <>
+                    {/* Collapsible Quick Filters & Lodge Availability Bar */}
+                    <div className="pt-1.5 border-t border-[#E5DAC8]/70 dark:border-[#382618]">
                   <div className="flex items-center justify-between gap-2 overflow-x-auto text-xs pb-1">
                     {/* Toggle Button for Quick Filters */}
                     <button
                       type="button"
                       onClick={() => setShowQuickFilters((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#8A6A10] dark:text-[#E4C35A] hover:bg-[#FCF9EF] dark:hover:bg-[#1B2B45] border border-[#E4C35A]/60 dark:border-[#C9A227]/40 transition-all cursor-pointer shrink-0 shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#78350F] dark:text-[#E0904E] hover:bg-[#FAF7F2] dark:hover:bg-[#1A120B] border border-[#E5DAC8]/80 dark:border-[#382618] transition-all cursor-pointer shrink-0 shadow-2xs"
                       title={showQuickFilters ? 'Hide quick filters to save space' : 'Show quick filters'}
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-[#C9A227]" />
+                      <Sparkles className="h-3.5 w-3.5" />
                       <span>Quick Filters</span>
                       {activeQuickFilterCount > 0 && (
-                        <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#3B6FE0] text-white dark:bg-[#7FA8FF] dark:text-[#0B1220] text-[9px] font-extrabold">
+                        <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#78350F] text-white dark:bg-[#E0904E] dark:text-[#120C08] text-[9px] font-extrabold">
                           {activeQuickFilterCount}
                         </span>
                       )}
@@ -837,7 +836,7 @@ export default function Home() {
                     </button>
 
                     {/* Lodge Status Counts */}
-                    <div className="flex items-center gap-2.5 text-[11px] text-[#5F7291] dark:text-[#93A7C4] shrink-0">
+                    <div className="flex items-center gap-2.5 text-[11px] text-[#7C6859] dark:text-[#B8A598] shrink-0">
                       <span className="inline-flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
@@ -847,26 +846,26 @@ export default function Home() {
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.comingSoon}</strong> Soon
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#3B6FE0] shadow-xs shadow-[#3B6FE0]/40" />
+                        <span className="w-2 h-2 rounded-full bg-[#78350F] shadow-xs shadow-[#78350F]/40" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.inspection}</strong> In Inspection
                       </span>
                       <span className="hidden sm:inline text-slate-400 dark:text-slate-600">·</span>
                       <span className="shrink-0 hidden sm:inline">
-                        <strong className="text-[#0F1B2D] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'lodge' : 'lodges'}
+                        <strong className="text-[#271810] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'lodge' : 'lodges'}
                       </span>
                     </div>
                   </div>
 
                   {/* Quick Filter Tag Chips (Collapsible to save space) */}
                   {showQuickFilters && (
-                    <div className="flex items-center justify-between gap-2 pt-2 pb-0.5 border-t border-[#DCE7F7]/50 dark:border-[#223250]/60 overflow-x-auto text-[11px] animate-in fade-in slide-in-from-top-1 duration-150">
+                    <div className="flex items-center justify-between gap-2 pt-2 pb-0.5 border-t border-[#E5DAC8]/50 dark:border-[#382618]/60 overflow-x-auto text-[11px] animate-in fade-in slide-in-from-top-1 duration-150">
                       <div className="flex items-center gap-1.5 shrink-0 py-0.5">
                         <button
                           onClick={() => patchFilters({ verifiedOnly: !filters.verifiedOnly })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.verifiedOnly
-                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2E5CCB]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#101A2B] dark:text-[#93A7C4] dark:border-[#223250]'
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
                           }`}
                         >
                           🛡️ Verified Only
@@ -875,8 +874,8 @@ export default function Home() {
                           onClick={() => patchFilters({ fairPriceOnly: !filters.fairPriceOnly })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.fairPriceOnly
-                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2E5CCB]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#101A2B] dark:text-[#93A7C4] dark:border-[#223250]'
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
                           }`}
                         >
                           ⚖️ Fair Price
@@ -885,8 +884,8 @@ export default function Home() {
                           onClick={() => patchFilters({ hasBorehole: !filters.hasBorehole })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasBorehole
-                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2E5CCB]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#101A2B] dark:text-[#93A7C4] dark:border-[#223250]'
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
                           }`}
                         >
                           💧 Borehole Water
@@ -895,8 +894,8 @@ export default function Home() {
                           onClick={() => patchFilters({ hasPrepaidMeter: !filters.hasPrepaidMeter })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasPrepaidMeter
-                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2E5CCB]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#101A2B] dark:text-[#93A7C4] dark:border-[#223250]'
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
                           }`}
                         >
                           ⚡ Prepaid NEPA
@@ -905,8 +904,8 @@ export default function Home() {
                           onClick={() => patchFilters({ hasWiFi: !filters.hasWiFi })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasWiFi
-                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2E5CCB]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#101A2B] dark:text-[#93A7C4] dark:border-[#223250]'
+                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
+                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
                           }`}
                         >
                           📶 WiFi Ready
@@ -924,14 +923,16 @@ export default function Home() {
                               hasWiFi: false,
                             })
                           }
-                          className="text-[11px] text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline font-semibold shrink-0 cursor-pointer"
+                          className="text-[11px] text-[#78350F] dark:text-[#E0904E] hover:underline font-semibold shrink-0 cursor-pointer"
                         >
                           Reset quick filters
                         </button>
                       )}
                     </div>
                   )}
-                </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -939,7 +940,7 @@ export default function Home() {
             <div className="flex-1 min-h-0 relative flex overflow-hidden">
               {/* Full Listings Feed View */}
               <div
-                className={`flex-1 flex flex-col h-full bg-[#F6F9FF] dark:bg-[#080F1C] overflow-hidden transition-all duration-300 ${
+                className={`flex-1 flex flex-col h-full bg-[#FAF7F2] dark:bg-[#070A12] overflow-hidden transition-all duration-300 ${
                   view === 'list' ? 'flex' : 'hidden'
                 }`}
               >
@@ -989,10 +990,10 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setView('list')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-[#101A2B]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#14213A] text-[#3B6FE0] dark:text-[#EAF2FF] text-xs font-bold shadow-md border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-[#1A120B]/95 hover:bg-[#FAF7F2] dark:hover:bg-[#251710] text-[#78350F] dark:text-[#FAF6F0] text-xs font-bold shadow-md border border-[#E5DAC8] dark:border-[#382618] hover:scale-105 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
                     title="Switch to Listings Feed"
                   >
-                    <LayoutGrid className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+                    <LayoutGrid className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />
                     <span>View List ({filtered.length})</span>
                   </button>
                 </div>
@@ -1013,20 +1014,20 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setSavedSheetOpen(true)}
-            className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#101A2B]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#14213A] text-[#3B6FE0] dark:text-[#EAF2FF] text-xs font-bold shadow-xl border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md shadow-[#3B6FE0]/20 ring-1 ring-amber-400/20"
+            className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#1A120B]/95 hover:bg-[#FAF7F2] dark:hover:bg-[#251710] text-[#78350F] dark:text-[#FAF6F0] text-xs font-bold shadow-xl border border-[#E5DAC8] dark:border-[#382618] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md shadow-[#78350F]/20 ring-1 ring-amber-400/20"
             title="View saved lodge listings"
           >
             <div className="relative">
-              <Bookmark className={`h-4 w-4 ${savedListingIds.length > 0 ? 'fill-[#3B6FE0] text-[#3B6FE0] dark:fill-[#7FA8FF] dark:text-[#7FA8FF]' : 'text-[#3B6FE0] dark:text-[#7FA8FF]'} transition-transform group-hover:scale-110`} />
+              <Bookmark className={`h-4 w-4 ${savedListingIds.length > 0 ? 'fill-[#78350F] text-[#78350F] dark:fill-[#E0904E] dark:text-[#E0904E]' : 'text-[#78350F] dark:text-[#E0904E]'} transition-transform group-hover:scale-110`} />
               {savedListingIds.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#3B6FE0] dark:bg-[#2E5CCB] text-white text-[8px] font-bold ring-1 ring-white dark:ring-[#101A2B]">
+                <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#78350F] dark:bg-[#B45309] text-white text-[8px] font-bold ring-1 ring-white dark:ring-[#1A120B]">
                   {savedListingIds.length}
                 </span>
               )}
             </div>
             <span className="font-extrabold tracking-tight">Saved</span>
             {savedListingIds.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-100 dark:bg-amber-950/60 text-[#3B6FE0] dark:text-amber-300 text-[10px] font-bold">
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-100 dark:bg-amber-950/60 text-[#78350F] dark:text-amber-300 text-[10px] font-bold">
                 {savedListingIds.length}
               </span>
             )}
@@ -1045,27 +1046,13 @@ export default function Home() {
           if (!user) {
             setAuthMode('login')
             setAuthOpen(true)
-          } else if (user.status === 'BANNED' || user.status === 'SUSPENDED') {
-            toast.error(
-              user.status === 'BANNED'
-                ? 'Your account is permanently banned and cannot post listings.'
-                : 'Your account is suspended and cannot post listings.'
-            )
-            setAccountAppealOpen(true)
-          } else if (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT') {
-            setListPropertyOpen(true)
           } else {
-            setBottomTab('me')
+            setListPropertyOpen(true)
           }
         }}
         isLoggedIn={Boolean(user)}
         isAdmin={user?.role === 'ADMIN'}
-        canPost={Boolean(
-          user &&
-          user.status !== 'BANNED' &&
-          user.status !== 'SUSPENDED' &&
-          (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT')
-        )}
+        canPost={Boolean(user)}
       />
 
       {/* Drawers & Dialogs */}
@@ -1083,6 +1070,94 @@ export default function Home() {
         fees={computedFees}
         isSaved={selected ? savedListingIds.includes(selected.id) : false}
         onToggleSave={toggleSaveListing}
+        onMessageSeller={(listing) => {
+          if (!user) {
+            setAuthMode('login')
+            setAuthOpen(true)
+            toast.info('Please sign in to message the seller or agent.')
+            return
+          }
+          if (!listing.sellerId) {
+            toast.error('Seller contact information is unavailable for this listing.')
+            return
+          }
+          if (listing.sellerId === user.id) {
+            toast.info('This is your own listing.')
+            return
+          }
+          setDetailOpen(false)
+          setPendingDirectMessage({
+            targetUserId: listing.sellerId,
+            targetName: listing.sellerName || (listing.category === 'CARS' ? 'Vehicle Seller' : 'Property Agent'),
+            targetRole: (listing.sellerRole as any) || (listing.category === 'CARS' ? 'TENANT' : 'AGENT'),
+            listing,
+          })
+          setBottomTab('chat')
+        }}
+        onViewSellerProfile={(listing) => {
+          if (!listing.sellerId) return
+          setSellerProfileUser({
+            id: listing.sellerId,
+            fullName: listing.sellerName || (listing.category === 'CARS' ? 'Vehicle Seller' : 'Property Agent'),
+            role: listing.sellerRole || (listing.category === 'CARS' ? 'TENANT' : 'AGENT'),
+          })
+          setSellerProfileOpen(true)
+        }}
+        onStartDeal={async (listing) => {
+          if (!user) {
+            setAuthMode('login')
+            setAuthOpen(true)
+            toast.info('Please sign in to start a deal.')
+            return
+          }
+          if (listing.sellerId === user.id) {
+            toast.info('You cannot start a deal on your own listing.')
+            return
+          }
+          try {
+            const res = await fetch('/api/deals', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'CREATE', listingId: listing.id }),
+            })
+            const data = await res.json()
+            if (!res.ok) {
+              toast.error(data.error || 'Could not start deal')
+              return
+            }
+            toast.success(
+              data.existing
+                ? 'You already have an active deal for this listing. View it in Me → My Deals.'
+                : 'Deal initiated! Track progress and submit a review after completion in Me → My Deals.'
+            )
+            setDetailOpen(false)
+            setBottomTab('me')
+          } catch {
+            toast.error('Network error while starting deal')
+          }
+        }}
+      />
+      <UserProfileDialog
+        open={sellerProfileOpen}
+        onOpenChange={setSellerProfileOpen}
+        profileUser={sellerProfileUser}
+        currentUser={user}
+        onOpenAuth={(mode) => {
+          setAuthMode(mode || 'login')
+          setAuthOpen(true)
+        }}
+        onStartDM={(targetUser) => {
+          if (!selected) return
+          setSellerProfileOpen(false)
+          setDetailOpen(false)
+          setPendingDirectMessage({
+            targetUserId: targetUser.id,
+            targetName: targetUser.fullName,
+            targetRole: (targetUser.role as any) || 'TENANT',
+            listing: selected,
+          })
+          setBottomTab('chat')
+        }}
       />
       <SavedListingsSheet
         open={savedSheetOpen}
@@ -1128,59 +1203,33 @@ export default function Home() {
         }}
       />
 
-      {/* Account Ban / Suspension Appeal Modal */}
-      {user && accountAppealOpen && (
-        <Dialog open={accountAppealOpen} onOpenChange={setAccountAppealOpen}>
-          <DialogContent className="max-w-lg bg-white dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] rounded-2xl p-5 shadow-xl max-h-[85vh] overflow-y-auto z-[9999]">
-            <DialogHeader>
-              <DialogTitle className="text-sm font-bold flex items-center gap-2">
-                <Scale className="h-4 w-4 text-rose-600" />
-                <span>Account Sanction &amp; Appeal Center</span>
-              </DialogTitle>
-              <DialogDescription className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
-                Submit an appeal to Star Power Admin Review or view responses from Mapstar Trust &amp; Safety.
-              </DialogDescription>
-            </DialogHeader>
-            <AccountAppealPortal
-              sanctionedUser={{
-                id: user.id,
-                email: user.email,
-                fullName: user.fullName,
-                phone: user.phone,
-                status: user.status,
-                suspensionReason: user.suspensionReason,
-              }}
-              onReinstated={async () => {
-                try {
-                  const res = await fetch('/api/auth/me', { cache: 'no-store' })
-                  const d = await res.json()
-                  if (d.user) updateUser(d.user)
-                } catch {}
-                setAccountAppealOpen(false)
-              }}
-            />
-          </DialogContent>
-        </Dialog>
-      )}
-
+      {/* Global Hardware Permissions Prompt (Location & Microphone) */}
+      <PermissionDialog
+        open={permissionPromptOpen}
+        onOpenChange={setPermissionPromptOpen}
+        onOpenSettings={() => {
+          setBottomTab('settings')
+        }}
+        userId={user?.id}
+      />
     </div>
   )
 }
 
 function EmptyState({ onReset }: { onReset: () => void }) {
   return (
-    <div className="text-center py-16 px-4 rounded-2xl bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] shadow-sm my-4 max-w-md mx-auto">
-      <div className="mx-auto h-12 w-12 rounded-full bg-amber-50 dark:bg-[#16233A] border border-amber-200 dark:border-[#223250] flex items-center justify-center mb-3">
-        <Search className="h-5 w-5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+    <div className="text-center py-16 px-4 rounded-2xl bg-white dark:bg-[#1A120B] border border-[#E5DAC8] dark:border-[#382618] shadow-sm my-4 max-w-md mx-auto">
+      <div className="mx-auto h-12 w-12 rounded-full bg-amber-50 dark:bg-[#2A1810] border border-amber-200 dark:border-[#523018] flex items-center justify-center mb-3">
+        <Search className="h-5 w-5 text-[#78350F] dark:text-[#E0904E]" />
       </div>
-      <h3 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">No lodges match your filters</h3>
-      <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1.5 mb-5 max-w-xs mx-auto">
+      <h3 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">No lodges match your filters</h3>
+      <p className="text-xs text-[#7C6859] dark:text-[#B8A598] mt-1.5 mb-5 max-w-xs mx-auto">
         Try adjusting your budget range, changing the city, or removing amenity restrictions.
       </p>
       <Button
         size="sm"
         onClick={onReset}
-        className="btn-blue-luxe hover:brightness-105 text-white font-semibold text-xs px-4 h-9 shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
+        className="bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-xs px-4 h-9 shadow-md shadow-[#78350F]/25 cursor-pointer"
       >
         Reset all filters
       </Button>

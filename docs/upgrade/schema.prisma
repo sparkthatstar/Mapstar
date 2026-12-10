@@ -1,0 +1,436 @@
+// ===========================================================================
+// MAPSTAR UPGRADE SCHEMA v2
+// Pivot: reputation-based trust (no more "verified" promise), polymorphic
+// listings (real estate + cars + future categories), optional Paystack escrow,
+// all-Nigeria coverage (36 states + FCT + 774 LGAs).
+// ===========================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  TENANT
+  LANDLORD
+  AGENT
+  SELLER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+  PENDING
+}
+
+enum ListingCategory {
+  REAL_ESTATE
+  CARS
+}
+
+enum ListingStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  SOLD
+  RENTED
+  EXPIRED
+  REMOVED
+}
+
+enum DealStatus {
+  INITIATED
+  INSPECTION_SCHEDULED
+  INSPECTION_COMPLETED
+  AGREEMENT_REACHED
+  ESCROW_FUNDED
+  ESCROW_RELEASED
+  DEAL_COMPLETED
+  CANCELLED
+  DISPUTED
+  REFUNDED
+}
+
+enum EscrowStatus {
+  PENDING_FUNDING
+  FUNDED
+  RELEASED_TO_SELLER
+  REFUNDED_TO_BUYER
+  DISPUTED
+  IN_ARBITRATION
+}
+
+enum ReviewStatus {
+  VISIBLE
+  HIDDEN_BY_ADMIN
+  DISPUTED
+}
+
+enum ReportReason {
+  SCAM
+  FRAUDULENT_LISTING
+  HARASSMENT
+  OFF_PLATFORM_DEAL_ATTEMPT
+  FAKE_REVIEW
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED_WARNING
+  RESOLVED_BANNED
+  RESOLVED_DISMISSED
+}
+
+model State {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  name      String   @unique
+  region    String
+  latitude  Float
+  longitude Float
+  lgas      Lga[]
+  listings  Listing[]
+  createdAt DateTime @default(now())
+}
+
+model Lga {
+  id         Int      @id @default(autoincrement())
+  stateId    Int
+  state      State    @relation(fields: [stateId], references: [id])
+  name       String
+  latitude   Float
+  longitude  Float
+  listings   Listing[]
+  @@unique([stateId, name])
+  @@index([stateId])
+}
+
+model User {
+  id              String     @id @default(cuid())
+  email           String     @unique
+  phone           String     @unique
+  passwordHash    String
+  fullName        String
+  avatarUrl       String?
+  role            UserRole   @default(TENANT)
+  status          UserStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
+  memberSince      DateTime  @default(now())
+  landlordProfile  Landlord?
+  agentProfile     Agent?
+  listings         Listing[]
+  dealsAsBuyer     Deal[]    @relation("BuyerDeals")
+  dealsAsSeller    Deal[]    @relation("SellerDeals")
+  reviewsGiven     Review[]  @relation("Reviewer")
+  reviewsReceived  Review[]  @relation("Reviewee")
+  reputation       ReputationProfile?
+  chatParticipants ChatParticipant[]
+  chatMessages     ChatMessage[]
+  reportsFiled     Report[]  @relation("Reporter")
+  reportsAgainst   Report[]  @relation("ReportedUser")
+  pushSubscriptions PushSubscription[]
+  notifications    Notification[]
+  savedListings    SavedListing[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([role])
+  @@index([status])
+}
+
+model Landlord {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio        String?
+  agencyName String?
+  agencyLogo String?
+  createdAt  DateTime @default(now())
+}
+
+model Agent {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio         String?
+  agencyName  String?
+  agencyLogo  String?
+  specialties String[] @default([])
+  createdAt   DateTime @default(now())
+}
+
+model ReputationProfile {
+  userId             String   @id
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  overallRating      Float    @default(0)
+  ratingCount        Int      @default(0)
+  reviewCount        Int      @default(0)
+  dealCount          Int      @default(0)
+  professionalismAvg Float    @default(0)
+  responsivenessAvg  Float    @default(0)
+  accuracyAvg        Float    @default(0)
+  valueAvg           Float    @default(0)
+  tier               String   @default("NEW")
+  acceptsEscrow      Boolean  @default(true)
+  escrowUsageRate    Float    @default(0)
+  responseTimeMins   Int      @default(0)
+  disputeRate        Float    @default(0)
+  updatedAt          DateTime @updatedAt
+}
+
+model Listing {
+  id                String          @id @default(cuid())
+  category          ListingCategory
+  status            ListingStatus   @default(DRAFT)
+  title             String
+  description       String
+  price             Int
+  currency          String          @default("NGN")
+  stateId           Int
+  state             State           @relation(fields: [stateId], references: [id])
+  lgaId             Int
+  lga               Lga             @relation(fields: [lgaId], references: [id])
+  area              String?
+  address           String?
+  latitude          Float
+  longitude         Float
+  photoUrls         String[]        @default([])
+  videoUrl          String?
+  sellerId          String
+  seller            User            @relation(fields: [sellerId], references: [id])
+  sellerRoleAtListing UserRole
+  details           Json
+  acceptsEscrow     Boolean         @default(true)
+  expiresAt         DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  deals             Deal[]
+  reviews           Review[]
+  reports           Report[]        @relation("ReportedListing")
+  savedByUsers      SavedListing[]
+  views             ListingView[]
+  chatThreads       ChatThread[]
+  @@index([category, status])
+  @@index([stateId, lgaId])
+  @@index([sellerId])
+  @@index([createdAt])
+  @@index([price])
+}
+
+model ListingView {
+  id          String   @id @default(cuid())
+  listingId   String
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  viewerId    String?
+  viewedAt    DateTime @default(now())
+  @@index([listingId, viewedAt])
+}
+
+model SavedListing {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingId   String
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  @@unique([userId, listingId])
+  @@index([userId])
+}
+
+model Deal {
+  id                    String     @id @default(cuid())
+  status                DealStatus @default(INITIATED)
+  listingId             String
+  listing               Listing    @relation(fields: [listingId], references: [id])
+  buyerId               String
+  buyer                 User       @relation("BuyerDeals", fields: [buyerId], references: [id])
+  sellerId              String
+  seller                User       @relation("SellerDeals", fields: [sellerId], references: [id])
+  agreedPrice           Int
+  currency              String     @default("NGN")
+  useEscrow             Boolean    @default(false)
+  escrow                EscrowTransaction?
+  reviewWindowOpensAt   DateTime?
+  reviewWindowClosesAt  DateTime?
+  inspectionScheduledAt DateTime?
+  inspectionCompletedAt DateTime?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  completedAt           DateTime?
+  cancelledAt           DateTime?
+  cancelReason          String?
+  reviews               Review[]
+  reports               Report[]
+  chatThread            ChatThread?
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([listingId])
+  @@index([status])
+}
+
+model EscrowTransaction {
+  id                  String        @id @default(cuid())
+  dealId              String        @unique
+  deal                Deal          @relation(fields: [dealId], references: [id])
+  status              EscrowStatus  @default(PENDING_FUNDING)
+  paystackRef         String?       @unique
+  paystackTransferRef String?       @unique
+  paystackRefundRef   String?       @unique
+  amount              Int
+  platformFee         Int
+  sellerPayout        Int
+  autoReleaseAt       DateTime?
+  disputeReason       String?
+  disputeResolution   String?
+  resolvedBy          String?
+  resolvedAt          DateTime?
+  fundedAt            DateTime?
+  releasedAt          DateTime?
+  refundedAt          DateTime?
+  disputeOpenedAt     DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  @@index([status])
+}
+
+model Review {
+  id              String        @id @default(cuid())
+  status          ReviewStatus  @default(VISIBLE)
+  dealId          String
+  deal            Deal          @relation(fields: [dealId], references: [id])
+  reviewerId      String
+  reviewer        User          @relation("Reviewer", fields: [reviewerId], references: [id])
+  revieweeId      String
+  reviewee        User          @relation("Reviewee", fields: [revieweeId], references: [id])
+  listingId       String?
+  listing         Listing?      @relation(fields: [listingId], references: [id])
+  professionalism Int
+  responsiveness  Int
+  accuracy        Int
+  value           Int
+  overall         Int
+  reviewText      String
+  photos          String[]      @default([])
+  isAnonymous     Boolean       @default(false)
+  replyText       String?
+  replyAt         DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  @@unique([dealId, reviewerId, revieweeId])
+  @@index([revieweeId, status])
+  @@index([reviewerId])
+  @@index([listingId])
+}
+
+model Report {
+  id                String        @id @default(cuid())
+  reason            ReportReason
+  status            ReportStatus  @default(OPEN)
+  reporterId        String
+  reporter          User          @relation("Reporter", fields: [reporterId], references: [id])
+  reportedUserId    String?
+  reportedUser      User?         @relation("ReportedUser", fields: [reportedUserId], references: [id])
+  reportedListingId String?
+  reportedListing   Listing?      @relation("ReportedListing", fields: [reportedListingId], references: [id])
+  reportedDealId    String?
+  reportedDeal      Deal?         @relation(fields: [reportedDealId], references: [id])
+  description       String
+  evidenceUrls      String[]      @default([])
+  resolvedById      String?
+  resolutionNotes   String?
+  resolvedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  @@index([status])
+  @@index([reportedUserId])
+}
+
+model ChatThread {
+  id           String             @id @default(cuid())
+  type         String
+  listingId    String?
+  dealId       String?
+  participants ChatParticipant[]
+  messages     ChatMessage[]
+  deal         Deal?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  @@index([listingId])
+  @@index([dealId])
+}
+
+model ChatParticipant {
+  id          String      @id @default(cuid())
+  threadId    String
+  thread      ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User        @relation(fields: [userId], references: [id])
+  joinedAt    DateTime    @default(now())
+  lastReadAt  DateTime?
+  @@unique([threadId, userId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  id          String      @id @default(cuid())
+  threadId    String
+  thread      ChatThread  @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      User        @relation(fields: [senderId], references: [id])
+  content     String
+  attachments String[]    @default([])
+  createdAt   DateTime    @default(now())
+  @@index([threadId, createdAt])
+  @@index([senderId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  @@index([userId, readAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String
+  keys      Json
+  userAgent String?
+  createdAt DateTime @default(now())
+  @@unique([userId, endpoint])
+  @@index([userId])
+}
+
+model Admin {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id])
+  permissions String[] @default([])
+  createdAt   DateTime @default(now())
+}
+
+model AdminAction {
+  id          String   @id @default(cuid())
+  adminId     String
+  action      String
+  targetType  String
+  targetId    String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  @@index([adminId, createdAt])
+}
