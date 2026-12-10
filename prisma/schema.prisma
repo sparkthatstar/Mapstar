@@ -43,9 +43,12 @@ model User {
 
   landlord      Landlord?
   agent         Agent?
-  listings      Listing[]
-  reputations   ReputationProfile[]
-  reviewsGiven  Review[]      @relation("ReviewAuthor")
+  listings         Listing[]
+  reputations      ReputationProfile[]
+  dealsAsBuyer     Deal[]              @relation("BuyerDeals")
+  dealsAsSeller    Deal[]              @relation("SellerDeals")
+  reviewsGiven     Review[]            @relation("ReviewAuthor")
+  reviewsReceived  Review[]            @relation("Reviewee")
   savedSearches SavedSearch[]
   reports       Report[]      @relation("ReportAuthor")
   referrals     Referral[]
@@ -216,6 +219,8 @@ model Listing {
 
   transactions Transaction[]
   agreements   Agreement[]
+  deals        Deal[]
+  reviews      Review[]
 
   @@index([status])
   @@index([category, status])
@@ -358,22 +363,65 @@ model StampDutyReceipt {
   createdAt     DateTime  @default(now())
 }
 
+enum DealStatus {
+  INITIATED
+  INSPECTION_SCHEDULED
+  INSPECTION_COMPLETED
+  DEAL_COMPLETED
+  CANCELLED
+}
+
+model Deal {
+  id          String          @id @default(cuid())
+  status      DealStatus      @default(INITIATED)
+  category    ListingCategory @default(REAL_ESTATE)
+  listingId   String
+  listing     Listing         @relation(fields: [listingId], references: [id])
+  buyerId     String
+  buyer       User            @relation("BuyerDeals", fields: [buyerId], references: [id])
+  sellerId    String
+  seller      User            @relation("SellerDeals", fields: [sellerId], references: [id])
+  agreedPrice Int
+  completedAt DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @default(now()) @updatedAt
+  reviews     Review[]
+
+  @@index([buyerId, status])
+  @@index([sellerId, status])
+  @@index([listingId])
+}
+
 // ---------------------------------------------------------------------
-// Reviews (two-way: tenant ↔ landlord)
+// Reviews (transaction-gated, category-specific)
 // ---------------------------------------------------------------------
 
 model Review {
-  id           String   @id @default(cuid())
-  authorId     String
-  author       User     @relation("ReviewAuthor", fields: [authorId], references: [id])
-  propertyId   String
-  property     Property @relation(fields: [propertyId], references: [id])
-  rating       Int
-  comment      String
-  isAnonymous  Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  id              String          @id @default(cuid())
+  authorId        String
+  author          User            @relation("ReviewAuthor", fields: [authorId], references: [id])
+  revieweeId      String?
+  reviewee        User?           @relation("Reviewee", fields: [revieweeId], references: [id])
+  dealId          String?
+  deal            Deal?           @relation(fields: [dealId], references: [id])
+  listingId       String?
+  listing         Listing?        @relation(fields: [listingId], references: [id])
+  propertyId      String?
+  property        Property?       @relation(fields: [propertyId], references: [id])
+  category        ListingCategory @default(REAL_ESTATE)
+  rating          Int
+  professionalism Int             @default(5)
+  responsiveness  Int             @default(5)
+  accuracy        Int             @default(5)
+  value           Int             @default(5)
+  comment         String
+  isAnonymous     Boolean         @default(false)
+  createdAt       DateTime        @default(now())
 
+  @@unique([dealId, authorId, revieweeId])
   @@index([propertyId])
+  @@index([revieweeId, category])
 }
 
 // ---------------------------------------------------------------------
