@@ -20,6 +20,7 @@ interface ListingDetailProps {
   isSaved?: boolean
   onToggleSave?: (id: string) => void
   onMessageSeller?: (listing: MockListing) => void
+  onViewSellerProfile?: (listing: MockListing) => void
   fees?: {
     successFee: number
     agentFeeCap: number
@@ -31,7 +32,7 @@ interface ListingDetailProps {
   } | null
 }
 
-export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller }: ListingDetailProps) {
+export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller, onViewSellerProfile }: ListingDetailProps) {
   const [activeMediaIdx, setActiveMediaIdx] = useState(0)
 
   if (!listing) return null
@@ -367,11 +368,28 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 <span>{isSaved ? 'Saved' : 'Save'}</span>
               </Button>
             </div>
-            <p className="text-[10px] text-[#7C6859] dark:text-[#B8A598] mt-3 text-center">
-              {listing.category === 'CARS'
-                ? `Seller: ${listing.sellerName || 'Mapstar Seller'} · Message directly to arrange inspection.`
-                : `Agent: ${listing.sellerName || 'Mapstar Agent'} · Message directly to schedule a viewing.`}
-            </p>
+            <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#7C6859] dark:text-[#B8A598]">
+              <span>
+                {listing.category === 'CARS'
+                  ? `Seller: ${listing.sellerName || 'Mapstar Seller'}`
+                  : `Agent: ${listing.sellerName || 'Mapstar Agent'}`}
+              </span>
+              {listing.rating !== null && listing.rating !== undefined && (
+                <span className="inline-flex items-center gap-0.5 font-semibold text-[#78350F] dark:text-amber-300">
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                  {Number(listing.rating).toFixed(1)} ({listing.reviewsCount})
+                </span>
+              )}
+              {listing.sellerId && onViewSellerProfile && (
+                <button
+                  type="button"
+                  onClick={() => onViewSellerProfile(listing)}
+                  className="underline font-semibold text-[#78350F] dark:text-[#E0904E] hover:opacity-80 cursor-pointer"
+                >
+                  View Profile
+                </button>
+              )}
+            </div>
           </div>
         </ScrollArea>
       </DialogContent>

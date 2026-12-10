@@ -65,9 +65,9 @@ export default function MeView({
   const [submittingComplaint, setSubmittingComplaint] = useState(false)
   const [userTickets, setUserTickets] = useState<any[]>([])
 
-  // 3. Apply to List state (for users who aren't approved to list)
+  // 3. Apply to List state (for users who aren't approved Property Agents yet)
   const [listingModalOpen, setListingModalOpen] = useState(false)
-  const [listingRole, setListingRole] = useState<'LANDLORD' | 'AGENT'>('LANDLORD')
+  const [listingRole] = useState<'AGENT'>('AGENT')
   const [businessName, setBusinessName] = useState('')
   const [propertyAddress, setPropertyAddress] = useState('')
   const [listingNotes, setListingNotes] = useState('')
@@ -358,16 +358,17 @@ export default function MeView({
     )
   }
 
+  const isApprovedAgent = user.agentApprovalStatus === 'APPROVED'
   const roleLabel =
     user.role === 'ADMIN'
       ? 'Administrator'
-      : user.role === 'LANDLORD'
-      ? 'Landlord / Property Owner'
-      : user.role === 'AGENT'
-      ? 'Mapstar-Verified Agent'
+      : isApprovedAgent
+      ? 'Approved Property Agent'
+      : user.agentApprovalStatus === 'PENDING'
+      ? 'Tenant · Agent Pending'
       : 'Tenant'
 
-  const canPostListings = user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'
+  const canPostListings = user.role === 'ADMIN' || isApprovedAgent
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
   const pendingApplication = myApplications.find((a) => a.status === 'PENDING')
   const pendingListingApp = myApplications.find(
@@ -415,7 +416,7 @@ export default function MeView({
                 {isIdentityVerified ? (
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    {user.role === 'LANDLORD' ? 'Verified Landlord' : user.role === 'AGENT' ? 'Verified Agent' : 'Verified Tenant'}
+                    {user.role === 'ADMIN' ? 'Admin' : isApprovedAgent ? 'Approved Agent' : 'Verified Identity'}
                   </div>
                 ) : (
                   <button
@@ -716,7 +717,7 @@ export default function MeView({
                 </span>
               ) : (
                 <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  Landlords &amp; Agents
+                  Property Agents
                 </span>
               )}
             </div>
@@ -732,7 +733,7 @@ export default function MeView({
                       Listing Application Under Review
                     </h4>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                      You applied for <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingListingApp.type === 'AGENT' ? 'Accredited Agent' : 'Property Owner / Landlord'}</span> status. Mapstar administrators are reviewing your submission to verify property ownership or agency credentials.
+                      You applied for <span className="font-semibold text-slate-800 dark:text-slate-200">Property Agent</span> status. Mapstar administrators are reviewing your submission before enabling property listing privileges.
                     </p>
                   </div>
                 </div>
@@ -884,53 +885,21 @@ export default function MeView({
         <DialogContent className="max-w-md bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Building className="h-5 w-5 text-[#78350F] dark:text-[#E0904E]" /> Apply to List Properties
+              <Building className="h-5 w-5 text-[#78350F] dark:text-[#E0904E]" /> Apply to Become a Property Agent
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-              Submit your property or agency details. Once approved by a Mapstar admin, the &apos;+ Post Listing&apos; button will unlock.
+              Submit your agency or property-management details. Once approved by a Mapstar administrator, you can publish real estate listings. (Vehicle listings are open to all active accounts.)
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleApplyListing} className="space-y-4 mt-2">
             <div>
-              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">I am applying as a: *</Label>
-              <div className="grid grid-cols-2 gap-2 mt-1.5">
-                <Button
-                  type="button"
-                  variant={listingRole === 'LANDLORD' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setListingRole('LANDLORD')}
-                  className={`text-xs h-9 cursor-pointer ${
-                    listingRole === 'LANDLORD'
-                      ? 'bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] text-white'
-                      : ''
-                  }`}
-                >
-                  Landlord / Owner
-                </Button>
-                <Button
-                  type="button"
-                  variant={listingRole === 'AGENT' ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setListingRole('AGENT')}
-                  className={`text-xs h-9 cursor-pointer ${
-                    listingRole === 'AGENT'
-                      ? 'bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] text-white'
-                      : ''
-                  }`}
-                >
-                  Accredited Agent
-                </Button>
-              </div>
-            </div>
-
-            <div>
               <Label htmlFor="business-input" className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                {listingRole === 'LANDLORD' ? 'Property / Villa Name (Optional)' : 'Agency Name / CAC Registration'}
+                Agency / Business Name
               </Label>
               <Input
                 id="business-input"
-                placeholder={listingRole === 'LANDLORD' ? 'e.g. Royal Palms Lodge, Eziobodo' : 'e.g. Prime Realty Ventures, Owerri'}
+                placeholder="e.g. Prime Realty Ventures, Owerri"
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 className="mt-1 h-9 text-xs rounded-xl"
@@ -939,7 +908,7 @@ export default function MeView({
 
             <div>
               <Label htmlFor="address-input" className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                {listingRole === 'LANDLORD' ? 'Property Address / Location *' : 'Office Address / Location *'}
+                Office Address / Location *
               </Label>
               <Input
                 id="address-input"

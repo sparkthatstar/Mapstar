@@ -54,6 +54,7 @@ import MapstarAppIcon from '@/components/mapstar/app-icon'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import NotificationManager from '@/components/mapstar/notification-manager'
 import PermissionDialog from '@/components/mapstar/permission-dialog'
+import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
 
@@ -113,6 +114,8 @@ export default function Home() {
 
   // Direct messaging from listing detail -> ChatView
   const [pendingDirectMessage, setPendingDirectMessage] = useState<PendingDirectMessage | null>(null)
+  const [sellerProfileOpen, setSellerProfileOpen] = useState(false)
+  const [sellerProfileUser, setSellerProfileUser] = useState<UserProfileData | null>(null)
 
   // Functional saved / bookmarked listings state
   const [savedListingIds, setSavedListingIds] = useState<string[]>([])
@@ -1054,6 +1057,37 @@ export default function Home() {
           })
           setBottomTab('chat')
         }}
+        onViewSellerProfile={(listing) => {
+          if (!listing.sellerId) return
+          setSellerProfileUser({
+            id: listing.sellerId,
+            fullName: listing.sellerName || (listing.category === 'CARS' ? 'Vehicle Seller' : 'Property Agent'),
+            role: listing.sellerRole || (listing.category === 'CARS' ? 'TENANT' : 'AGENT'),
+          })
+          setSellerProfileOpen(true)
+        }}
+      />
+      <UserProfileDialog
+        open={sellerProfileOpen}
+        onOpenChange={setSellerProfileOpen}
+        profileUser={sellerProfileUser}
+        currentUser={user}
+        onOpenAuth={(mode) => {
+          setAuthMode(mode || 'login')
+          setAuthOpen(true)
+        }}
+        onStartDM={(targetUser) => {
+          if (!selected) return
+          setSellerProfileOpen(false)
+          setDetailOpen(false)
+          setPendingDirectMessage({
+            targetUserId: targetUser.id,
+            targetName: targetUser.fullName,
+            targetRole: (targetUser.role as any) || 'TENANT',
+            listing: selected,
+          })
+          setBottomTab('chat')
+        }}
       />
       <SavedListingsSheet
         open={savedSheetOpen}
@@ -1095,6 +1129,37 @@ export default function Home() {
       <NotificationManager
         user={user}
         onNavigateConversation={(channelId, tab) => {
+          setBottomTab('chat')
+        }}
+        onViewSellerProfile={(listing) => {
+          if (!listing.sellerId) return
+          setSellerProfileUser({
+            id: listing.sellerId,
+            fullName: listing.sellerName || (listing.category === 'CARS' ? 'Vehicle Seller' : 'Property Agent'),
+            role: listing.sellerRole || (listing.category === 'CARS' ? 'TENANT' : 'AGENT'),
+          })
+          setSellerProfileOpen(true)
+        }}
+      />
+      <UserProfileDialog
+        open={sellerProfileOpen}
+        onOpenChange={setSellerProfileOpen}
+        profileUser={sellerProfileUser}
+        currentUser={user}
+        onOpenAuth={(mode) => {
+          setAuthMode(mode || 'login')
+          setAuthOpen(true)
+        }}
+        onStartDM={(targetUser) => {
+          if (!selected) return
+          setSellerProfileOpen(false)
+          setDetailOpen(false)
+          setPendingDirectMessage({
+            targetUserId: targetUser.id,
+            targetName: targetUser.fullName,
+            targetRole: (targetUser.role as any) || 'TENANT',
+            listing: selected,
+          })
           setBottomTab('chat')
         }}
       />

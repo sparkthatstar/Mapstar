@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -20,6 +20,8 @@ import {
   Copy,
   ExternalLink,
   Lock,
+  Star,
+  Car,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
@@ -61,6 +63,32 @@ export default function UserProfileDialog({
   onStartCall,
   onOpenAuth,
 }: UserProfileDialogProps) {
+  const [repData, setRepData] = useState<any>(null)
+  const [repLoading, setRepLoading] = useState(false)
+
+  useEffect(() => {
+    if (!open || !profileUser?.id) {
+      setRepData(null)
+      return
+    }
+    let cancelled = false
+    setRepLoading(true)
+    fetch(`/api/reputation?userId=${encodeURIComponent(profileUser.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.ok) {
+          setRepData(data)
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setRepLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, profileUser?.id])
+
   if (!profileUser) return null
 
   const isMe = currentUser?.id === profileUser.id
@@ -227,11 +255,88 @@ export default function UserProfileDialog({
               About
             </span>
             <p className="text-xs text-[#271810] dark:text-[#FAF6F0] leading-relaxed">
-              {profileUser.bio ||
-                (profileUser.role === 'LANDLORD' || profileUser.role === 'AGENT'
-                  ? 'Property Manager / Host on Mapstar Verified Housing Network.'
-                  : 'Student / Resident exploring accommodations on Mapstar.')}
+              {repData?.agent?.bio ||
+                profileUser.bio ||
+                (repData?.agent?.approvalStatus === 'APPROVED'
+                  ? `Approved Property Agent${repData.agent.agencyName ? ` · ${repData.agent.agencyName}` : ''} on Mapstar.`
+                  : 'Member on Mapstar Marketplace.')}
             </p>
+          </div>
+
+          {/* Evidence-Based Category-Specific Credibility */}
+          <div className="p-3 bg-white dark:bg-[#120C08] rounded-2xl border border-[#E5DAC8]/70 dark:border-[#2D1B10] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-[#7C6859] uppercase tracking-wider">
+                Marketplace Credibility
+              </span>
+              {repData?.agent?.approvalStatus === 'APPROVED' && (
+                <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  Approved Property Agent
+                </span>
+              )}
+            </div>
+
+            {repLoading ? (
+              <p className="text-[11px] text-[#7C6859]">Loading credibility records...</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {/* Real Estate Credibility */}
+                <div className="rounded-xl border border-[#E5DAC8]/70 dark:border-[#2D1B10] bg-[#FAF7F2] dark:bg-[#1A120B] p-2.5 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-[#78350F] dark:text-[#E0904E] flex items-center gap-1">
+                      <Building className="h-3 w-3" /> Property Agent
+                    </span>
+                    <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-white dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618]">
+                      {repData?.credibility?.REAL_ESTATE?.tier || 'NEW'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-xs font-bold text-[#271810] dark:text-[#FAF6F0]">
+                    <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-400" />
+                    {repData?.credibility?.REAL_ESTATE?.overallRating !== null &&
+                    repData?.credibility?.REAL_ESTATE?.overallRating !== undefined ? (
+                      <span>
+                        {Number(repData.credibility.REAL_ESTATE.overallRating).toFixed(1)} (
+                        {repData.credibility.REAL_ESTATE.reviewCount} reviews)
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-medium text-[#7C6859]">No reviews yet</span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-[#7C6859] dark:text-[#B8A598]">
+                    {repData?.credibility?.REAL_ESTATE?.completedDealsCount ?? 0} completed deals ·{' '}
+                    {repData?.credibility?.REAL_ESTATE?.activeListingsCount ?? 0} active listings
+                  </div>
+                </div>
+
+                {/* Vehicle Seller Credibility */}
+                <div className="rounded-xl border border-[#E5DAC8]/70 dark:border-[#2D1B10] bg-[#FAF7F2] dark:bg-[#1A120B] p-2.5 space-y-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-[#78350F] dark:text-[#E0904E] flex items-center gap-1">
+                      <Car className="h-3 w-3" /> Vehicle Seller
+                    </span>
+                    <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded bg-white dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618]">
+                      {repData?.credibility?.CARS?.tier || 'NEW'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-xs font-bold text-[#271810] dark:text-[#FAF6F0]">
+                    <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-400" />
+                    {repData?.credibility?.CARS?.overallRating !== null &&
+                    repData?.credibility?.CARS?.overallRating !== undefined ? (
+                      <span>
+                        {Number(repData.credibility.CARS.overallRating).toFixed(1)} (
+                        {repData.credibility.CARS.reviewCount} reviews)
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-medium text-[#7C6859]">No reviews yet</span>
+                    )}
+                  </div>
+                  <div className="text-[10px] text-[#7C6859] dark:text-[#B8A598]">
+                    {repData?.credibility?.CARS?.completedDealsCount ?? 0} completed deals ·{' '}
+                    {repData?.credibility?.CARS?.activeListingsCount ?? 0} active listings
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Contact Details */}
