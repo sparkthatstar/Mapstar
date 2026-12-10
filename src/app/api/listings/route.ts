@@ -437,6 +437,7 @@ export async function POST(req: NextRequest) {
       area,
       address,
       annualRent,
+      agentFee: rawAgentFee,
       cautionFee,
       furnished,
       hasBorehole,
@@ -445,8 +446,8 @@ export async function POST(req: NextRequest) {
       hasCCTV,
       hasGenerator,
       hasWiFi,
+      customAmenities = [],
       status,
-      role,
       photos = [],
       videoUrl = '',
     } = body
@@ -466,8 +467,13 @@ export async function POST(req: NextRequest) {
     }
 
     const rentNumber = Number(annualRent)
-    const cautionNumber = Number(cautionFee) || Math.round(rentNumber * 0.1)
-    const agentFee = Math.round(rentNumber * 0.05)
+    const cautionNumber = Number(cautionFee) || 0
+    const agentFee = rawAgentFee !== undefined && rawAgentFee !== null && rawAgentFee !== ''
+      ? Math.max(0, Number(rawAgentFee) || 0)
+      : Math.round(rentNumber * 0.05)
+    const sanitizedCustomAmenities = Array.isArray(customAmenities)
+      ? customAmenities.map((a: any) => String(a).trim()).filter(Boolean).slice(0, 20)
+      : []
 
     // Determine approximate coordinates with a slight random jitter
     const baseCoords = AREA_COORDINATES[area] || AREA_COORDINATES[city] || [5.497, 7.025]
@@ -488,6 +494,7 @@ export async function POST(req: NextRequest) {
       sellerName: user.fullName || user.email,
       sellerRole: dbUser.role,
       sellerApprovalStatus: dbUser.agent?.approvalStatus || (dbUser.role === 'ADMIN' ? 'APPROVED' : null),
+      details: sanitizedCustomAmenities.length > 0 ? { customAmenities: sanitizedCustomAmenities } : null,
       title: title.trim(),
       description: description.trim() || `${propertyType} listing in ${area}, ${city}.`,
       propertyType,
@@ -575,6 +582,7 @@ export async function POST(req: NextRequest) {
             id: newListing.id,
             category: 'REAL_ESTATE',
             sellerId: user.id,
+            details: sanitizedCustomAmenities.length > 0 ? { customAmenities: sanitizedCustomAmenities } : undefined,
             status: newListing.status as any,
             annualRent: newListing.annualRent,
             cautionFee: newListing.cautionFee,

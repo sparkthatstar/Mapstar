@@ -271,6 +271,15 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     <Amenity ok={listing.hasGenerator} icon={<Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />} label="Generator wiring" />
                     <Amenity ok={listing.hasWiFi} icon={<Wifi className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />} label="WiFi-ready" />
                     <Amenity ok={listing.furnished} icon={<Home className="h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />} label="Furnished" />
+                    {Array.isArray(listing.details?.customAmenities) &&
+                      listing.details.customAmenities.map((custom: string) => (
+                        <Amenity
+                          key={custom}
+                          ok={true}
+                          icon={<Sparkles className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
+                          label={custom}
+                        />
+                      ))}
                   </div>
                 </section>
 
@@ -283,13 +292,8 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   </h4>
                   <div className="rounded-xl border border-[#E5DAC8] dark:border-[#382618] overflow-hidden bg-[#FAF7F2] dark:bg-[#120C08]">
                     <FeeRow label="Annual rent" value={formatNaira(listing.annualRent)} bold />
-                    <FeeRow label="Caution fee (refundable)" value={formatNaira(listing.cautionFee)} />
+                    <FeeRow label="Agent fee" value={formatNaira(listing.agentFeeCap)} />
                     <FeeRow label="Legal fee" value={formatNaira(listing.legalFee)} />
-                    <FeeRow
-                      label={`Agent fee cap (regulated)`}
-                      value={formatNaira(listing.agentFeeCap)}
-                      hint="Mapstar-capped ceiling — no excess agent fees"
-                    />
                     {fees && (
                       <>
                         <FeeRow label="Stamp duty (FIRS 0.78%)" value={formatNaira(fees.stampDuty)} />

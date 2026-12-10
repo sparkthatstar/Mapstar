@@ -29,6 +29,7 @@ import {
   Trash2,
   ShieldCheck,
   Sparkles,
+  X,
 } from 'lucide-react'
 import type { MockListing } from '@/lib/mock-data'
 import type { AuthedUser } from '@/lib/user-auth'
@@ -88,7 +89,7 @@ export default function ListPropertyDialog({
   const [address, setAddress] = useState('')
   const [propertyType, setPropertyType] = useState('SELF_CONTAINED')
   const [annualRent, setAnnualRent] = useState('')
-  const [cautionFee, setCautionFee] = useState('')
+  const [agentFee, setAgentFee] = useState('')
   const [description, setDescription] = useState('')
   const [status, setStatus] = useState<'AVAILABLE' | 'COMING_SOON' | 'UNDER_INSPECTION'>('AVAILABLE')
 
@@ -100,6 +101,8 @@ export default function ListPropertyDialog({
   const [hasCCTV, setHasCCTV] = useState(false)
   const [hasWiFi, setHasWiFi] = useState(false)
   const [furnished, setFurnished] = useState(false)
+  const [customAmenities, setCustomAmenities] = useState<string[]>([])
+  const [customAmenityInput, setCustomAmenityInput] = useState('')
 
   // Media (Photos & Video)
   const [photos, setPhotos] = useState<string[]>([])
@@ -284,7 +287,7 @@ export default function ListPropertyDialog({
           address: address || `${area}, ${city}`,
           propertyType,
           annualRent: rentNum,
-          cautionFee: parseInt(cautionFee, 10) || Math.round(rentNum * 0.1),
+          agentFee: parseInt(agentFee, 10) || 0,
           description: description || `Modern ${propertyType.toLowerCase()} located in ${area}, ${city}.`,
           status,
           hasBorehole,
@@ -294,6 +297,7 @@ export default function ListPropertyDialog({
           hasCCTV,
           hasWiFi,
           furnished,
+          customAmenities,
           photos,
           videoUrl,
         }),
@@ -311,7 +315,9 @@ export default function ListPropertyDialog({
         // Reset form
         setTitle('')
         setAnnualRent('')
-        setCautionFee('')
+        setAgentFee('')
+        setCustomAmenities([])
+        setCustomAmenityInput('')
         setDescription('')
         setAddress('')
         setPhotos([])
@@ -731,15 +737,15 @@ export default function ListPropertyDialog({
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="prop-caution" className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
-                      Refundable Caution Deposit (₦)
+                    <Label htmlFor="prop-agent-fee" className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
+                      Agent Fee (₦)
                     </Label>
                     <Input
-                      id="prop-caution"
+                      id="prop-agent-fee"
                       type="number"
-                      placeholder="e.g. 25000 (Defaults to 10%)"
-                      value={cautionFee}
-                      onChange={(e) => setCautionFee(e.target.value)}
+                      placeholder="e.g. 25000 (Optional)"
+                      value={agentFee}
+                      onChange={(e) => setAgentFee(e.target.value)}
                       className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
                     />
                   </div>
@@ -778,6 +784,65 @@ export default function ListPropertyDialog({
                       <span>{amenity.label}</span>
                     </label>
                   ))}
+                </div>
+
+                {/* Custom Amenities Input & Chips */}
+                <div className="pt-2 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="text"
+                      placeholder="Add custom amenity (e.g. Solar Inverter, POP Ceiling, Wardrobe)"
+                      value={customAmenityInput}
+                      onChange={(e) => setCustomAmenityInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          const trimmed = customAmenityInput.trim()
+                          if (trimmed && !customAmenities.includes(trimmed)) {
+                            setCustomAmenities((prev) => [...prev, trimmed])
+                            setCustomAmenityInput('')
+                          }
+                        }
+                      }}
+                      className="h-8 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const trimmed = customAmenityInput.trim()
+                        if (trimmed && !customAmenities.includes(trimmed)) {
+                          setCustomAmenities((prev) => [...prev, trimmed])
+                          setCustomAmenityInput('')
+                        }
+                      }}
+                      className="h-8 px-3 text-xs font-semibold border-[#78350F]/40 text-[#78350F] dark:text-[#E0904E] cursor-pointer shrink-0"
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" /> Add
+                    </Button>
+                  </div>
+
+                  {customAmenities.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {customAmenities.map((item) => (
+                        <span
+                          key={item}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-[#2A1810] border border-[#78350F]/40 text-[#78350F] dark:text-[#E0904E]"
+                        >
+                          <span>{item}</span>
+                          <button
+                            type="button"
+                            onClick={() => setCustomAmenities((prev) => prev.filter((a) => a !== item))}
+                            className="hover:text-rose-600 cursor-pointer"
+                            title="Remove amenity"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
               </>
