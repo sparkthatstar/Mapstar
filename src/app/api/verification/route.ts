@@ -55,18 +55,39 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'BVN must be an 11-digit number.' }, { status: 400 })
     }
 
+    const normalizedType = type === 'LANDLORD' ? 'AGENT' : type
+
     const application = await submitVerificationApplication({
       userId: user.id,
       userEmail: user.email,
       fullName: user.fullName || user.email,
       phone: user.phone || undefined,
-      type,
+      type: normalizedType,
       nin: nin ? nin.replace(/\s+/g, '') : undefined,
       bvn: bvn ? bvn.replace(/\s+/g, '') : undefined,
       businessName,
       propertyOrOfficeAddress,
       notes,
     })
+
+    if (normalizedType === 'AGENT') {
+      const { db } = await import('@/lib/db')
+      await db.agent.upsert({
+        where: { userId: user.id },
+        update: {
+          approvalStatus: 'PENDING',
+          agencyName: businessName || undefined,
+          bio: notes || undefined,
+          rejectionReason: null,
+        },
+        create: {
+          userId: user.id,
+          approvalStatus: 'PENDING',
+          agencyName: businessName || null,
+          bio: notes || null,
+        },
+      })
+    }
 
     return NextResponse.json({
       success: true,

@@ -209,19 +209,117 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Enforce listing permission: only Admin, Landlord, or Agent can post listings
-    const isAuthorized = user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'
-    if (!isAuthorized) {
+    // Enforce listing permission by category:
+    // - REAL_ESTATE: Only Admin or Agent with approvalStatus === 'APPROVED'
+    // - CARS: Any active registered user with canSellCars === true
+    const body = await req.json()
+    const category = body.category === 'CARS' ? 'CARS' : 'REAL_ESTATE'
+
+    const dbUser = await db.user.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true,
+        role: true,
+        status: true,
+        canSellCars: true,
+        ninVerified: true,
+        bvnVerified: true,
+        agent: { select: { id: true, approvalStatus: true } },
+      },
+    })
+
+    if (!dbUser || dbUser.status !== 'ACTIVE') {
       return NextResponse.json(
-        {
-          error:
-            'Only approved Landlords, Verified Agents, and Administrators can post listings on Mapstar. Please apply for Landlord or Agent verification under your profile in "Me".',
-        },
+        { error: 'Your account is not active.' },
         { status: 403 }
       )
     }
 
-    const body = await req.json()
+    if (category === 'REAL_ESTATE') {
+      const isApprovedAgent = dbUser.agent?.approvalStatus === 'APPROVED'
+      if (dbUser.role !== 'ADMIN' && !isApprovedAgent) {
+        return NextResponse.json(
+          {
+            error:
+              'Only approved Property Agents and Administrators can publish real estate listings. Please apply for Agent approval under "Me".',
+          },
+          { status: 403 }
+        )
+      }
+    } else {
+      if (dbUser.role !== 'ADMIN' && !dbUser.canSellCars) {
+        return NextResponse.json(
+          { error: 'Vehicle listing privileges are currently suspended for this account.' },
+          { status: 403 }
+        )
+      }
+
+      const {
+        title,
+        description = '',
+        make,
+        model,
+        year,
+        mileage,
+        transmission,
+        fuelType,
+        condition,
+        price,
+        city,
+        state,
+        area,
+        photos = [],
+        videoUrl = '',
+      } = body
+
+      if (!title || !make || !model || !year || !price || !city) {
+        return NextResponse.json(
+          { error: 'Missing required vehicle fields (title, make, model, year, price, city)' },
+          { status: 400 }
+        )
+      }
+
+      if (!Array.isArray(photos) || photos.length === 0) {
+        return NextResponse.json(
+          { error: 'At least one photo of the vehicle is required.' },
+          { status: 400 }
+        )
+      }
+
+      const createdCar = await db.listing.create({
+        data: {
+          category: 'CARS',
+          propertyId: null,
+          sellerId: user.id,
+          status: 'AVAILABLE',
+          annualRent: Number(price),
+          photoCount: photos.length,
+          hasVideoWalkthrough: Boolean(videoUrl),
+          photoUrlsJson: JSON.stringify(photos),
+          videoUrl: videoUrl || null,
+          details: {
+            title: String(title).trim(),
+            description: String(description || '').trim(),
+            make: String(make).trim(),
+            model: String(model).trim(),
+            year: Number(year),
+            mileage: mileage ? Number(mileage) : null,
+            transmission: transmission || 'Automatic',
+            fuelType: fuelType || 'Petrol',
+            condition: condition || 'Foreign Used',
+            city: String(city).trim(),
+            state: String(state || city).trim(),
+            area: String(area || city).trim(),
+          },
+        },
+      })
+
+      return NextResponse.json({
+        success: true,
+        listing: createdCar,
+        message: 'Vehicle listing published successfully.',
+      }, { status: 201 })
+    }
 
     const {
       title,

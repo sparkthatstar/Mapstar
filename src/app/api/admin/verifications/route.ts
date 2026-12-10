@@ -137,6 +137,35 @@ export async function POST(req: NextRequest) {
       adminEmail: auth.email || process.env.ADMIN_EMAIL || 'admin@mapstar.ng',
     })
 
+    // Sync Agent.approvalStatus when an AGENT/LANDLORD listing application is approved or rejected
+    const app = await db.verificationApplication.findUnique({
+      where: { id: applicationId },
+      select: { userId: true, type: true, businessName: true },
+    })
+    if (app && (app.type === 'AGENT' || app.type === 'LANDLORD')) {
+      const isApprove = action === 'APPROVE' || action === 'APPROVED'
+      const isReject = action === 'REJECT' || action === 'REJECTED'
+      if (isApprove || isReject) {
+        await db.agent.upsert({
+          where: { userId: app.userId },
+          update: {
+            approvalStatus: isApprove ? 'APPROVED' : 'REJECTED',
+            approvedAt: isApprove ? new Date() : null,
+            approvedBy: isApprove ? (auth.email || 'admin') : null,
+            rejectionReason: isReject ? (body.rejectionReason || 'Application rejected by administrator') : null,
+          },
+          create: {
+            userId: app.userId,
+            approvalStatus: isApprove ? 'APPROVED' : 'REJECTED',
+            approvedAt: isApprove ? new Date() : null,
+            approvedBy: isApprove ? (auth.email || 'admin') : null,
+            rejectionReason: isReject ? (body.rejectionReason || 'Application rejected by administrator') : null,
+            agencyName: app.businessName || null,
+          },
+        })
+      }
+    }
+
     return NextResponse.json(result)
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to process application' }, { status: 500 })
