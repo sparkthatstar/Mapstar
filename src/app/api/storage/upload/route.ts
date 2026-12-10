@@ -4,12 +4,15 @@ import { createClient } from '@supabase/supabase-js'
 
 export const dynamic = 'force-dynamic'
 
-const supabaseUrl = (() => {
+function getSupabaseUrl(): string {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
   if (!url) throw new Error('NEXT_PUBLIC_SUPABASE_URL environment variable is required')
   return url
-})()
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+}
+
+function getSupabaseKey(): string {
+  return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ''
+}
 
 /**
  * POST /api/storage/upload
@@ -38,6 +41,8 @@ export async function POST(req: NextRequest) {
     const contentType = file.type || (type === 'video' ? 'video/mp4' : 'image/jpeg')
 
     // 1. Upload directly to storage endpoint using fetch
+    const supabaseUrl = getSupabaseUrl()
+    const supabaseKey = getSupabaseKey()
     if (supabaseUrl && supabaseKey) {
       try {
         const uploadUrl = `${supabaseUrl}/storage/v1/object/listings/${fileName}`
