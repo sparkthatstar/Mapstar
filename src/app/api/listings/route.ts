@@ -635,6 +635,72 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+/**
+ * DELETE /api/listings?listingId=<id>
+ * Allows listing owner or administrator to delist/delete a listing.
+ */
+export async function DELETE(req: NextRequest) {
+  try {
+    let adminSession = null
+    let user = null
+    try { adminSession = await getAdminSession() } catch {}
+    try { user = await getUserSession() } catch {}
+    const isAdmin = Boolean(adminSession || (user && user.role === 'ADMIN'))
+
+    if (!isAdmin && !user) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+    }
+
+    const { searchParams } = new URL(req.url)
+    const listingId = searchParams.get('listingId')?.trim()
+    if (!listingId) {
+      return NextResponse.json({ error: 'listingId is required' }, { status: 400 })
+    }
+
+    const existing = await db.listing.findUnique({
+      where: { id: listingId },
+      include: {
+        property: {
+          include: {
+            agent: { select: { userId: true } },
+            landlord: { select: { userId: true } },
+          },
+        },
+      },
+    })
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Listing not found' }, { status: 404 })
+    }
+
+    const ownerUserId =
+      existing.sellerId ||
+      existing.property?.agent?.userId ||
+      existing.property?.landlord?.userId
+
+    if (!isAdmin && (!user || ownerUserId !== user.id)) {
+      return NextResponse.json(
+        { error: 'Forbidden: You can only delete your own listings.' },
+        { status: 403 }
+      )
+    }
+
+    await db.listing.update({
+      where: { id: listingId },
+      data: { status: 'DELISTED' },
+    })
+
+    return NextResponse.json({
+      success: true,
+      message: 'Listing has been delisted.',
+      listingId,
+    })
+  } catch (err: any) {
+    console.error('DELETE /api/listings error:', err)
+    return NextResponse.json({ error: err.message || 'Failed to delete listing' }, { status: 500 })
+  }
+}
+
 function haversine(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371
   const dLat = ((lat2 - lat1) * Math.PI) / 180
