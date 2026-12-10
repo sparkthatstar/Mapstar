@@ -1125,24 +1125,8 @@ export default function CustomerServiceView({
                       </Badge>
                     </h2>
                     <p className="text-xs text-amber-100/90">
-                      Direct line with Mapstar personnel to schedule physical lodge inspections and unlock Grade III status.
+                      Direct line with Mapstar support for approved agents and marketplace inquiries.
                     </p>
-                  </div>
-                </div>
-
-                {/* Grade System Explainer Banner */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 text-[11px] border-t border-white/15">
-                  <div className="p-2 rounded-xl bg-white/10 backdrop-blur-xs">
-                    <span className="font-extrabold text-stone-300 block">GRADE I · Approved Lister</span>
-                    <span className="text-amber-100 text-[10px]">Unverified identity, active listing privileges</span>
-                  </div>
-                  <div className="p-2 rounded-xl bg-white/10 backdrop-blur-xs">
-                    <span className="font-extrabold text-sky-200 block">GRADE II · Identity Verified</span>
-                    <span className="text-amber-100 text-[10px]">Persona verified account, verified badge</span>
-                  </div>
-                  <div className="p-2 rounded-xl bg-amber-400/20 border border-amber-300/40">
-                    <span className="font-black text-amber-300 block">GRADE III · Physically Confirmed</span>
-                    <span className="text-amber-100 text-[10px]">Inspected on-site by Mapstar personnel</span>
                   </div>
                 </div>
               </div>
@@ -1152,12 +1136,12 @@ export default function CustomerServiceView({
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => handleSendAgentChat("Hello Mapstar Agent, I would like to schedule a physical lodge inspection to upgrade my listing to Grade III.")}
+                  onClick={() => handleSendAgentChat("Hello Mapstar Support, I have an inquiry regarding my listing.")}
                   disabled={sendingAgentChat}
                   className="h-8 text-xs bg-white border-[#E5DAC8] hover:bg-amber-50 text-[#78350F] font-semibold rounded-xl"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                  Request Grade III Physical Inspection
+                  Message Mapstar Support
                 </Button>
                 <Button
                   size="sm"

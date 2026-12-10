@@ -193,30 +193,6 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 
             {/* Badges */}
             <div className="flex flex-wrap gap-1.5 mb-5">
-              {/* Grade Badge */}
-              {(() => {
-                const grade = listing.grade || (listing.physicallyVerified ? 'GRADE_III' : 'GRADE_I')
-                if (grade === 'GRADE_III') {
-                  return (
-                    <Badge variant="outline" className="gap-1.5 px-2.5 py-1 border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300 font-bold">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Grade III (Physically Confirmed)
-                    </Badge>
-                  )
-                }
-                if (grade === 'GRADE_II') {
-                  return (
-                    <Badge variant="outline" className="gap-1.5 px-2.5 py-1 border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300 font-semibold">
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Grade II (Verified Identity)
-                    </Badge>
-                  )
-                }
-                return (
-                  <Badge variant="outline" className="gap-1.5 px-2.5 py-1 border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-300 font-medium">
-                    <Shield className="h-3.5 w-3.5 text-slate-500" /> Grade I (Approved Account)
-                  </Badge>
-                )
-              })()}
-
               {listing.physicallyVerified && (
                 <Badge variant="outline" className="gap-1 border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Physically verified

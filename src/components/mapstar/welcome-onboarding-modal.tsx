@@ -134,7 +134,7 @@ export default function WelcomeOnboardingModal({
             {currentStep === 4 &&
               'No surprise agent charges or duplicate payments. Every fee is regulated and broken down transparently.'}
             {currentStep === 5 &&
-              'Request a physical inspection, chat directly with verified landlords, and secure your key handover.'}
+              'Message the Property Agent or Vehicle Seller directly, inspect, and track your deal.'}
           </DialogDescription>
         </div>
 
@@ -381,13 +381,13 @@ export default function WelcomeOnboardingModal({
                   </span>
                 </div>
                 <p className="text-xs text-emerald-950 dark:text-emerald-200 leading-relaxed">
-                  Browse the lodges on the left feed, tap any lodge card to review details, and click <strong>Inspect</strong> to view photos, verify facilities, or request an inspection.
+                  Browse listings on the feed, tap any card to review details, and click <strong>Message Agent</strong> to chat directly with the agent or seller.
                 </p>
               </div>
 
               <div className="rounded-xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-3 text-xs flex items-center justify-between">
                 <div>
-                  <span className="font-bold text-[#271810] dark:text-[#FAF6F0] block">Direct Landlord Contact</span>
+                  <span className="font-bold text-[#271810] dark:text-[#FAF6F0] block">Direct Agent &amp; Seller Contact</span>
                   <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598]">
                     Verified phone numbers and chat are available directly inside each lodge details page.
                   </span>

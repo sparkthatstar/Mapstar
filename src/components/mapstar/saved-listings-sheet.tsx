@@ -146,13 +146,8 @@ export default function SavedListingsSheet({
 
                       <div className="flex items-center gap-1.5 mt-1">
                         <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-950/60 text-[#78350F] dark:text-amber-300">
-                          {PROPERTY_TYPE_LABELS[listing.propertyType] || 'Lodge'}
+                          {listing.category === 'CARS' ? 'Vehicle' : (PROPERTY_TYPE_LABELS[listing.propertyType] || 'Property')}
                         </span>
-                        {listing.grade && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-                            {listing.grade}
-                          </span>
-                        )}
                       </div>
                     </div>
 

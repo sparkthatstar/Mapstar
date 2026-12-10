@@ -1779,10 +1779,10 @@ function AgentLandlordChatsTab() {
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1">
                       <Building className="h-3.5 w-3.5 text-amber-400" />
-                      Lodge Listings ({selectedThread.listings.length})
+                      Property Listings ({selectedThread.listings.length})
                     </span>
                     <span className="text-slate-500 text-[10px]">
-                      Upgrade to Grade III upon physical inspection
+                      Confirm listing on-site
                     </span>
                   </div>
 
@@ -1792,31 +1792,29 @@ function AgentLandlordChatsTab() {
                         key={l.id}
                         className="bg-[#090D18] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
                       >
-                        <div className="font-bold text-white truncate">{l.title || 'Lodge'}</div>
+                        <div className="font-bold text-white truncate">{l.title || 'Property'}</div>
                         <div className="text-[10px] text-slate-400 truncate">
                           {l.area}, {l.city} · {formatNaira(l.annualRent)}/yr
                         </div>
                         <div className="flex items-center justify-between pt-1">
                           <Badge
                             className={`text-[9px] font-bold ${
-                              l.grade === 'GRADE_III' || l.physicallyVerified
-                                ? 'bg-amber-400 text-amber-950 border-amber-300'
-                                : l.grade === 'GRADE_II'
-                                ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
+                              l.physicallyVerified
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                                 : 'bg-stone-500/20 text-stone-300 border-stone-500/30'
                             }`}
                           >
-                            {l.grade === 'GRADE_III' || l.physicallyVerified ? '⭐ Grade III' : l.grade === 'GRADE_II' ? 'Grade II' : 'Grade I'}
+                            {l.physicallyVerified ? 'Physically Confirmed' : 'Active'}
                           </Badge>
 
-                          {!l.physicallyVerified && l.grade !== 'GRADE_III' && (
+                          {!l.physicallyVerified && (
                             <Button
                               size="sm"
                               onClick={() => handleUpgradeListing(l.id)}
                               disabled={upgradingId === l.id}
                               className="h-6 px-2 text-[10px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg cursor-pointer"
                             >
-                              {upgradingId === l.id ? 'Upgrading…' : 'Upgrade Grade III'}
+                              {upgradingId === l.id ? 'Confirming…' : 'Confirm On-Site'}
                             </Button>
                           )}
                         </div>

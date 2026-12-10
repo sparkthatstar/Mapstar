@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 import type { MockListing } from '@/lib/mock-data'
 import type { AuthedUser } from '@/lib/user-auth'
+import { NIGERIA_STATES } from '@/lib/nigeria-states'
 
 interface ListPropertyDialogProps {
   open: boolean
@@ -50,11 +51,6 @@ const PROPERTY_TYPES = [
   { value: 'THREE_BEDROOM_FLAT', label: '3-Bedroom Flat' },
   { value: 'DUPLEX', label: 'Duplex' },
 ]
-
-const POPULAR_AREAS: Record<string, string[]> = {
-  Owerri: ['Ikenegbu', 'Aladinma', 'Eziobodo (FUTO)', 'Ihiagwa (FUTO)', 'Umuguma', 'World Bank', 'Works Layout'],
-  Enugu: ['Independence Layout', 'New Haven', 'Ogui', 'Abakpa', 'Trans-Ekulu', 'GRA', 'Achara Layout'],
-}
 
 export default function ListPropertyDialog({
   open,
@@ -82,10 +78,11 @@ export default function ListPropertyDialog({
   const [carCondition, setCarCondition] = useState('Foreign Used')
   const [carPrice, setCarPrice] = useState('')
 
-  // Listing fields
+  // Listing fields (All-Nigeria coverage)
   const [title, setTitle] = useState('')
-  const [city, setCity] = useState<'Owerri' | 'Enugu'>('Owerri')
-  const [area, setArea] = useState('Eziobodo (FUTO)')
+  const [stateName, setStateName] = useState('Lagos')
+  const [city, setCity] = useState('')
+  const [area, setArea] = useState('')
   const [address, setAddress] = useState('')
   const [propertyType, setPropertyType] = useState('SELF_CONTAINED')
   const [annualRent, setAnnualRent] = useState('')
@@ -116,12 +113,6 @@ export default function ListPropertyDialog({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
-
-  // Classified grade based on user's verification status:
-  // Listings made by a verified account are automatically Grade II.
-  // Listings made by unverified accounts are automatically Grade I.
-  const isUserIdentityVerified = Boolean(user?.ninVerified || user?.bvnVerified || user?.role === 'ADMIN')
-  const classifiedGrade: 'GRADE_I' | 'GRADE_II' = isUserIdentityVerified ? 'GRADE_II' : 'GRADE_I'
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files
@@ -232,10 +223,10 @@ export default function ListPropertyDialog({
             fuelType: carFuelType,
             condition: carCondition,
             price: priceNum,
-            city,
-            state: city === 'Owerri' ? 'Imo' : 'Enugu',
-            area,
-            description: description || `${carCondition} ${carYear} ${carMake} ${carModel} available in ${area}, ${city}.`,
+            city: city.trim() || stateName,
+            state: stateName,
+            area: area.trim() || city.trim() || stateName,
+            description: description || `${carCondition} ${carYear} ${carMake} ${carModel} available in ${area || city || stateName}.`,
             photos,
             videoUrl,
           }),
@@ -281,10 +272,10 @@ export default function ListPropertyDialog({
         body: JSON.stringify({
           category: 'REAL_ESTATE',
           title,
-          city,
-          state: city === 'Owerri' ? 'Imo' : 'Enugu',
-          area,
-          address: address || `${area}, ${city}`,
+          city: city.trim() || stateName,
+          state: stateName,
+          area: area.trim() || city.trim() || stateName,
+          address: address || `${area || city || stateName}, ${stateName}`,
           propertyType,
           annualRent: rentNum,
           agentFee: parseInt(agentFee, 10) || 0,
@@ -345,7 +336,7 @@ export default function ListPropertyDialog({
           </div>
           <DialogTitle className="sr-only">List Your Property</DialogTitle>
           <DialogDescription className="text-amber-100/80 text-xs">
-            Connect directly with verified tenants looking for lodges across Imo & Enugu.
+            Connect directly with tenants and buyers across all 36 Nigerian states &amp; FCT.
           </DialogDescription>
         </div>
 
@@ -391,34 +382,6 @@ export default function ListPropertyDialog({
                   <div className="flex-1 leading-snug">{error}</div>
                 </div>
               )}
-
-              {/* LISTING GRADE CLASSIFICATION BANNER */}
-              <div
-                className={`p-3.5 rounded-2xl border flex items-start gap-3 ${
-                  classifiedGrade === 'GRADE_II'
-                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-200'
-                    : 'border-slate-200 bg-slate-50/70 text-slate-800 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-200'
-                }`}
-              >
-                <div className="h-8 w-8 rounded-xl bg-white dark:bg-slate-800 border border-current/20 flex items-center justify-center shrink-0 mt-0.5">
-                  <ShieldCheck className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
-                </div>
-                <div className="text-xs space-y-1">
-                  <div className="font-bold flex items-center gap-1.5">
-                    <span>
-                      Listing Classification:{' '}
-                      {classifiedGrade === 'GRADE_II' ? 'Grade II (Verified Account)' : 'Grade I (Unverified Account)'}
-                    </span>
-                    <Sparkles className="h-3 w-3 text-amber-500" />
-                  </div>
-                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                    {classifiedGrade === 'GRADE_II'
-                      ? 'Because your account is verified, this listing is automatically classified as Grade II.'
-                      : 'Listings made by unverified accounts are automatically classified as Grade I. Get verified under "Me" to automatically publish as Grade II.'}{' '}
-                    Mapstar personnel can physically confirm the lodge to upgrade it to <strong>Grade III</strong>.
-                  </p>
-                </div>
-              </div>
 
               {/* CATEGORY SELECTION: PROPERTY (APPROVED AGENTS) VS VEHICLE (ANY ACTIVE USER) */}
               <div className="space-y-2">
@@ -588,31 +551,49 @@ export default function ListPropertyDialog({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City</Label>
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">State</Label>
                       <select
-                        value={city}
-                        onChange={(e) => {
-                          const nextCity = e.target.value as 'Owerri' | 'Enugu'
-                          setCity(nextCity)
-                          setArea(POPULAR_AREAS[nextCity][0])
-                        }}
+                        value={stateName}
+                        onChange={(e) => setStateName(e.target.value)}
                         className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
                       >
-                        <option value="Owerri">Owerri (Imo State)</option>
-                        <option value="Enugu">Enugu (Enugu State)</option>
+                        {NIGERIA_STATES.map((s) => (
+                          <option key={s.name} value={s.name}>
+                            {s.name}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Listing Title (Optional)</Label>
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City / Town *</Label>
                       <Input
-                        placeholder="e.g. Clean 2018 Toyota Camry XLE"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
+                        required
+                        placeholder="e.g. Lekki, Wuse, Owerri"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
                         className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
                       />
                     </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Neighborhood / Area</Label>
+                      <Input
+                        placeholder="e.g. Phase 1, Wuse II"
+                        value={area}
+                        onChange={(e) => setArea(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Listing Title (Optional)</Label>
+                    <Input
+                      placeholder="e.g. Clean 2018 Toyota Camry XLE"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                    />
                   </div>
                 </div>
               ) : (
@@ -637,36 +618,42 @@ export default function ListPropertyDialog({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City</Label>
+                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">State *</Label>
                     <select
-                      value={city}
-                      onChange={(e) => {
-                        const nextCity = e.target.value as 'Owerri' | 'Enugu'
-                        setCity(nextCity)
-                        setArea(POPULAR_AREAS[nextCity][0])
-                      }}
+                      value={stateName}
+                      onChange={(e) => setStateName(e.target.value)}
                       className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs text-[#271810] dark:text-[#FAF6F0] focus:outline-none focus:border-[#78350F] dark:focus:border-[#B45309]"
                     >
-                      <option value="Owerri">Owerri (Imo State)</option>
-                      <option value="Enugu">Enugu (Enugu State)</option>
+                      {NIGERIA_STATES.map((s) => (
+                        <option key={s.name} value={s.name}>
+                          {s.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Neighborhood / Campus Area</Label>
-                    <select
+                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City / Town *</Label>
+                    <Input
+                      required
+                      placeholder="e.g. Ikeja, Wuse, Owerri, Port Harcourt"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Neighborhood / Area *</Label>
+                    <Input
+                      required
+                      placeholder="e.g. Victoria Island, Gwarinpa, Eziobodo"
                       value={area}
                       onChange={(e) => setArea(e.target.value)}
-                      className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs text-[#271810] dark:text-[#FAF6F0] focus:outline-none focus:border-[#78350F] dark:focus:border-[#B45309]"
-                    >
-                      {POPULAR_AREAS[city].map((a) => (
-                        <option key={a} value={a}>
-                          {a}
-                        </option>
-                      ))}
-                    </select>
+                      className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                    />
                   </div>
                 </div>
 

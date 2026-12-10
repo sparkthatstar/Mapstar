@@ -49,9 +49,9 @@ const FAQS: FaqItem[] = [
       'Under Mapstar platform regulations and State Tenancy consumer protection standards, certified agents are strictly prohibited from demanding more than 5% of annual rent as agency or finding fees. Unapproved inspection charges or registration fees are strictly banned. If an agent overcharges, file a complaint under "Me" for fee reimbursement and agent sanctions.',
   },
   {
-    question: 'How do I know if a lodge is physically verified?',
+    question: 'How do I evaluate a Property Agent or Vehicle Seller?',
     answer:
-      'Mapstar uses a 3-tier credibility classification. Grade I indicates an approved account. Grade II indicates identity-verified landlords/agents (via government ID / Persona). Grade III indicates the lodge has been physically inspected on-site by Mapstar personnel with confirmed coordinates, borehole water, and electricity checks.',
+      'Every agent and vehicle seller has an evidence-based credibility profile showing verified reviews and completed deals separated by category (Property vs Vehicle).',
   },
   {
     question: 'How are caution fees protected and refunded?',
@@ -548,10 +548,10 @@ export default function SettingsView({
 
               <div className="p-3.5 rounded-2xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8]/70 dark:border-[#382618] space-y-1">
                 <span className="text-xs font-extrabold text-[#271810] dark:text-white flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-amber-500" /> Physical Verification (Grade III)
+                  <Sparkles className="h-4 w-4 text-amber-500" /> Evidence-Based Credibility
                 </span>
                 <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-relaxed">
-                  Properties inspected on-site by Mapstar personnel receive Grade III status, verifying actual light, water, and building integrity.
+                  Agent and seller ratings are earned strictly from verified, completed on-platform deals and real reviews.
                 </p>
               </div>
             </div>

@@ -1110,8 +1110,8 @@ export default function MeView({
                     <span className="text-[10px] text-slate-500">Verified credentials prevent ghost lodges</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#120C08] border border-slate-200/80 dark:border-slate-800">
-                    <span className="font-bold block text-slate-800 dark:text-slate-200">2. Grade II Status</span>
-                    <span className="text-[10px] text-slate-500">Verified lister lodges get Grade II badge</span>
+                    <span className="font-bold block text-slate-800 dark:text-slate-200">2. Agent Approval</span>
+                    <span className="text-[10px] text-slate-500">Approved agents can publish properties across Nigeria</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#120C08] border border-slate-200/80 dark:border-slate-800">
                     <span className="font-bold block text-slate-800 dark:text-slate-200">3. Direct Inquiries</span>

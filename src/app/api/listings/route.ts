@@ -8,6 +8,7 @@ import {
   USER_COOKIE_OPTIONS,
 } from '@/lib/user-auth'
 import { db } from '@/lib/db'
+import { getStateCenter } from '@/lib/nigeria-states'
 
 export const dynamic = 'force-dynamic'
 
@@ -138,15 +139,9 @@ export async function GET(req: NextRequest) {
         ownerUser?.role === 'ADMIN'
       )
 
-      const grade: 'GRADE_I' | 'GRADE_II' | 'GRADE_III' = l.physicallyVerified
-        ? 'GRADE_III'
-        : isOwnerVerified
-        ? 'GRADE_II'
-        : 'GRADE_I'
-
       if (category === 'CARS' || !l.property) {
-        const carCity = details.city || 'Owerri'
-        const coords = AREA_COORDINATES[details.area || carCity] || AREA_COORDINATES[carCity] || [5.497, 7.025]
+        const carCity = details.city || 'Lagos'
+        const coords = AREA_COORDINATES[details.area || carCity] || AREA_COORDINATES[carCity] || getStateCenter(details.state || carCity)
         return {
           id: l.id,
           category: 'CARS',
@@ -196,7 +191,6 @@ export async function GET(req: NextRequest) {
           rating: repForCategory?.overallRating ?? null,
           reviewsCount: repForCategory?.reviewCount ?? 0,
           photoUrls: photos.length > 0 ? photos : ['/lodge-exterior.jpg'],
-          grade,
         }
       }
 
@@ -249,7 +243,6 @@ export async function GET(req: NextRequest) {
         rating: repForCategory?.overallRating ?? null,
         reviewsCount: repForCategory?.reviewCount ?? 0,
         photoUrls: photos.length > 0 ? photos : ['/lodge-exterior.jpg', '/lodge-room.jpg'],
-        grade,
       }
     })
   } catch (err: any) {
@@ -434,6 +427,7 @@ export async function POST(req: NextRequest) {
       description = '',
       propertyType,
       city,
+      state,
       area,
       address,
       annualRent,
@@ -476,14 +470,13 @@ export async function POST(req: NextRequest) {
       : []
 
     // Determine approximate coordinates with a slight random jitter
-    const baseCoords = AREA_COORDINATES[area] || AREA_COORDINATES[city] || [5.497, 7.025]
+    const resolvedState = String(state || (city === 'Owerri' ? 'Imo' : city === 'Enugu' ? 'Enugu' : 'FCT Abuja')).trim()
+    const baseCoords = AREA_COORDINATES[area] || AREA_COORDINATES[city] || getStateCenter(resolvedState)
     const jitterLat = (Math.random() - 0.5) * 0.008
     const jitterLng = (Math.random() - 0.5) * 0.008
     const finalLat = Number((baseCoords[0] + jitterLat).toFixed(6))
     const finalLng = Number((baseCoords[1] + jitterLng).toFixed(6))
 
-    const isUserIdentityVerified = Boolean(dbUser.ninVerified || dbUser.bvnVerified || dbUser.role === 'ADMIN')
-    const initialGrade: 'GRADE_I' | 'GRADE_II' = isUserIdentityVerified ? 'GRADE_II' : 'GRADE_I'
     const propertyId = `prop_${Date.now()}`
 
     const newListing: MockListing = {
@@ -498,8 +491,8 @@ export async function POST(req: NextRequest) {
       title: title.trim(),
       description: description.trim() || `${propertyType} listing in ${area}, ${city}.`,
       propertyType,
-      city,
-      state: city === 'Owerri' ? 'Imo' : 'Enugu',
+      city: city.trim(),
+      state: resolvedState,
       area: area.trim(),
       address: address?.trim() || `${area}, ${city}`,
       latitude: finalLat,
@@ -533,7 +526,6 @@ export async function POST(req: NextRequest) {
       rating: null,
       reviewsCount: 0,
       photoUrls: photos,
-      grade: initialGrade,
     }
 
     // Link approved agent profile (never create Landlord profile)
