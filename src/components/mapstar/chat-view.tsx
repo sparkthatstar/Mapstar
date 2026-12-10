@@ -1142,7 +1142,19 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
   // Instantly position scroll at the absolute bottom BEFORE paint (prevents visible scroll down from top)
   useLayoutEffect(() => {
     const el = messagesContainerRef.current
-    if (!el) return
+
+    // On phones the conversation pane (and this feed) is only mounted after the
+    // user taps a chat, so this effect can run while the ref is still null. Mark
+    // the chat ready anyway: otherwise the feed mounts later already holding
+    // messages but stays at opacity-0 and looks empty ("messages not delivering").
+    // activeChatOpen is a dependency so the scroll pin runs the moment it mounts.
+    if (!el) {
+      if (!loading) {
+        setIsChatReady(true)
+        isChannelSwitchingRef.current = false
+      }
+      return
+    }
 
     if (messages.length > 0) {
       el.scrollTop = el.scrollHeight
@@ -1161,7 +1173,15 @@ export default function ChatView({ user, active = true, onOpenAuth, onOpenListin
       setIsChatReady(true)
       isChannelSwitchingRef.current = false
     }
-  }, [messages, loading])
+  }, [messages, loading, activeChatOpen])
+
+  // Safety net: if a fetch stalls or the feed ref mounts after messages have
+  // already loaded, never leave the conversation permanently invisible.
+  useEffect(() => {
+    if (!activeChatOpen || isChatReady) return
+    const timer = setTimeout(() => setIsChatReady(true), 500)
+    return () => clearTimeout(timer)
+  }, [activeChatOpen, isChatReady, messages.length])
 
   // Message list changes: maintain bottom position instantly (no visible scroll down from top)
   useEffect(() => {
