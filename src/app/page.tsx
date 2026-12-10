@@ -661,39 +661,6 @@ export default function Home() {
                ========================================================================= */}
             <div className="shrink-0 bg-white dark:bg-[#1A120B] border-b border-[#E5DAC8] dark:border-[#382618] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
               <div className="flex flex-col gap-2.5 max-w-full mx-auto">
-                {/* Marketplace Category Switcher: Find a Property vs Find a Vehicle */}
-                <div className="flex items-center gap-2 w-full rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveCategory('REAL_ESTATE')
-                    }}
-                    className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                      activeCategory === 'REAL_ESTATE'
-                        ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
-                        : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                    }`}
-                  >
-                    <HomeIcon className="h-3.5 w-3.5" />
-                    <span>Find a Property</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveCategory('CARS')
-                      setView('list')
-                    }}
-                    className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                      activeCategory === 'CARS'
-                        ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
-                        : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                    }`}
-                  >
-                    <Car className="h-3.5 w-3.5" />
-                    <span>Find a Vehicle</span>
-                  </button>
-                </div>
-
                 {/* Unified Search & Filter Command Bar */}
                 <div className="w-full flex items-center">
                   <div className="relative flex-1 flex items-center">
@@ -703,8 +670,8 @@ export default function Home() {
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={
                         activeCategory === 'CARS'
-                          ? 'Search make, model, year, or city (e.g. Toyota Camry, Owerri)...'
-                          : 'Search lodge, area (e.g. Eziobodo, New Haven, Ikenegbu)...'
+                          ? 'Search make, model, year, state, or city (e.g. Toyota Camry, Lagos)...'
+                          : 'Search property, state, city, or area (e.g. Lekki, Wuse, Eziobodo)...'
                       }
                       className="h-10 pl-10 pr-24 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-slate-900 dark:text-slate-100 placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309] rounded-xl shadow-2xs"
                     />
@@ -725,7 +692,7 @@ export default function Home() {
                           ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
                           : 'bg-white dark:bg-[#FAF7F2] dark:bg-[#120C08] text-[#3B2314] dark:text-[#FAF6F0] hover:text-[#78350F] dark:hover:text-[#E0904E] border border-[#E5DAC8] dark:border-[#382618] shadow-2xs'
                       }`}
-                      title="Open advanced lodge filters"
+                      title="Open advanced filters"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
                       <span>Filters</span>
@@ -738,50 +705,112 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* View Switcher & Quick Filters (Property-specific) */}
+                {/* Split View Switcher: Houses Section vs Vehicles Section */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+                  {/* Houses Section */}
+                  <div
+                    className={`rounded-2xl border p-1.5 transition ${
+                      activeCategory === 'REAL_ESTATE'
+                        ? 'border-[#78350F]/60 bg-amber-50/50 dark:border-[#B45309]/70 dark:bg-[#24160E]'
+                        : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between px-2 pb-1">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#78350F] dark:text-[#E0904E] flex items-center gap-1">
+                        <HomeIcon className="h-3 w-3" /> Houses
+                      </span>
+                      <span className="text-[10px] font-mono text-[#7C6859] dark:text-[#B8A598]">
+                        {listingsData.filter((l) => (l.category || 'REAL_ESTATE') === 'REAL_ESTATE').length}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('REAL_ESTATE')
+                          setView('list')
+                        }}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          activeCategory === 'REAL_ESTATE' && view === 'list'
+                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                        }`}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        <span>Listings</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('REAL_ESTATE')
+                          setView('map')
+                        }}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          activeCategory === 'REAL_ESTATE' && view === 'map'
+                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                        }`}
+                      >
+                        <MapIcon className="h-3.5 w-3.5" />
+                        <span>Map View</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Vehicles Section */}
+                  <div
+                    className={`rounded-2xl border p-1.5 transition ${
+                      activeCategory === 'CARS'
+                        ? 'border-[#78350F]/60 bg-amber-50/50 dark:border-[#B45309]/70 dark:bg-[#24160E]'
+                        : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between px-2 pb-1">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#78350F] dark:text-[#E0904E] flex items-center gap-1">
+                        <Car className="h-3 w-3" /> Vehicles
+                      </span>
+                      <span className="text-[10px] font-mono text-[#7C6859] dark:text-[#B8A598]">
+                        {listingsData.filter((l) => l.category === 'CARS').length}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('CARS')
+                          setView('list')
+                        }}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          activeCategory === 'CARS' && view === 'list'
+                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                        }`}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        <span>Listings</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveCategory('CARS')
+                          setView('map')
+                        }}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          activeCategory === 'CARS' && view === 'map'
+                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                        }`}
+                      >
+                        <MapIcon className="h-3.5 w-3.5" />
+                        <span>Map View</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Filters (Property-specific) */}
                 {activeCategory === 'REAL_ESTATE' && (
                   <>
-                    <div className="w-full">
-                      <div className="flex items-center w-full rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shadow-sm">
-                        <button
-                          type="button"
-                          onClick={() => setView('list')}
-                          className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            view === 'list'
-                              ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
-                              : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                          }`}
-                          title="Switch to Full Listings Gallery"
-                        >
-                          <LayoutGrid className="h-4 w-4" />
-                          <span>Listings</span>
-                          <span
-                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                              view === 'list'
-                                ? 'bg-white/20 text-white'
-                                : 'bg-[#E5DAC8]/60 dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E]'
-                            }`}
-                          >
-                            {filtered.length}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setView('map')}
-                          className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            view === 'map'
-                              ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
-                              : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                          }`}
-                          title="Switch to Full Interactive Map with GPS Tools & Radar Scan"
-                        >
-                          <MapIcon className="h-4 w-4" />
-                          <span>Map View</span>
-                        </button>
-                      </div>
-                    </div>
-
                     {/* Collapsible Quick Filters & Lodge Availability Bar */}
                     <div className="pt-1.5 border-t border-[#E5DAC8]/70 dark:border-[#382618]">
                   <div className="flex items-center justify-between gap-2 overflow-x-auto text-xs pb-1">
