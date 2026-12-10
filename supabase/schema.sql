@@ -126,6 +126,28 @@ create policy "FeeConfig update admin only" on "FeeConfig" for update using (
   exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
 );
 
+alter table "Agent" enable row level security;
+drop policy if exists "Agent select public" on "Agent";
+create policy "Agent select public" on "Agent" for select using (true);
+drop policy if exists "Agent update admin only" on "Agent";
+create policy "Agent update admin only" on "Agent" for update using (
+  exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
+
+alter table "ReputationProfile" enable row level security;
+drop policy if exists "ReputationProfile select public" on "ReputationProfile";
+create policy "ReputationProfile select public" on "ReputationProfile" for select using (true);
+
+alter table "Deal" enable row level security;
+drop policy if exists "Deal select participants" on "Deal";
+create policy "Deal select participants" on "Deal" for select using (
+  auth.uid()::text = "buyerId" or auth.uid()::text = "sellerId"
+);
+
+alter table "Review" enable row level security;
+drop policy if exists "Review select public" on "Review";
+create policy "Review select public" on "Review" for select using (true);
+
 -- 10. Spatial Query Helper — listings within radius
 create or replace function listings_within_radius(
   p_lat double precision,

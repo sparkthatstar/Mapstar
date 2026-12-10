@@ -20,6 +20,7 @@ import {
   LifeBuoy,
   AlertTriangle,
   X,
+  Star,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -77,6 +78,87 @@ export default function MeView({
   const [myListings, setMyListings] = useState<any[]>([])
   const [loadingMyListings, setLoadingMyListings] = useState(false)
   const [delistingId, setDelistingId] = useState<string | null>(null)
+
+  // Deals & Transaction-gated Reviews state
+  const [myDeals, setMyDeals] = useState<any[]>([])
+  const [loadingDeals, setLoadingDeals] = useState(false)
+  const [dealActionId, setDealActionId] = useState<string | null>(null)
+  const [reviewModalDeal, setReviewModalDeal] = useState<any | null>(null)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+  const [submittingReview, setSubmittingReview] = useState(false)
+
+  const fetchMyDeals = useCallback(async () => {
+    if (!user) return
+    setLoadingDeals(true)
+    try {
+      const res = await fetch('/api/deals')
+      if (res.ok) {
+        const data = await res.json()
+        setMyDeals(data.deals || [])
+      }
+    } catch {}
+    finally {
+      setLoadingDeals(false)
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (user) fetchMyDeals()
+  }, [user, fetchMyDeals])
+
+  async function handleDealAction(dealId: string, action: 'ADVANCE' | 'CANCEL', nextStatus?: string) {
+    setDealActionId(dealId)
+    try {
+      const res = await fetch('/api/deals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, dealId, nextStatus }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        toast.error(data.error || 'Could not update deal')
+        return
+      }
+      toast.success(nextStatus === 'DEAL_COMPLETED' ? 'Deal marked completed! You can now leave a review.' : 'Deal updated')
+      fetchMyDeals()
+    } catch {
+      toast.error('Network error while updating deal')
+    } finally {
+      setDealActionId(null)
+    }
+  }
+
+  async function handleSubmitReview(e: React.FormEvent) {
+    e.preventDefault()
+    if (!reviewModalDeal) return
+    setSubmittingReview(true)
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dealId: reviewModalDeal.id,
+          rating: reviewRating,
+          comment: reviewComment,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to submit review')
+        return
+      }
+      toast.success('Review submitted! Reputation updated.')
+      setReviewModalDeal(null)
+      setReviewComment('')
+      setReviewRating(5)
+      fetchMyDeals()
+    } catch {
+      toast.error('Network error submitting review')
+    } finally {
+      setSubmittingReview(false)
+    }
+  }
 
   const fetchMyListings = useCallback(async () => {
     if (!user) return
@@ -745,6 +827,138 @@ export default function MeView({
           )}
         </div>
 
+        {/* My Deals & Transaction-Gated Reviews */}
+        <div className="bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                My Deals ({myDeals.length})
+              </h2>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={fetchMyDeals}
+              disabled={loadingDeals}
+              className="h-7 text-[11px] px-2.5 rounded-lg cursor-pointer"
+            >
+              {loadingDeals ? 'Refreshing...' : 'Refresh'}
+            </Button>
+          </div>
+
+          {myDeals.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              No active or completed deals yet. Click &quot;Start Deal&quot; on any property or vehicle listing to track inspections and unlock verified reviews after completion.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {myDeals.map((deal) => {
+                const isBuyer = deal.buyerId === user.id
+                const counterparty = isBuyer
+                  ? (deal.seller?.fullName || deal.seller?.email || 'Seller')
+                  : (deal.buyer?.fullName || deal.buyer?.email || 'Buyer')
+                const listingTitle =
+                  deal.listing?.property?.title ||
+                  deal.listing?.details?.title ||
+                  `${deal.category === 'CARS' ? 'Vehicle' : 'Property'} Listing`
+                const alreadyReviewed = Array.isArray(deal.reviews)
+                  ? deal.reviews.some((r: any) => r.authorId === user.id)
+                  : false
+
+                return (
+                  <div
+                    key={deal.id}
+                    className="p-3 rounded-2xl bg-slate-50 dark:bg-[#120C08] border border-slate-200 dark:border-[#382618] space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-[#78350F] dark:bg-amber-950/60 dark:text-amber-300">
+                            {deal.category === 'CARS' ? 'Vehicle' : 'Property'}
+                          </span>
+                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                            deal.status === 'DEAL_COMPLETED'
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              : deal.status === 'CANCELLED'
+                              ? 'bg-slate-200 text-slate-600'
+                              : 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+                          }`}>
+                            {deal.status.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate mt-1">
+                          {listingTitle}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {isBuyer ? 'With Seller/Agent:' : 'With Buyer/Tenant:'} {counterparty} · ₦{Number(deal.agreedPrice || 0).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {deal.status === 'INITIATED' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={dealActionId === deal.id}
+                          onClick={() => handleDealAction(deal.id, 'ADVANCE', 'INSPECTION_COMPLETED')}
+                          className="h-7 px-2.5 text-[11px] bg-[#78350F] hover:bg-[#854D0E] text-white cursor-pointer"
+                        >
+                          Mark Inspection Done
+                        </Button>
+                      )}
+                      {(deal.status === 'INITIATED' || deal.status === 'INSPECTION_SCHEDULED' || deal.status === 'INSPECTION_COMPLETED') && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={dealActionId === deal.id}
+                            onClick={() => handleDealAction(deal.id, 'ADVANCE', 'DEAL_COMPLETED')}
+                            className="h-7 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+                          >
+                            Mark Deal Completed
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={dealActionId === deal.id}
+                            onClick={() => handleDealAction(deal.id, 'CANCEL')}
+                            className="h-7 px-2.5 text-[11px] text-rose-600 border-rose-200 cursor-pointer"
+                          >
+                            Cancel
+                          </Button>
+                        </>
+                      )}
+                      {deal.status === 'DEAL_COMPLETED' && !alreadyReviewed && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            setReviewModalDeal(deal)
+                            setReviewRating(5)
+                            setReviewComment('')
+                          }}
+                          className="h-7 px-3 text-[11px] bg-amber-600 hover:bg-amber-500 text-white font-bold cursor-pointer flex items-center gap-1"
+                        >
+                          <Star className="h-3 w-3 fill-white" /> Leave Verified Review
+                        </Button>
+                      )}
+                      {deal.status === 'DEAL_COMPLETED' && alreadyReviewed && (
+                        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          ✓ Review Submitted
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
         {/* My Listings (Properties & Vehicles) */}
         <div className="bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
@@ -918,6 +1132,61 @@ export default function MeView({
           </div>
         )}
       </div>
+
+      {/* Transaction-Gated Review Modal */}
+      <Dialog open={Boolean(reviewModalDeal)} onOpenChange={(o) => { if (!o) setReviewModalDeal(null) }}>
+        <DialogContent className="max-w-md bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Star className="h-4 w-4 text-amber-500 fill-amber-400" /> Leave Verified Review
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Reviews are strictly tied to completed deals and update category-specific credibility.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitReview} className="space-y-4 mt-2">
+            <div>
+              <Label className="text-xs font-semibold">Rating (1-5)</Label>
+              <div className="flex items-center gap-2 mt-1.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setReviewRating(n)}
+                    className={`h-9 w-9 rounded-xl border text-xs font-bold flex items-center justify-center cursor-pointer transition ${
+                      reviewRating >= n
+                        ? 'bg-amber-500 text-white border-amber-500'
+                        : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500'
+                    }`}
+                  >
+                    {n}★
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="review-comment" className="text-xs font-semibold">Your Experience *</Label>
+              <Textarea
+                id="review-comment"
+                required
+                minLength={5}
+                rows={3}
+                placeholder="Share honest feedback on accuracy, communication, and professionalism..."
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                className="mt-1 text-xs rounded-xl resize-none"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={submittingReview}
+              className="w-full h-10 bg-[#78350F] hover:bg-[#854D0E] text-white text-xs font-bold rounded-xl cursor-pointer"
+            >
+              {submittingReview ? 'Submitting...' : 'Submit Verified Review'}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* 1. Identity Verification Modal (Persona API - NO application types) */}
       <Dialog open={identityModalOpen} onOpenChange={setIdentityModalOpen}>

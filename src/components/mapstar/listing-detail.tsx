@@ -21,6 +21,7 @@ interface ListingDetailProps {
   onToggleSave?: (id: string) => void
   onMessageSeller?: (listing: MockListing) => void
   onViewSellerProfile?: (listing: MockListing) => void
+  onStartDeal?: (listing: MockListing) => void
   fees?: {
     successFee: number
     agentFeeCap: number
@@ -32,7 +33,7 @@ interface ListingDetailProps {
   } | null
 }
 
-export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller, onViewSellerProfile }: ListingDetailProps) {
+export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller, onViewSellerProfile, onStartDeal }: ListingDetailProps) {
   const [activeMediaIdx, setActiveMediaIdx] = useState(0)
 
   if (!listing) return null
@@ -367,6 +368,17 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 <Bookmark className={`h-4 w-4 transition-transform ${isSaved ? 'fill-[#78350F] text-[#78350F] dark:fill-amber-400 dark:text-amber-400 scale-110' : ''}`} />
                 <span>{isSaved ? 'Saved' : 'Save'}</span>
               </Button>
+              {onStartDeal && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onStartDeal(listing)}
+                  className="h-11 px-4 border-[#78350F]/40 dark:border-amber-700/60 bg-amber-50/80 dark:bg-[#2A1810] text-[#78350F] dark:text-amber-300 hover:bg-amber-100 text-xs font-bold rounded-xl cursor-pointer flex items-center gap-1.5"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Start Deal</span>
+                </Button>
+              )}
             </div>
             <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#7C6859] dark:text-[#B8A598]">
               <span>

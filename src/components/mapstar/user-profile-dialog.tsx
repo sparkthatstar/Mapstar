@@ -65,19 +65,25 @@ export default function UserProfileDialog({
 }: UserProfileDialogProps) {
   const [repData, setRepData] = useState<any>(null)
   const [repLoading, setRepLoading] = useState(false)
+  const [reviewsCategory, setReviewsCategory] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
+  const [reviews, setReviews] = useState<any[]>([])
 
   useEffect(() => {
     if (!open || !profileUser?.id) {
       setRepData(null)
+      setReviews([])
       return
     }
     let cancelled = false
     setRepLoading(true)
-    fetch(`/api/reputation?userId=${encodeURIComponent(profileUser.id)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.ok) {
-          setRepData(data)
+    Promise.all([
+      fetch(`/api/reputation?userId=${encodeURIComponent(profileUser.id)}`).then((r) => (r.ok ? r.json() : null)),
+      fetch(`/api/reviews?userId=${encodeURIComponent(profileUser.id)}&category=${reviewsCategory}`).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([rep, rev]) => {
+        if (!cancelled) {
+          if (rep?.ok) setRepData(rep)
+          if (rev?.ok) setReviews(rev.reviews || [])
         }
       })
       .catch(() => {})
@@ -87,7 +93,7 @@ export default function UserProfileDialog({
     return () => {
       cancelled = true
     }
-  }, [open, profileUser?.id])
+  }, [open, profileUser?.id, reviewsCategory])
 
   if (!profileUser) return null
 
@@ -335,6 +341,57 @@ export default function UserProfileDialog({
                     {repData?.credibility?.CARS?.activeListingsCount ?? 0} active listings
                   </div>
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* Category-Specific Verified Reviews */}
+          <div className="p-3 bg-white dark:bg-[#120C08] rounded-2xl border border-[#E5DAC8]/70 dark:border-[#2D1B10] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-bold text-[#7C6859] uppercase tracking-wider">
+                Verified Reviews
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setReviewsCategory('REAL_ESTATE')}
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer ${
+                    reviewsCategory === 'REAL_ESTATE'
+                      ? 'bg-[#78350F] text-white'
+                      : 'bg-[#FAF7F2] dark:bg-[#1A120B] text-[#7C6859]'
+                  }`}
+                >
+                  Property
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReviewsCategory('CARS')}
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer ${
+                    reviewsCategory === 'CARS'
+                      ? 'bg-[#78350F] text-white'
+                      : 'bg-[#FAF7F2] dark:bg-[#1A120B] text-[#7C6859]'
+                  }`}
+                >
+                  Vehicle
+                </button>
+              </div>
+            </div>
+
+            {reviews.length === 0 ? (
+              <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598]">
+                No verified {reviewsCategory === 'CARS' ? 'vehicle' : 'property'} reviews yet.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {reviews.slice(0, 5).map((rev) => (
+                  <div key={rev.id} className="p-2 rounded-xl bg-[#FAF7F2] dark:bg-[#1A120B] border border-[#E5DAC8]/60 dark:border-[#2D1B10] space-y-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-bold text-[#271810] dark:text-[#FAF6F0]">{rev.authorName}</span>
+                      <span className="font-bold text-amber-600">{rev.rating}★</span>
+                    </div>
+                    <p className="text-[11px] text-[#3B2314] dark:text-[#D4C3B3] leading-snug">{rev.comment}</p>
+                  </div>
+                ))}
               </div>
             )}
           </div>

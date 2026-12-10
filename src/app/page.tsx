@@ -1066,6 +1066,39 @@ export default function Home() {
           })
           setSellerProfileOpen(true)
         }}
+        onStartDeal={async (listing) => {
+          if (!user) {
+            setAuthMode('login')
+            setAuthOpen(true)
+            toast.info('Please sign in to start a deal.')
+            return
+          }
+          if (listing.sellerId === user.id) {
+            toast.info('You cannot start a deal on your own listing.')
+            return
+          }
+          try {
+            const res = await fetch('/api/deals', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'CREATE', listingId: listing.id }),
+            })
+            const data = await res.json()
+            if (!res.ok) {
+              toast.error(data.error || 'Could not start deal')
+              return
+            }
+            toast.success(
+              data.existing
+                ? 'You already have an active deal for this listing. View it in Me → My Deals.'
+                : 'Deal initiated! Track progress and submit a review after completion in Me → My Deals.'
+            )
+            setDetailOpen(false)
+            setBottomTab('me')
+          } catch {
+            toast.error('Network error while starting deal')
+          }
+        }}
       />
       <UserProfileDialog
         open={sellerProfileOpen}
@@ -1129,37 +1162,6 @@ export default function Home() {
       <NotificationManager
         user={user}
         onNavigateConversation={(channelId, tab) => {
-          setBottomTab('chat')
-        }}
-        onViewSellerProfile={(listing) => {
-          if (!listing.sellerId) return
-          setSellerProfileUser({
-            id: listing.sellerId,
-            fullName: listing.sellerName || (listing.category === 'CARS' ? 'Vehicle Seller' : 'Property Agent'),
-            role: listing.sellerRole || (listing.category === 'CARS' ? 'TENANT' : 'AGENT'),
-          })
-          setSellerProfileOpen(true)
-        }}
-      />
-      <UserProfileDialog
-        open={sellerProfileOpen}
-        onOpenChange={setSellerProfileOpen}
-        profileUser={sellerProfileUser}
-        currentUser={user}
-        onOpenAuth={(mode) => {
-          setAuthMode(mode || 'login')
-          setAuthOpen(true)
-        }}
-        onStartDM={(targetUser) => {
-          if (!selected) return
-          setSellerProfileOpen(false)
-          setDetailOpen(false)
-          setPendingDirectMessage({
-            targetUserId: targetUser.id,
-            targetName: targetUser.fullName,
-            targetRole: (targetUser.role as any) || 'TENANT',
-            listing: selected,
-          })
           setBottomTab('chat')
         }}
       />
