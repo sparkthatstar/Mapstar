@@ -295,3 +295,12 @@
 .dark ::-webkit-scrollbar-thumb:hover {
   background: #A9821A;
 }
+
+/* Horizontal chip rows scroll without a visible bar */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

@@ -42,21 +42,26 @@ import ListingDetail from '@/components/mapstar/listing-detail'
 import SavedListingsSheet from '@/components/mapstar/saved-listings-sheet'
 import FilterPanel, { DEFAULT_FILTERS, FilterState } from '@/components/mapstar/filter-panel'
 import LoginSignupDialog, { AuthedUser } from '@/components/mapstar/login-signup-dialog'
-import ListPropertyDialog from '@/components/mapstar/list-property-dialog'
 import WelcomeOnboardingModal from '@/components/mapstar/welcome-onboarding-modal'
 import NewUserBanner from '@/components/mapstar/new-user-banner'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
-import ChatView, { PendingDirectMessage } from '@/components/mapstar/chat-view'
-import MeView from '@/components/mapstar/me-view'
-import StarPowerView from '@/components/mapstar/star-power-view'
-import SettingsView from '@/components/mapstar/settings-view'
+import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
+import type { CallTarget } from '@/components/mapstar/call-overlay'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
-import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
-import NotificationManager from '@/components/mapstar/notification-manager'
-import PermissionDialog from '@/components/mapstar/permission-dialog'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
+
+// Heavy tabs and overlays are loaded on demand so the first screen stays light.
+// Previously every tab (chat, profile, settings, admin) was mounted on load,
+// which also started all of their polling loops while the user was on Listings.
+const ChatView = dynamic(() => import('@/components/mapstar/chat-view'), { ssr: false })
+const MeView = dynamic(() => import('@/components/mapstar/me-view'), { ssr: false })
+const StarPowerView = dynamic(() => import('@/components/mapstar/star-power-view'), { ssr: false })
+const SettingsView = dynamic(() => import('@/components/mapstar/settings-view'), { ssr: false })
+const CallOverlay = dynamic(() => import('@/components/mapstar/call-overlay'), { ssr: false })
+const ListPropertyDialog = dynamic(() => import('@/components/mapstar/list-property-dialog'), { ssr: false })
+const NotificationManager = dynamic(() => import('@/components/mapstar/notification-manager'), { ssr: false })
 
 // Interactive Google Maps & Turn-by-Turn Directions Component
 const MapView = dynamic(() => import('@/components/mapstar/map-view'), {
@@ -82,11 +87,12 @@ export default function Home() {
   const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS })
   const [filterOpen, setFilterOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
+  const [mapMounted, setMapMounted] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [activeCity, setActiveCity] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [fees, setFees] = useState<any>(null)
-  const [showQuickFilters, setShowQuickFilters] = useState(true)
+  const [showQuickFilters, setShowQuickFilters] = useState(false)
 
   // Listings state (fetched live from Supabase PostgreSQL database)
   const [listingsData, setListingsData] = useState<MockListing[]>([])
@@ -101,9 +107,6 @@ export default function Home() {
 
   // Interactive Onboarding & User Guide Modal state
   const [onboardingOpen, setOnboardingOpen] = useState(false)
-
-  // Hardware Permissions Request Modal state
-  const [permissionPromptOpen, setPermissionPromptOpen] = useState(false)
 
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
@@ -203,19 +206,11 @@ export default function Home() {
     } catch {}
   }, [])
 
-  // Prompt user for Location and Microphone permissions on first visits
+  // Mount the heavy map bundle only after the user actually opens Map view.
+  // List-only visitors never download Mapbox.
   useEffect(() => {
-    try {
-      const hasSeenPerm = localStorage.getItem('mapstar_has_seen_perm_prompt')
-      if (!hasSeenPerm) {
-        const timer = setTimeout(() => {
-          setPermissionPromptOpen(true)
-          localStorage.setItem('mapstar_has_seen_perm_prompt', 'true')
-        }, 3000)
-        return () => clearTimeout(timer)
-      }
-    } catch {}
-  }, [])
+    if (view === 'map') setMapMounted(true)
+  }, [view])
 
   // Load fee config (admin-regulated) for the listing detail fee breakdown
   useEffect(() => {
@@ -597,7 +592,7 @@ export default function Home() {
               aria-hidden={bottomTab !== tab}
             >
               {/* TAB 1: Real-time Property Socials & Community Hub */}
-              {tab === 'chat' && (
+              {tab === 'chat' && bottomTab === 'chat' && (
                 <ChatView
                   user={user}
                   onOpenAuth={(mode) => {
@@ -612,7 +607,7 @@ export default function Home() {
               )}
 
               {/* TAB: Settings & Platform Regulations */}
-              {tab === 'settings' && (
+              {tab === 'settings' && bottomTab === 'settings' && (
                 <SettingsView
                   user={user}
                   onOpenAuth={(mode) => {
@@ -625,7 +620,7 @@ export default function Home() {
               )}
 
               {/* TAB: Administrator Star Power Space */}
-              {tab === 'star_power' && (
+              {tab === 'star_power' && bottomTab === 'star_power' && (
                 <StarPowerView
                   user={user}
                   onOpenListingDetail={openListing}
@@ -633,7 +628,7 @@ export default function Home() {
               )}
 
               {/* TAB 2: User Profile / Me */}
-              {tab === 'me' && (
+              {tab === 'me' && bottomTab === 'me' && (
                 <MeView
                   user={user}
                   onOpenAuth={(mode) => {
@@ -654,7 +649,7 @@ export default function Home() {
               )}
 
               {/* TAB 3: Main Listings Feed & Interactive Map */}
-              {tab === 'listings' && (
+              {tab === 'listings' && bottomTab === 'listings' && (
                 <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
             {/* =========================================================================
                 MIDDLE ROW: Search + Filter Bar
@@ -670,8 +665,8 @@ export default function Home() {
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={
                         activeCategory === 'CARS'
-                          ? 'Search make, model, year, state, or city (e.g. Toyota Camry, Lagos)...'
-                          : 'Search property, state, city, or area (e.g. Lekki, Wuse, Eziobodo)...'
+                          ? 'Search car, model or city…'
+                          : 'Search lodge, area or city…'
                       }
                       className="h-10 pl-10 pr-24 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-slate-900 dark:text-slate-100 placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309] rounded-xl shadow-2xs"
                     />
@@ -705,106 +700,72 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* Split View Switcher: Houses Section vs Vehicles Section */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
-                  {/* Houses Section */}
-                  <div
-                    className={`rounded-2xl border p-1.5 transition ${
-                      activeCategory === 'REAL_ESTATE'
-                        ? 'border-[#78350F]/60 bg-amber-50/50 dark:border-[#B45309]/70 dark:bg-[#24160E]'
-                        : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between px-2 pb-1">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#78350F] dark:text-[#E0904E] flex items-center gap-1">
-                        <HomeIcon className="h-3 w-3" /> Houses
-                      </span>
-                      <span className="text-[10px] font-mono text-[#7C6859] dark:text-[#B8A598]">
+                {/* Category + view switcher: one compact row instead of four big buttons */}
+                <div className="flex items-center gap-2 w-full">
+                  <div className="flex flex-1 items-center rounded-xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveCategory('REAL_ESTATE')}
+                      aria-pressed={activeCategory === 'REAL_ESTATE'}
+                      className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        activeCategory === 'REAL_ESTATE'
+                          ? 'bg-white text-[#78350F] shadow-xs border border-[#E5DAC8] dark:bg-[#1A120B] dark:text-[#E0904E] dark:border-[#382618]'
+                          : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598]'
+                      }`}
+                    >
+                      <HomeIcon className="h-3.5 w-3.5" />
+                      <span>Houses</span>
+                      <span className="text-[10px] font-mono opacity-70">
                         {listingsData.filter((l) => (l.category || 'REAL_ESTATE') === 'REAL_ESTATE').length}
                       </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveCategory('REAL_ESTATE')
-                          setView('list')
-                        }}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          activeCategory === 'REAL_ESTATE' && view === 'list'
-                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
-                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                        }`}
-                      >
-                        <LayoutGrid className="h-3.5 w-3.5" />
-                        <span>Listings</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveCategory('REAL_ESTATE')
-                          setView('map')
-                        }}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          activeCategory === 'REAL_ESTATE' && view === 'map'
-                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
-                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                        }`}
-                      >
-                        <MapIcon className="h-3.5 w-3.5" />
-                        <span>Map View</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Vehicles Section */}
-                  <div
-                    className={`rounded-2xl border p-1.5 transition ${
-                      activeCategory === 'CARS'
-                        ? 'border-[#78350F]/60 bg-amber-50/50 dark:border-[#B45309]/70 dark:bg-[#24160E]'
-                        : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between px-2 pb-1">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#78350F] dark:text-[#E0904E] flex items-center gap-1">
-                        <Car className="h-3 w-3" /> Vehicles
-                      </span>
-                      <span className="text-[10px] font-mono text-[#7C6859] dark:text-[#B8A598]">
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveCategory('CARS')}
+                      aria-pressed={activeCategory === 'CARS'}
+                      className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        activeCategory === 'CARS'
+                          ? 'bg-white text-[#78350F] shadow-xs border border-[#E5DAC8] dark:bg-[#1A120B] dark:text-[#E0904E] dark:border-[#382618]'
+                          : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598]'
+                      }`}
+                    >
+                      <Car className="h-3.5 w-3.5" />
+                      <span>Vehicles</span>
+                      <span className="text-[10px] font-mono opacity-70">
                         {listingsData.filter((l) => l.category === 'CARS').length}
                       </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveCategory('CARS')
-                          setView('list')
-                        }}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          activeCategory === 'CARS' && view === 'list'
-                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
-                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                        }`}
-                      >
-                        <LayoutGrid className="h-3.5 w-3.5" />
-                        <span>Listings</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveCategory('CARS')
-                          setView('map')
-                        }}
-                        className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          activeCategory === 'CARS' && view === 'map'
-                            ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
-                            : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                        }`}
-                      >
-                        <MapIcon className="h-3.5 w-3.5" />
-                        <span>Map View</span>
-                      </button>
-                    </div>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center rounded-xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setView('list')}
+                      aria-label="List view"
+                      aria-pressed={view === 'list'}
+                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        view === 'list'
+                          ? 'bg-white text-[#78350F] shadow-xs border border-[#E5DAC8] dark:bg-[#1A120B] dark:text-[#E0904E] dark:border-[#382618]'
+                          : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598]'
+                      }`}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">List</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setView('map')}
+                      aria-label="Map view"
+                      aria-pressed={view === 'map'}
+                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        view === 'map'
+                          ? 'bg-white text-[#78350F] shadow-xs border border-[#E5DAC8] dark:bg-[#1A120B] dark:text-[#E0904E] dark:border-[#382618]'
+                          : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598]'
+                      }`}
+                    >
+                      <MapIcon className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Map</span>
+                    </button>
                   </div>
                 </div>
 
@@ -813,7 +774,7 @@ export default function Home() {
                   <>
                     {/* Collapsible Quick Filters & Lodge Availability Bar */}
                     <div className="pt-1.5 border-t border-[#E5DAC8]/70 dark:border-[#382618]">
-                  <div className="flex items-center justify-between gap-2 overflow-x-auto text-xs pb-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pb-1">
                     {/* Toggle Button for Quick Filters */}
                     <button
                       type="button"
@@ -845,7 +806,7 @@ export default function Home() {
                         <span className="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.comingSoon}</strong> Soon
                       </span>
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="hidden sm:inline-flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-[#78350F] shadow-xs shadow-[#78350F]/40" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.inspection}</strong> In Inspection
                       </span>
@@ -858,7 +819,7 @@ export default function Home() {
 
                   {/* Quick Filter Tag Chips (Collapsible to save space) */}
                   {showQuickFilters && (
-                    <div className="flex items-center justify-between gap-2 pt-2 pb-0.5 border-t border-[#E5DAC8]/50 dark:border-[#382618]/60 overflow-x-auto text-[11px] animate-in fade-in slide-in-from-top-1 duration-150">
+                    <div className="no-scrollbar flex items-center justify-between gap-2 pt-2 pb-0.5 border-t border-[#E5DAC8]/50 dark:border-[#382618]/60 overflow-x-auto text-[11px] animate-in fade-in slide-in-from-top-1 duration-150">
                       <div className="flex items-center gap-1.5 shrink-0 py-0.5">
                         <button
                           onClick={() => patchFilters({ verifiedOnly: !filters.verifiedOnly })}
@@ -975,15 +936,17 @@ export default function Home() {
                   view === 'map' ? 'block' : 'hidden'
                 }`}
               >
-                <MapView
-                  listings={filtered}
-                  selectedId={selectedId}
-                  onSelect={openListing}
-                  center={mapCenter}
-                  zoom={13}
-                  onResetFilters={resetFilters}
-                  isVisible={view === 'map'}
-                />
+                {mapMounted && (
+                  <MapView
+                    listings={filtered}
+                    selectedId={selectedId}
+                    onSelect={openListing}
+                    center={mapCenter}
+                    zoom={13}
+                    onResetFilters={resetFilters}
+                    isVisible={view === 'map'}
+                  />
+                )}
 
                 {/* Floating Action Pill to Switch to List */}
                 <div className="absolute top-14 sm:top-14 right-3 z-20 pointer-events-auto">
@@ -1201,16 +1164,6 @@ export default function Home() {
         onNavigateConversation={(channelId, tab) => {
           setBottomTab('chat')
         }}
-      />
-
-      {/* Global Hardware Permissions Prompt (Location & Microphone) */}
-      <PermissionDialog
-        open={permissionPromptOpen}
-        onOpenChange={setPermissionPromptOpen}
-        onOpenSettings={() => {
-          setBottomTab('settings')
-        }}
-        userId={user?.id}
       />
     </div>
   )

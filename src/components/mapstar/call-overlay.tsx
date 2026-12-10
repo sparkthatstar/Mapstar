@@ -1007,6 +1007,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     if (!user || (callState !== 'IDLE' && callState !== 'INCOMING_RINGING')) return
 
     const pollIncoming = async () => {
+      // Hidden tabs get real push notifications; skip the 2s poll to save battery.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       try {
         const res = await fetch(`/api/call?action=incoming&userId=${encodeURIComponent(user.id)}`)
         if (res.ok) {

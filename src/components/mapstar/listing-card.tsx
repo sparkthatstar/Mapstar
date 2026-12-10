@@ -60,6 +60,8 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
             <img
               src={listing.photoUrls[0]}
               alt={listing.title}
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (

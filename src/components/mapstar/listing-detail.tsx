@@ -83,6 +83,8 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   <img
                     src={currentMedia.url}
                     alt={`${listing.title} - photo ${activeMediaIdx + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-all duration-300"
                   />
                 )}
@@ -161,7 +163,13 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     </div>
                   ) : (
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={item.url} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                    <img
+                    src={item.url}
+                    alt={`Thumbnail ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full h-full object-cover"
+                  />
                   )}
                 </button>
               ))}

@@ -106,6 +106,8 @@ export default function SavedListingsSheet({
                       <img
                         src={listing.photoUrls[0]}
                         alt={listing.title}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (

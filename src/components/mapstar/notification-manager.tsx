@@ -93,9 +93,12 @@ export default function NotificationManager({
     }
   }
 
-  // 4. Background polling for unseen messages across DMs, Groups, and Channels (every 3s)
+  // 4. Background polling for unseen messages across DMs, Groups, and Channels.
+  // Kept light: every 9s while the app is visible, paused when hidden (server push
+  // still delivers lock-screen notifications).
   const pollUnseenNotifications = useCallback(async () => {
     if (!user || isPollingRef.current) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     isPollingRef.current = true
 
     try {
@@ -185,7 +188,7 @@ export default function NotificationManager({
 
   useEffect(() => {
     if (!user) return
-    const timer = setInterval(pollUnseenNotifications, 3500)
+    const timer = setInterval(pollUnseenNotifications, 9000)
     return () => clearInterval(timer)
   }, [user, pollUnseenNotifications])
 

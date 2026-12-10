@@ -844,11 +844,13 @@ export default function ChatView({
     }
   }, [fetchPublicChannels, fetchMyDMs, user])
 
-  // Live background polling for public channels & group status changes every 4 seconds
+  // Live background polling for public channels & group status changes.
+  // Slower than before and paused while the tab is hidden to keep phones responsive.
   useEffect(() => {
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       fetchPublicChannels()
-    }, 4000)
+    }, 8000)
     return () => clearInterval(timer)
   }, [fetchPublicChannels])
 
@@ -1004,6 +1006,7 @@ export default function ChatView({
 
     fetchChannelAppeals(sanctionedTarget)
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       fetchChannelAppeals(sanctionedTarget)
     }, 6000)
     return () => clearInterval(timer)
@@ -1280,6 +1283,8 @@ export default function ChatView({
   useEffect(() => {
     if (!currentChannelId) return
     const timer = setInterval(() => {
+      // Do not burn battery/data while the app is in the background.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
       fetch(`/api/chat?channelId=${encodeURIComponent(currentChannelId)}${userIdParam}`)
         .then((res) => (res.ok ? res.json() : null))

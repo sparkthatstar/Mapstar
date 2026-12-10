@@ -1101,6 +1101,8 @@ export default function MapView({
                   <img
                     src={activeLodge.photoUrls[0]}
                     alt={activeLodge.title}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover"
                   />
                 </div>
