@@ -1468,25 +1468,14 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
 
                 {app.status === 'PENDING' && (
                   <div className="flex items-center gap-2 pt-1 border-t border-slate-800/60">
-                    {app.type === 'LANDLORD' ? (
-                      <Button
-                        size="sm"
-                        onClick={() => handleProcessApp(app.id, 'APPROVE_LANDLORD')}
-                        disabled={processingId === app.id}
-                        className="h-7 text-xs bg-[#78350F] hover:bg-[#854D0E] text-white font-bold cursor-pointer"
-                      >
-                        <Building className="h-3 w-3 mr-1" /> Approve as Landlord
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        onClick={() => handleProcessApp(app.id, 'APPROVE_AGENT')}
-                        disabled={processingId === app.id}
-                        className="h-7 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
-                      >
-                        <Shield className="h-3 w-3 mr-1" /> Approve as Agent
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      onClick={() => handleProcessApp(app.id, 'APPROVE_AGENT')}
+                      disabled={processingId === app.id}
+                      className="h-7 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
+                    >
+                      <Shield className="h-3 w-3 mr-1" /> Approve Property Agent
+                    </Button>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -1514,10 +1503,10 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <Building className="h-4 w-4 text-emerald-400" />
-              Verified Agents &amp; Landlords ({verifiedAccounts.length})
+              Approved Property Agents ({verifiedAccounts.length})
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Approved listing accounts. Listing privileges can be revoked below, reverting the account to Tenant.
+              Approved property agent accounts. Listing privileges can be revoked below, reverting the account to Tenant.
             </p>
           </div>
 

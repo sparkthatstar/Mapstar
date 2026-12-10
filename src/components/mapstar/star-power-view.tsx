@@ -1766,7 +1766,7 @@ export default function StarPowerView({
                     Applications to List Properties
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    User identity verification is handled securely via Persona API. Admin reviews requests to list properties as Landlord or Agent.
+                    Identity verification is separate from listing approval. Admin reviews requests to publish real estate as an Approved Property Agent.
                   </p>
                 </div>
 
@@ -1853,25 +1853,14 @@ export default function StarPowerView({
                       <div className="flex flex-wrap items-center gap-2">
                         {app.status === 'PENDING' && (
                           <>
-                            {app.type === 'LANDLORD' ? (
-                              <Button
-                                size="sm"
-                                onClick={() => handleProcessVerification(app.id, 'APPROVE_LANDLORD')}
-                                disabled={processingVerifId === app.id}
-                                className="h-8 text-xs bg-[#78350F] hover:bg-[#854D0E] text-white font-bold cursor-pointer"
-                              >
-                                <Building className="h-3.5 w-3.5 mr-1" /> Approve Landlord Listing Rights
-                              </Button>
-                            ) : (
-                              <Button
-                                size="sm"
-                                onClick={() => handleProcessVerification(app.id, 'APPROVE_AGENT')}
-                                disabled={processingVerifId === app.id}
-                                className="h-8 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
-                              >
-                                <BadgeCheck className="h-3.5 w-3.5 mr-1" /> Approve Verified Agent Rights
-                              </Button>
-                            )}
+                            <Button
+                              size="sm"
+                              onClick={() => handleProcessVerification(app.id, 'APPROVE_AGENT')}
+                              disabled={processingVerifId === app.id}
+                              className="h-8 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
+                            >
+                              <Shield className="h-3.5 w-3.5 mr-1" /> Approve Property Agent
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -1915,7 +1904,7 @@ export default function StarPowerView({
                   <div>
                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                       <BadgeCheck className="h-4 w-4 text-emerald-400" />
-                      Verified Agents &amp; Landlords ({verifiedAccounts.length})
+                      Approved Property Agents ({verifiedAccounts.length})
                     </h4>
                     <p className="text-xs text-slate-400 mt-0.5">
                       Classified roster of accounts granted listing privileges. Privileges can be revoked here at any time.
