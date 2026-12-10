@@ -9,7 +9,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles,
   Home, MapPin, FileText, Calendar, CheckCircle2, AlertCircle, Building2, Navigation,
-  ChevronLeft, ChevronRight, Bookmark,
+  ChevronLeft, ChevronRight, Bookmark, MessageSquare,
 } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 
@@ -19,6 +19,7 @@ interface ListingDetailProps {
   onOpenChange: (open: boolean) => void
   isSaved?: boolean
   onToggleSave?: (id: string) => void
+  onMessageSeller?: (listing: MockListing) => void
   fees?: {
     successFee: number
     agentFeeCap: number
@@ -30,7 +31,7 @@ interface ListingDetailProps {
   } | null
 }
 
-export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave }: ListingDetailProps) {
+export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller }: ListingDetailProps) {
   const [activeMediaIdx, setActiveMediaIdx] = useState(0)
 
   if (!listing) return null
@@ -181,7 +182,9 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   <div className="text-2xl sm:text-3xl font-extrabold text-[#78350F] dark:text-[#E0904E]">
                     {formatNaira(listing.annualRent)}
                   </div>
-                  <div className="text-xs text-[#7C6859] dark:text-[#B8A598] font-mono">annual rent</div>
+                  <div className="text-xs text-[#7C6859] dark:text-[#B8A598] font-mono">
+                    {listing.category === 'CARS' ? 'asking price' : 'annual rent'}
+                  </div>
                 </div>
               </div>
             </DialogHeader>
@@ -237,62 +240,75 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             <p className="text-sm text-[#3B2314] dark:text-[#EFE7DE] leading-relaxed mb-6">{listing.description}</p>
 
             {/* Specs grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
-              <Spec icon={<Home className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Type" value={PROPERTY_TYPE_LABELS[listing.propertyType]} />
-              <Spec icon={<Car className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Bedrooms" value={String(listing.bedrooms || 'Studio')} />
-              <Spec icon={<Toilet className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Bathrooms" value={String(listing.bathrooms)} />
-              <Spec icon={<Car className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Parking" value={String(listing.parkingSpaces)} />
-            </div>
-
-            {/* Amenities */}
-            <section className="mb-6">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-3">Amenities & Facilities</h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <Amenity ok={listing.hasBorehole} icon={<Droplet className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />} label="Borehole water" />
-                <Amenity ok={listing.hasPrepaidMeter} icon={<Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />} label="Prepaid meter" />
-                <Amenity ok={listing.hasInsideToilet} icon={<Toilet className="h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />} label="Inside toilet" />
-                <Amenity ok={listing.hasCCTV} icon={<ShieldCheck className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />} label="CCTV / Security" />
-                <Amenity ok={listing.hasGenerator} icon={<Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />} label="Generator wiring" />
-                <Amenity ok={listing.hasWiFi} icon={<Wifi className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />} label="WiFi-ready" />
-                <Amenity ok={listing.furnished} icon={<Home className="h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />} label="Furnished" />
+            {listing.category === 'CARS' ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
+                <Spec icon={<Car className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Make & Model" value={`${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'} />
+                <Spec icon={<Calendar className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Year" value={String(listing.details?.year || '—')} />
+                <Spec icon={<Sparkles className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Condition" value={String(listing.details?.condition || '—')} />
+                <Spec icon={<Zap className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Transmission" value={String(listing.details?.transmission || 'Automatic')} />
+                <Spec icon={<Droplet className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Fuel Type" value={String(listing.details?.fuelType || 'Petrol')} />
+                <Spec icon={<Navigation className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Mileage" value={listing.details?.mileage ? `${Number(listing.details.mileage).toLocaleString()} km` : 'Not specified'} />
               </div>
-            </section>
-
-            <Separator className="my-6 bg-[#E5DAC8] dark:bg-[#382618]" />
-
-            {/* Fee breakdown */}
-            <section className="mb-6">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-3 flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Transparent Regulated Fee Schedule
-              </h4>
-              <div className="rounded-xl border border-[#E5DAC8] dark:border-[#382618] overflow-hidden bg-[#FAF7F2] dark:bg-[#120C08]">
-                <FeeRow label="Annual rent" value={formatNaira(listing.annualRent)} bold />
-                <FeeRow label="Caution fee (refundable)" value={formatNaira(listing.cautionFee)} />
-                <FeeRow label="Legal fee" value={formatNaira(listing.legalFee)} />
-                <FeeRow
-                  label={`Agent fee cap (regulated)`}
-                  value={formatNaira(listing.agentFeeCap)}
-                  hint="Mapstar-capped ceiling — no excess agent fees"
-                />
-                {fees && (
-                  <>
-                    <FeeRow label="Stamp duty (FIRS 0.78%)" value={formatNaira(fees.stampDuty)} />
-                    <FeeRow label="Tenant service fee" value={formatNaira(fees.tenantServiceFee)} />
-                    <FeeRow label="Agreement + e-sign fee" value={formatNaira(fees.agreementFee)} hint="First agreement free per landlord" />
-                  </>
-                )}
-                <div className="bg-amber-100/70 dark:bg-[#24150C] px-4 py-3 flex items-center justify-between border-t border-amber-200 dark:border-[#382618]">
-                  <span className="text-sm font-semibold text-[#271810] dark:text-[#FAF6F0]">Total payable by tenant</span>
-                  <span className="text-xl font-extrabold text-[#78350F] dark:text-[#E0904E]">
-                    {formatNaira(fees?.totalTenantPays ?? listing.annualRent + listing.cautionFee + listing.legalFee + listing.agentFeeCap)}
-                  </span>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+                  <Spec icon={<Home className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Type" value={PROPERTY_TYPE_LABELS[listing.propertyType] || listing.propertyType} />
+                  <Spec icon={<Car className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Bedrooms" value={String(listing.bedrooms || 'Studio')} />
+                  <Spec icon={<Toilet className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Bathrooms" value={String(listing.bathrooms)} />
+                  <Spec icon={<Car className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />} label="Parking" value={String(listing.parkingSpaces)} />
                 </div>
-              </div>
-              <p className="text-[10px] text-[#7C6859] dark:text-[#B8A598] mt-2 flex items-start gap-1">
-                <AlertCircle className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E] mt-0.5 shrink-0" />
-                Escrow funds are held securely until digital agreement e-signing and key handover.
-              </p>
-            </section>
+
+                {/* Amenities */}
+                <section className="mb-6">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-3">Amenities & Facilities</h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <Amenity ok={listing.hasBorehole} icon={<Droplet className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />} label="Borehole water" />
+                    <Amenity ok={listing.hasPrepaidMeter} icon={<Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />} label="Prepaid meter" />
+                    <Amenity ok={listing.hasInsideToilet} icon={<Toilet className="h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />} label="Inside toilet" />
+                    <Amenity ok={listing.hasCCTV} icon={<ShieldCheck className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />} label="CCTV / Security" />
+                    <Amenity ok={listing.hasGenerator} icon={<Zap className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />} label="Generator wiring" />
+                    <Amenity ok={listing.hasWiFi} icon={<Wifi className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />} label="WiFi-ready" />
+                    <Amenity ok={listing.furnished} icon={<Home className="h-3.5 w-3.5 text-[#7C6859] dark:text-[#B8A598]" />} label="Furnished" />
+                  </div>
+                </section>
+
+                <Separator className="my-6 bg-[#E5DAC8] dark:bg-[#382618]" />
+
+                {/* Fee breakdown */}
+                <section className="mb-6">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#7C6859] dark:text-[#B8A598] mb-3 flex items-center gap-1.5">
+                    <FileText className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" /> Transparent Regulated Fee Schedule
+                  </h4>
+                  <div className="rounded-xl border border-[#E5DAC8] dark:border-[#382618] overflow-hidden bg-[#FAF7F2] dark:bg-[#120C08]">
+                    <FeeRow label="Annual rent" value={formatNaira(listing.annualRent)} bold />
+                    <FeeRow label="Caution fee (refundable)" value={formatNaira(listing.cautionFee)} />
+                    <FeeRow label="Legal fee" value={formatNaira(listing.legalFee)} />
+                    <FeeRow
+                      label={`Agent fee cap (regulated)`}
+                      value={formatNaira(listing.agentFeeCap)}
+                      hint="Mapstar-capped ceiling — no excess agent fees"
+                    />
+                    {fees && (
+                      <>
+                        <FeeRow label="Stamp duty (FIRS 0.78%)" value={formatNaira(fees.stampDuty)} />
+                        <FeeRow label="Tenant service fee" value={formatNaira(fees.tenantServiceFee)} />
+                        <FeeRow label="Agreement + e-sign fee" value={formatNaira(fees.agreementFee)} hint="First agreement free per landlord" />
+                      </>
+                    )}
+                    <div className="bg-amber-100/70 dark:bg-[#24150C] px-4 py-3 flex items-center justify-between border-t border-amber-200 dark:border-[#382618]">
+                      <span className="text-sm font-semibold text-[#271810] dark:text-[#FAF6F0]">Total payable by tenant</span>
+                      <span className="text-xl font-extrabold text-[#78350F] dark:text-[#E0904E]">
+                        {formatNaira(fees?.totalTenantPays ?? listing.annualRent + listing.cautionFee + listing.legalFee + listing.agentFeeCap)}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-[#7C6859] dark:text-[#B8A598] mt-2 flex items-start gap-1">
+                    <AlertCircle className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E] mt-0.5 shrink-0" />
+                    Escrow funds are held securely until digital agreement e-signing and key handover.
+                  </p>
+                </section>
+              </>
+            )}
 
             {/* Availability */}
             <section className="mb-6 grid grid-cols-2 gap-3">
@@ -319,10 +335,13 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-3">
               <Button
-                className="flex-1 h-11 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-sm shadow-md shadow-[#78350F]/25 transition cursor-pointer"
+                type="button"
+                onClick={() => onMessageSeller && onMessageSeller(listing)}
+                className="flex-1 h-11 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-sm shadow-md shadow-[#78350F]/25 transition cursor-pointer flex items-center justify-center gap-2"
                 disabled={listing.status === 'RECENTLY_LET'}
               >
-                {listing.status === 'COMING_SOON' ? 'Notify me when ready' : 'Request Lodge Inspection'}
+                <MessageSquare className="h-4 w-4" />
+                <span>{listing.category === 'CARS' ? 'Message Seller' : 'Message Agent'}</span>
               </Button>
               <a
                 href={`https://www.google.com/maps/dir/?api=1&destination=${listing.latitude},${listing.longitude}&travelmode=driving`}
@@ -349,7 +368,9 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
               </Button>
             </div>
             <p className="text-[10px] text-[#7C6859] dark:text-[#B8A598] mt-3 text-center">
-              Direct landlord contact details are shared immediately upon inspection request.
+              {listing.category === 'CARS'
+                ? `Seller: ${listing.sellerName || 'Mapstar Seller'} · Message directly to arrange inspection.`
+                : `Agent: ${listing.sellerName || 'Mapstar Agent'} · Message directly to schedule a viewing.`}
             </p>
           </div>
         </ScrollArea>

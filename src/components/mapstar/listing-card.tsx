@@ -113,12 +113,18 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                 <div className="text-base font-extrabold text-[#78350F] dark:text-[#E0904E] leading-none">
                   {formatNaira(listing.annualRent)}
                 </div>
-                <div className="text-[10px] text-[#7C6859] dark:text-[#B8A598] font-mono mt-0.5">/year</div>
+                {listing.category !== 'CARS' && (
+                  <div className="text-[10px] text-[#7C6859] dark:text-[#B8A598] font-mono mt-0.5">/year</div>
+                )}
               </div>
             </div>
 
             <div className="text-xs text-[#7C6859] dark:text-[#B8A598] mt-1 flex items-center gap-1.5 truncate">
-              <span className="text-[#78350F] dark:text-[#E0904E] font-medium">{PROPERTY_TYPE_LABELS[listing.propertyType]}</span>
+              <span className="text-[#78350F] dark:text-[#E0904E] font-medium">
+                {listing.category === 'CARS'
+                  ? `${listing.details?.year || ''} ${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'
+                  : (PROPERTY_TYPE_LABELS[listing.propertyType] || listing.propertyType)}
+              </span>
               <span className="text-[#D4C3B3] dark:text-[#4A3222]">·</span>
               <span className="truncate">{listing.area}, {listing.city}</span>
             </div>
@@ -173,29 +179,52 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
 
           {/* Amenities & specs */}
           <div className="mt-2.5 pt-2 border-t border-[#E5DAC8]/70 dark:border-[#382618]/70 flex items-center justify-between gap-2 text-[10px] text-[#7C6859] dark:text-[#B8A598]">
-            <div className="flex flex-wrap items-center gap-2 truncate">
-              {listing.bedrooms > 0 && (
+            {listing.category === 'CARS' ? (
+              <div className="flex flex-wrap items-center gap-2 truncate">
+                {listing.details?.transmission && (
+                  <span className="inline-flex items-center gap-1 text-[#3B2314] dark:text-[#FAF6F0] font-medium">
+                    <Car className="h-3 w-3 text-[#78350F] dark:text-[#E0904E]" /> {listing.details.transmission}
+                  </span>
+                )}
+                {listing.details?.fuelType && (
+                  <span className="text-[#3B2314] dark:text-[#FAF6F0] font-medium">
+                    {listing.details.fuelType}
+                  </span>
+                )}
+                {listing.details?.condition && (
+                  <span className="text-[#78350F] dark:text-[#E0904E] font-medium">
+                    {listing.details.condition}
+                  </span>
+                )}
+                {listing.details?.mileage ? (
+                  <span>{Number(listing.details.mileage).toLocaleString()} km</span>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 truncate">
+                {listing.bedrooms > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[#3B2314] dark:text-[#FAF6F0] font-medium">
+                    <Car className="h-3 w-3 text-[#7C6859] dark:text-[#B8A598]" /> {listing.bedrooms} bed
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1 text-[#3B2314] dark:text-[#FAF6F0] font-medium">
-                  <Car className="h-3 w-3 text-[#7C6859] dark:text-[#B8A598]" /> {listing.bedrooms} bed
+                  <Toilet className="h-3 w-3 text-[#7C6859] dark:text-[#B8A598]" /> {listing.bathrooms} bath
                 </span>
-              )}
-              <span className="inline-flex items-center gap-1 text-[#3B2314] dark:text-[#FAF6F0] font-medium">
-                <Toilet className="h-3 w-3 text-[#7C6859] dark:text-[#B8A598]" /> {listing.bathrooms} bath
-              </span>
-              {listing.hasBorehole && (
-                <span className="inline-flex items-center gap-1 text-[#78350F] dark:text-[#E0904E] font-medium">
-                  <Droplet className="h-3 w-3 text-[#78350F] dark:text-[#E0904E]" /> Water
-                </span>
-              )}
-              {listing.hasPrepaidMeter && (
-                <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300 font-medium">
-                  <Zap className="h-3 w-3 text-amber-600 dark:text-amber-400" /> Prepaid
-                </span>
-              )}
-            </div>
+                {listing.hasBorehole && (
+                  <span className="inline-flex items-center gap-1 text-[#78350F] dark:text-[#E0904E] font-medium">
+                    <Droplet className="h-3 w-3 text-[#78350F] dark:text-[#E0904E]" /> Water
+                  </span>
+                )}
+                {listing.hasPrepaidMeter && (
+                  <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300 font-medium">
+                    <Zap className="h-3 w-3 text-amber-600 dark:text-amber-400" /> Prepaid
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="flex items-center text-[#78350F] hover:text-[#92400E] dark:text-[#E0904E] dark:group-hover:text-amber-200 font-semibold text-xs shrink-0">
-              <span>Inspect</span>
+              <span>{listing.category === 'CARS' ? 'View' : 'Inspect'}</span>
               <ChevronRight className="h-3.5 w-3.5 ml-0.5 group-hover:translate-x-0.5 transition" />
             </div>
           </div>

@@ -330,14 +330,30 @@ function SwipeableMessageRow({
   )
 }
 
+export interface PendingDirectMessage {
+  targetUserId: string
+  targetName: string
+  targetRole?: 'TENANT' | 'LANDLORD' | 'AGENT' | 'ADMIN'
+  listing: MockListing
+}
+
 interface ChatViewProps {
   user: AuthedUser | null
   onOpenAuth: (mode?: 'login' | 'signup') => void
   onOpenListingDetail?: (listingId: string) => void
   onStartVoiceCall?: (target: CallTarget) => void
+  pendingDirectMessage?: PendingDirectMessage | null
+  onConsumePendingDirectMessage?: () => void
 }
 
-export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStartVoiceCall }: ChatViewProps) {
+export default function ChatView({
+  user,
+  onOpenAuth,
+  onOpenListingDetail,
+  onStartVoiceCall,
+  pendingDirectMessage,
+  onConsumePendingDirectMessage,
+}: ChatViewProps) {
   const [activeTab, setActiveTab] = useState<SocialTab>('world')
 
   // Real dynamic user groups, channels, and DMs (stored in state and synced with localStorage + Supabase)
@@ -412,6 +428,27 @@ export default function ChatView({ user, onOpenAuth, onOpenListingDetail, onStar
     setCurrentChannelId(dm.channelId)
     setActiveChatOpen(true)
   }, [])
+
+  useEffect(() => {
+    if (!pendingDirectMessage || !user) return
+    const { targetUserId, targetName, targetRole, listing } = pendingDirectMessage
+    const channelId = `dm-${[user.id, targetUserId].sort().join('__')}`
+    const dmObj: UserDM = {
+      id: channelId,
+      channelId,
+      otherUserId: targetUserId,
+      name: targetName,
+      role: (targetRole || (listing.category === 'CARS' ? 'TENANT' : 'AGENT')) as any,
+      verified: false,
+      listingTitle: listing.title,
+      lastMessage: `Inquiry about: ${listing.title}`,
+      lastTime: 'Just now',
+    }
+    setDms((prev) => (prev.some((d) => d.channelId === channelId) ? prev : [dmObj, ...prev]))
+    openDMChat(dmObj)
+    setSelectedLodgeToAttach(listing)
+    onConsumePendingDirectMessage?.()
+  }, [pendingDirectMessage, user, openDMChat, onConsumePendingDirectMessage])
 
   const openGroupChat = useCallback((grp: UserGroup) => {
     setActiveTab('groups')

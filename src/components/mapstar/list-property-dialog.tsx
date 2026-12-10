@@ -16,6 +16,7 @@ import {
   Home,
   Briefcase,
   Building,
+  Car,
   CheckCircle2,
   AlertCircle,
   Loader2,
@@ -60,10 +61,25 @@ export default function ListPropertyDialog({
   user,
   onListingCreated,
 }: ListPropertyDialogProps) {
-  // Role selection: LANDLORD or AGENT
-  const [role, setRole] = useState<'LANDLORD' | 'AGENT'>(
-    user?.role === 'AGENT' ? 'AGENT' : 'LANDLORD'
+  const canPostProperty = Boolean(
+    user && (user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED')
   )
+  const canPostCar = Boolean(user && user.canSellCars !== false)
+
+  // Category selection: REAL_ESTATE (approved agents/admins) or CARS (any active user)
+  const [category, setCategory] = useState<'REAL_ESTATE' | 'CARS'>(
+    canPostProperty ? 'REAL_ESTATE' : 'CARS'
+  )
+
+  // Vehicle fields (for CARS)
+  const [carMake, setCarMake] = useState('')
+  const [carModel, setCarModel] = useState('')
+  const [carYear, setCarYear] = useState('2018')
+  const [carMileage, setCarMileage] = useState('')
+  const [carTransmission, setCarTransmission] = useState('Automatic')
+  const [carFuelType, setCarFuelType] = useState('Petrol')
+  const [carCondition, setCarCondition] = useState('Foreign Used')
+  const [carPrice, setCarPrice] = useState('')
 
   // Listing fields
   const [title, setTitle] = useState('')
@@ -185,14 +201,71 @@ export default function ListPropertyDialog({
     e.preventDefault()
     setError(null)
 
-    const rentNum = parseInt(annualRent, 10)
-    if (isNaN(rentNum) || rentNum <= 0) {
-      setError('Please specify a valid annual rent in Naira.')
+    if (photos.length === 0) {
+      setError('Photos are required. Please upload at least one photo.')
       return
     }
 
-    if (photos.length === 0) {
-      setError('Photos are required. Please upload at least one photo of the lodge/property.')
+    if (category === 'CARS') {
+      const priceNum = parseInt(carPrice, 10)
+      if (!carMake.trim() || !carModel.trim() || !carYear.trim() || isNaN(priceNum) || priceNum <= 0) {
+        setError('Please enter vehicle make, model, year, and a valid price in Naira.')
+        return
+      }
+
+      setLoading(true)
+      try {
+        const res = await fetch('/api/listings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category: 'CARS',
+            title: title.trim() || `${carYear} ${carMake.trim()} ${carModel.trim()}`,
+            make: carMake.trim(),
+            model: carModel.trim(),
+            year: parseInt(carYear, 10) || 2018,
+            mileage: carMileage ? parseInt(carMileage, 10) : null,
+            transmission: carTransmission,
+            fuelType: carFuelType,
+            condition: carCondition,
+            price: priceNum,
+            city,
+            state: city === 'Owerri' ? 'Imo' : 'Enugu',
+            area,
+            description: description || `${carCondition} ${carYear} ${carMake} ${carModel} available in ${area}, ${city}.`,
+            photos,
+            videoUrl,
+          }),
+        })
+
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Failed to publish vehicle listing')
+
+        onListingCreated(data.listing, data.user)
+        setSuccess(true)
+        setTimeout(() => {
+          setSuccess(false)
+          onOpenChange(false)
+          setTitle('')
+          setCarMake('')
+          setCarModel('')
+          setCarMileage('')
+          setCarPrice('')
+          setDescription('')
+          setPhotos([])
+          setVideoUrl('')
+        }, 1600)
+      } catch (err: any) {
+        setError(err.message || 'Something went wrong while publishing the vehicle.')
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
+
+    const rentNum = parseInt(annualRent, 10)
+    if (isNaN(rentNum) || rentNum <= 0) {
+      setError('Please specify a valid annual rent in Naira.')
       return
     }
 
@@ -203,7 +276,7 @@ export default function ListPropertyDialog({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          role,
+          category: 'REAL_ESTATE',
           title,
           city,
           state: city === 'Owerri' ? 'Imo' : 'Enugu',
@@ -251,7 +324,7 @@ export default function ListPropertyDialog({
     }
   }
 
-  const canPost = Boolean(user && (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'))
+  const canPost = Boolean(user && (canPostProperty || canPostCar))
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -341,17 +414,20 @@ export default function ListPropertyDialog({
                 </div>
               </div>
 
-              {/* ROLE SELECTION */}
+              {/* CATEGORY SELECTION: PROPERTY (APPROVED AGENTS) VS VEHICLE (ANY ACTIVE USER) */}
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                  1. I am listing this property as a:
+                  1. What would you like to list?
                 </Label>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => setRole('LANDLORD')}
+                    onClick={() => {
+                      setCategory('REAL_ESTATE')
+                      setError(null)
+                    }}
                     className={`flex flex-col p-3 rounded-xl border text-left transition cursor-pointer ${
-                      role === 'LANDLORD'
+                      category === 'REAL_ESTATE'
                         ? 'border-[#78350F] bg-amber-50 ring-1 ring-[#78350F] text-[#78350F] dark:bg-[#2A1810] dark:border-[#B45309] dark:ring-[#B45309] dark:text-[#E0904E]'
                         : 'border-[#E5DAC8] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#3B2314] dark:border-[#382618] dark:bg-[#120C08] dark:hover:bg-[#24160E] dark:text-stone-300'
                     }`}
@@ -359,38 +435,182 @@ export default function ListPropertyDialog({
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-1.5 font-semibold text-xs text-[#271810] dark:text-[#FAF6F0]">
                         <Home className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
-                        <span>Landlord / Owner</span>
+                        <span>Property</span>
                       </div>
-                      {role === 'LANDLORD' && <Check className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
+                      {category === 'REAL_ESTATE' && <Check className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
                     </div>
                     <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-tight">
-                      Direct owner listing. 0% agent fee charged to tenants.
+                      {canPostProperty ? 'Approved Agent · Publish rentals' : 'Requires Admin Agent Approval'}
                     </span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setRole('AGENT')}
+                    onClick={() => {
+                      setCategory('CARS')
+                      setError(null)
+                    }}
                     className={`flex flex-col p-3 rounded-xl border text-left transition cursor-pointer ${
-                      role === 'AGENT'
+                      category === 'CARS'
                         ? 'border-[#78350F] bg-amber-50 ring-1 ring-[#78350F] text-[#78350F] dark:bg-[#2A1810] dark:border-[#B45309] dark:ring-[#B45309] dark:text-[#E0904E]'
                         : 'border-[#E5DAC8] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#3B2314] dark:border-[#382618] dark:bg-[#120C08] dark:hover:bg-[#24160E] dark:text-stone-300'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <div className="flex items-center gap-1.5 font-semibold text-xs text-[#271810] dark:text-[#FAF6F0]">
-                        <Briefcase className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
-                        <span>Verified Agent</span>
+                        <Car className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
+                        <span>Vehicle</span>
                       </div>
-                      {role === 'AGENT' && <Check className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
+                      {category === 'CARS' && <Check className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
                     </div>
                     <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-tight">
-                      Fee-regulated agent. Admin-capped fee structure applies.
+                      Sell a car directly · Open to all users
                     </span>
                   </button>
                 </div>
               </div>
 
+              {category === 'REAL_ESTATE' && !canPostProperty ? (
+                <div className="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 space-y-2 text-xs">
+                  <p className="font-bold text-[#78350F] dark:text-amber-300">
+                    Property Agent Approval Required
+                  </p>
+                  <p className="text-[#7C6859] dark:text-[#B8A598] leading-relaxed">
+                    Only administrator-approved Property Agents can publish real estate listings. Apply under <strong>&quot;Me&quot;</strong> → <strong>Apply to List</strong>, or switch to <strong>Vehicle</strong> above to list a car right away.
+                  </p>
+                </div>
+              ) : category === 'CARS' ? (
+                <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
+                  <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                    2. Vehicle Specifications
+                  </Label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Make</Label>
+                      <Input
+                        required
+                        placeholder="e.g. Toyota"
+                        value={carMake}
+                        onChange={(e) => setCarMake(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Model</Label>
+                      <Input
+                        required
+                        placeholder="e.g. Camry"
+                        value={carModel}
+                        onChange={(e) => setCarModel(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Year</Label>
+                      <Input
+                        required
+                        type="number"
+                        placeholder="e.g. 2018"
+                        value={carYear}
+                        onChange={(e) => setCarYear(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Price (₦)</Label>
+                      <Input
+                        required
+                        type="number"
+                        placeholder="e.g. 8500000"
+                        value={carPrice}
+                        onChange={(e) => setCarPrice(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Mileage (km, optional)</Label>
+                      <Input
+                        type="number"
+                        placeholder="e.g. 64000"
+                        value={carMileage}
+                        onChange={(e) => setCarMileage(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Transmission</Label>
+                      <select
+                        value={carTransmission}
+                        onChange={(e) => setCarTransmission(e.target.value)}
+                        className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
+                      >
+                        <option value="Automatic">Automatic</option>
+                        <option value="Manual">Manual</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Fuel Type</Label>
+                      <select
+                        value={carFuelType}
+                        onChange={(e) => setCarFuelType(e.target.value)}
+                        className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
+                      >
+                        <option value="Petrol">Petrol</option>
+                        <option value="Diesel">Diesel</option>
+                        <option value="Hybrid">Hybrid</option>
+                        <option value="Electric">Electric</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Condition</Label>
+                      <select
+                        value={carCondition}
+                        onChange={(e) => setCarCondition(e.target.value)}
+                        className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
+                      >
+                        <option value="Foreign Used">Foreign Used</option>
+                        <option value="Nigerian Used">Nigerian Used</option>
+                        <option value="Brand New">Brand New</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City</Label>
+                      <select
+                        value={city}
+                        onChange={(e) => {
+                          const nextCity = e.target.value as 'Owerri' | 'Enugu'
+                          setCity(nextCity)
+                          setArea(POPULAR_AREAS[nextCity][0])
+                        }}
+                        className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
+                      >
+                        <option value="Owerri">Owerri (Imo State)</option>
+                        <option value="Enugu">Enugu (Enugu State)</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Listing Title (Optional)</Label>
+                      <Input
+                        placeholder="e.g. Clean 2018 Toyota Camry XLE"
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+              <>
               {/* BASIC DETAILS */}
               <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                 <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
@@ -560,6 +780,8 @@ export default function ListPropertyDialog({
                   ))}
                 </div>
               </div>
+              </>
+              )}
 
               {/* DESCRIPTION */}
               <div className="space-y-1 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">

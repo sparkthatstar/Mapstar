@@ -23,6 +23,8 @@ export interface AuthedUser {
   suspensionReason?: string | null
   ninVerified?: boolean
   bvnVerified?: boolean
+  canSellCars?: boolean
+  agentApprovalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null
   avatarUrl?: string | null
   createdAt?: string
   updatedAt?: string

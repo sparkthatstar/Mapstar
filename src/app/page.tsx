@@ -24,6 +24,8 @@ import {
   HelpCircle,
   Plus,
   Bookmark,
+  Car,
+  Home as HomeIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -44,7 +46,7 @@ import ListPropertyDialog from '@/components/mapstar/list-property-dialog'
 import WelcomeOnboardingModal from '@/components/mapstar/welcome-onboarding-modal'
 import NewUserBanner from '@/components/mapstar/new-user-banner'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
-import ChatView from '@/components/mapstar/chat-view'
+import ChatView, { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import MeView from '@/components/mapstar/me-view'
 import StarPowerView from '@/components/mapstar/star-power-view'
 import SettingsView from '@/components/mapstar/settings-view'
@@ -75,6 +77,7 @@ const CITIES = [
 
 export default function Home() {
   const [view, setView] = useState<ViewMode>('list')
+  const [activeCategory, setActiveCategory] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
   const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS })
   const [filterOpen, setFilterOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -107,6 +110,9 @@ export default function Home() {
   // In-app voice calling state (Feature 5)
   const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
   const handleCallClosed = useCallback(() => setActiveCallTarget(null), [])
+
+  // Direct messaging from listing detail -> ChatView
+  const [pendingDirectMessage, setPendingDirectMessage] = useState<PendingDirectMessage | null>(null)
 
   // Functional saved / bookmarked listings state
   const [savedListingIds, setSavedListingIds] = useState<string[]>([])
@@ -280,6 +286,7 @@ export default function Home() {
   // Filtered listings
   const filtered = useMemo(() => {
     let r = listingsData.filter((l) => {
+      if ((l.category || 'REAL_ESTATE') !== activeCategory) return false
       if (activeCity && l.city !== activeCity) return false
       if (filters.city && l.city !== filters.city) return false
       if (filters.propertyTypes.length && !filters.propertyTypes.includes(l.propertyType)) return false
@@ -596,6 +603,8 @@ export default function Home() {
                   }}
                   onOpenListingDetail={openListing}
                   onStartVoiceCall={(target) => setActiveCallTarget(target)}
+                  pendingDirectMessage={pendingDirectMessage}
+                  onConsumePendingDirectMessage={() => setPendingDirectMessage(null)}
                 />
               )}
 
@@ -649,6 +658,39 @@ export default function Home() {
                ========================================================================= */}
             <div className="shrink-0 bg-white dark:bg-[#1A120B] border-b border-[#E5DAC8] dark:border-[#382618] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
               <div className="flex flex-col gap-2.5 max-w-full mx-auto">
+                {/* Marketplace Category Switcher: Find a Property vs Find a Vehicle */}
+                <div className="flex items-center gap-2 w-full rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveCategory('REAL_ESTATE')
+                    }}
+                    className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      activeCategory === 'REAL_ESTATE'
+                        ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                        : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                    }`}
+                  >
+                    <HomeIcon className="h-3.5 w-3.5" />
+                    <span>Find a Property</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveCategory('CARS')
+                      setView('list')
+                    }}
+                    className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      activeCategory === 'CARS'
+                        ? 'bg-[#78350F] text-white shadow-sm dark:bg-[#B45309]'
+                        : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                    }`}
+                  >
+                    <Car className="h-3.5 w-3.5" />
+                    <span>Find a Vehicle</span>
+                  </button>
+                </div>
+
                 {/* Unified Search & Filter Command Bar */}
                 <div className="w-full flex items-center">
                   <div className="relative flex-1 flex items-center">
@@ -964,15 +1006,13 @@ export default function Home() {
           if (!user) {
             setAuthMode('login')
             setAuthOpen(true)
-          } else if (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT') {
-            setListPropertyOpen(true)
           } else {
-            setBottomTab('me')
+            setListPropertyOpen(true)
           }
         }}
         isLoggedIn={Boolean(user)}
         isAdmin={user?.role === 'ADMIN'}
-        canPost={Boolean(user && (user.role === 'ADMIN' || user.role === 'LANDLORD' || user.role === 'AGENT'))}
+        canPost={Boolean(user)}
       />
 
       {/* Drawers & Dialogs */}
@@ -990,6 +1030,30 @@ export default function Home() {
         fees={computedFees}
         isSaved={selected ? savedListingIds.includes(selected.id) : false}
         onToggleSave={toggleSaveListing}
+        onMessageSeller={(listing) => {
+          if (!user) {
+            setAuthMode('login')
+            setAuthOpen(true)
+            toast.info('Please sign in to message the seller or agent.')
+            return
+          }
+          if (!listing.sellerId) {
+            toast.error('Seller contact information is unavailable for this listing.')
+            return
+          }
+          if (listing.sellerId === user.id) {
+            toast.info('This is your own listing.')
+            return
+          }
+          setDetailOpen(false)
+          setPendingDirectMessage({
+            targetUserId: listing.sellerId,
+            targetName: listing.sellerName || (listing.category === 'CARS' ? 'Vehicle Seller' : 'Property Agent'),
+            targetRole: (listing.sellerRole as any) || (listing.category === 'CARS' ? 'TENANT' : 'AGENT'),
+            listing,
+          })
+          setBottomTab('chat')
+        }}
       />
       <SavedListingsSheet
         open={savedSheetOpen}
