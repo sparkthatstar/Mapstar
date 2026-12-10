@@ -18,6 +18,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // ---------------------------------------------------------------------
@@ -140,6 +141,7 @@ model Property {
   address          String
   latitude         Float
   longitude        Float
+  geom             Unsupported("geography(Point, 4326)")?
   geoText          String?
   bedrooms         Int          @default(0)
   bathrooms        Int          @default(0)
