@@ -36,10 +36,13 @@ export async function GET() {
     // 1. Applications to list properties (Landlord / Agent)
     const listingApplications = allApps.filter((a) => a.type === 'LANDLORD' || a.type === 'AGENT')
 
-    // 2. Verified Landlords & Agents currently approved with listing privileges
+    // 2. Approved Property Agents (and legacy LANDLORD/AGENT accounts)
     const verifiedUsers = await db.user.findMany({
       where: {
-        role: { in: ['LANDLORD', 'AGENT'] },
+        OR: [
+          { agent: { is: { approvalStatus: 'APPROVED' } } },
+          { role: { in: ['LANDLORD', 'AGENT'] } },
+        ],
       },
       include: {
         landlord: {
@@ -115,6 +118,15 @@ export async function POST(req: NextRequest) {
         where: { id: userId },
         data: { role: 'TENANT' },
       })
+      await db.agent.updateMany({
+        where: { userId },
+        data: {
+          approvalStatus: 'REJECTED',
+          approvedAt: null,
+          approvedBy: null,
+          rejectionReason: 'Listing privileges revoked by administrator',
+        },
+      })
       if (applicationId) {
         await db.verificationApplication.update({
           where: { id: applicationId },
@@ -143,8 +155,9 @@ export async function POST(req: NextRequest) {
       select: { userId: true, type: true, businessName: true },
     })
     if (app && (app.type === 'AGENT' || app.type === 'LANDLORD')) {
-      const isApprove = action === 'APPROVE' || action === 'APPROVED'
-      const isReject = action === 'REJECT' || action === 'REJECTED'
+      const normalizedAction = String(action).toUpperCase()
+      const isApprove = normalizedAction.startsWith('APPROVE')
+      const isReject = normalizedAction.startsWith('REJECT')
       if (isApprove || isReject) {
         await db.agent.upsert({
           where: { userId: app.userId },

@@ -48,26 +48,14 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
     fetch('/api/auth/me')
       .then((r) => r.json())
       .then((d) => {
-        if (d.user) {
+        if (d.user && d.user.role === 'ADMIN') {
           setAdminUser(d.user)
-        } else if (adminEmail) {
-          setAdminUser({
-            id: 'cmwxgqxc00000x7w0usndp6qa',
-            email: adminEmail,
-            fullName: 'Admin',
-            role: 'ADMIN',
-          })
+        } else {
+          setAdminUser(null)
         }
       })
       .catch(() => {
-        if (adminEmail) {
-          setAdminUser({
-            id: 'cmwxgqxc00000x7w0usndp6qa',
-            email: adminEmail,
-            fullName: 'Admin',
-            role: 'ADMIN',
-          })
-        }
+        setAdminUser(null)
       })
   }, [adminEmail])
 
