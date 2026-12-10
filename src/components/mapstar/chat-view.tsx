@@ -1073,19 +1073,11 @@ export default function ChatView({
       if (res.ok) {
         const data = await res.json()
         if (data.messages) {
-<<<<<<< HEAD
-          // Filter out internal metadata messages
-          const clean = data.messages.filter((m: ChatMessage) => !m.content.startsWith('[CHANNEL_META:'))
-          setMessages(clean)
-          clean.forEach((m: ChatMessage) => knownMessageIdsRef.current.add(m.id))
-=======
-          // Filter out internal metadata/signaling records (including the raw
-          // "[INCOMING_CALL]" rows that used to appear after a call).
+          // Filter out internal metadata/signaling records
           const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
           const merged = mergeWithPending(clean, channelId)
           setMessages(merged)
           merged.forEach((m: ChatMessage) => knownMessageIdsRef.current.add(m.id))
->>>>>>> 46d25d2faf8574f0c7b09cf7283ae04088858ca1
         } else {
           setMessages([])
         }
