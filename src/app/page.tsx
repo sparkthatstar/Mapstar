@@ -701,7 +701,11 @@ export default function Home() {
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search lodge, area (e.g. Eziobodo, New Haven, Ikenegbu)..."
+                      placeholder={
+                        activeCategory === 'CARS'
+                          ? 'Search make, model, year, or city (e.g. Toyota Camry, Owerri)...'
+                          : 'Search lodge, area (e.g. Eziobodo, New Haven, Ikenegbu)...'
+                      }
                       className="h-10 pl-10 pr-24 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-slate-900 dark:text-slate-100 placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309] rounded-xl shadow-2xs"
                     />
                     {searchQuery && (
@@ -734,50 +738,52 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* View Switcher taking the full row */}
-                <div className="w-full">
-                  <div className="flex items-center w-full rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shadow-sm">
-                    <button
-                      type="button"
-                      onClick={() => setView('list')}
-                      className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        view === 'list'
-                          ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
-                          : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                      }`}
-                      title="Switch to Full Listings Gallery"
-                    >
-                      <LayoutGrid className="h-4 w-4" />
-                      <span>Listings</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
-                          view === 'list'
-                            ? 'bg-white/20 text-white'
-                            : 'bg-[#E5DAC8]/60 dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E]'
-                        }`}
-                      >
-                        {filtered.length}
-                      </span>
-                    </button>
+                {/* View Switcher & Quick Filters (Property-specific) */}
+                {activeCategory === 'REAL_ESTATE' && (
+                  <>
+                    <div className="w-full">
+                      <div className="flex items-center w-full rounded-2xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shadow-sm">
+                        <button
+                          type="button"
+                          onClick={() => setView('list')}
+                          className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            view === 'list'
+                              ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
+                              : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                          }`}
+                          title="Switch to Full Listings Gallery"
+                        >
+                          <LayoutGrid className="h-4 w-4" />
+                          <span>Listings</span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono ${
+                              view === 'list'
+                                ? 'bg-white/20 text-white'
+                                : 'bg-[#E5DAC8]/60 dark:bg-[#2A1810] text-[#78350F] dark:text-[#E0904E]'
+                            }`}
+                          >
+                            {filtered.length}
+                          </span>
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setView('map')}
-                      className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        view === 'map'
-                          ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
-                          : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
-                      }`}
-                      title="Switch to Full Interactive Map with GPS Tools & Radar Scan"
-                    >
-                      <MapIcon className="h-4 w-4" />
-                      <span>Map View</span>
-                    </button>
-                  </div>
-                </div>
+                        <button
+                          type="button"
+                          onClick={() => setView('map')}
+                          className={`flex-1 inline-flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            view === 'map'
+                              ? 'bg-[#78350F] text-white shadow-md shadow-[#78350F]/25 dark:bg-[#B45309]'
+                              : 'text-[#7C6859] dark:text-[#B8A598] hover:text-[#271810] dark:hover:text-[#FAF6F0]'
+                          }`}
+                          title="Switch to Full Interactive Map with GPS Tools & Radar Scan"
+                        >
+                          <MapIcon className="h-4 w-4" />
+                          <span>Map View</span>
+                        </button>
+                      </div>
+                    </div>
 
-                {/* Collapsible Quick Filters & Lodge Availability Bar */}
-                <div className="pt-1.5 border-t border-[#E5DAC8]/70 dark:border-[#382618]">
+                    {/* Collapsible Quick Filters & Lodge Availability Bar */}
+                    <div className="pt-1.5 border-t border-[#E5DAC8]/70 dark:border-[#382618]">
                   <div className="flex items-center justify-between gap-2 overflow-x-auto text-xs pb-1">
                     {/* Toggle Button for Quick Filters */}
                     <button
@@ -895,7 +901,9 @@ export default function Home() {
                       )}
                     </div>
                   )}
-                </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
