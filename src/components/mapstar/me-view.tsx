@@ -74,6 +74,50 @@ export default function MeView({
   const [submittingListing, setSubmittingListing] = useState(false)
 
   const [myApplications, setMyApplications] = useState<any[]>([])
+  const [myListings, setMyListings] = useState<any[]>([])
+  const [loadingMyListings, setLoadingMyListings] = useState(false)
+  const [delistingId, setDelistingId] = useState<string | null>(null)
+
+  const fetchMyListings = useCallback(async () => {
+    if (!user) return
+    setLoadingMyListings(true)
+    try {
+      const res = await fetch('/api/listings?mine=true&status=AVAILABLE,COMING_SOON,UNDER_INSPECTION,RECENTLY_LET,VERIFIED,DELISTED')
+      if (res.ok) {
+        const data = await res.json()
+        setMyListings(data.listings || [])
+      }
+    } catch {}
+    finally {
+      setLoadingMyListings(false)
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (user) fetchMyListings()
+  }, [user, fetchMyListings])
+
+  async function handleDelistListing(listingId: string) {
+    setDelistingId(listingId)
+    try {
+      const res = await fetch(`/api/listings?listingId=${encodeURIComponent(listingId)}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to delist')
+        return
+      }
+      toast.success('Listing delisted')
+      setMyListings((prev) =>
+        prev.map((item) => (item.id === listingId ? { ...item, status: 'DELISTED' } : item))
+      )
+    } catch {
+      toast.error('Network error while delisting')
+    } finally {
+      setDelistingId(null)
+    }
+  }
 
   const fetchTickets = useCallback(async () => {
     try {
@@ -697,6 +741,77 @@ export default function MeView({
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+        </div>
+
+        {/* My Listings (Properties & Vehicles) */}
+        <div className="bg-white dark:bg-[#090D18] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800/80 pb-3">
+            <div className="flex items-center gap-2">
+              <Building className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                My Listings ({myListings.length})
+              </h2>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={fetchMyListings}
+              disabled={loadingMyListings}
+              className="h-7 text-[11px] px-2.5 rounded-lg cursor-pointer"
+            >
+              {loadingMyListings ? 'Refreshing...' : 'Refresh'}
+            </Button>
+          </div>
+
+          {myListings.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              You haven&apos;t published any listings yet. Any active user can list a vehicle, and approved Property Agents can publish real estate listings.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {myListings.map((item) => (
+                <div
+                  key={item.id}
+                  className="p-3 rounded-2xl bg-slate-50 dark:bg-[#120C08] border border-slate-200 dark:border-[#382618] flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-[#78350F] dark:bg-amber-950/60 dark:text-amber-300">
+                        {item.category === 'CARS' ? 'Vehicle' : 'Property'}
+                      </span>
+                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                        item.status === 'DELISTED'
+                          ? 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                          : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      }`}>
+                        {item.status}
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate mt-1">
+                      {item.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      ₦{Number(item.annualRent || 0).toLocaleString()} · {item.area}, {item.city}
+                    </p>
+                  </div>
+
+                  {item.status !== 'DELISTED' && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={delistingId === item.id}
+                      onClick={() => handleDelistListing(item.id)}
+                      className="h-8 px-3 text-[11px] font-semibold text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
+                    >
+                      {delistingId === item.id ? 'Delisting...' : 'Delist'}
+                    </Button>
+                  )}
+                </div>
+              ))}
             </div>
           )}
         </div>

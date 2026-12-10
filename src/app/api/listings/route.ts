@@ -52,14 +52,34 @@ export async function GET(req: NextRequest) {
   const userLat = searchParams.get('userLat') ? Number(searchParams.get('userLat')) : null
   const userLng = searchParams.get('userLng') ? Number(searchParams.get('userLng')) : null
 
+  const mineOnly = searchParams.get('mine') === 'true'
+  let mineUserId: string | null = null
+  if (mineOnly) {
+    const sessionUser = await getUserSession().catch(() => null)
+    if (!sessionUser) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+    }
+    mineUserId = sessionUser.id
+  }
+
   let results: MockListing[] = []
 
   // Fetch live listings from Supabase PostgreSQL via Prisma
   try {
+    const whereClause: any = {}
+    if (categoryParam === 'CARS' || categoryParam === 'REAL_ESTATE') {
+      whereClause.category = categoryParam
+    }
+    if (mineUserId) {
+      whereClause.OR = [
+        { sellerId: mineUserId },
+        { property: { agent: { userId: mineUserId } } },
+        { property: { landlord: { userId: mineUserId } } },
+      ]
+    }
+
     const dbListings = await db.listing.findMany({
-      where: categoryParam === 'CARS' || categoryParam === 'REAL_ESTATE'
-        ? { category: categoryParam }
-        : undefined,
+      where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
       include: {
         seller: {
           select: {
