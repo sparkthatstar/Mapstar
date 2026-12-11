@@ -296,6 +296,26 @@ export async function registerUser(data: {
   const role = (data.role || 'TENANT') as any
 
   try {
+    // Field-specific pre-checks: email and phone are both @unique, and a
+    // phone conflict must not be misreported as an email conflict.
+    const existingByEmail = await db.user.findFirst({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    })
+    if (existingByEmail) {
+      throw new Error('An account with this email already exists')
+    }
+
+    if (sanitizedPhone) {
+      const existingByPhone = await db.user.findFirst({
+        where: { phone: sanitizedPhone },
+        select: { id: true },
+      })
+      if (existingByPhone) {
+        throw new Error('An account with this phone number already exists')
+      }
+    }
+
     const created = await db.user.create({
       data: {
         email: normalizedEmail,
@@ -319,7 +339,15 @@ export async function registerUser(data: {
   } catch (err: any) {
     console.error('registerUser database error:', err)
     if (err?.code === 'P2002' || err?.message?.includes('Unique constraint')) {
-      throw new Error('An account with this email already exists')
+      const target = err?.meta?.target
+      const fields = Array.isArray(target) ? target.join(' ') : String(target || '')
+      if (fields.includes('phone')) {
+        throw new Error('An account with this phone number already exists')
+      }
+      if (fields.includes('email')) {
+        throw new Error('An account with this email already exists')
+      }
+      throw new Error('An account with this email or phone number already exists')
     }
     throw err
   }

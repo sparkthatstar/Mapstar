@@ -668,7 +668,7 @@ export default function Home() {
             </div>
           </div>
           <p className="text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] mt-0.5 font-medium tracking-tight">
-            Verified Lodges Ã‚Â· Regulated Fees
+            Where People and Properties Meet
           </p>
         </div>
       </header>
