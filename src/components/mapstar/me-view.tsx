@@ -446,7 +446,7 @@ export default function MeView({
             Log in to view your profile
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 mb-6 leading-relaxed">
-            Access your saved lodges, applications, and verified tenancy agreements.
+            Access your saved listings, applications, and verified tenancy agreements.
           </p>
 
           <div className="space-y-2.5">

@@ -40,6 +40,7 @@ import {
 import ListingCard from '@/components/mapstar/listing-card'
 import ListingDetail from '@/components/mapstar/listing-detail'
 import SavedListingsSheet from '@/components/mapstar/saved-listings-sheet'
+import type { SavedListingEntry, StoredSavedListing } from '@/components/mapstar/saved-listings-sheet'
 import FilterPanel, { DEFAULT_FILTERS, FilterState } from '@/components/mapstar/filter-panel'
 import LoginSignupDialog, { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import WelcomeOnboardingModal from '@/components/mapstar/welcome-onboarding-modal'
@@ -67,9 +68,9 @@ const NotificationManager = dynamic(() => import('@/components/mapstar/notificat
 const MapView = dynamic(() => import('@/components/mapstar/map-view'), {
   ssr: false,
   loading: () => (
-    <div className="h-full w-full flex flex-col items-center justify-center bg-[#FAF7F2] dark:bg-[#120C08] text-sm text-[#7C6859] dark:text-[#B8A598] gap-2">
-      <div className="h-6 w-6 border-2 border-[#78350F] border-t-transparent rounded-full animate-spin" />
-      <span>Loading Google Maps Navigation…</span>
+    <div className="h-full w-full flex flex-col items-center justify-center bg-[#F6F9FF] dark:bg-[#0B1220] text-sm text-[#5F7291] dark:text-[#93A7C4] gap-2">
+      <div className="h-6 w-6 border-2 border-[#3B6FE0] border-t-transparent rounded-full animate-spin" />
+      <span>Loading Google Maps Navigationâ€¦</span>
     </div>
   ),
 })
@@ -120,45 +121,113 @@ export default function Home() {
   const [sellerProfileOpen, setSellerProfileOpen] = useState(false)
   const [sellerProfileUser, setSellerProfileUser] = useState<UserProfileData | null>(null)
 
-  // Functional saved / bookmarked listings state
-  const [savedListingIds, setSavedListingIds] = useState<string[]>([])
+  // Functional saved / bookmarked listings state.
+  // Stored entries carry a small snapshot (title/category/photo/price) captured at
+  // save time. Once a listings load succeeds, entries whose listing no longer
+  // exists (deleted/delisted) are pruned from storage and do not remain saved.
+  const [savedStored, setSavedStored] = useState<StoredSavedListing[]>([])
   const [savedSheetOpen, setSavedSheetOpen] = useState(false)
+  const [listingsLoaded, setListingsLoaded] = useState(false)
+  const [listingsLoadSucceeded, setListingsLoadSucceeded] = useState(false)
 
-  // Load saved listings from localStorage on mount
+  const savedListingIds = useMemo(() => savedStored.map((s) => s.id), [savedStored])
+
+  // One resolved list drives every saved-listings count (floating badge + sheet),
+  // so the number shown always matches what is actually displayed. Deleted
+  // listings (absent after a successful load) are excluded here immediately and
+  // pruned from storage in the fetch handler below.
+  const savedEntries = useMemo<SavedListingEntry[]>(() => {
+    const entries: SavedListingEntry[] = []
+    for (const snapshot of savedStored) {
+      const listing = listingsData.find((l) => l.id === snapshot.id)
+      if (listing) {
+        entries.push({ kind: 'listing', listing })
+      } else if (!listingsLoadSucceeded) {
+        entries.push({ kind: 'unavailable', id: snapshot.id, pending: !listingsLoaded, snapshot })
+      }
+    }
+    return entries
+  }, [savedStored, listingsData, listingsLoaded, listingsLoadSucceeded])
+  const savedCount = savedEntries.length
+
+  // Load saved listings from localStorage on mount.
+  // Legacy format was a plain string[] of ids; snapshot objects are the new format.
   useEffect(() => {
     try {
       const stored = localStorage.getItem('mapstar_saved_listings')
       if (stored) {
         const parsed = JSON.parse(stored)
         if (Array.isArray(parsed)) {
-          setSavedListingIds(parsed)
+          const normalized: StoredSavedListing[] = []
+          const seen = new Set<string>()
+          for (const item of parsed as unknown[]) {
+            let entry: StoredSavedListing | null = null
+            if (typeof item === 'string' && item) {
+              entry = { id: item }
+            } else if (item && typeof item === 'object' && typeof (item as StoredSavedListing).id === 'string') {
+              const raw = item as StoredSavedListing
+              entry = {
+                id: raw.id,
+                category: raw.category === 'CARS' || raw.category === 'REAL_ESTATE' ? raw.category : undefined,
+                title: typeof raw.title === 'string' ? raw.title : undefined,
+                area: typeof raw.area === 'string' ? raw.area : undefined,
+                city: typeof raw.city === 'string' ? raw.city : undefined,
+                annualRent: typeof raw.annualRent === 'number' ? raw.annualRent : undefined,
+                photoUrl: typeof raw.photoUrl === 'string' ? raw.photoUrl : undefined,
+              }
+            }
+            if (entry && !seen.has(entry.id)) {
+              seen.add(entry.id)
+              normalized.push(entry)
+            }
+          }
+          setSavedStored(normalized)
         }
       }
     } catch {}
   }, [])
 
   function toggleSaveListing(id: string) {
-    setSavedListingIds((prev) => {
-      const exists = prev.includes(id)
-      const next = exists ? prev.filter((item) => item !== id) : [...prev, id]
+    setSavedStored((prev) => {
+      const exists = prev.some((s) => s.id === id)
+      let next: StoredSavedListing[]
+      if (exists) {
+        next = prev.filter((s) => s.id !== id)
+      } else {
+        const listing = listingsData.find((l) => l.id === id)
+        next = [
+          ...prev,
+          listing
+            ? {
+                id: listing.id,
+                category: listing.category === 'CARS' ? 'CARS' : 'REAL_ESTATE',
+                title: listing.title,
+                area: listing.area,
+                city: listing.city,
+                annualRent: listing.annualRent,
+                photoUrl: listing.photoUrls?.[0],
+              }
+            : { id },
+        ]
+      }
       try {
         localStorage.setItem('mapstar_saved_listings', JSON.stringify(next))
       } catch {}
       if (exists) {
-        toast.info('Lodge removed from saved list')
+        toast.info('Removed from saved listings')
       } else {
-        toast.success('Lodge saved! Access anytime from the floating Saved label on bottom left.')
+        toast.success('Listing saved! Access anytime from the floating Saved button on bottom left.')
       }
       return next
     })
   }
 
   function clearAllSaved() {
-    setSavedListingIds([])
+    setSavedStored([])
     try {
       localStorage.removeItem('mapstar_saved_listings')
     } catch {}
-    toast.info('All saved lodges cleared')
+    toast.info('All saved listings cleared')
   }
 
   // Sync tab with URL search parameter (?tab=chat, ?tab=me, ?tab=settings, etc.) on initial mount and back/forward
@@ -227,9 +296,27 @@ export default function Home() {
       .then((d) => {
         if (d.listings && Array.isArray(d.listings)) {
           setListingsData(d.listings)
+          setListingsLoadSucceeded(true)
+          // Prune saved entries whose listing no longer exists (deleted/delisted):
+          // they must not remain saved. Only on a successful load â€” never wipe
+          // saved listings because a fetch failed.
+          const liveIds = new Set<string>((d.listings as MockListing[]).map((l) => l.id))
+          setSavedStored((prev) => {
+            const next = prev.filter((s) => liveIds.has(s.id))
+            if (next.length === prev.length) return prev
+            try {
+              if (next.length > 0) {
+                localStorage.setItem('mapstar_saved_listings', JSON.stringify(next))
+              } else {
+                localStorage.removeItem('mapstar_saved_listings')
+              }
+            } catch {}
+            return next
+          })
         }
       })
       .catch(() => {})
+      .finally(() => setListingsLoaded(true))
   }, [])
 
   // Load current user on mount with instant local cache rehydration
@@ -544,13 +631,13 @@ export default function Home() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] overflow-hidden transition-colors duration-200"
+      className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] overflow-hidden transition-colors duration-200"
     >
       {/* =========================================================================
           TOP HEADER: Pure, Centered Mapstar Brand Header
           (Search, filters, theme toggle, sign in/login, and list options moved)
          ========================================================================= */}
-      <header className="shrink-0 bg-white/95 dark:bg-[#1A120B]/95 border-b border-[#E5DAC8] dark:border-[#382618] py-3 px-4 z-20 backdrop-blur-md transition-colors shadow-2xs">
+      <header className="shrink-0 bg-white/95 dark:bg-[#0B1220]/95 border-b border-[#DCE7F7] dark:border-[#223250] py-3 px-4 z-20 backdrop-blur-md transition-colors shadow-2xs">
         <div className="flex flex-col items-center justify-center text-center">
           <div
             className="flex items-center gap-2.5 cursor-pointer group"
@@ -559,18 +646,18 @@ export default function Home() {
               resetFilters()
             }}
           >
-            <MapstarAppIcon className="h-8 w-8 sm:h-9 sm:w-9 shadow-md shadow-amber-950/20 group-hover:scale-105 transition-transform" />
+            <MapstarAppIcon className="h-8 w-8 sm:h-9 sm:w-9 shadow-md shadow-[#3B6FE0]/20 group-hover:scale-105 transition-transform" />
             <div className="flex items-center gap-1.5">
-              <span className="text-xl sm:text-2xl font-extrabold text-[#271810] dark:text-[#FAF6F0] tracking-tight">
+              <span className="text-xl sm:text-2xl font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] tracking-tight">
                 Mapstar
               </span>
-              <span className="text-[10px] font-mono font-bold text-[#78350F] dark:text-[#E0904E] bg-amber-100/90 dark:bg-[#382618] px-1.5 py-0.2 rounded border border-amber-300 dark:border-amber-700/50">
+              <span className="text-[10px] font-mono font-bold text-[#3B6FE0] dark:text-[#7FA8FF] bg-[#EAF0FE] dark:bg-[#16233A] px-1.5 py-0.2 rounded border border-[#DCE7F7] dark:border-[#223250]">
                 PRO
               </span>
             </div>
           </div>
-          <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] mt-0.5 font-medium tracking-tight">
-            Verified Lodges · Regulated Fees
+          <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-0.5 font-medium tracking-tight">
+            Verified Lodges Â· Regulated Fees
           </p>
         </div>
       </header>
@@ -654,26 +741,26 @@ export default function Home() {
             {/* =========================================================================
                 MIDDLE ROW: Search + Filter Bar
                ========================================================================= */}
-            <div className="shrink-0 bg-white dark:bg-[#1A120B] border-b border-[#E5DAC8] dark:border-[#382618] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
+            <div className="shrink-0 bg-white dark:bg-[#0B1220] border-b border-[#DCE7F7] dark:border-[#223250] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
               <div className="flex flex-col gap-2.5 max-w-full mx-auto">
                 {/* Unified Search & Filter Command Bar */}
                 <div className="w-full flex items-center">
                   <div className="relative flex-1 flex items-center">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#7C6859] dark:text-[#B8A598] pointer-events-none" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F7291] dark:text-[#93A7C4] pointer-events-none" />
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={
                         activeCategory === 'CARS'
-                          ? 'Search car, model or city…'
-                          : 'Search lodge, area or city…'
+                          ? 'Search car, model or cityâ€¦'
+                          : 'Search lodge, area or cityâ€¦'
                       }
-                      className="h-10 pl-10 pr-24 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-slate-900 dark:text-slate-100 placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309] rounded-xl shadow-2xs"
+                      className="h-10 pl-10 pr-24 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-slate-900 dark:text-slate-100 placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2A54BF] rounded-xl shadow-2xs"
                     />
                     {searchQuery && (
                       <button
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#7C6859] dark:text-slate-500 dark:hover:text-slate-300 p-1"
+                        className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#5F7291] dark:text-slate-500 dark:hover:text-slate-300 p-1"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -684,15 +771,15 @@ export default function Home() {
                       onClick={() => setFilterOpen(true)}
                       className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         activeFilterCount > 0
-                          ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                          : 'bg-white dark:bg-[#FAF7F2] dark:bg-[#120C08] text-[#3B2314] dark:text-[#FAF6F0] hover:text-[#78350F] dark:hover:text-[#E0904E] border border-[#E5DAC8] dark:border-[#382618] shadow-2xs'
+                          ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
+                          : 'bg-white dark:bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
                       }`}
                       title="Open advanced filters"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
                       <span>Filters</span>
                       {activeFilterCount > 0 && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#78350F] text-[9px] font-bold">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#3B6FE0] text-[9px] font-bold">
                           {activeFilterCount}
                         </span>
                       )}
@@ -702,15 +789,15 @@ export default function Home() {
 
                 {/* Category + view switcher: one compact row instead of four big buttons */}
                 <div className="flex items-center gap-2 w-full">
-                  <div className="flex flex-1 items-center rounded-xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1">
+                  <div className="flex flex-1 items-center rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1">
                     <button
                       type="button"
                       onClick={() => setActiveCategory('REAL_ESTATE')}
                       aria-pressed={activeCategory === 'REAL_ESTATE'}
                       className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         activeCategory === 'REAL_ESTATE'
-                          ? 'bg-white text-[#78350F] shadow-xs border border-[#E5DAC8] dark:bg-[#1A120B] dark:text-[#E0904E] dark:border-[#382618]'
-                          : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598]'
+                          ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#7FA8FF] dark:border-[#223250]'
+                          : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
                       }`}
                     >
                       <HomeIcon className="h-3.5 w-3.5" />
@@ -725,8 +812,8 @@ export default function Home() {
                       aria-pressed={activeCategory === 'CARS'}
                       className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         activeCategory === 'CARS'
-                          ? 'bg-white text-[#78350F] shadow-xs border border-[#E5DAC8] dark:bg-[#1A120B] dark:text-[#E0904E] dark:border-[#382618]'
-                          : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598]'
+                          ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#7FA8FF] dark:border-[#223250]'
+                          : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
                       }`}
                     >
                       <Car className="h-3.5 w-3.5" />
@@ -737,7 +824,7 @@ export default function Home() {
                     </button>
                   </div>
 
-                  <div className="flex items-center rounded-xl border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] p-1 shrink-0">
+                  <div className="flex items-center rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1 shrink-0">
                     <button
                       type="button"
                       onClick={() => setView('list')}
@@ -745,8 +832,8 @@ export default function Home() {
                       aria-pressed={view === 'list'}
                       className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         view === 'list'
-                          ? 'bg-white text-[#78350F] shadow-xs border border-[#E5DAC8] dark:bg-[#1A120B] dark:text-[#E0904E] dark:border-[#382618]'
-                          : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598]'
+                          ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#7FA8FF] dark:border-[#223250]'
+                          : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
                       }`}
                     >
                       <LayoutGrid className="h-3.5 w-3.5" />
@@ -759,8 +846,8 @@ export default function Home() {
                       aria-pressed={view === 'map'}
                       className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         view === 'map'
-                          ? 'bg-white text-[#78350F] shadow-xs border border-[#E5DAC8] dark:bg-[#1A120B] dark:text-[#E0904E] dark:border-[#382618]'
-                          : 'text-[#7C6859] hover:text-[#271810] dark:text-[#B8A598]'
+                          ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#7FA8FF] dark:border-[#223250]'
+                          : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
                       }`}
                     >
                       <MapIcon className="h-3.5 w-3.5" />
@@ -773,19 +860,19 @@ export default function Home() {
                 {activeCategory === 'REAL_ESTATE' && (
                   <>
                     {/* Collapsible Quick Filters & Lodge Availability Bar */}
-                    <div className="pt-1.5 border-t border-[#E5DAC8]/70 dark:border-[#382618]">
+                    <div className="pt-1.5 border-t border-[#DCE7F7]/70 dark:border-[#223250]">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs pb-1">
                     {/* Toggle Button for Quick Filters */}
                     <button
                       type="button"
                       onClick={() => setShowQuickFilters((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#78350F] dark:text-[#E0904E] hover:bg-[#FAF7F2] dark:hover:bg-[#1A120B] border border-[#E5DAC8]/80 dark:border-[#382618] transition-all cursor-pointer shrink-0 shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#F6F9FF] dark:hover:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] transition-all cursor-pointer shrink-0 shadow-2xs"
                       title={showQuickFilters ? 'Hide quick filters to save space' : 'Show quick filters'}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>Quick Filters</span>
                       {activeQuickFilterCount > 0 && (
-                        <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#78350F] text-white dark:bg-[#E0904E] dark:text-[#120C08] text-[9px] font-extrabold">
+                        <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-[#3B6FE0] text-white dark:bg-[#7FA8FF] dark:text-[#0B1220] text-[9px] font-extrabold">
                           {activeQuickFilterCount}
                         </span>
                       )}
@@ -797,7 +884,7 @@ export default function Home() {
                     </button>
 
                     {/* Lodge Status Counts */}
-                    <div className="flex items-center gap-2.5 text-[11px] text-[#7C6859] dark:text-[#B8A598] shrink-0">
+                    <div className="flex items-center gap-2.5 text-[11px] text-[#5F7291] dark:text-[#93A7C4] shrink-0">
                       <span className="inline-flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
@@ -807,69 +894,69 @@ export default function Home() {
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.comingSoon}</strong> Soon
                       </span>
                       <span className="hidden sm:inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#78350F] shadow-xs shadow-[#78350F]/40" />
+                        <span className="w-2 h-2 rounded-full bg-[#3B6FE0] shadow-xs shadow-[#3B6FE0]/40" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.inspection}</strong> In Inspection
                       </span>
-                      <span className="hidden sm:inline text-slate-400 dark:text-slate-600">·</span>
+                      <span className="hidden sm:inline text-slate-400 dark:text-slate-600">Â·</span>
                       <span className="shrink-0 hidden sm:inline">
-                        <strong className="text-[#271810] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'lodge' : 'lodges'}
+                        <strong className="text-[#0F1B2D] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'lodge' : 'lodges'}
                       </span>
                     </div>
                   </div>
 
                   {/* Quick Filter Tag Chips (Collapsible to save space) */}
                   {showQuickFilters && (
-                    <div className="no-scrollbar flex items-center justify-between gap-2 pt-2 pb-0.5 border-t border-[#E5DAC8]/50 dark:border-[#382618]/60 overflow-x-auto text-[11px] animate-in fade-in slide-in-from-top-1 duration-150">
+                    <div className="no-scrollbar flex items-center justify-between gap-2 pt-2 pb-0.5 border-t border-[#DCE7F7]/50 dark:border-[#223250]/60 overflow-x-auto text-[11px] animate-in fade-in slide-in-from-top-1 duration-150">
                       <div className="flex items-center gap-1.5 shrink-0 py-0.5">
                         <button
                           onClick={() => patchFilters({ verifiedOnly: !filters.verifiedOnly })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.verifiedOnly
-                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
+                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
                           }`}
                         >
-                          🛡️ Verified Only
+                          ðŸ›¡ï¸ Verified Only
                         </button>
                         <button
                           onClick={() => patchFilters({ fairPriceOnly: !filters.fairPriceOnly })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.fairPriceOnly
-                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
+                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
                           }`}
                         >
-                          ⚖️ Fair Price
+                          âš–ï¸ Fair Price
                         </button>
                         <button
                           onClick={() => patchFilters({ hasBorehole: !filters.hasBorehole })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasBorehole
-                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
+                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
                           }`}
                         >
-                          💧 Borehole Water
+                          ðŸ’§ Borehole Water
                         </button>
                         <button
                           onClick={() => patchFilters({ hasPrepaidMeter: !filters.hasPrepaidMeter })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasPrepaidMeter
-                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
+                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
                           }`}
                         >
-                          ⚡ Prepaid NEPA
+                          âš¡ Prepaid NEPA
                         </button>
                         <button
                           onClick={() => patchFilters({ hasWiFi: !filters.hasWiFi })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasWiFi
-                              ? 'bg-[#78350F] text-white shadow-xs dark:bg-[#B45309]'
-                              : 'bg-white text-[#7C6859] hover:text-slate-900 border border-[#E5DAC8] shadow-2xs dark:bg-[#1A120B] dark:text-[#B8A598] dark:border-[#382618]'
+                              ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
+                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
                           }`}
                         >
-                          📶 WiFi Ready
+                          ðŸ“¶ WiFi Ready
                         </button>
                       </div>
 
@@ -884,7 +971,7 @@ export default function Home() {
                               hasWiFi: false,
                             })
                           }
-                          className="text-[11px] text-[#78350F] dark:text-[#E0904E] hover:underline font-semibold shrink-0 cursor-pointer"
+                          className="text-[11px] text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline font-semibold shrink-0 cursor-pointer"
                         >
                           Reset quick filters
                         </button>
@@ -901,7 +988,7 @@ export default function Home() {
             <div className="flex-1 min-h-0 relative flex overflow-hidden">
               {/* Full Listings Feed View */}
               <div
-                className={`flex-1 flex flex-col h-full bg-[#FAF7F2] dark:bg-[#070A12] overflow-hidden transition-all duration-300 ${
+                className={`flex-1 flex flex-col h-full bg-[#F6F9FF] dark:bg-[#070A12] overflow-hidden transition-all duration-300 ${
                   view === 'list' ? 'flex' : 'hidden'
                 }`}
               >
@@ -953,10 +1040,10 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setView('list')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-[#1A120B]/95 hover:bg-[#FAF7F2] dark:hover:bg-[#251710] text-[#78350F] dark:text-[#FAF6F0] text-xs font-bold shadow-md border border-[#E5DAC8] dark:border-[#382618] hover:scale-105 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-[#0B1220]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] text-[#3B6FE0] dark:text-[#EAF2FF] text-xs font-bold shadow-md border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
                     title="Switch to Listings Feed"
                   >
-                    <LayoutGrid className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />
+                    <LayoutGrid className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
                     <span>View List ({filtered.length})</span>
                   </button>
                 </div>
@@ -977,21 +1064,21 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setSavedSheetOpen(true)}
-            className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#1A120B]/95 hover:bg-[#FAF7F2] dark:hover:bg-[#251710] text-[#78350F] dark:text-[#FAF6F0] text-xs font-bold shadow-xl border border-[#E5DAC8] dark:border-[#382618] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md shadow-[#78350F]/20 ring-1 ring-amber-400/20"
-            title="View saved lodge listings"
+            className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#0B1220]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] text-[#3B6FE0] dark:text-[#EAF2FF] text-xs font-bold shadow-xl border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md shadow-[#3B6FE0]/20 ring-1 ring-[#3B6FE0]/20"
+            title="View saved listings"
           >
             <div className="relative">
-              <Bookmark className={`h-4 w-4 ${savedListingIds.length > 0 ? 'fill-[#78350F] text-[#78350F] dark:fill-[#E0904E] dark:text-[#E0904E]' : 'text-[#78350F] dark:text-[#E0904E]'} transition-transform group-hover:scale-110`} />
-              {savedListingIds.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#78350F] dark:bg-[#B45309] text-white text-[8px] font-bold ring-1 ring-white dark:ring-[#1A120B]">
-                  {savedListingIds.length}
+              <Bookmark className={`h-4 w-4 ${savedCount > 0 ? 'fill-[#3B6FE0] text-[#3B6FE0] dark:fill-[#7FA8FF] dark:text-[#7FA8FF]' : 'text-[#3B6FE0] dark:text-[#7FA8FF]'} transition-transform group-hover:scale-110`} />
+              {savedCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#3B6FE0] dark:bg-[#2A54BF] text-white text-[8px] font-bold ring-1 ring-white dark:ring-[#0B1220]">
+                  {savedCount}
                 </span>
               )}
             </div>
             <span className="font-extrabold tracking-tight">Saved</span>
-            {savedListingIds.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-100 dark:bg-amber-950/60 text-[#78350F] dark:text-amber-300 text-[10px] font-bold">
-                {savedListingIds.length}
+            {savedCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] text-[#3B6FE0] dark:text-[#7FA8FF] text-[10px] font-bold">
+                {savedCount}
               </span>
             )}
           </button>
@@ -1000,7 +1087,7 @@ export default function Home() {
 
       {/* =========================================================================
           BOTTOM LAYER: Persistent Bottom Navigation Bar
-          (Listings · Socials · [Post Listing (+) if Admin or Approved] · [Star Power if Admin] · Me · Settings)
+          (Listings Â· Socials Â· [Post Listing (+) if Admin or Approved] Â· [Star Power if Admin] Â· Me Â· Settings)
          ========================================================================= */}
       <BottomNavigation
         currentTab={bottomTab}
@@ -1090,8 +1177,8 @@ export default function Home() {
             }
             toast.success(
               data.existing
-                ? 'You already have an active deal for this listing. View it in Me → My Deals.'
-                : 'Deal initiated! Track progress and submit a review after completion in Me → My Deals.'
+                ? 'You already have an active deal for this listing. View it in Me â†’ My Deals.'
+                : 'Deal initiated! Track progress and submit a review after completion in Me â†’ My Deals.'
             )
             setDetailOpen(false)
             setBottomTab('me')
@@ -1125,7 +1212,7 @@ export default function Home() {
       <SavedListingsSheet
         open={savedSheetOpen}
         onOpenChange={setSavedSheetOpen}
-        savedListings={listingsData.filter((l) => savedListingIds.includes(l.id))}
+        savedEntries={savedEntries}
         onSelectListing={(id) => {
           setSavedSheetOpen(false)
           openListing(id)
@@ -1171,18 +1258,18 @@ export default function Home() {
 
 function EmptyState({ onReset }: { onReset: () => void }) {
   return (
-    <div className="text-center py-16 px-4 rounded-2xl bg-white dark:bg-[#1A120B] border border-[#E5DAC8] dark:border-[#382618] shadow-sm my-4 max-w-md mx-auto">
-      <div className="mx-auto h-12 w-12 rounded-full bg-amber-50 dark:bg-[#2A1810] border border-amber-200 dark:border-[#523018] flex items-center justify-center mb-3">
-        <Search className="h-5 w-5 text-[#78350F] dark:text-[#E0904E]" />
+    <div className="text-center py-16 px-4 rounded-2xl bg-white dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] shadow-sm my-4 max-w-md mx-auto">
+      <div className="mx-auto h-12 w-12 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center mb-3">
+        <Search className="h-5 w-5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
       </div>
-      <h3 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">No lodges match your filters</h3>
-      <p className="text-xs text-[#7C6859] dark:text-[#B8A598] mt-1.5 mb-5 max-w-xs mx-auto">
+      <h3 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">No lodges match your filters</h3>
+      <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1.5 mb-5 max-w-xs mx-auto">
         Try adjusting your budget range, changing the city, or removing amenity restrictions.
       </p>
       <Button
         size="sm"
         onClick={onReset}
-        className="bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-xs px-4 h-9 shadow-md shadow-[#78350F]/25 cursor-pointer"
+        className="bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2A54BF] dark:hover:bg-[#2E5CCB] text-white font-semibold text-xs px-4 h-9 shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
       >
         Reset all filters
       </Button>

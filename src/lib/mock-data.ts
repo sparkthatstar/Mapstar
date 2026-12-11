@@ -59,6 +59,7 @@ export interface MockListing {
   inspectionCount: number
   rating: number | null
   reviewsCount: number
+  grade?: string
   photoUrls: string[]
   videoUrl?: string
 }
