@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
@@ -94,7 +94,7 @@ export default function FilterPanel({
             </div>
             <div className="flex items-center gap-2 pr-6">
               {activeCount > 0 && (
-                <Badge className="bg-amber-100/80 text-amber-900 border border-amber-200 dark:bg-[#16233A] dark:text-amber-200 dark:border-[#223250] text-xs">
+                <Badge className="bg-[#EAF0FE] text-[#2A54BF] border border-[#DCE7F7] dark:bg-[#16233A] dark:text-[#7FA8FF] dark:border-[#223250] text-xs">
                   {activeCount} active
                 </Badge>
               )}
@@ -128,7 +128,7 @@ export default function FilterPanel({
                   onClick={() => onChange({ city: opt.id })}
                   className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
                     filters.city === opt.id
-                      ? 'border-[#3B6FE0] bg-amber-50 text-[#3B6FE0] shadow-xs dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#7FA8FF]'
+                      ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#3B6FE0] shadow-xs dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#7FA8FF]'
                       : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
                   }`}
                 >
@@ -147,7 +147,7 @@ export default function FilterPanel({
                 Annual Rent Budget
               </h4>
               <div className="text-xs font-mono font-bold text-[#3B6FE0] dark:text-[#7FA8FF]">
-                ₦{Number(filters.minRent || 0).toLocaleString()} — ₦{Number(filters.maxRent || 0).toLocaleString()}
+                â‚¦{Number(filters.minRent || 0).toLocaleString()} â€” â‚¦{Number(filters.maxRent || 0).toLocaleString()}
               </div>
             </div>
             <Slider
@@ -162,11 +162,11 @@ export default function FilterPanel({
             <div className="grid grid-cols-2 gap-2.5 mt-2">
               <div>
                 <label className="text-[10px] font-bold text-[#5F7291] dark:text-[#93A7C4] uppercase block mb-1">
-                  Min Rent (₦)
+                  Min Rent (â‚¦)
                 </label>
                 <div className="relative">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5F7291] dark:text-[#93A7C4] pointer-events-none">
-                    ₦
+                    â‚¦
                   </span>
                   <Input
                     type="number"
@@ -184,11 +184,11 @@ export default function FilterPanel({
               </div>
               <div>
                 <label className="text-[10px] font-bold text-[#5F7291] dark:text-[#93A7C4] uppercase block mb-1">
-                  Max Rent (₦)
+                  Max Rent (â‚¦)
                 </label>
                 <div className="relative">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#5F7291] dark:text-[#93A7C4] pointer-events-none">
-                    ₦
+                    â‚¦
                   </span>
                   <Input
                     type="number"
@@ -222,7 +222,7 @@ export default function FilterPanel({
                     key={t}
                     className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer transition ${
                       checked
-                        ? 'border-[#3B6FE0] bg-amber-50 text-[#3B6FE0] dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#7FA8FF]'
+                        ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#3B6FE0] dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#7FA8FF]'
                         : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
                     }`}
                   >
@@ -286,7 +286,7 @@ export default function FilterPanel({
               />
               <ToggleRow
                 label="Fair Price certified only"
-                desc="Rent is within ±10% of local median"
+                desc="Rent is within Â±10% of local median"
                 checked={filters.fairPriceOnly}
                 onChange={(v) => onChange({ fairPriceOnly: v })}
               />
@@ -315,13 +315,13 @@ export default function FilterPanel({
               />
               <ToggleRow
                 label="Prepaid meter installed"
-                desc="Individual NEPA meter — no shared bill disputes"
+                desc="Individual NEPA meter â€” no shared bill disputes"
                 checked={filters.hasPrepaidMeter}
                 onChange={(v) => onChange({ hasPrepaidMeter: v })}
               />
               <ToggleRow
                 label="Private inside toilet"
-                desc="En-suite bathroom — not shared"
+                desc="En-suite bathroom â€” not shared"
                 checked={filters.hasInsideToilet}
                 onChange={(v) => onChange({ hasInsideToilet: v })}
               />
