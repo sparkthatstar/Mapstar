@@ -221,6 +221,10 @@ export async function getUserSession(): Promise<AuthedUser | null> {
         }
       }
     } catch {}
+    // Normalize legacy cookie roles (pre-MEMBER-rename sessions).
+    if ((user.role as string) === 'TENANT') {
+      return { ...user, role: 'MEMBER' as const }
+    }
     return user
   }
 
@@ -273,6 +277,36 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
       createdAt: dbUser.createdAt.toISOString(),
     }
   } catch (err: any) {
+    // Pre-migration fallback: if the database enum still holds legacy values
+    // (e.g. 'TENANT' before the MEMBER rename), Prisma's enum parsing throws.
+    // Read the row raw (role as text) so existing accounts can still log in
+    // until the migration is applied, normalizing the legacy role name.
+    try {
+      const rows = await db.$queryRaw<any[]>`
+        SELECT "id", "email", "fullName", "phone", "role"::text AS "role",
+               "status", "suspensionReason", "ninVerified", "bvnVerified",
+               "avatarUrl", "passwordHash", "createdAt"
+        FROM "User"
+        WHERE "email" = ${normalized}
+        LIMIT 1
+      `
+      const r = rows?.[0]
+      if (!r) return null
+      return {
+        id: r.id,
+        email: r.email,
+        fullName: r.fullName,
+        phone: r.phone,
+        role: (r.role === 'TENANT' ? 'MEMBER' : r.role) as any,
+        status: r.status || 'ACTIVE',
+        suspensionReason: r.suspensionReason || null,
+        ninVerified: !!r.ninVerified,
+        bvnVerified: !!r.bvnVerified,
+        avatarUrl: r.avatarUrl,
+        passwordHash: r.passwordHash || '',
+        createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+      }
+    } catch {}
     console.error('findUserByEmail database error:', err)
     throw err
   }
