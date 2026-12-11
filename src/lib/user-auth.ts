@@ -18,7 +18,7 @@ export interface AuthedUser {
   email: string
   fullName: string | null
   phone?: string | null
-  role: 'TENANT' | 'LANDLORD' | 'AGENT' | 'ADMIN'
+  role: 'MEMBER' | 'LANDLORD' | 'AGENT' | 'ADMIN'
   status?: 'ACTIVE' | 'SUSPENDED' | 'BANNED'
   suspensionReason?: string | null
   ninVerified?: boolean
@@ -283,7 +283,7 @@ export async function registerUser(data: {
   password: string
   fullName: string
   phone?: string
-  role?: 'TENANT' | 'LANDLORD' | 'AGENT' | 'ADMIN'
+  role?: 'MEMBER' | 'LANDLORD' | 'AGENT' | 'ADMIN'
 }): Promise<AuthedUser> {
   const normalizedEmail = (data.email || '').trim().toLowerCase()
   if (!normalizedEmail) {
@@ -293,7 +293,7 @@ export async function registerUser(data: {
   const passwordHash = hashPassword(data.password)
   const trimmedName = (data.fullName || '').trim()
   const sanitizedPhone = data.phone?.trim() || null
-  const role = (data.role || 'TENANT') as any
+  const role = (data.role || 'MEMBER') as any
 
   try {
     // Field-specific pre-checks: email and phone are both @unique, and a
@@ -496,7 +496,7 @@ export async function deleteUserAccount(id: string): Promise<{ success: boolean;
 
 export async function updateUserRole(
   userId: string,
-  newRole: 'LANDLORD' | 'AGENT' | 'TENANT'
+  newRole: 'LANDLORD' | 'AGENT' | 'MEMBER'
 ): Promise<AuthedUser | null> {
   try {
     const updated = await db.user.update({

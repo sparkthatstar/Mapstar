@@ -412,11 +412,11 @@ export async function GET(req: NextRequest) {
             callerId: mem.callerId,
             callerName: mem.callerName || 'Caller',
             callerEmail: (mem as any).callerEmail,
-            callerRole: (mem as any).callerRole || 'TENANT',
+            callerRole: (mem as any).callerRole || 'MEMBER',
             calleeId: mem.calleeId,
             calleeName: mem.calleeName || 'User',
             calleeEmail: (mem as any).calleeEmail,
-            calleeRole: (mem as any).calleeRole || 'TENANT',
+            calleeRole: (mem as any).calleeRole || 'MEMBER',
             channelId: mem.channelId,
             status: displayStatus,
             rawStatus: mem.status,
@@ -495,11 +495,11 @@ export async function GET(req: NextRequest) {
             callerId: initData.callerId,
             callerName: initData.callerName || 'Caller',
             callerEmail: initData.callerEmail,
-            callerRole: initData.callerRole || 'TENANT',
+            callerRole: initData.callerRole || 'MEMBER',
             calleeId: initData.calleeId,
             calleeName: initData.calleeName || 'User',
             calleeEmail: initData.calleeEmail,
-            calleeRole: initData.calleeRole || 'TENANT',
+            calleeRole: initData.calleeRole || 'MEMBER',
             channelId: initData.channelId,
             status: displayStatus,
             rawStatus,
@@ -626,11 +626,11 @@ export async function POST(req: NextRequest) {
         callerId: user.id,
         callerName: user.fullName || (user.email || '').split('@')[0] || 'Mapstar User',
         callerEmail: user.email,
-        callerRole: user.role || 'TENANT',
+        callerRole: user.role || 'MEMBER',
         calleeId: resolvedCalleeId,
         calleeName: resolvedCalleeName,
         calleeEmail: calleeUser?.email || '',
-        calleeRole: calleeUser?.role || 'TENANT',
+        calleeRole: calleeUser?.role || 'MEMBER',
         channelId: targetChannelId,
         status: 'RINGING' as const,
         createdAt: now,
@@ -643,7 +643,7 @@ export async function POST(req: NextRequest) {
         signals: [],
       })
 
-      const safeSenderRole = (user.role as any) || 'TENANT'
+      const safeSenderRole = (user.role as any) || 'MEMBER'
 
       // A. Write initiation event to call stream in DB
       try {

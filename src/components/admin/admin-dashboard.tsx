@@ -510,7 +510,7 @@ function OverviewTab({
               </div>
               <DialogTitle className="sr-only">Supabase Connection Settings</DialogTitle>
               <DialogDescription className="text-amber-100/80 text-xs">
-                Connect Mapstar to your live Supabase project to store properties, lodge listings, and tenant agreements.
+                Connect Mapstar to your live Supabase project to store properties, lodge listings, and member agreements.
               </DialogDescription>
             </div>
 
@@ -639,7 +639,7 @@ function OverviewTab({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <ActionCard
             title="Adjust fees"
-            description="Change success fee, tenant service fee, agreement fee, and bounty rates."
+            description="Change success fee, member service fee, agreement fee, and bounty rates."
             cta="Open fee config"
             icon={<DollarSign className="h-5 w-5" />}
             onClick={() => onNavigate('fees')}
@@ -653,7 +653,7 @@ function OverviewTab({
           />
           <ActionCard
             title="Customer Complaints & Disputes"
-            description="Triage illegal agency fees, fake lodges, caution fee deductions, and facility failures reported by tenants."
+            description="Triage illegal agency fees, fake lodges, caution fee deductions, and facility failures reported by members."
             cta="Open complaints center"
             icon={<LifeBuoy className="h-5 w-5" />}
             onClick={() => onNavigate('reports')}
@@ -673,7 +673,7 @@ function OverviewTab({
                 <FeeSnap label="Fair Price tol." value={`±${fees.fairPriceTolerancePercent}%`} />
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-slate-800 border-t border-slate-800">
-                <FeeSnap label="Tenant service fee" value={formatNaira(fees.tenantServiceFeeNaira)} />
+                <FeeSnap label="Member service fee" value={formatNaira(fees.memberServiceFeeNaira)} />
                 <FeeSnap label="Agreement fee" value={formatNaira(fees.agreementFeeNaira)} />
                 <FeeSnap label="Featured 7d" value={formatNaira(fees.featuredBoost7DayNaira)} />
                 <FeeSnap label="Referral bounty" value={formatNaira(fees.referralBountyNaira)} />
@@ -808,8 +808,8 @@ function FeesTab() {
 
       <ScrollArea className="flex-1 px-6 py-4">
         <div className="max-w-3xl space-y-6">
-          <Section title="Tenant fees" subtitle="Charged per successful tenancy match">
-            <FeeField label="Tenant service fee" unit="₦" value={config.tenantServiceFeeNaira} onChange={(v) => patch('tenantServiceFeeNaira', v)} help="Covers escrow + verification + dispute desk" />
+          <Section title="Member fees" subtitle="Charged per successful tenancy match">
+            <FeeField label="Member service fee" unit="₦" value={config.memberServiceFeeNaira} onChange={(v) => patch('memberServiceFeeNaira', v)} help="Covers escrow + verification + dispute desk" />
             <FeeField label="Agreement + e-sign fee" unit="₦" value={config.agreementFeeNaira} onChange={(v) => patch('agreementFeeNaira', v)} help="Per tenancy agreement. First agreement free per landlord if toggle on." />
             <FeeToggle label="First agreement free per landlord" checked={config.firstAgreementFreePerLandlord} onChange={(v) => patch('firstAgreementFreePerLandlord', v)} />
           </Section>
@@ -1165,7 +1165,7 @@ function UsersTab() {
               id: u.id,
               name: u.fullName || u.email.split('@')[0],
               email: u.email,
-              role: u.role || 'TENANT',
+              role: u.role || 'MEMBER',
               city: u.city || 'Owerri',
               listings: u.listingsCount || 0,
               verified: Boolean(u.ninVerified || u.bvnVerified),
@@ -1177,8 +1177,8 @@ function UsersTab() {
           setUsers([
             { id: 'u1', name: 'Mrs. Okoro', email: 'okoro@example.com', role: 'LANDLORD', city: 'Owerri', listings: 3, verified: true, status: 'ACTIVE' },
             { id: 'u2', name: 'Mr. Eze', email: 'eze@example.com', role: 'LANDLORD', city: 'Enugu', listings: 2, verified: true, status: 'ACTIVE' },
-            { id: 'u3', name: 'Chidinma N.', email: 'chidinma@example.com', role: 'TENANT', city: 'Owerri', listings: 0, verified: true, status: 'ACTIVE' },
-            { id: 'u4', name: 'Emeka O.', email: 'emeka@example.com', role: 'TENANT', city: 'Enugu', listings: 0, verified: false, status: 'ACTIVE' },
+            { id: 'u3', name: 'Chidinma N.', email: 'chidinma@example.com', role: 'MEMBER', city: 'Owerri', listings: 0, verified: true, status: 'ACTIVE' },
+            { id: 'u4', name: 'Emeka O.', email: 'emeka@example.com', role: 'MEMBER', city: 'Enugu', listings: 0, verified: false, status: 'ACTIVE' },
             { id: 'u5', name: 'Agent Johnson', email: 'johnson@properties.ng', role: 'AGENT', city: 'Owerri', listings: 4, verified: true, status: 'ACTIVE' },
           ])
         }
@@ -1233,7 +1233,7 @@ function UsersTab() {
     <ScrollArea className="h-[calc(100vh-120px)]">
       <div className="p-6">
         <h1 className="text-xl font-bold text-slate-900">User management</h1>
-        <p className="text-sm text-slate-500 mt-1">View and moderate landlords, agents, and tenants.</p>
+        <p className="text-sm text-slate-500 mt-1">View and moderate landlords, agents, and members.</p>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4 mb-5">
           <StatCard label="Total users" value={String(users.length)} icon={<Users className="h-4 w-4" />} accent="bg-slate-100 text-slate-700" />
@@ -1362,7 +1362,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
   }
 
   async function handleRevokePrivilege(userId: string, applicationId?: string) {
-    if (!confirm('Are you sure you want to revoke listing privileges for this account? Their role will be reverted to Tenant.')) return
+    if (!confirm('Are you sure you want to revoke listing privileges for this account? Their role will be reverted to Member.')) return
     setRevokingId(userId)
     try {
       const res = await fetch('/api/admin/verifications', {
@@ -1504,7 +1504,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
               Approved Property Agents ({verifiedAccounts.length})
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Approved property agent accounts. Listing privileges can be revoked below, reverting the account to Tenant.
+              Approved property agent accounts. Listing privileges can be revoked below, reverting the account to Member.
             </p>
           </div>
 
@@ -2069,7 +2069,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
               </Badge>
             </div>
             <p className="text-sm text-slate-400 mt-1">
-              Review and address customer service complaints filed by tenants, landlords, and agents.
+              Review and address customer service complaints filed by members, landlords, and agents.
             </p>
           </div>
           <Button
@@ -2118,7 +2118,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
             <div className="relative flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
               <Input
-                placeholder="Search ticket #MAP, tenant, lodge name, email, or accused agent..."
+                placeholder="Search ticket #MAP, member, lodge name, email, or accused agent..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 h-9 text-xs bg-[#090D18] border-slate-800 text-white placeholder:text-slate-500 focus:border-[#78350F]"

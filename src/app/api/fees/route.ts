@@ -27,7 +27,7 @@ export async function PATCH(req: NextRequest) {
     const patch: Partial<FeeConfig> = {}
 
     if (typeof body.successFeePercent === 'number') patch.successFeePercent = body.successFeePercent
-    if (typeof body.tenantServiceFeeNaira === 'number') patch.tenantServiceFeeNaira = body.tenantServiceFeeNaira
+    if (typeof body.memberServiceFeeNaira === 'number') patch.memberServiceFeeNaira = body.memberServiceFeeNaira
     if (typeof body.agreementFeeNaira === 'number') patch.agreementFeeNaira = body.agreementFeeNaira
     if (typeof body.featuredBoost7DayNaira === 'number') patch.featuredBoost7DayNaira = body.featuredBoost7DayNaira
     if (typeof body.featuredBoost14DayNaira === 'number') patch.featuredBoost14DayNaira = body.featuredBoost14DayNaira

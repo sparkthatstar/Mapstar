@@ -89,7 +89,7 @@ export async function savePushSubscription(userId: string, subscription: any) {
       channelId: 'system-push-subscriptions',
       senderId: userId,
       senderName: 'Web Push Device',
-      senderRole: 'TENANT',
+      senderRole: 'MEMBER',
       content: contentStr,
     },
   })

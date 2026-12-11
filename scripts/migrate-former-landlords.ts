@@ -5,11 +5,11 @@
  * 1. Dry-run by default. Pass `--apply` to commit changes to the database.
  * 2. Preserves ALL historical Property, Listing, and Agreement records.
  * 3. Former LANDLORD users WITH existing properties/listings:
- *    - Primary role converted to TENANT
+ *    - Primary role converted to MEMBER
  *    - Agent profile created/preserved with approvalStatus = 'PENDING' (NEVER auto-approved)
  *    - Property.agentId linked if null; Listing.sellerId backfilled to User.id
  * 4. Former LANDLORD users WITHOUT any properties/listings:
- *    - Primary role converted to TENANT (no Agent profile created)
+ *    - Primary role converted to MEMBER (no Agent profile created)
  *
  * Usage:
  *   npx tsx scripts/migrate-former-landlords.ts          # dry run
@@ -41,7 +41,7 @@ async function main() {
   console.log(`Found ${formerLandlords.length} user(s) with role = LANDLORD.`)
 
   let convertedWithPendingAgent = 0
-  let convertedToTenantOnly = 0
+  let convertedToMemberOnly = 0
   let listingsBackfilled = 0
 
   for (const user of formerLandlords) {
@@ -67,7 +67,7 @@ async function main() {
 
           await tx.user.update({
             where: { id: user.id },
-            data: { role: 'TENANT' },
+            data: { role: 'MEMBER' },
           })
 
           for (const prop of properties) {
@@ -90,13 +90,13 @@ async function main() {
         })
       }
     } else {
-      convertedToTenantOnly++
-      console.log(`[TENANT ONLY] ${user.email} (${user.id}) — 0 properties`)
+      convertedToMemberOnly++
+      console.log(`[MEMBER ONLY] ${user.email} (${user.id}) — 0 properties`)
 
       if (shouldApply) {
         await db.user.update({
           where: { id: user.id },
-          data: { role: 'TENANT' },
+          data: { role: 'MEMBER' },
         })
       }
     }
@@ -133,7 +133,7 @@ async function main() {
   console.log('Summary:', {
     mode: shouldApply ? 'APPLIED' : 'DRY_RUN',
     convertedWithPendingAgent,
-    convertedToTenantOnly,
+    convertedToMemberOnly,
     listingsBackfilled,
   })
 }

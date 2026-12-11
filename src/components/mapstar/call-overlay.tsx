@@ -151,7 +151,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const [callState, setCallState] = useState<CallState>('IDLE')
   const [callId, setCallId] = useState<string | null>(null)
   const [peerName, setPeerName] = useState<string>('')
-  const [peerRole, setPeerRole] = useState<string>('TENANT')
+  const [peerRole, setPeerRole] = useState<string>('MEMBER')
   const [duration, setDuration] = useState<number>(0)
   const [micMuted, setMicMuted] = useState<boolean>(false)
   const [speakerMuted, setSpeakerMuted] = useState<boolean>(false)

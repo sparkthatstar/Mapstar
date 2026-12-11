@@ -17,28 +17,20 @@ export function getPinState(status: string): PinState {
   }
 }
 
+// Single neutral palette for every pin state: status is carried by the
+// listing text, not by color-coding houses.
+const NEUTRAL_PIN_COLORS = {
+  primary: '#3B6FE0',
+  dark: '#2A54BF',
+  houseFill: '#1E3355',
+  starFill: '#FFFFFF',
+  halo: '#3B6FE0',
+}
+
 export const PIN_COLORS = {
-  AVAILABLE: {
-    primary: '#10B981',
-    dark: '#047857',
-    houseFill: '#064E3B',
-    starFill: '#DFBE52', // golden star or crisp white
-    halo: '#34D399',
-  },
-  COMING_SOON: {
-    primary: '#D4AF37',
-    dark: '#2E5CCB',
-    houseFill: '#3B6FE0',
-    starFill: '#FFFFFF',
-    halo: '#DFBE52',
-  },
-  UNAVAILABLE: {
-    primary: '#EF4444',
-    dark: '#991B1B',
-    houseFill: '#7F1D1D',
-    starFill: '#FFFFFF',
-    halo: '#F87171',
-  },
+  AVAILABLE: NEUTRAL_PIN_COLORS,
+  COMING_SOON: NEUTRAL_PIN_COLORS,
+  UNAVAILABLE: NEUTRAL_PIN_COLORS,
 }
 
 /**

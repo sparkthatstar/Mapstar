@@ -45,15 +45,15 @@ let activityLogs: LoginActivityEntry[] = [
   },
   {
     id: 'log-seed-3',
-    userId: 'user_tenant_01',
+    userId: 'user_member_01',
     email: 'chidi.okafor@futo.edu.ng',
     fullName: 'Chidi Okafor',
-    role: 'TENANT',
+    role: 'MEMBER',
     status: 'SUCCESS',
     ip: '102.88.23.90',
     userAgent: 'Desktop Safari / macOS',
     timestamp: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
-    details: 'Student tenant verified search',
+    details: 'Student member verified search',
   },
 ]
 

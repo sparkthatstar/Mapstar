@@ -85,13 +85,13 @@ export async function POST(req: NextRequest) {
       sanitizedPhone = trimmedPhone
     }
 
-    // Default regular user role is TENANT (cannot self-assign ADMIN)
+    // Default regular user role is MEMBER (cannot self-assign ADMIN)
     const user = await registerUser({
       fullName: fullName.trim(),
       email: trimmedEmail,
       password,
       phone: sanitizedPhone,
-      role: 'TENANT',
+      role: 'MEMBER',
     })
 
     const sessionCookie = createUserSessionCookie(user)

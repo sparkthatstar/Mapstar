@@ -153,7 +153,7 @@ export async function processVerificationApplication(params: {
     const userId = app.userId
     const now = new Date()
 
-    let userUpdate: { ninVerified?: boolean; bvnVerified?: boolean; role?: 'LANDLORD' | 'AGENT' | 'TENANT' } = {}
+    let userUpdate: { ninVerified?: boolean; bvnVerified?: boolean; role?: 'LANDLORD' | 'AGENT' | 'MEMBER' } = {}
     let newAppStatus = 'APPROVED'
     let msg = 'Verification updated successfully.'
 
@@ -186,7 +186,7 @@ export async function processVerificationApplication(params: {
         break
       case 'REVOKE':
         newAppStatus = 'REVOKED'
-        userUpdate = { ninVerified: false, bvnVerified: false, role: 'TENANT' }
+        userUpdate = { ninVerified: false, bvnVerified: false, role: 'MEMBER' }
         msg = `Verification and listing privileges revoked for ${app.fullName || app.userEmail}.`
         break
     }

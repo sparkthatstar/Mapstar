@@ -163,7 +163,7 @@ export async function GET(req: NextRequest) {
           propertyId: null,
           sellerId: ownerUser?.id || l.sellerId || null,
           sellerName: ownerUser?.fullName || ownerUser?.email || 'Mapstar Seller',
-          sellerRole: ownerUser?.role || 'TENANT',
+          sellerRole: ownerUser?.role || 'MEMBER',
           sellerApprovalStatus: null,
           details,
           title: details.title || defaultTitle,

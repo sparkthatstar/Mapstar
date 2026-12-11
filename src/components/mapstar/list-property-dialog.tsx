@@ -443,7 +443,7 @@ export default function ListPropertyDialog({
                   Listing Approval Required
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-                  To protect tenants from fake listings and unauthorized middleman fees, properties on Mapstar can only be published by approved Landlords, Verified Agents, or Administrators.
+                  To protect members from fake listings and unauthorized middleman fees, properties on Mapstar can only be published by approved Landlords, Verified Agents, or Administrators.
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 text-left text-xs text-amber-800 dark:text-amber-300">
@@ -463,7 +463,7 @@ export default function ListPropertyDialog({
               </div>
               <h3 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">Listing Published Successfully!</h3>
               <p className="text-xs text-[#7C6859] dark:text-[#B8A598] max-w-sm mx-auto">
-                Your listing is now live on Mapstar for buyers and tenants to explore.
+                Your listing is now live on Mapstar for buyers and members to explore.
               </p>
             </div>
           ) : (

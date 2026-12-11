@@ -6,7 +6,7 @@ import { db } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
-const ALLOWED_ROLES = ['TENANT', 'LANDLORD', 'AGENT', 'ADMIN'] as const
+const ALLOWED_ROLES = ['MEMBER', 'LANDLORD', 'AGENT', 'ADMIN'] as const
 const ALLOWED_STATUSES = ['ACTIVE', 'SUSPENDED', 'BANNED'] as const
 
 async function verifyIsAdmin(): Promise<{ isAuthorized: boolean; email?: string }> {

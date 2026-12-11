@@ -850,21 +850,7 @@ export default function MapView({
           TOP MAP BAR: Hybrid Control, Status Legend & Map Style Selector
          ========================================================================= */}
       <div className="z-10 bg-white/95 dark:bg-[#101A2B]/95 border-b border-[#DCE7F7] dark:border-[#223250] px-3 py-2 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-xs transition-colors">
-        {/* Visual Pin State Legend */}
-        <div className="flex items-center gap-3 text-xs">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
-            <span className="text-slate-800 dark:text-slate-200 font-semibold text-[11px]">Available</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
-            <span className="text-slate-800 dark:text-slate-200 font-semibold text-[11px]">Coming Soon</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-xs shadow-red-500/50" />
-            <span className="text-slate-800 dark:text-slate-200 font-semibold text-[11px]">Unavailable</span>
-          </div>
-        </div>
+        {/* Pins use a single neutral color — status is shown as text on selection */}
 
         {/* Layer Switcher (Vector Map vs Satellite) */}
         <div className="flex items-center gap-1 bg-[#F6F9FF] dark:bg-[#0B1220] p-1 rounded-xl border border-[#DCE7F7] dark:border-[#223250]">
@@ -1113,11 +1099,7 @@ export default function MapView({
                 {(() => {
                   const state = getPinState(activeLodge.status)
                   const badgeColor =
-                    state === 'AVAILABLE'
-                      ? 'bg-emerald-50 text-emerald-900 border-emerald-200 dark:bg-emerald-950/80 dark:border-emerald-800 dark:text-emerald-300'
-                      : state === 'COMING_SOON'
-                      ? 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/80 dark:border-amber-800 dark:text-amber-300'
-                      : 'bg-red-50 text-red-900 border-red-200 dark:bg-red-950/80 dark:border-red-800 dark:text-red-300'
+                    'bg-[#EAF0FE] text-[#2A54BF] border-[#DCE7F7] dark:bg-[#16233A] dark:border-[#223250] dark:text-[#6E9BF8]'
 
                   return (
                     <span

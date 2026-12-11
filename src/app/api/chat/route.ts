@@ -986,8 +986,8 @@ export async function GET(req: NextRequest) {
           return {
             id: item.channelId,
             channelId: item.channelId,
-            user1: u1 || { id: item.user1Id, fullName: name1, role: 'TENANT' },
-            user2: u2 || { id: item.user2Id, fullName: name2, role: 'TENANT' },
+            user1: u1 || { id: item.user1Id, fullName: name1, role: 'MEMBER' },
+            user2: u2 || { id: item.user2Id, fullName: name2, role: 'MEMBER' },
             title: `${name1} ↔ ${name2}`,
             lastMessage: cleanChatPreview(latest.content),
             lastTime: latest.createdAt,
@@ -1085,7 +1085,7 @@ export async function GET(req: NextRequest) {
             name: u?.fullName || u?.email || (latest.senderId !== currentUser.id ? latest.senderName : 'User'),
             email: u?.email,
             phone: u?.phone || undefined,
-            role: u?.role || latest.senderRole || 'TENANT',
+            role: u?.role || latest.senderRole || 'MEMBER',
             avatarUrl: u?.avatarUrl,
             verified: Boolean(u?.ninVerified || u?.bvnVerified),
             lastMessage: cleanChatPreview(latest.content),
@@ -1255,7 +1255,7 @@ export async function POST(req: NextRequest) {
       if (message.length > 2000) {
         return NextResponse.json({ error: 'Broadcast message is too long (max 2000 characters).' }, { status: 400 })
       }
-      const audience = ['ALL', 'TENANT', 'LANDLORD', 'AGENT'].includes(body.audience)
+      const audience = ['ALL', 'MEMBER', 'LANDLORD', 'AGENT'].includes(body.audience)
         ? body.audience
         : 'ALL'
 
@@ -1321,7 +1321,7 @@ export async function POST(req: NextRequest) {
 
       const welcomeContent = channelType === 'channel'
         ? `[PUBLIC BROADCAST CHANNEL] Welcome to "${cleanName}"! Official vacancy drops, verified notices, and property updates will be broadcasted here.`
-        : `[PUBLIC GROUP CREATED] Welcome to "${cleanName}"! This is a public community group open to all students, tenants, landlords, and agents on Mapstar.`
+        : `[PUBLIC GROUP CREATED] Welcome to "${cleanName}"! This is a public community group open to all students, members, landlords, and agents on Mapstar.`
 
       // 1. Write the metadata entry to channels-directory
       await db.chatMessage.create({
@@ -2003,7 +2003,7 @@ export async function POST(req: NextRequest) {
             targetUserId,
             targetUserName: dbTarget?.fullName || targetUserName || 'Mapstar User',
             targetUserEmail: dbTarget?.email || targetUserEmail || '',
-            targetUserRole: dbTarget?.role || targetUserRole || 'TENANT',
+            targetUserRole: dbTarget?.role || targetUserRole || 'MEMBER',
             reporterId: user.id,
             reporterName: user.fullName || user.email,
             reporterEmail: user.email,

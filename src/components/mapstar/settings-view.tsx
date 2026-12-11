@@ -51,7 +51,7 @@ const FAQS: FaqItem[] = [
   {
     question: 'How are caution fees protected and refunded?',
     answer:
-      'Caution deposits are legally held in trust to cover verified physical damage at move-out. Landlords must present itemized receipts of actual damage within 14 days of tenancy expiration, or refund the caution deposit in full to the tenant.',
+      'Caution deposits are legally held in trust to cover verified physical damage at move-out. Landlords must present itemized receipts of actual damage within 14 days of tenancy expiration, or refund the caution deposit in full to the member.',
   },
   {
     question: 'Can I contact landlords directly without paying agency fees?',
@@ -448,7 +448,7 @@ export default function SettingsView({
                       )}
                     </div>
                     <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
-                      Required to place and receive encrypted voice calls with verified landlords, agents, and tenants.
+                      Required to place and receive encrypted voice calls with verified landlords, agents, and members.
                     </p>
                   </div>
                 </div>
@@ -511,7 +511,7 @@ export default function SettingsView({
           {/* Core Rights & Consumer Protections */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
-              <Scale className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Tenant Rights & Fee Regulations
+              <Scale className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Member Rights & Fee Regulations
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -538,7 +538,7 @@ export default function SettingsView({
                   <Building className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" /> 0% Fee Direct Landlord Lodges
                 </span>
                 <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
-                  Direct landlord tenancies carry 0% agent fee. Tenants connect straight to verified property owners with transparent pricing.
+                  Direct landlord tenancies carry 0% agent fee. Members connect straight to verified property owners with transparent pricing.
                 </p>
               </div>
 

@@ -588,10 +588,10 @@ export default function Home() {
     return {
       successFee,
       stampDuty,
-      tenantServiceFee: fees.tenantServiceFeeNaira,
+      memberServiceFee: fees.memberServiceFeeNaira,
       agreementFee: fees.agreementFeeNaira,
-      totalTenantPays:
-        selected.annualRent + selected.cautionFee + stampDuty + fees.tenantServiceFeeNaira + fees.agreementFeeNaira,
+      totalMemberPays:
+        selected.annualRent + selected.cautionFee + stampDuty + fees.memberServiceFeeNaira + fees.agreementFeeNaira,
       totalLandlordReceives: selected.annualRent - successFee,
     }
   }, [selected, fees])
@@ -1107,11 +1107,11 @@ export default function Home() {
                     {/* Lodge Status Counts */}
                     <div className="flex items-center gap-2.5 text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] shrink-0">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
+                        <span className="w-2 h-2 rounded-full bg-[#3B6FE0] shadow-xs shadow-[#3B6FE0]/40" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-amber-500 shadow-xs shadow-amber-500/50" />
+                        <span className="w-2 h-2 rounded-full bg-[#3B6FE0] shadow-xs shadow-[#3B6FE0]/40" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.comingSoon}</strong> Soon
                       </span>
                       <span className="hidden sm:inline-flex items-center gap-1.5">
@@ -1376,7 +1376,7 @@ export default function Home() {
           setPendingDirectMessage({
             targetUserId: listing.sellerId,
             targetName: listing.sellerName || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'Property Agent' : 'Seller'),
-            targetRole: (listing.sellerRole as any) || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'AGENT' : 'TENANT'),
+            targetRole: (listing.sellerRole as any) || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'AGENT' : 'MEMBER'),
             listing,
           })
           setBottomTab('chat')
@@ -1386,7 +1386,7 @@ export default function Home() {
           setSellerProfileUser({
             id: listing.sellerId,
             fullName: listing.sellerName || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'Property Agent' : 'Seller'),
-            role: listing.sellerRole || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'AGENT' : 'TENANT'),
+            role: listing.sellerRole || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'AGENT' : 'MEMBER'),
           })
           setSellerProfileOpen(true)
         }}
@@ -1440,7 +1440,7 @@ export default function Home() {
           setPendingDirectMessage({
             targetUserId: targetUser.id,
             targetName: targetUser.fullName,
-            targetRole: (targetUser.role as any) || 'TENANT',
+            targetRole: (targetUser.role as any) || 'MEMBER',
             listing: selected,
           })
           setBottomTab('chat')

@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
 
     const ticketId = `MAP-${Math.floor(100000 + Math.random() * 900000)}`
     const userId = user?.id || `anon-${Date.now()}`
-    const userName = user?.fullName || body.contactName || 'Customer / Tenant'
+    const userName = user?.fullName || body.contactName || 'Customer / Member'
     const userEmail = user?.email || contactEmail || 'no-email@mapstar.ng'
     const userPhone = user?.phone || contactPhone || undefined
 
@@ -177,7 +177,7 @@ export async function POST(req: NextRequest) {
         channelId: SUPPORT_INDEX_CHANNEL,
         senderId: user?.id || (await getFallbackUserId()),
         senderName: userName,
-        senderRole: (user?.role as any) || 'TENANT',
+        senderRole: (user?.role as any) || 'MEMBER',
         content: `[COMPLAINT_TICKET:${JSON.stringify(ticket)}] Ticket #${ticketId}: ${ticket.subject}`,
       },
     })

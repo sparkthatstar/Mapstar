@@ -403,7 +403,7 @@ export default function CustomerServiceView({
             </div>
             <p className="text-[10px] text-[#5F7291] truncate">
               {isAdmin
-                ? 'Review, investigate, and enforce resolutions on tenant complaints & fee disputes'
+                ? 'Review, investigate, and enforce resolutions on member complaints & fee disputes'
                 : 'Dispute resolution · Fraud reporting · 24/7 assistance'}
             </p>
           </div>
@@ -579,7 +579,7 @@ export default function CustomerServiceView({
                   <Input
                     value={ticketSearch}
                     onChange={(e) => setTicketSearch(e.target.value)}
-                    placeholder="Search by ticket #, tenant, phone, lodge, or accused..."
+                    placeholder="Search by ticket #, member, phone, lodge, or accused..."
                     className="pl-8 h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl w-full"
                   />
                 </div>
@@ -1062,7 +1062,7 @@ export default function CustomerServiceView({
               <div className="bg-white border border-[#DCE7F7] rounded-2xl p-5 shadow-xs space-y-4">
                 <h3 className="text-sm font-bold text-[#0F1B2D] flex items-center gap-2">
                   <Scale className="h-4 w-4 text-[#3B6FE0]" />
-                  Tenants Protection & Fee Regulations Guide
+                  Members Protection & Fee Regulations Guide
                 </h3>
 
                 <div className="space-y-3 divide-y divide-[#DCE7F7]/60 text-xs text-[#5F7291]">

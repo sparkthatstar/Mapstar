@@ -174,7 +174,7 @@ export default function LoginSignupDialog({
           email: signupEmail,
           phone: signupPhone,
           password: signupPassword,
-          role: 'TENANT',
+          role: 'MEMBER',
         }),
       })
 

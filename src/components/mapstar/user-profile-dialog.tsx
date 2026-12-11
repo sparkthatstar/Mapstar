@@ -80,11 +80,11 @@ export default function UserProfileDialog({
   if (!profileUser) return null
 
   const isMe = currentUser?.id === profileUser.id
-  // Tenants cannot start a DM or call with Mapstar Admin. Admin can contact
+  // Members cannot start a DM or call with Mapstar Admin. Admin can contact
   // users, and landlords/agents keep listing-support access.
   // Only Admin can contact another Admin. Every other role is blocked from
   // messaging or calling a Mapstar Admin account.
-  const isTenantBlockedFromAdmin =
+  const isMemberBlockedFromAdmin =
     Boolean(currentUser) && currentUser?.role !== 'ADMIN' && profileUser.role === 'ADMIN'
   const isVerified = Boolean(profileUser.ninVerified || profileUser.bvnVerified)
   const initial = (profileUser.fullName || profileUser.email || 'U').charAt(0).toUpperCase()
@@ -186,7 +186,7 @@ export default function UserProfileDialog({
       toast.info('You cannot send a direct message to yourself.')
       return
     }
-    if (isTenantBlockedFromAdmin) {
+    if (isMemberBlockedFromAdmin) {
       toast.info('Direct messages to Mapstar Admin are not allowed. Please use Help & Support.')
       return
     }
@@ -205,7 +205,7 @@ export default function UserProfileDialog({
       toast.info('You cannot call yourself.')
       return
     }
-    if (isTenantBlockedFromAdmin) {
+    if (isMemberBlockedFromAdmin) {
       toast.info('Calls to Mapstar Admin are not allowed.')
       return
     }
@@ -272,7 +272,7 @@ export default function UserProfileDialog({
             <span
               className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${roleBadgeColor()}`}
             >
-              {profileUser.role || 'TENANT'}
+              {profileUser.role || 'MEMBER'}
             </span>
             {profileUser.status && profileUser.status !== 'ACTIVE' && (
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
@@ -295,8 +295,8 @@ export default function UserProfileDialog({
         <div className="bg-white dark:bg-[#0B1220] border-b border-[#DCE7F7]/70 dark:border-[#14213A] px-4 py-3 flex items-center justify-around">
           <button
             onClick={handleMessageClick}
-            disabled={isMe || isTenantBlockedFromAdmin}
-            title={isTenantBlockedFromAdmin ? 'You cannot message Mapstar Admin' : 'Send a direct message'}
+            disabled={isMe || isMemberBlockedFromAdmin}
+            title={isMemberBlockedFromAdmin ? 'You cannot message Mapstar Admin' : 'Send a direct message'}
             className="flex flex-col items-center gap-1 text-[#3B6FE0] dark:text-amber-400 hover:opacity-80 transition disabled:opacity-40 cursor-pointer"
           >
             <div className="h-10 w-10 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-900/60 flex items-center justify-center shadow-xs">
@@ -307,8 +307,8 @@ export default function UserProfileDialog({
 
           <button
             onClick={handleCallClick}
-            disabled={isMe || isTenantBlockedFromAdmin}
-            title={isTenantBlockedFromAdmin ? 'You cannot call Mapstar Admin' : 'Start an in-app voice call'}
+            disabled={isMe || isMemberBlockedFromAdmin}
+            title={isMemberBlockedFromAdmin ? 'You cannot call Mapstar Admin' : 'Start an in-app voice call'}
             className="flex flex-col items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:opacity-80 transition disabled:opacity-40 cursor-pointer"
           >
             <div className="h-10 w-10 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-center shadow-xs">

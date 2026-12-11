@@ -94,7 +94,7 @@ export interface ChatMessage {
   channelId: string
   senderId: string
   senderName: string
-  senderRole: 'TENANT' | 'LANDLORD' | 'AGENT' | 'ADMIN'
+  senderRole: 'MEMBER' | 'LANDLORD' | 'AGENT' | 'ADMIN'
   content: string
   createdAt: string
   attachedLodgeId?: string
@@ -139,7 +139,7 @@ export interface UserChannel {
 export interface UserDM {
   id: string
   name: string
-  role: 'LANDLORD' | 'AGENT' | 'TENANT' | 'ADMIN'
+  role: 'LANDLORD' | 'AGENT' | 'MEMBER' | 'ADMIN'
   channelId: string
   otherUserId?: string
   listingTitle?: string
@@ -357,7 +357,7 @@ function SwipeableMessageRow({
 export interface PendingDirectMessage {
   targetUserId: string
   targetName: string
-  targetRole?: 'TENANT' | 'LANDLORD' | 'AGENT' | 'ADMIN'
+  targetRole?: 'MEMBER' | 'LANDLORD' | 'AGENT' | 'ADMIN'
   listing: MockListing
 }
 
@@ -498,7 +498,7 @@ export default function ChatView({
       channelId,
       otherUserId: targetUserId,
       name: targetName,
-      role: (targetRole || (listing.category === 'CARS' ? 'TENANT' : 'AGENT')) as any,
+      role: (targetRole || (listing.category === 'CARS' ? 'MEMBER' : 'AGENT')) as any,
       verified: false,
       listingTitle: listing.title,
       lastMessage: `Inquiry about: ${listing.title}`,
@@ -601,7 +601,7 @@ export default function ChatView({
   // Admin broadcast composer + landlord/agent directory
   const [broadcastOpen, setBroadcastOpen] = useState(false)
   const [broadcastMessageText, setBroadcastMessageText] = useState('')
-  const [broadcastAudience, setBroadcastAudience] = useState<'ALL' | 'TENANT' | 'LANDLORD' | 'AGENT'>('ALL')
+  const [broadcastAudience, setBroadcastAudience] = useState<'ALL' | 'MEMBER' | 'LANDLORD' | 'AGENT'>('ALL')
   const [broadcasting, setBroadcasting] = useState(false)
   const [adminListers, setAdminListers] = useState<any[]>([])
   const [loadingAdminListers, setLoadingAdminListers] = useState(false)
@@ -1428,7 +1428,7 @@ export default function ChatView({
       channelId: currentChannelId,
       senderId: user.id,
       senderName: user.fullName || user.email.split('@')[0],
-      senderRole: (user.role as any) || 'TENANT',
+      senderRole: (user.role as any) || 'MEMBER',
       content: formattedContent,
       createdAt: new Date().toISOString(),
       attachedLodgeId: lodgeToAttach?.id,
@@ -1919,7 +1919,7 @@ export default function ChatView({
     setSelectedUserProfile({
       id: targetUserId,
       fullName: fallbackName,
-      role: fallbackRole || 'TENANT',
+      role: fallbackRole || 'MEMBER',
     })
     try {
       const res = await fetch(`/api/chat?action=user-profile&targetUserId=${encodeURIComponent(targetUserId)}`)
@@ -1945,7 +1945,7 @@ export default function ChatView({
     handleSelectUserToDM({
       id: targetUser.id,
       fullName: targetUser.fullName,
-      role: (targetUser.role as any) || 'TENANT',
+      role: (targetUser.role as any) || 'MEMBER',
       email: targetUser.email || '',
       phone: targetUser.phone,
       ninVerified: targetUser.ninVerified,
@@ -1964,7 +1964,7 @@ export default function ChatView({
     const target: CallTarget = {
       calleeId: targetUser.id,
       calleeName: targetUser.fullName || targetUser.email || 'Mapstar User',
-      calleeRole: (targetUser.role as any) || 'TENANT',
+      calleeRole: (targetUser.role as any) || 'MEMBER',
       channelId: dmChannelId,
     }
     if (onStartVoiceCall) {
@@ -2068,41 +2068,6 @@ export default function ChatView({
       l.area.toLowerCase().includes(searchLodgeQuery.toLowerCase()) ||
       l.city.toLowerCase().includes(searchLodgeQuery.toLowerCase())
   )
-
-  // Role badges
-  function renderRoleBadge(role: 'TENANT' | 'LANDLORD' | 'AGENT' | 'ADMIN') {
-    switch (role) {
-      case 'LANDLORD':
-        return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold bg-amber-100 text-[#3B6FE0] border border-amber-200">
-            <Building className="h-2.5 w-2.5 text-[#3B6FE0]" />
-            Landlord
-          </span>
-        )
-      case 'AGENT':
-        return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            <Shield className="h-2.5 w-2.5 text-emerald-600" />
-            Agent · 5% Cap
-          </span>
-        )
-      case 'ADMIN':
-        return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-bold bg-[#3B6FE0] text-white">
-            <Sparkles className="h-2.5 w-2.5 text-amber-300" />
-            Mapstar Official
-          </span>
-        )
-      case 'TENANT':
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-medium bg-[#E8F0FB] text-[#3B6FE0]">
-            <GraduationCap className="h-2.5 w-2.5" />
-            Tenant
-          </span>
-        )
-    }
-  }
 
   const isInConversation = activeChatOpen
 
@@ -2614,7 +2579,6 @@ export default function ChatView({
                           <span className="text-[10px] text-[#5F7291] shrink-0 font-medium">{dm.lastTime || 'Active'}</span>
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          {renderRoleBadge(dm.role)}
                           {dm.listingTitle && (
                             <span className="text-[9px] text-[#3B6FE0] truncate max-w-[140px] font-medium bg-amber-50 px-1 rounded">
                               {dm.listingTitle}
@@ -2806,7 +2770,6 @@ export default function ChatView({
                                   {lister.fullName || lister.email || 'User'}
                                 </div>
                                 <div className="flex items-center gap-1 mt-0.5">
-                                  {renderRoleBadge(lister.role)}
                                   <span className="text-[9px] text-[#5F7291]">
                                     {lister.listingsCount || 0} listing{(lister.listingsCount || 0) === 1 ? '' : 's'}
                                   </span>
@@ -2942,7 +2905,7 @@ export default function ChatView({
                 <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-xs font-semibold">No direct messages yet</p>
                 <p className="text-[11px] text-[#5F7291] mt-1">
-                  Start a direct chat with a landlord, agent, or tenant.
+                  Start a direct chat with a landlord, agent, or member.
                 </p>
                 <Button
                   size="sm"
@@ -3340,7 +3303,6 @@ export default function ChatView({
                           >
                             {isMe ? 'You' : msg.senderName}
                           </button>
-                          {renderRoleBadge(msg.senderRole)}
                           <span className="text-[9px] text-[#5F7291]">
                             {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
@@ -3806,7 +3768,7 @@ export default function ChatView({
               <Input
                 value={newChannelBadge}
                 onChange={(e) => setNewChannelBadge(e.target.value)}
-                placeholder="e.g. 0% Fee, Direct Landlord, 5% Cap"
+                placeholder="e.g. 0% Fee, Direct Landlord"
                 className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
@@ -3922,7 +3884,6 @@ export default function ChatView({
                         <span className="text-xs font-bold text-[#0F1B2D] truncate">
                           {u.fullName || u.email}
                         </span>
-                        {renderRoleBadge(u.role)}
                       </div>
                       <p className="text-[11px] text-[#5F7291] truncate mt-0.5">
                         {u.email} {u.phone ? `· ${u.phone}` : ''}
@@ -4108,7 +4069,7 @@ export default function ChatView({
                   className="w-full h-9 px-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] outline-none"
                 >
                   <option value="ALL">All users</option>
-                  <option value="TENANT">Tenants only</option>
+                  <option value="MEMBER">Members only</option>
                   <option value="LANDLORD">Landlords only</option>
                   <option value="AGENT">Agents only</option>
                 </select>

@@ -26,9 +26,9 @@ interface ListingDetailProps {
   fees?: {
     successFee: number
     stampDuty: number
-    tenantServiceFee: number
+    memberServiceFee: number
     agreementFee: number
-    totalTenantPays: number
+    totalMemberPays: number
     totalLandlordReceives: number
   } | null
 }
@@ -52,13 +52,9 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 
   const currentMedia = mediaItems[activeMediaIdx] || mediaItems[0]
 
-  const statusColor = {
-    AVAILABLE: 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-800/60',
-    COMING_SOON: 'bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-800/60',
-    UNDER_INSPECTION: 'bg-amber-100/70 text-amber-900 border border-amber-300 dark:bg-[#101A2B] dark:text-amber-300 dark:border-[#223250]',
-    RECENTLY_LET: 'bg-stone-100 text-stone-700 border border-stone-200 dark:bg-stone-900 dark:text-stone-400 dark:border-stone-800',
-    VERIFIED: 'bg-[#F6F9FF] text-[#2A54BF] border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#6E9BF8] dark:border-[#223250]',
-  }[listing.status] ?? 'bg-stone-100 text-stone-700 border border-stone-200 dark:bg-stone-900 dark:text-stone-400 dark:border-stone-800'
+  // Status text only — houses are not color-coded by status.
+  const statusColor =
+    'bg-[#EAF0FE] text-[#2A54BF] border border-[#DCE7F7] dark:bg-[#16233A] dark:text-[#6E9BF8] dark:border-[#223250]'
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -284,14 +280,14 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     {fees && (
                       <>
                         <FeeRow label="Stamp duty (FIRS 0.78%)" value={formatNaira(fees.stampDuty)} />
-                        <FeeRow label="Tenant service fee" value={formatNaira(fees.tenantServiceFee)} />
+                        <FeeRow label="Member service fee" value={formatNaira(fees.memberServiceFee)} />
                         <FeeRow label="Agreement + e-sign fee" value={formatNaira(fees.agreementFee)} hint="First agreement free per landlord" />
                       </>
                     )}
                     <div className="bg-[#EAF0FE] dark:bg-[#16233A] px-4 py-3 flex items-center justify-between border-t border-[#DCE7F7] dark:border-[#223250]">
-                      <span className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">Total payable by tenant</span>
+                      <span className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">Total payable by member</span>
                       <span className="text-xl font-extrabold text-[#2A54BF] dark:text-[#6E9BF8]">
-                        {formatNaira(fees?.totalTenantPays ?? listing.annualRent + listing.cautionFee + listing.legalFee + listing.agentFee)}
+                        {formatNaira(fees?.totalMemberPays ?? listing.annualRent + listing.cautionFee + listing.legalFee + listing.agentFee)}
                       </span>
                     </div>
                   </div>

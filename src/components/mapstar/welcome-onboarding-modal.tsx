@@ -354,7 +354,7 @@ export default function WelcomeOnboardingModal({
                   </span>
                 </div>
                 <p className="text-xs text-[#1E3355] dark:text-amber-100/90 leading-relaxed">
-                  Mapstar legally caps all agent commissions to regulated ceilings. On direct landlord listings, <strong>tenant agent fee is 0%</strong>.
+                  Mapstar legally caps all agent commissions to regulated ceilings. On direct landlord listings, <strong>member agent fee is 0%</strong>.
                 </p>
               </div>
 

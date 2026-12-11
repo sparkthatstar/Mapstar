@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
     if (action === 'REVOKE_USER' && userId) {
       await db.user.update({
         where: { id: userId },
-        data: { role: 'TENANT' },
+        data: { role: 'MEMBER' },
       })
       await db.agent.updateMany({
         where: { userId },
@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
       }
       return NextResponse.json({
         success: true,
-        message: 'Listing privileges revoked. User reverted to Tenant.',
+        message: 'Listing privileges revoked. User reverted to Member.',
       })
     }
 

@@ -424,7 +424,7 @@ export default function StarPowerView({
 
   // Action: Revoke listing privilege
   async function handleRevokeListingPrivilege(userId: string, applicationId?: string) {
-    if (!confirm('Are you sure you want to revoke listing privileges for this account? Their role will be reverted to Tenant.')) return
+    if (!confirm('Are you sure you want to revoke listing privileges for this account? Their role will be reverted to Member.')) return
     setRevokingUserId(userId)
     try {
       const res = await fetch('/api/admin/verifications', {

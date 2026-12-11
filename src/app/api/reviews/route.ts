@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
         value: r.value,
         comment: r.comment,
         isAnonymous: r.isAnonymous,
-        authorName: r.isAnonymous ? 'Verified Buyer/Tenant' : (r.author?.fullName || 'Verified Member'),
+        authorName: r.isAnonymous ? 'Verified Buyer/Member' : (r.author?.fullName || 'Verified Member'),
         createdAt: r.createdAt,
       })),
     })

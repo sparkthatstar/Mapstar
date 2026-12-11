@@ -50,7 +50,7 @@ create table if not exists "VerificationApplication" (
 
 -- 6. Seed Regulated Fee Configuration
 insert into "FeeConfig" (
-  id, "successFeePercent", "tenantServiceFeeNaira",
+  id, "successFeePercent", "memberServiceFeeNaira",
   "agreementFeeNaira", "featuredBoost7DayNaira", "featuredBoost14DayNaira",
   "verifiedAgentAnnualNaira", "referralBountyNaira", "fairPriceTolerancePercent",
   "stampDutyPercent", "firstAgreementFreePerLandlord", "firstTimeLandlordListingCap",

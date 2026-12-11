@@ -13,32 +13,17 @@ interface ListingCardProps {
   onToggleSave?: (id: string) => void
 }
 
+// Status text only — houses are not color-coded by status.
+const STATUS_NEUTRAL_COLOR =
+  'bg-[#EAF0FE] text-[#2A54BF] border-[#DCE7F7] dark:bg-[#16233A] dark:text-[#6E9BF8] dark:border-[#223250]'
+const STATUS_NEUTRAL_DOT = 'bg-[#3B6FE0] dark:bg-[#6E9BF8]'
+
 const STATUS_LABEL: Record<string, { label: string; color: string; dot: string }> = {
-  AVAILABLE: {
-    label: 'Available Now',
-    color: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/50',
-    dot: 'bg-emerald-500 dark:bg-emerald-400',
-  },
-  COMING_SOON: {
-    label: 'Coming Soon',
-    color: 'bg-amber-50 text-amber-900 border-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800/50',
-    dot: 'bg-amber-500 dark:bg-amber-400',
-  },
-  UNDER_INSPECTION: {
-    label: 'In Inspection',
-    color: 'bg-amber-100/70 text-amber-900 border-amber-300 dark:bg-[#101A2B] dark:text-amber-300 dark:border-[#223250]',
-    dot: 'bg-amber-600 dark:bg-amber-400',
-  },
-  RECENTLY_LET: {
-    label: 'Recently Let',
-    color: 'bg-stone-100 text-stone-600 border-stone-200 dark:bg-stone-900 dark:text-stone-400 dark:border-stone-800',
-    dot: 'bg-stone-400 dark:bg-stone-500',
-  },
-  VERIFIED: {
-    label: 'Verified Lodge',
-    color: 'bg-[#F6F9FF] text-[#2A54BF] border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#6E9BF8] dark:border-[#223250]',
-    dot: 'bg-[#3B6FE0] dark:bg-[#7FA8FF]',
-  },
+  AVAILABLE: { label: 'Available Now', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
+  COMING_SOON: { label: 'Coming Soon', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
+  UNDER_INSPECTION: { label: 'In Inspection', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
+  RECENTLY_LET: { label: 'Recently Let', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
+  VERIFIED: { label: 'Verified Lodge', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
 }
 
 export default function ListingCard({ listing, selected, onSelect, isSaved = false, onToggleSave }: ListingCardProps) {

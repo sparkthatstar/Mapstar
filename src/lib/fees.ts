@@ -13,7 +13,7 @@ import { db } from './db'
 
 export const DEFAULT_FEES = {
   successFeePercent: 3.0,
-  tenantServiceFeeNaira: 3000,
+  memberServiceFeeNaira: 3000,
   agreementFeeNaira: 3000,
   featuredBoost7DayNaira: 5000,
   featuredBoost14DayNaira: 12000,
@@ -36,7 +36,7 @@ export async function getFeeConfig(): Promise<FeeConfig> {
     if (!row) return { ...DEFAULT_FEES }
     return {
       successFeePercent: row.successFeePercent,
-      tenantServiceFeeNaira: row.tenantServiceFeeNaira,
+      memberServiceFeeNaira: row.memberServiceFeeNaira,
       agreementFeeNaira: row.agreementFeeNaira,
       featuredBoost7DayNaira: row.featuredBoost7DayNaira,
       featuredBoost14DayNaira: row.featuredBoost14DayNaira,
@@ -60,15 +60,15 @@ export async function computeFees(annualRent: number) {
   const cfg = await getFeeConfig()
   const successFee = Math.round((annualRent * cfg.successFeePercent) / 100)
   const stampDuty = Math.round((annualRent * cfg.stampDutyPercent) / 100)
-  const tenantServiceFee = cfg.tenantServiceFeeNaira
+  const memberServiceFee = cfg.memberServiceFeeNaira
   const agreementFee = cfg.agreementFeeNaira
   return {
     config: cfg,
     successFee,
     stampDuty,
-    tenantServiceFee,
+    memberServiceFee,
     agreementFee,
-    totalTenantPays: annualRent + tenantServiceFee + agreementFee + stampDuty,
+    totalMemberPays: annualRent + memberServiceFee + agreementFee + stampDuty,
     totalLandlordReceives: annualRent - successFee,
   }
 }

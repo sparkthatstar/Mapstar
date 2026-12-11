@@ -351,7 +351,7 @@ export const MOCK_LISTINGS: MockListing[] = [
     id: 'list_7',
     propertyId: 'prop_owerri_7',
     title: 'Self-con in Aladinma (under inspection)',
-    description: 'Self-con currently under active inspection. May reopen if tenant backs out.',
+    description: 'Self-con currently under active inspection. May reopen if member backs out.',
     propertyType: 'SELF_CONTAINED',
     city: 'Owerri',
     state: 'Imo',

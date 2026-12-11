@@ -31,7 +31,7 @@ model User {
   passwordHash String?
   phone        String?  @unique
   fullName     String?
-  role         UserRole @default(TENANT)
+  role         UserRole @default(MEMBER)
   status       String   @default("ACTIVE")
   suspensionReason String?
   ninVerified  Boolean  @default(false)
@@ -59,7 +59,7 @@ model User {
 }
 
 enum UserRole {
-  TENANT
+  MEMBER
   LANDLORD
   AGENT
   ADMIN
@@ -267,7 +267,7 @@ enum ListingStatus {
 model FeeConfig {
   id                         String   @id @default(cuid())
   successFeePercent          Float    @default(3.0)
-  tenantServiceFeeNaira      Int      @default(3000)
+  memberServiceFeeNaira      Int      @default(3000)
   agreementFeeNaira          Int      @default(3000)
   featuredBoost7DayNaira     Int      @default(5000)
   featuredBoost14DayNaira    Int      @default(12000)
@@ -289,7 +289,7 @@ model Transaction {
   id            String        @id @default(cuid())
   listingId     String
   listing       Listing       @relation(fields: [listingId], references: [id])
-  tenantUserId  String
+  memberUserId  String
   amountNaira   Int
   type          TransactionType
   paystackRef   String?       @unique
@@ -300,7 +300,7 @@ model Transaction {
   updatedAt     DateTime      @default(now()) @updatedAt
 
   @@index([listingId])
-  @@index([tenantUserId])
+  @@index([memberUserId])
 }
 
 enum TransactionType {
@@ -329,7 +329,7 @@ model Agreement {
   id              String          @id @default(cuid())
   listingId       String
   listing         Listing         @relation(fields: [listingId], references: [id])
-  tenantUserId    String
+  memberUserId    String
   landlordUserId  String
   annualRentNaira Int
   durationMonths  Int             @default(12)
@@ -338,7 +338,7 @@ model Agreement {
   stateTemplate   String
   pdfUrl          String?
   yousignRef      String?
-  tenantSignedAt  DateTime?
+  memberSignedAt  DateTime?
   landlordSignedAt DateTime?
   stampDutyReceiptId String?
   stampedAt       DateTime?
@@ -551,7 +551,7 @@ model ChatMessage {
   senderId   String
   sender     User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
   senderName String
-  senderRole UserRole @default(TENANT)
+  senderRole UserRole @default(MEMBER)
   content    String
   createdAt  DateTime @default(now())
   updatedAt  DateTime @default(now()) @updatedAt
