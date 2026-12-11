@@ -144,9 +144,11 @@ export default function Home() {
   const [listingsLoadSucceeded, setListingsLoadSucceeded] = useState(false)
   // Which user's saved listings have already been synced from the backend.
   const savedSyncUserRef = useRef<string | null>(null)
-  // Set when a horizontal slide switches category, so the click that follows
-  // the touch doesn't also open the touched listing.
-  const categorySwipeConsumedRef = useRef(false)
+  // False once the saved-listings API is unavailable (e.g. table not migrated
+  // yet) so toggles stay local-only instead of failing on every save.
+  const savedSyncAvailableRef = useRef(true)
+  // Listing ids that don't exist in the backend (demo/mock data): local-only.
+  const savedLocalOnlyRef = useRef<Set<string>>(new Set())
 
   const savedListingIds = useMemo(() => savedStored.map((s) => s.id), [savedStored])
 
@@ -285,7 +287,9 @@ export default function Home() {
           localStorage.removeItem(SAVED_GUEST_KEY)
         } catch {}
       } catch {
-        savedSyncUserRef.current = null
+        // Backend unavailable (e.g. SavedListing table not migrated yet):
+        // keep local saves and stop attempting sync until next login/reload.
+        savedSyncAvailableRef.current = false
       }
     })()
     return () => {
@@ -327,9 +331,11 @@ export default function Home() {
       return next
     })
 
-    // Signed-in users sync the change to their account (rollback on failure).
-    if (user?.id) {
-      const uid = user.id
+    // Signed-in users also sync the change to their account. The local save
+    // always stands: sync failures never roll it back. A 404 means the listing
+    // only exists as local/demo data (mark local-only); other failures turn
+    // sync off quietly until the next login/reload probe.
+    if (user?.id && savedSyncAvailableRef.current && !savedLocalOnlyRef.current.has(id)) {
       const request = wasSaved
         ? fetch(`/api/saved-listings?listingId=${encodeURIComponent(id)}`, { method: 'DELETE' })
         : fetch('/api/saved-listings', {
@@ -339,32 +345,32 @@ export default function Home() {
           })
       request
         .then((res) => {
+          if (res.status === 404) {
+            savedLocalOnlyRef.current.add(id)
+            return
+          }
           if (!res.ok) throw new Error('sync failed')
         })
         .catch(() => {
-          setSavedStored(prevEntries)
-          persistStoredSaved(prevEntries, uid)
-          toast.error('Could not sync saved listings — kept on this device only.')
+          savedSyncAvailableRef.current = false
+          toast.info('Saved on this device — account sync is unavailable right now.')
         })
     }
   }
 
   function clearAllSaved() {
-    const prevEntries = savedStored
     setSavedStored([])
     persistStoredSaved([], user?.id)
     toast.info('All saved listings cleared')
 
-    if (user?.id) {
-      const uid = user.id
+    if (user?.id && savedSyncAvailableRef.current) {
       fetch('/api/saved-listings', { method: 'DELETE' })
         .then((res) => {
           if (!res.ok) throw new Error('sync failed')
         })
         .catch(() => {
-          setSavedStored(prevEntries)
-          persistStoredSaved(prevEntries, uid)
-          toast.error('Could not sync saved listings — kept on this device only.')
+          savedSyncAvailableRef.current = false
+          toast.info('Cleared on this device — account sync is unavailable right now.')
         })
     }
   }
@@ -491,6 +497,8 @@ export default function Home() {
       // Signed out: drop the account-synced saves from view and fall back to
       // this device's guest saves, so another account on this device starts clean.
       savedSyncUserRef.current = null
+      savedSyncAvailableRef.current = true
+      savedLocalOnlyRef.current.clear()
       setSavedStored(readStoredSaved(SAVED_GUEST_KEY))
     }
   }
@@ -589,11 +597,6 @@ export default function Home() {
   }, [selected, fees])
 
   function openListing(id: string) {
-    // A category slide just consumed this touch — don't also open the listing.
-    if (categorySwipeConsumedRef.current) {
-      categorySwipeConsumedRef.current = false
-      return
-    }
     setSelectedId(id)
     setDetailOpen(true)
   }
@@ -669,6 +672,8 @@ export default function Home() {
   const [touchStart, setTouchStart] = useState<{ x: number; y: number; time: number } | null>(null)
   const [dragOffset, setDragOffset] = useState<number>(0)
   const [isDragging, setIsDragging] = useState<boolean>(false)
+  // Slide tracking scoped to the category pill row only (see Category row JSX).
+  const categoryTouchRef = useRef<{ x: number; y: number; time: number } | null>(null)
 
   function handleTouchStart(e: React.TouchEvent) {
     // Strictly disable swiping between tabs when user is inside Star Power
@@ -730,10 +735,6 @@ export default function Home() {
       return
     }
 
-    // In Listings, horizontal slides navigate categories (handled on touch end)
-    // and take precedence over tab swiping: never drag the tab carousel here.
-    if (bottomTab === 'listings') return
-
     const currentIndex = swipeableTabs.indexOf(bottomTab)
     if (currentIndex === -1) return
 
@@ -758,33 +759,11 @@ export default function Home() {
 
     const elapsed = Date.now() - touchStart.time
     const currentOffset = dragOffset
-    const startX = touchStart.x
     const currentIndex = swipeableTabs.indexOf(bottomTab)
 
     setTouchStart(null)
     setDragOffset(0)
     setIsDragging(false)
-
-    // Listings tab: horizontal slides switch category and override tab swiping.
-    if (bottomTab === 'listings') {
-      const endX = e.changedTouches?.[0]?.clientX ?? startX
-      const deltaX = endX - startX
-      const browseOrder: MarketplaceBrowseCategory[] = ['ALL', ...LISTING_CATEGORIES]
-      const catIndex = browseOrder.indexOf(activeCategory)
-      const isFlick = elapsed < 320 && Math.abs(deltaX) > 35
-      const isDragPastThreshold = Math.abs(deltaX) > 55
-      if (catIndex !== -1 && (isFlick || isDragPastThreshold)) {
-        const nextIndex = deltaX < 0 ? catIndex + 1 : catIndex - 1
-        if (nextIndex >= 0 && nextIndex < browseOrder.length) {
-          categorySwipeConsumedRef.current = true
-          setTimeout(() => {
-            categorySwipeConsumedRef.current = false
-          }, 400)
-          setActiveCategory(browseOrder[nextIndex])
-        }
-      }
-      return
-    }
 
     if (currentIndex === -1) return
 
@@ -804,6 +783,44 @@ export default function Home() {
           handleTabChange(swipeableTabs[currentIndex - 1])
         }
       }
+    }
+  }
+
+  // Sliding across the category pills switches category and overrides tab
+  // swiping — but only for touches that start on the category row. Swipes
+  // anywhere else behave normally (tab carousel / vertical scroll).
+  function handleCategoryTouchStart(e: React.TouchEvent) {
+    e.stopPropagation()
+    if (e.touches.length !== 1) return
+    categoryTouchRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      time: Date.now(),
+    }
+  }
+
+  function handleCategoryTouchEnd(e: React.TouchEvent) {
+    e.stopPropagation()
+    const start = categoryTouchRef.current
+    categoryTouchRef.current = null
+    if (!start) return
+    const endX = e.changedTouches?.[0]?.clientX
+    const endY = e.changedTouches?.[0]?.clientY
+    if (endX === undefined || endY === undefined) return
+    const deltaX = endX - start.x
+    const deltaY = endY - start.y
+    // Vertical/largely-non-horizontal gestures belong to row scroll/taps.
+    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.15) return
+    const elapsed = Date.now() - start.time
+    const isFlick = elapsed < 320 && Math.abs(deltaX) > 35
+    const isDragPastThreshold = Math.abs(deltaX) > 55
+    if (!isFlick && !isDragPastThreshold) return
+    const browseOrder: MarketplaceBrowseCategory[] = ['ALL', ...LISTING_CATEGORIES]
+    const catIndex = browseOrder.indexOf(activeCategory)
+    if (catIndex === -1) return
+    const nextIndex = deltaX < 0 ? catIndex + 1 : catIndex - 1
+    if (nextIndex >= 0 && nextIndex < browseOrder.length) {
+      setActiveCategory(browseOrder[nextIndex])
     }
   }
 
@@ -972,7 +989,13 @@ export default function Home() {
 
                 {/* Category + view switcher: scrollable eBay-style category pills + List/Map toggle */}
                 <div className="flex items-center gap-2 w-full">
-                  <div className="flex flex-1 items-center gap-1 overflow-x-auto no-scrollbar rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1">
+                  <div
+                    data-no-swipe="true"
+                    onTouchStart={handleCategoryTouchStart}
+                    onTouchMove={(e) => e.stopPropagation()}
+                    onTouchEnd={handleCategoryTouchEnd}
+                    className="flex flex-1 items-center gap-1 overflow-x-auto no-scrollbar rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1"
+                  >
                     <button
                       type="button"
                       onClick={() => setActiveCategory('ALL')}
