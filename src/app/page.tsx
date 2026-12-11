@@ -68,9 +68,9 @@ const NotificationManager = dynamic(() => import('@/components/mapstar/notificat
 const MapView = dynamic(() => import('@/components/mapstar/map-view'), {
   ssr: false,
   loading: () => (
-    <div className="h-full w-full flex flex-col items-center justify-center bg-[#F6F9FF] dark:bg-[#0B1220] text-sm text-[#5F7291] dark:text-[#93A7C4] gap-2">
+    <div className="h-full w-full flex flex-col items-center justify-center bg-[#F6F9FF] dark:bg-[#0B1220] text-sm text-[#2E4A68] dark:text-[#7F9CC4] gap-2">
       <div className="h-6 w-6 border-2 border-[#3B6FE0] border-t-transparent rounded-full animate-spin" />
-      <span>Loading Google Maps Navigationâ€¦</span>
+      <span>Loading Google Maps NavigationÃ¢â‚¬Â¦</span>
     </div>
   ),
 })
@@ -309,7 +309,7 @@ export default function Home() {
           setListingsData(d.listings)
           setListingsLoadSucceeded(true)
           // Prune saved entries whose listing no longer exists (deleted/delisted):
-          // they must not remain saved. Only on a successful load â€” never wipe
+          // they must not remain saved. Only on a successful load Ã¢â‚¬â€ never wipe
           // saved listings because a fetch failed.
           const liveIds = new Set<string>((d.listings as MockListing[]).map((l) => l.id))
           setSavedStored((prev) => {
@@ -662,13 +662,13 @@ export default function Home() {
               <span className="text-xl sm:text-2xl font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] tracking-tight">
                 Mapstar
               </span>
-              <span className="text-[10px] font-mono font-bold text-[#3B6FE0] dark:text-[#7FA8FF] bg-[#EAF0FE] dark:bg-[#16233A] px-1.5 py-0.2 rounded border border-[#DCE7F7] dark:border-[#223250]">
+              <span className="text-[10px] font-mono font-bold text-[#2A54BF] dark:text-[#6E9BF8] bg-[#EAF0FE] dark:bg-[#16233A] px-1.5 py-0.2 rounded border border-[#DCE7F7] dark:border-[#223250]">
                 PRO
               </span>
             </div>
           </div>
-          <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-0.5 font-medium tracking-tight">
-            Verified Lodges Â· Regulated Fees
+          <p className="text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] mt-0.5 font-medium tracking-tight">
+            Verified Lodges Ã‚Â· Regulated Fees
           </p>
         </div>
       </header>
@@ -757,21 +757,21 @@ export default function Home() {
                 {/* Unified Search & Filter Command Bar */}
                 <div className="w-full flex items-center">
                   <div className="relative flex-1 flex items-center">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F7291] dark:text-[#93A7C4] pointer-events-none" />
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#2E4A68] dark:text-[#7F9CC4] pointer-events-none" />
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={
                         activeCategory === 'CARS'
-                          ? 'Search car, model or cityâ€¦'
-                          : 'Search lodge, area or cityâ€¦'
+                          ? 'Search car, model or cityÃ¢â‚¬Â¦'
+                          : 'Search lodge, area or cityÃ¢â‚¬Â¦'
                       }
-                      className="h-10 pl-10 pr-24 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-slate-900 dark:text-slate-100 placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2A54BF] rounded-xl shadow-2xs"
+                      className="h-10 pl-10 pr-24 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-slate-900 dark:text-slate-100 placeholder:text-[#2E4A68] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#2A54BF] rounded-xl shadow-2xs"
                     />
                     {searchQuery && (
                       <button
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#5F7291] dark:text-slate-500 dark:hover:text-slate-300 p-1"
+                        className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#2E4A68] dark:text-slate-500 dark:hover:text-slate-300 p-1"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -783,14 +783,14 @@ export default function Home() {
                       className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         activeFilterCount > 0
                           ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
-                          : 'bg-white dark:bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
+                          : 'bg-white dark:bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] hover:text-[#2A54BF] dark:hover:text-[#6E9BF8] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
                       }`}
                       title="Open advanced filters"
                     >
                       <SlidersHorizontal className="h-3.5 w-3.5" />
                       <span>Filters</span>
                       {activeFilterCount > 0 && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#3B6FE0] text-[9px] font-bold">
+                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#2A54BF] text-[9px] font-bold">
                           {activeFilterCount}
                         </span>
                       )}
@@ -807,8 +807,8 @@ export default function Home() {
                       aria-pressed={activeCategory === 'REAL_ESTATE'}
                       className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         activeCategory === 'REAL_ESTATE'
-                          ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#7FA8FF] dark:border-[#223250]'
-                          : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
+                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#6E9BF8] dark:border-[#223250]'
+                          : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
                       }`}
                     >
                       <HomeIcon className="h-3.5 w-3.5" />
@@ -823,8 +823,8 @@ export default function Home() {
                       aria-pressed={activeCategory === 'CARS'}
                       className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         activeCategory === 'CARS'
-                          ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#7FA8FF] dark:border-[#223250]'
-                          : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
+                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#6E9BF8] dark:border-[#223250]'
+                          : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
                       }`}
                     >
                       <Car className="h-3.5 w-3.5" />
@@ -843,8 +843,8 @@ export default function Home() {
                       aria-pressed={view === 'list'}
                       className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         view === 'list'
-                          ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#7FA8FF] dark:border-[#223250]'
-                          : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
+                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#6E9BF8] dark:border-[#223250]'
+                          : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
                       }`}
                     >
                       <LayoutGrid className="h-3.5 w-3.5" />
@@ -857,8 +857,8 @@ export default function Home() {
                       aria-pressed={view === 'map'}
                       className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                         view === 'map'
-                          ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#7FA8FF] dark:border-[#223250]'
-                          : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
+                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#6E9BF8] dark:border-[#223250]'
+                          : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
                       }`}
                     >
                       <MapIcon className="h-3.5 w-3.5" />
@@ -877,7 +877,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => setShowQuickFilters((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#F6F9FF] dark:hover:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] transition-all cursor-pointer shrink-0 shadow-2xs"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-[#2A54BF] dark:text-[#6E9BF8] hover:bg-[#F6F9FF] dark:hover:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] transition-all cursor-pointer shrink-0 shadow-2xs"
                       title={showQuickFilters ? 'Hide quick filters to save space' : 'Show quick filters'}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
@@ -895,7 +895,7 @@ export default function Home() {
                     </button>
 
                     {/* Lodge Status Counts */}
-                    <div className="flex items-center gap-2.5 text-[11px] text-[#5F7291] dark:text-[#93A7C4] shrink-0">
+                    <div className="flex items-center gap-2.5 text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] shrink-0">
                       <span className="inline-flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
@@ -908,7 +908,7 @@ export default function Home() {
                         <span className="w-2 h-2 rounded-full bg-[#3B6FE0] shadow-xs shadow-[#3B6FE0]/40" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.inspection}</strong> In Inspection
                       </span>
-                      <span className="hidden sm:inline text-slate-400 dark:text-slate-600">Â·</span>
+                      <span className="hidden sm:inline text-slate-400 dark:text-slate-600">Ã‚Â·</span>
                       <span className="shrink-0 hidden sm:inline">
                         <strong className="text-[#0F1B2D] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'lodge' : 'lodges'}
                       </span>
@@ -924,50 +924,50 @@ export default function Home() {
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.verifiedOnly
                               ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
+                              : 'bg-white text-[#2E4A68] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#7F9CC4] dark:border-[#223250]'
                           }`}
                         >
-                          ðŸ›¡ï¸ Verified Only
+                          Ã°Å¸â€ºÂ¡Ã¯Â¸Â Verified Only
                         </button>
                         <button
                           onClick={() => patchFilters({ fairPriceOnly: !filters.fairPriceOnly })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.fairPriceOnly
                               ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
+                              : 'bg-white text-[#2E4A68] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#7F9CC4] dark:border-[#223250]'
                           }`}
                         >
-                          âš–ï¸ Fair Price
+                          Ã¢Å¡â€“Ã¯Â¸Â Fair Price
                         </button>
                         <button
                           onClick={() => patchFilters({ hasBorehole: !filters.hasBorehole })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasBorehole
                               ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
+                              : 'bg-white text-[#2E4A68] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#7F9CC4] dark:border-[#223250]'
                           }`}
                         >
-                          ðŸ’§ Borehole Water
+                          Ã°Å¸â€™Â§ Borehole Water
                         </button>
                         <button
                           onClick={() => patchFilters({ hasPrepaidMeter: !filters.hasPrepaidMeter })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasPrepaidMeter
                               ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
+                              : 'bg-white text-[#2E4A68] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#7F9CC4] dark:border-[#223250]'
                           }`}
                         >
-                          âš¡ Prepaid NEPA
+                          Ã¢Å¡Â¡ Prepaid NEPA
                         </button>
                         <button
                           onClick={() => patchFilters({ hasWiFi: !filters.hasWiFi })}
                           className={`rounded-full px-2.5 py-1 font-semibold transition shrink-0 cursor-pointer text-xs ${
                             filters.hasWiFi
                               ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
-                              : 'bg-white text-[#5F7291] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#93A7C4] dark:border-[#223250]'
+                              : 'bg-white text-[#2E4A68] hover:text-slate-900 border border-[#DCE7F7] shadow-2xs dark:bg-[#0B1220] dark:text-[#7F9CC4] dark:border-[#223250]'
                           }`}
                         >
-                          ðŸ“¶ WiFi Ready
+                          Ã°Å¸â€œÂ¶ WiFi Ready
                         </button>
                       </div>
 
@@ -982,7 +982,7 @@ export default function Home() {
                               hasWiFi: false,
                             })
                           }
-                          className="text-[11px] text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline font-semibold shrink-0 cursor-pointer"
+                          className="text-[11px] text-[#2A54BF] dark:text-[#6E9BF8] hover:underline font-semibold shrink-0 cursor-pointer"
                         >
                           Reset quick filters
                         </button>
@@ -1063,10 +1063,10 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setView('list')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-[#0B1220]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] text-[#3B6FE0] dark:text-[#EAF2FF] text-xs font-bold shadow-md border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-[#0B1220]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] text-[#2A54BF] dark:text-[#EAF2FF] text-xs font-bold shadow-md border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
                     title="Switch to Listings Feed"
                   >
-                    <LayoutGrid className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+                    <LayoutGrid className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />
                     <span>View List ({filtered.length})</span>
                   </button>
                 </div>
@@ -1087,11 +1087,11 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setSavedSheetOpen(true)}
-            className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#0B1220]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] text-[#3B6FE0] dark:text-[#EAF2FF] text-xs font-bold shadow-xl border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md shadow-[#3B6FE0]/20 ring-1 ring-[#3B6FE0]/20"
+            className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#0B1220]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] text-[#2A54BF] dark:text-[#EAF2FF] text-xs font-bold shadow-xl border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md shadow-[#3B6FE0]/20 ring-1 ring-[#3B6FE0]/20"
             title="View saved listings"
           >
             <div className="relative">
-              <Bookmark className={`h-4 w-4 ${savedCount > 0 ? 'fill-[#3B6FE0] text-[#3B6FE0] dark:fill-[#7FA8FF] dark:text-[#7FA8FF]' : 'text-[#3B6FE0] dark:text-[#7FA8FF]'} transition-transform group-hover:scale-110`} />
+              <Bookmark className={`h-4 w-4 ${savedCount > 0 ? 'fill-[#3B6FE0] text-[#2A54BF] dark:fill-[#7FA8FF] dark:text-[#6E9BF8]' : 'text-[#2A54BF] dark:text-[#6E9BF8]'} transition-transform group-hover:scale-110`} />
               {savedCount > 0 && (
                 <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#3B6FE0] dark:bg-[#2A54BF] text-white text-[8px] font-bold ring-1 ring-white dark:ring-[#0B1220]">
                   {savedCount}
@@ -1100,7 +1100,7 @@ export default function Home() {
             </div>
             <span className="font-extrabold tracking-tight">Saved</span>
             {savedCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] text-[#3B6FE0] dark:text-[#7FA8FF] text-[10px] font-bold">
+              <span className="px-1.5 py-0.2 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] text-[#2A54BF] dark:text-[#6E9BF8] text-[10px] font-bold">
                 {savedCount}
               </span>
             )}
@@ -1110,7 +1110,7 @@ export default function Home() {
 
       {/* =========================================================================
           BOTTOM LAYER: Persistent Bottom Navigation Bar
-          (Listings Â· Socials Â· [Post Listing (+) if Admin or Approved] Â· [Star Power if Admin] Â· Me Â· Settings)
+          (Listings Ã‚Â· Socials Ã‚Â· [Post Listing (+) if Admin or Approved] Ã‚Â· [Star Power if Admin] Ã‚Â· Me Ã‚Â· Settings)
          ========================================================================= */}
       <BottomNavigation
         currentTab={bottomTab}
@@ -1200,8 +1200,8 @@ export default function Home() {
             }
             toast.success(
               data.existing
-                ? 'You already have an active deal for this listing. View it in Me â†’ My Deals.'
-                : 'Deal initiated! Track progress and submit a review after completion in Me â†’ My Deals.'
+                ? 'You already have an active deal for this listing. View it in Me Ã¢â€ â€™ My Deals.'
+                : 'Deal initiated! Track progress and submit a review after completion in Me Ã¢â€ â€™ My Deals.'
             )
             setDetailOpen(false)
             setBottomTab('me')
@@ -1295,12 +1295,12 @@ function EmptyState({
   return (
     <div className="text-center py-16 px-4 rounded-2xl bg-white dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] shadow-sm my-4 max-w-md mx-auto">
       <div className="mx-auto h-12 w-12 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center mb-3">
-        <Search className="h-5 w-5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+        <Search className="h-5 w-5 text-[#2A54BF] dark:text-[#6E9BF8]" />
       </div>
       <h3 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
         No {isCars ? 'vehicles' : 'houses'} match your filters
       </h3>
-      <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1.5 mb-5 max-w-xs mx-auto">
+      <p className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] mt-1.5 mb-5 max-w-xs mx-auto">
         {(otherCategoryCount ?? 0) > 0
           ? `There ${otherCategoryCount === 1 ? 'is' : 'are'} ${otherCategoryCount} ${otherLabel} available right now.`
           : 'Try adjusting your budget range, changing the city, or removing amenity restrictions.'}
@@ -1310,7 +1310,7 @@ function EmptyState({
           <Button
             size="sm"
             onClick={onSwitchCategory}
-            className="bg-white hover:bg-[#F6F9FF] dark:bg-[#16233A] dark:hover:bg-[#101A2B] text-[#3B6FE0] dark:text-[#7FA8FF] border border-[#DCE7F7] dark:border-[#223250] font-semibold text-xs px-4 h-9 cursor-pointer"
+            className="bg-white hover:bg-[#F6F9FF] dark:bg-[#16233A] dark:hover:bg-[#101A2B] text-[#2A54BF] dark:text-[#6E9BF8] border border-[#DCE7F7] dark:border-[#223250] font-semibold text-xs px-4 h-9 cursor-pointer"
           >
             Browse {otherCategoryCount} {otherLabel}
           </Button>

@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { Badge } from '@/components/ui/badge'
 import { Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles, Building2, ChevronRight, Bookmark } from 'lucide-react'
@@ -35,7 +35,7 @@ const STATUS_LABEL: Record<string, { label: string; color: string; dot: string }
   },
   VERIFIED: {
     label: 'Verified Lodge',
-    color: 'bg-[#F6F9FF] text-[#3B6FE0] border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#7FA8FF] dark:border-[#223250]',
+    color: 'bg-[#F6F9FF] text-[#2A54BF] border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#6E9BF8] dark:border-[#223250]',
     dot: 'bg-[#3B6FE0] dark:bg-[#7FA8FF]',
   },
 }
@@ -65,7 +65,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
-            <Building2 className="h-9 w-9 text-[#3B6FE0]/30 dark:text-[#7FA8FF]/30 group-hover:text-[#3B6FE0] dark:group-hover:text-[#7FA8FF] group-hover:scale-105 transition duration-300" />
+            <Building2 className="h-9 w-9 text-[#2A54BF]/30 dark:text-[#6E9BF8]/30 group-hover:text-[#2A54BF] dark:group-hover:text-[#6E9BF8] group-hover:scale-105 transition duration-300" />
           )}
 
           {listing.featured && (
@@ -84,8 +84,8 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
               }}
               className={`absolute top-1.5 right-1.5 p-1 rounded-md transition-all duration-150 backdrop-blur-xs z-10 cursor-pointer ${
                 isSaved
-                  ? 'bg-[#EAF0FE] text-[#3B6FE0] dark:bg-[#16233A] dark:text-[#7FA8FF] shadow-sm opacity-100 scale-105'
-                  : 'bg-white/80 dark:bg-black/60 text-slate-500 hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF] opacity-75 hover:opacity-100'
+                  ? 'bg-[#EAF0FE] text-[#2A54BF] dark:bg-[#16233A] dark:text-[#6E9BF8] shadow-sm opacity-100 scale-105'
+                  : 'bg-white/80 dark:bg-black/60 text-slate-500 hover:text-[#2A54BF] dark:hover:text-[#6E9BF8] opacity-75 hover:opacity-100'
               }`}
               title={isSaved ? 'Remove from saved listings' : 'Save listing'}
             >
@@ -108,21 +108,21 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
         <div className="flex-1 min-w-0 flex flex-col justify-between">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#0F1B2D] group-hover:text-[#3B6FE0] dark:text-[#EAF2FF] line-clamp-1 leading-snug dark:group-hover:text-[#7FA8FF] transition">
+              <h3 className="text-sm font-bold text-[#0F1B2D] group-hover:text-[#2A54BF] dark:text-[#EAF2FF] line-clamp-1 leading-snug dark:group-hover:text-[#6E9BF8] transition">
                 {listing.title}
               </h3>
               <div className="text-right shrink-0">
-                <div className="text-base font-extrabold text-[#3B6FE0] dark:text-[#7FA8FF] leading-none">
+                <div className="text-base font-extrabold text-[#2A54BF] dark:text-[#6E9BF8] leading-none">
                   {formatNaira(listing.annualRent)}
                 </div>
                 {listing.category !== 'CARS' && (
-                  <div className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] font-mono mt-0.5">/year</div>
+                  <div className="text-[10px] text-[#2E4A68] dark:text-[#7F9CC4] font-mono mt-0.5">/year</div>
                 )}
               </div>
             </div>
 
-            <div className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1 flex items-center gap-1.5 truncate">
-              <span className="text-[#3B6FE0] dark:text-[#7FA8FF] font-medium">
+            <div className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] mt-1 flex items-center gap-1.5 truncate">
+              <span className="text-[#2A54BF] dark:text-[#6E9BF8] font-medium">
                 {listing.category === 'CARS'
                   ? `${listing.details?.year || ''} ${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'
                   : (PROPERTY_TYPE_LABELS[listing.propertyType] || listing.propertyType)}
@@ -138,30 +138,30 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                 {status.label}
               </span>
               {listing.physicallyVerified && (
-                <Badge variant="outline" className="h-5 text-[10px] gap-1 px-1.5 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:text-[#7FA8FF] dark:bg-[#16233A]">
-                  <ShieldCheck className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Verified
+                <Badge variant="outline" className="h-5 text-[10px] gap-1 px-1.5 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:text-[#6E9BF8] dark:bg-[#16233A]">
+                  <ShieldCheck className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Verified
                 </Badge>
               )}
               {listing.fairPriceBadge && (
-                <Badge variant="outline" className="h-5 text-[10px] gap-1 px-1.5 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:text-[#7FA8FF] dark:bg-[#16233A]">
-                  <Sparkles className="h-2.5 w-2.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Fair Price
+                <Badge variant="outline" className="h-5 text-[10px] gap-1 px-1.5 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:text-[#6E9BF8] dark:bg-[#16233A]">
+                  <Sparkles className="h-2.5 w-2.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Fair Price
                 </Badge>
               )}
               {listing.has360Tour && (
                 <Badge variant="outline" className="h-5 text-[10px] gap-1 px-1.5 border-[#DCE7F7] bg-[#F6F9FF] text-[#0F1B2D] dark:border-[#223250] dark:text-stone-300 dark:bg-[#0B1220]">
-                  <Camera className="h-2.5 w-2.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> 360Â°
+                  <Camera className="h-2.5 w-2.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> 360Â°
                 </Badge>
               )}
             </div>
           </div>
 
           {/* Amenities & specs */}
-          <div className="mt-2.5 pt-2 border-t border-[#DCE7F7]/70 dark:border-[#223250]/70 flex items-center justify-between gap-2 text-[10px] text-[#5F7291] dark:text-[#93A7C4]">
+          <div className="mt-2.5 pt-2 border-t border-[#DCE7F7]/70 dark:border-[#223250]/70 flex items-center justify-between gap-2 text-[10px] text-[#2E4A68] dark:text-[#7F9CC4]">
             {listing.category === 'CARS' ? (
               <div className="flex flex-wrap items-center gap-2 truncate">
                 {listing.details?.transmission && (
                   <span className="inline-flex items-center gap-1 text-[#0F1B2D] dark:text-[#EAF2FF] font-medium">
-                    <Car className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF]" /> {listing.details.transmission}
+                    <Car className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> {listing.details.transmission}
                   </span>
                 )}
                 {listing.details?.fuelType && (
@@ -170,7 +170,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                   </span>
                 )}
                 {listing.details?.condition && (
-                  <span className="text-[#3B6FE0] dark:text-[#7FA8FF] font-medium">
+                  <span className="text-[#2A54BF] dark:text-[#6E9BF8] font-medium">
                     {listing.details.condition}
                   </span>
                 )}
@@ -182,26 +182,26 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
               <div className="flex flex-wrap items-center gap-2 truncate">
                 {listing.bedrooms > 0 && (
                   <span className="inline-flex items-center gap-1 text-[#0F1B2D] dark:text-[#EAF2FF] font-medium">
-                    <Car className="h-3 w-3 text-[#5F7291] dark:text-[#93A7C4]" /> {listing.bedrooms} bed
+                    <Car className="h-3 w-3 text-[#2E4A68] dark:text-[#7F9CC4]" /> {listing.bedrooms} bed
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1 text-[#0F1B2D] dark:text-[#EAF2FF] font-medium">
-                  <Toilet className="h-3 w-3 text-[#5F7291] dark:text-[#93A7C4]" /> {listing.bathrooms} bath
+                  <Toilet className="h-3 w-3 text-[#2E4A68] dark:text-[#7F9CC4]" /> {listing.bathrooms} bath
                 </span>
                 {listing.hasBorehole && (
-                  <span className="inline-flex items-center gap-1 text-[#3B6FE0] dark:text-[#7FA8FF] font-medium">
-                    <Droplet className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Water
+                  <span className="inline-flex items-center gap-1 text-[#2A54BF] dark:text-[#6E9BF8] font-medium">
+                    <Droplet className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Water
                   </span>
                 )}
                 {listing.hasPrepaidMeter && (
-                  <span className="inline-flex items-center gap-1 text-[#2A54BF] dark:text-[#7FA8FF] font-medium">
-                    <Zap className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Prepaid
+                  <span className="inline-flex items-center gap-1 text-[#2A54BF] dark:text-[#6E9BF8] font-medium">
+                    <Zap className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Prepaid
                   </span>
                 )}
               </div>
             )}
 
-            <div className="flex items-center text-[#3B6FE0] hover:text-[#2A54BF] dark:text-[#7FA8FF] dark:group-hover:text-[#7FA8FF] font-semibold text-xs shrink-0">
+            <div className="flex items-center text-[#2A54BF] hover:text-[#1E40AF] dark:text-[#6E9BF8] dark:group-hover:text-[#6E9BF8] font-semibold text-xs shrink-0">
               <span>{listing.category === 'CARS' ? 'View' : 'Inspect'}</span>
               <ChevronRight className="h-3.5 w-3.5 ml-0.5 group-hover:translate-x-0.5 transition" />
             </div>

@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
@@ -54,7 +54,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
     COMING_SOON: 'bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-800/60',
     UNDER_INSPECTION: 'bg-amber-100/70 text-amber-900 border border-amber-300 dark:bg-[#101A2B] dark:text-amber-300 dark:border-[#223250]',
     RECENTLY_LET: 'bg-stone-100 text-stone-700 border border-stone-200 dark:bg-stone-900 dark:text-stone-400 dark:border-stone-800',
-    VERIFIED: 'bg-[#F6F9FF] text-[#3B6FE0] border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#7FA8FF] dark:border-[#223250]',
+    VERIFIED: 'bg-[#F6F9FF] text-[#2A54BF] border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#6E9BF8] dark:border-[#223250]',
   }[listing.status] ?? 'bg-stone-100 text-stone-700 border border-stone-200 dark:bg-stone-900 dark:text-stone-400 dark:border-stone-800'
 
   return (
@@ -118,7 +118,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 )}
               </>
             ) : (
-              <Building2 className="h-20 w-20 text-[#3B6FE0]/25 dark:text-[#7FA8FF]/30" />
+              <Building2 className="h-20 w-20 text-[#2A54BF]/25 dark:text-[#6E9BF8]/30" />
             )}
 
             {listing.featured && (
@@ -131,7 +131,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             </div>
             <div className="absolute bottom-3 left-4 rounded-md bg-white/95 text-[#0F1B2D] dark:bg-black/85 dark:text-[#EAF2FF] px-2.5 py-1 text-[11px] font-mono border border-[#DCE7F7] dark:border-[#223250] shadow-xs backdrop-blur-md z-10 flex items-center gap-1.5">
               {currentMedia?.type === 'video' ? (
-                <span className="flex items-center gap-1 text-[#3B6FE0] dark:text-[#7FA8FF] font-bold">
+                <span className="flex items-center gap-1 text-[#2A54BF] dark:text-[#6E9BF8] font-bold">
                   <Video className="h-3.5 w-3.5" /> Video Walkthrough
                 </span>
               ) : (
@@ -157,7 +157,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   }`}
                 >
                   {item.type === 'video' ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-[#0B1220] text-[#7FA8FF]">
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-[#0B1220] text-[#6E9BF8]">
                       <Video className="h-4 w-4 mb-0.5" />
                       <span className="text-[8px] font-bold uppercase tracking-tight">Video</span>
                     </div>
@@ -183,16 +183,16 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   <DialogTitle className="text-xl sm:text-2xl font-bold text-[#0F1B2D] dark:text-[#EAF2FF] leading-tight">
                     {listing.title}
                   </DialogTitle>
-                  <DialogDescription className="flex items-center gap-1.5 mt-1.5 text-sm text-[#5F7291] dark:text-[#93A7C4]">
-                    <MapPin className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0" />
+                  <DialogDescription className="flex items-center gap-1.5 mt-1.5 text-sm text-[#2E4A68] dark:text-[#7F9CC4]">
+                    <MapPin className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8] shrink-0" />
                     {listing.address}, {listing.area}, {listing.city} {listing.state}
                   </DialogDescription>
                 </div>
                 <div className="sm:text-right shrink-0">
-                  <div className="text-2xl sm:text-3xl font-extrabold text-[#3B6FE0] dark:text-[#7FA8FF]">
+                  <div className="text-2xl sm:text-3xl font-extrabold text-[#2A54BF] dark:text-[#6E9BF8]">
                     {formatNaira(listing.annualRent)}
                   </div>
-                  <div className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-mono">
+                  <div className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] font-mono">
                     {listing.category === 'CARS' ? 'asking price' : 'annual rent'}
                   </div>
                 </div>
@@ -202,23 +202,23 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             {/* Badges */}
             <div className="flex flex-wrap gap-1.5 mb-5">
               {listing.physicallyVerified && (
-                <Badge variant="outline" className="gap-1 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:bg-[#16233A] dark:text-[#7FA8FF]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Physically verified
+                <Badge variant="outline" className="gap-1 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:bg-[#16233A] dark:text-[#6E9BF8]">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Physically verified
                 </Badge>
               )}
               {listing.fairPriceBadge && (
-                <Badge variant="outline" className="gap-1 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:bg-[#16233A] dark:text-[#7FA8FF]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Fair Price Certified
+                <Badge variant="outline" className="gap-1 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:bg-[#16233A] dark:text-[#6E9BF8]">
+                  <Sparkles className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Fair Price Certified
                 </Badge>
               )}
               {listing.has360Tour && (
                 <Badge variant="outline" className="gap-1 border-[#DCE7F7] bg-[#F6F9FF] text-[#0F1B2D] dark:border-[#223250] dark:bg-[#0B1220] dark:text-stone-300">
-                  <Camera className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> 360Â° Tour
+                  <Camera className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> 360Â° Tour
                 </Badge>
               )}
               {listing.hasVideoWalkthrough && (
                 <Badge variant="outline" className="gap-1 border-[#DCE7F7] bg-[#F6F9FF] text-[#0F1B2D] dark:border-[#223250] dark:bg-[#0B1220] dark:text-stone-300">
-                  <Video className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Video Walkthrough
+                  <Video className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Video Walkthrough
                 </Badge>
               )}
             </div>
@@ -228,39 +228,39 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             {/* Specs grid */}
             {listing.category === 'CARS' ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
-                <Spec icon={<Car className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Make & Model" value={`${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'} />
-                <Spec icon={<Calendar className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Year" value={String(listing.details?.year || 'â€”')} />
-                <Spec icon={<Sparkles className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Condition" value={String(listing.details?.condition || 'â€”')} />
-                <Spec icon={<Zap className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Transmission" value={String(listing.details?.transmission || 'Automatic')} />
-                <Spec icon={<Droplet className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Fuel Type" value={String(listing.details?.fuelType || 'Petrol')} />
-                <Spec icon={<Navigation className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Mileage" value={listing.details?.mileage ? `${Number(listing.details.mileage).toLocaleString()} km` : 'Not specified'} />
+                <Spec icon={<Car className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Make & Model" value={`${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'} />
+                <Spec icon={<Calendar className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Year" value={String(listing.details?.year || 'â€”')} />
+                <Spec icon={<Sparkles className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Condition" value={String(listing.details?.condition || 'â€”')} />
+                <Spec icon={<Zap className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Transmission" value={String(listing.details?.transmission || 'Automatic')} />
+                <Spec icon={<Droplet className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Fuel Type" value={String(listing.details?.fuelType || 'Petrol')} />
+                <Spec icon={<Navigation className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Mileage" value={listing.details?.mileage ? `${Number(listing.details.mileage).toLocaleString()} km` : 'Not specified'} />
               </div>
             ) : (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
-                  <Spec icon={<Home className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Type" value={PROPERTY_TYPE_LABELS[listing.propertyType] || listing.propertyType} />
-                  <Spec icon={<Car className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Bedrooms" value={String(listing.bedrooms || 'Studio')} />
-                  <Spec icon={<Toilet className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Bathrooms" value={String(listing.bathrooms)} />
-                  <Spec icon={<Car className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Parking" value={String(listing.parkingSpaces)} />
+                  <Spec icon={<Home className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Type" value={PROPERTY_TYPE_LABELS[listing.propertyType] || listing.propertyType} />
+                  <Spec icon={<Car className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Bedrooms" value={String(listing.bedrooms || 'Studio')} />
+                  <Spec icon={<Toilet className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Bathrooms" value={String(listing.bathrooms)} />
+                  <Spec icon={<Car className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Parking" value={String(listing.parkingSpaces)} />
                 </div>
 
                 {/* Amenities */}
                 <section className="mb-6">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-3">Amenities & Facilities</h4>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-3">Amenities & Facilities</h4>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    <Amenity ok={listing.hasBorehole} icon={<Droplet className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Borehole water" />
-                    <Amenity ok={listing.hasPrepaidMeter} icon={<Zap className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Prepaid meter" />
-                    <Amenity ok={listing.hasInsideToilet} icon={<Toilet className="h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />} label="Inside toilet" />
-                    <Amenity ok={listing.hasCCTV} icon={<ShieldCheck className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="CCTV / Security" />
-                    <Amenity ok={listing.hasGenerator} icon={<Zap className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Generator wiring" />
-                    <Amenity ok={listing.hasWiFi} icon={<Wifi className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="WiFi-ready" />
-                    <Amenity ok={listing.furnished} icon={<Home className="h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />} label="Furnished" />
+                    <Amenity ok={listing.hasBorehole} icon={<Droplet className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Borehole water" />
+                    <Amenity ok={listing.hasPrepaidMeter} icon={<Zap className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Prepaid meter" />
+                    <Amenity ok={listing.hasInsideToilet} icon={<Toilet className="h-3.5 w-3.5 text-[#2E4A68] dark:text-[#7F9CC4]" />} label="Inside toilet" />
+                    <Amenity ok={listing.hasCCTV} icon={<ShieldCheck className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="CCTV / Security" />
+                    <Amenity ok={listing.hasGenerator} icon={<Zap className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Generator wiring" />
+                    <Amenity ok={listing.hasWiFi} icon={<Wifi className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="WiFi-ready" />
+                    <Amenity ok={listing.furnished} icon={<Home className="h-3.5 w-3.5 text-[#2E4A68] dark:text-[#7F9CC4]" />} label="Furnished" />
                     {Array.isArray(listing.details?.customAmenities) &&
                       listing.details.customAmenities.map((custom: string) => (
                         <Amenity
                           key={custom}
                           ok={true}
-                          icon={<Sparkles className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />}
+                          icon={<Sparkles className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />}
                           label={custom}
                         />
                       ))}
@@ -271,8 +271,8 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 
                 {/* Fee breakdown */}
                 <section className="mb-6">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-3 flex items-center gap-1.5">
-                    <FileText className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Transparent Regulated Fee Schedule
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-3 flex items-center gap-1.5">
+                    <FileText className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Transparent Regulated Fee Schedule
                   </h4>
                   <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] overflow-hidden bg-[#F6F9FF] dark:bg-[#0B1220]">
                     <FeeRow label="Annual rent" value={formatNaira(listing.annualRent)} bold />
@@ -287,13 +287,13 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     )}
                     <div className="bg-[#EAF0FE] dark:bg-[#16233A] px-4 py-3 flex items-center justify-between border-t border-[#DCE7F7] dark:border-[#223250]">
                       <span className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">Total payable by tenant</span>
-                      <span className="text-xl font-extrabold text-[#3B6FE0] dark:text-[#7FA8FF]">
+                      <span className="text-xl font-extrabold text-[#2A54BF] dark:text-[#6E9BF8]">
                         {formatNaira(fees?.totalTenantPays ?? listing.annualRent + listing.cautionFee + listing.legalFee + listing.agentFeeCap)}
                       </span>
                     </div>
                   </div>
-                  <p className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] mt-2 flex items-start gap-1">
-                    <AlertCircle className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF] mt-0.5 shrink-0" />
+                  <p className="text-[10px] text-[#2E4A68] dark:text-[#7F9CC4] mt-2 flex items-start gap-1">
+                    <AlertCircle className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8] mt-0.5 shrink-0" />
                     Escrow funds are held securely until digital agreement e-signing and key handover.
                   </p>
                 </section>
@@ -303,16 +303,16 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             {/* Availability */}
             <section className="mb-6 grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-3.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-1 flex items-center gap-1">
-                  <Calendar className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Available from
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-1 flex items-center gap-1">
+                  <Calendar className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Available from
                 </div>
                 <div className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">
                   {new Date(listing.availableFrom).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
                 </div>
               </div>
               <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-3.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] mb-1 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Verification Status
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-1 flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Verification Status
                 </div>
                 <div className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">
                   {listing.lastVerifiedAt
@@ -348,12 +348,12 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 onClick={() => onToggleSave && onToggleSave(listing.id)}
                 className={`h-11 px-4 border text-xs font-bold rounded-xl transition-all cursor-pointer shadow-xs flex items-center gap-1.5 ${
                   isSaved
-                    ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#3B6FE0] dark:bg-[#101A2B] dark:border-[#2E5CCB] dark:text-[#7FA8FF] ring-1 ring-[#3B6FE0]/50'
+                    ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#2A54BF] dark:bg-[#101A2B] dark:border-[#2E5CCB] dark:text-[#6E9BF8] ring-1 ring-[#3B6FE0]/50'
                     : 'border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] hover:bg-[#EAF0FE] dark:hover:bg-[#16233A] hover:text-[#0F1B2D] dark:hover:text-white'
                 }`}
                 title={isSaved ? 'Remove from saved listings' : 'Save this listing'}
               >
-                <Bookmark className={`h-4 w-4 transition-transform ${isSaved ? 'fill-[#3B6FE0] text-[#3B6FE0] dark:fill-[#7FA8FF] dark:text-[#7FA8FF] scale-110' : ''}`} />
+                <Bookmark className={`h-4 w-4 transition-transform ${isSaved ? 'fill-[#3B6FE0] text-[#2A54BF] dark:fill-[#7FA8FF] dark:text-[#6E9BF8] scale-110' : ''}`} />
                 <span>{isSaved ? 'Saved' : 'Save'}</span>
               </Button>
               {onStartDeal && (
@@ -361,21 +361,21 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   type="button"
                   variant="outline"
                   onClick={() => onStartDeal(listing)}
-                  className="h-11 px-4 border-[#3B6FE0]/40 dark:border-[#2E5CCB]/60 bg-[#EAF0FE]/80 dark:bg-[#101A2B] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#EAF0FE] text-xs font-bold rounded-xl cursor-pointer flex items-center gap-1.5"
+                  className="h-11 px-4 border-[#3B6FE0]/40 dark:border-[#2E5CCB]/60 bg-[#EAF0FE]/80 dark:bg-[#101A2B] text-[#2A54BF] dark:text-[#6E9BF8] hover:bg-[#EAF0FE] text-xs font-bold rounded-xl cursor-pointer flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   <span>Start Deal</span>
                 </Button>
               )}
             </div>
-            <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
+            <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#2E4A68] dark:text-[#7F9CC4]">
               <span>
                 {listing.category === 'CARS'
                   ? `Seller: ${listing.sellerName || 'Mapstar Seller'}`
                   : `Agent: ${listing.sellerName || 'Mapstar Agent'}`}
               </span>
               {listing.rating !== null && listing.rating !== undefined && (
-                <span className="inline-flex items-center gap-0.5 font-semibold text-[#3B6FE0] dark:text-[#7FA8FF]">
+                <span className="inline-flex items-center gap-0.5 font-semibold text-[#2A54BF] dark:text-[#6E9BF8]">
                   <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
                   {Number(listing.rating).toFixed(1)} ({listing.reviewsCount})
                 </span>
@@ -384,7 +384,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 <button
                   type="button"
                   onClick={() => onViewSellerProfile(listing)}
-                  className="underline font-semibold text-[#3B6FE0] dark:text-[#7FA8FF] hover:opacity-80 cursor-pointer"
+                  className="underline font-semibold text-[#2A54BF] dark:text-[#6E9BF8] hover:opacity-80 cursor-pointer"
                 >
                   View Profile
                 </button>
@@ -400,11 +400,11 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 function Spec({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-3 flex items-center gap-2.5">
-      <div className="p-2 rounded-lg bg-[#EAF0FE] dark:bg-[#101A2B] border border-[#DCE7F7]/80 dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0">
+      <div className="p-2 rounded-lg bg-[#EAF0FE] dark:bg-[#101A2B] border border-[#DCE7F7]/80 dark:border-[#223250] text-[#2A54BF] dark:text-[#6E9BF8] shrink-0">
         {icon}
       </div>
       <div className="min-w-0">
-        <div className="text-[10px] uppercase tracking-wide text-[#5F7291] dark:text-[#93A7C4] font-medium truncate">{label}</div>
+        <div className="text-[10px] uppercase tracking-wide text-[#2E4A68] dark:text-[#7F9CC4] font-medium truncate">{label}</div>
         <div className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF] truncate">{value}</div>
       </div>
     </div>
@@ -416,11 +416,11 @@ function Amenity({ ok, icon, label }: { ok: boolean; icon: React.ReactNode; labe
     <div className={`rounded-lg border px-3 py-2 flex items-center gap-2 text-xs font-medium transition ${
       ok
         ? 'border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF]'
-        : 'border-[#DCE7F7]/40 dark:border-[#223250]/40 bg-transparent text-[#5F7291] dark:text-[#5F7291] opacity-50'
+        : 'border-[#DCE7F7]/40 dark:border-[#223250]/40 bg-transparent text-[#2E4A68] dark:text-[#7F9CC4] opacity-50'
     }`}>
       {icon}
       <span className="truncate">{label}</span>
-      {ok && <span className="ml-auto text-[10px] text-[#3B6FE0] dark:text-[#7FA8FF] font-bold">âœ“</span>}
+      {ok && <span className="ml-auto text-[10px] text-[#2A54BF] dark:text-[#6E9BF8] font-bold">âœ“</span>}
     </div>
   )
 }
@@ -430,7 +430,7 @@ function FeeRow({ label, value, bold, hint }: { label: string; value: string; bo
     <div className="px-4 py-2.5 flex items-center justify-between text-xs border-b border-[#DCE7F7] dark:border-[#223250] last:border-b-0 hover:bg-[#F6F9FF]/60 dark:hover:bg-[#101A2B]/40 transition">
       <div>
         <div className={bold ? 'font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]' : 'text-[#0F1B2D] dark:text-[#DCE7F7]'}>{label}</div>
-        {hint && <div className="text-[10px] text-[#3B6FE0]/90 dark:text-[#7FA8FF]/80">{hint}</div>}
+        {hint && <div className="text-[10px] text-[#2A54BF]/90 dark:text-[#6E9BF8]/80">{hint}</div>}
       </div>
       <div className={bold ? 'font-bold text-[#0F1B2D] dark:text-[#EAF2FF] font-mono' : 'text-[#0F1B2D] dark:text-[#DCE7F7] font-mono'}>{value}</div>
     </div>

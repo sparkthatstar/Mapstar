@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import type { ComponentType } from 'react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
@@ -69,11 +69,11 @@ function isSoldListing(listing: MockListing): boolean {
 function SectionHeader({ icon: Icon, label, count }: { icon: IconType; label: string; count: number }) {
   return (
     <div className="flex items-center gap-2 pb-1">
-      <Icon className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+      <Icon className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />
       <h5 className="text-[11px] font-extrabold uppercase tracking-wider text-[#0F1B2D] dark:text-[#EAF2FF]">
         {label}
       </h5>
-      <span className="text-[10px] font-bold px-1.5 py-0 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] text-[#3B6FE0] dark:text-[#7FA8FF]">
+      <span className="text-[10px] font-bold px-1.5 py-0 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] text-[#2A54BF] dark:text-[#6E9BF8]">
         {count}
       </span>
     </div>
@@ -134,9 +134,9 @@ export default function SavedListingsSheet({
               className={`h-full w-full object-cover group-hover:scale-105 transition-transform duration-300 ${sold ? 'grayscale' : ''}`}
             />
           ) : isCar ? (
-            <Car className="h-8 w-8 text-[#3B6FE0]/40" />
+            <Car className="h-8 w-8 text-[#2A54BF]/40" />
           ) : (
-            <Building2 className="h-8 w-8 text-[#3B6FE0]/40" />
+            <Building2 className="h-8 w-8 text-[#2A54BF]/40" />
           )}
 
           {listing.status === 'VERIFIED' && (
@@ -153,7 +153,7 @@ export default function SavedListingsSheet({
               <h4
                 onClick={() => !sold && onSelectListing(listing.id)}
                 className={`text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF] truncate ${
-                  sold ? '' : 'group-hover:text-[#3B6FE0] dark:group-hover:text-[#7FA8FF] cursor-pointer'
+                  sold ? '' : 'group-hover:text-[#2A54BF] dark:group-hover:text-[#6E9BF8] cursor-pointer'
                 }`}
               >
                 {listing.title}
@@ -168,13 +168,13 @@ export default function SavedListingsSheet({
               </button>
             </div>
 
-            <div className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1 mt-0.5 truncate">
-              <MapPin className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0" />
+            <div className="text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] flex items-center gap-1 mt-0.5 truncate">
+              <MapPin className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8] shrink-0" />
               <span className="truncate">{listing.area}, {listing.city}</span>
             </div>
 
             <div className="flex items-center gap-1.5 mt-1">
-              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-[#EAF0FE] dark:bg-[#16233A] text-[#3B6FE0] dark:text-[#7FA8FF]">
+              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-[#EAF0FE] dark:bg-[#16233A] text-[#2A54BF] dark:text-[#6E9BF8]">
                 {typeLabel}
               </span>
               {listing.grade && (
@@ -187,10 +187,10 @@ export default function SavedListingsSheet({
           </div>
 
           <div className="flex items-center justify-between gap-2 mt-2 pt-1 border-t border-[#DCE7F7]/60 dark:border-[#223250]/60">
-            <div className="text-xs font-extrabold text-[#3B6FE0] dark:text-[#7FA8FF]">
+            <div className="text-xs font-extrabold text-[#2A54BF] dark:text-[#6E9BF8]">
               {formatNaira(listing.annualRent)}
               {!isCar && (
-                <span className="text-[9px] font-normal text-[#5F7291] dark:text-[#93A7C4]"> /yr</span>
+                <span className="text-[9px] font-normal text-[#2E4A68] dark:text-[#7F9CC4]"> /yr</span>
               )}
             </div>
 
@@ -236,11 +236,11 @@ export default function SavedListingsSheet({
               className={`h-full w-full object-cover ${sold ? 'grayscale' : ''}`}
             />
           ) : isCar ? (
-            <Car className="h-8 w-8 text-[#3B6FE0]/40" />
+            <Car className="h-8 w-8 text-[#2A54BF]/40" />
           ) : snapshot.category === 'REAL_ESTATE' ? (
-            <Building2 className="h-8 w-8 text-[#3B6FE0]/40" />
+            <Building2 className="h-8 w-8 text-[#2A54BF]/40" />
           ) : (
-            <Bookmark className="h-8 w-8 text-[#3B6FE0]/40" />
+            <Bookmark className="h-8 w-8 text-[#2A54BF]/40" />
           )}
         </div>
 
@@ -261,8 +261,8 @@ export default function SavedListingsSheet({
               </button>
             </div>
 
-            <div className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1 mt-0.5 truncate">
-              <MapPin className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0" />
+            <div className="text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] flex items-center gap-1 mt-0.5 truncate">
+              <MapPin className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8] shrink-0" />
               <span className="truncate">
                 {location || (entry.pending ? 'Loading listing detailsâ€¦' : 'This listing was deleted or is no longer listed.')}
               </span>
@@ -276,12 +276,12 @@ export default function SavedListingsSheet({
           </div>
 
           <div className="flex items-center justify-between gap-2 mt-2 pt-1 border-t border-[#DCE7F7]/60 dark:border-[#223250]/60">
-            <div className="text-xs font-extrabold text-[#3B6FE0] dark:text-[#7FA8FF]">
+            <div className="text-xs font-extrabold text-[#2A54BF] dark:text-[#6E9BF8]">
               {typeof snapshot.annualRent === 'number' && (
                 <>
                   {formatNaira(snapshot.annualRent)}
                   {!isCar && snapshot.category === 'REAL_ESTATE' && (
-                    <span className="text-[9px] font-normal text-[#5F7291] dark:text-[#93A7C4]"> /yr</span>
+                    <span className="text-[9px] font-normal text-[#2E4A68] dark:text-[#7F9CC4]"> /yr</span>
                   )}
                 </>
               )}
@@ -321,7 +321,7 @@ export default function SavedListingsSheet({
                     </Badge>
                   )}
                 </SheetTitle>
-                <SheetDescription className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
+                <SheetDescription className="text-xs text-[#2E4A68] dark:text-[#7F9CC4]">
                   Your bookmarked houses and vehicles for quick review &amp; inspection
                 </SheetDescription>
               </div>
@@ -344,14 +344,14 @@ export default function SavedListingsSheet({
         <ScrollArea className="flex-1 p-4 sm:p-5">
           {totalCount === 0 ? (
             <div className="py-16 text-center max-w-xs mx-auto space-y-3">
-              <div className="h-14 w-14 rounded-3xl bg-[#EAF0FE] dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center mx-auto text-[#3B6FE0] dark:text-[#7FA8FF] shadow-sm">
+              <div className="h-14 w-14 rounded-3xl bg-[#EAF0FE] dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center mx-auto text-[#2A54BF] dark:text-[#6E9BF8] shadow-sm">
                 <Bookmark className="h-6 w-6" />
               </div>
               <h4 className="text-sm font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                 No saved listings yet
               </h4>
-              <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
-                When browsing houses or vehicles, tap the <strong className="text-[#3B6FE0] dark:text-[#7FA8FF]">&apos;Save&apos;</strong> button to keep listings here for quick comparison and easy inspection booking.
+              <p className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] leading-relaxed">
+                When browsing houses or vehicles, tap the <strong className="text-[#2A54BF] dark:text-[#6E9BF8]">&apos;Save&apos;</strong> button to keep listings here for quick comparison and easy inspection booking.
               </p>
             </div>
           ) : (

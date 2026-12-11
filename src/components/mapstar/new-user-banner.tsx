@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import React, { useState, useEffect } from 'react'
 import { Sparkles, HelpCircle, X, Navigation, ArrowRight } from 'lucide-react'
@@ -45,17 +45,17 @@ export default function NewUserBanner({ onOpenGuide }: NewUserBannerProps) {
               <span className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                 ðŸ‘‹ First time on Mapstar?
               </span>
-              <span className="text-[10px] font-semibold text-[#3B6FE0] dark:text-[#7FA8FF] bg-[#EAF0FE] dark:bg-[#16233A] px-1.5 py-0.2 rounded border border-[#DCE7F7] dark:border-[#223250]">
+              <span className="text-[10px] font-semibold text-[#2A54BF] dark:text-[#6E9BF8] bg-[#EAF0FE] dark:bg-[#16233A] px-1.5 py-0.2 rounded border border-[#DCE7F7] dark:border-[#223250]">
                 New User Guide
               </span>
             </div>
-            <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
+            <p className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] mt-1 leading-relaxed">
               Green pins = Available lodges. Gold pins = Coming soon. Click <strong>Inspect</strong> on any card for regulated fee breakdowns, or use <strong>Directions</strong> to route directly to the gate with spoken GPS.
             </p>
             <div className="mt-2.5 flex items-center gap-2">
               <button
                 onClick={onOpenGuide}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#3B6FE0] hover:text-[#2A54BF] dark:text-[#7FA8FF] dark:hover:text-[#7FA8FF] bg-white dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] px-2.5 py-1 rounded-lg shadow-2xs hover:shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#2A54BF] hover:text-[#1E40AF] dark:text-[#6E9BF8] dark:hover:text-[#6E9BF8] bg-white dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] px-2.5 py-1 rounded-lg shadow-2xs hover:shadow-xs transition cursor-pointer"
               >
                 <HelpCircle className="h-3.5 w-3.5" />
                 <span>Show Me the Ropes (1-Min Tour)</span>
@@ -67,7 +67,7 @@ export default function NewUserBanner({ onOpenGuide }: NewUserBannerProps) {
 
         <button
           onClick={handleDismiss}
-          className="text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-white p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer shrink-0"
+          className="text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4] dark:hover:text-white p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/5 transition cursor-pointer shrink-0"
           title="Dismiss tip"
           aria-label="Dismiss welcome banner"
         >
