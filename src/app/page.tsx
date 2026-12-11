@@ -423,7 +423,7 @@ export default function Home() {
         break
     }
     return r
-  }, [listingsData, filters, activeCity, searchQuery])
+  }, [listingsData, filters, activeCity, searchQuery, activeCategory])
 
   const selected = useMemo(
     () => filtered.find((l) => l.id === selectedId) ?? listingsData.find((l) => l.id === selectedId) ?? null,
