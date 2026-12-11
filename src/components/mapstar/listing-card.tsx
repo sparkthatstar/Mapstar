@@ -36,15 +36,15 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
   return (
     <div
       onClick={() => onSelect(listing.id)}
-      className={`group w-full text-left rounded-xl border p-3.5 transition-all duration-200 cursor-pointer ${
+      className={`group w-full text-left rounded-2xl border p-4 transition-all duration-200 cursor-pointer ${
         selected
           ? 'bg-[#EAF0FE]/80 border-[#3B6FE0] ring-1 ring-[#3B6FE0] shadow-md dark:bg-[#101A2B] dark:border-[#2A54BF] dark:ring-[#2A54BF] dark:shadow-xl dark:shadow-[#101A2B]/50 -translate-y-0.5'
-          : 'bg-white border-[#DCE7F7] shadow-2xs hover:bg-[#F6F9FF] hover:border-[#3B6FE0]/70 hover:shadow-md hover:-translate-y-0.5 dark:bg-[#0B1220] dark:border-[#223250] dark:hover:bg-[#16233A] dark:hover:border-[#2A54BF]/70 dark:hover:shadow-lg dark:hover:shadow-black/60'
+          : 'bg-white border-[#DCE7F7] shadow-xs hover:bg-[#F6F9FF] hover:border-[#2A54BF]/60 hover:shadow-md hover:-translate-y-0.5 dark:bg-[#0B1220] dark:border-[#223250] dark:hover:bg-[#16233A] dark:hover:border-[#2A54BF]/70 dark:hover:shadow-lg dark:hover:shadow-black/60'
       }`}
     >
       <div className="flex gap-3.5">
         {/* Modern Responsive Thumbnail */}
-        <div className="relative h-26 w-26 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#F6F9FF] via-[#EAF0FE] to-[#F6F9FF] dark:from-[#0B1220] dark:via-[#101A2B] dark:to-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center">
+        <div className="relative h-26 w-26 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#F6F9FF] via-[#EAF0FE] to-[#F6F9FF] dark:from-[#0B1220] dark:via-[#101A2B] dark:to-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center">
           {listing.photoUrls && listing.photoUrls[0] ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img

@@ -31,6 +31,8 @@ import {
   Sofa,
   Package,
   ShoppingBag,
+  Scale,
+  Wifi,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -54,6 +56,7 @@ import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
+import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import {
@@ -170,15 +173,16 @@ export default function Home() {
   }, [savedStored, listingsData, listingsLoaded, listingsLoadSucceeded])
   const savedCount = savedEntries.length
 
-  // Post Listing button access: only people who applied and were approved
-  // (approval syncs Agent.approvalStatus=APPROVED; grants set AGENT/LANDLORD role).
+  // Post Listing button access: any active user can sell vehicles & marketplace items;
+  // approved agents/admins can also publish real estate listings.
   const canPostListings = Boolean(
     user &&
       (!user.status || user.status === 'ACTIVE') &&
       (user.role === 'ADMIN' ||
         user.agentApprovalStatus === 'APPROVED' ||
         user.role === 'AGENT' ||
-        user.role === 'LANDLORD'),
+        user.role === 'LANDLORD' ||
+        user.canSellCars !== false),
   )
 
   // Saved-listings storage: guests use the legacy device-local key; signed-in
@@ -862,31 +866,47 @@ export default function Home() {
       className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] overflow-hidden transition-colors duration-200"
     >
       {/* =========================================================================
-          TOP HEADER: Pure, Centered Mapstar Brand Header
-          (Search, filters, theme toggle, sign in/login, and list options moved)
+          TOP HEADER: Classy Festive Mapstar Brand Header + Quick Actions
          ========================================================================= */}
-      <header className="shrink-0 bg-white/95 dark:bg-[#0B1220]/95 border-b border-[#DCE7F7] dark:border-[#223250] py-3 px-4 z-20 backdrop-blur-md transition-colors shadow-2xs">
-        <div className="flex flex-col items-center justify-center text-center">
-          <div
-            className="flex items-center gap-2.5 cursor-pointer group"
+      <header className="relative shrink-0 bg-white/90 dark:bg-[#0B1220]/90 border-b border-[#DCE7F7] dark:border-[#223250] py-2.5 px-3.5 sm:px-6 z-20 backdrop-blur-xl transition-colors shadow-2xs">
+        <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#DC2626]/60 via-[#D97706]/80 to-[#16A34A]/60" />
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          <FestiveMapstarBrand
             onClick={() => {
               setBottomTab('listings')
               resetFilters()
             }}
-          >
-            <MapstarAppIcon className="h-8 w-8 sm:h-9 sm:w-9 shadow-md shadow-[#3B6FE0]/20 group-hover:scale-105 transition-transform" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl sm:text-2xl font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] tracking-tight">
-                Mapstar
-              </span>
-              <span className="text-[10px] font-mono font-bold text-[#2A54BF] dark:text-[#6E9BF8] bg-[#EAF0FE] dark:bg-[#16233A] px-1.5 py-0.2 rounded border border-[#DCE7F7] dark:border-[#223250]">
-                PRO
-              </span>
-            </div>
+          />
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setOnboardingOpen(true)}
+              className="inline-flex items-center justify-center h-8 w-8 sm:w-auto sm:px-2.5 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#101A2B] text-[#2E4A68] dark:text-[#7F9CC4] hover:text-[#2A54BF] dark:hover:text-[#6E9BF8] text-xs font-semibold transition cursor-pointer"
+              title="Quick Tour & Help"
+              aria-label="Quick Tour & Help"
+            >
+              <HelpCircle className="h-4 w-4" />
+              <span className="hidden sm:inline ml-1.5">Guide</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!user) {
+                  setAuthMode('login')
+                  setAuthOpen(true)
+                } else {
+                  setListPropertyOpen(true)
+                }
+              }}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-[#2A54BF] hover:bg-[#1E40AF] dark:bg-[#2E5CCB] dark:hover:bg-[#3B6FE0] text-white text-xs font-bold shadow-xs shadow-[#2A54BF]/25 transition cursor-pointer"
+              title="List an item, vehicle, auction, or property"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Sell / List</span>
+            </button>
           </div>
-          <p className="text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] mt-0.5 font-medium tracking-tight">
-            Where People and Properties Meet
-          </p>
         </div>
       </header>
 
@@ -1061,8 +1081,8 @@ export default function Home() {
                           aria-pressed={activeCategory === catId}
                           className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                             activeCategory === catId
-                              ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#7FA8FF] dark:border-[#223250]'
-                              : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
+                              ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#6E9BF8] dark:border-[#223250]'
+                              : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
                           }`}
                         >
                           <Icon className="h-3.5 w-3.5" />
