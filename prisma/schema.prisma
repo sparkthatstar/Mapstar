@@ -50,6 +50,7 @@ model User {
   reviewsGiven     Review[]            @relation("ReviewAuthor")
   reviewsReceived  Review[]            @relation("Reviewee")
   savedSearches SavedSearch[]
+  savedListings SavedListing[]
   reports       Report[]      @relation("ReportAuthor")
   referrals     Referral[]
   chatMessages  ChatMessage[]
@@ -225,6 +226,7 @@ model Listing {
   agreements   Agreement[]
   deals        Deal[]
   reviews      Review[]
+  savedByUsers SavedListing[]
 
   @@index([status])
   @@index([category, status])
@@ -488,6 +490,23 @@ model SavedSearch {
   filtersJson  String
   alertChannel AlertChannel @default(WHATSAPP)
   createdAt    DateTime     @default(now())
+}
+
+// ---------------------------------------------------------------------
+// Saved listings (bookmarks synced to the account, not just the device)
+// ---------------------------------------------------------------------
+
+model SavedListing {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, listingId])
+  @@index([userId])
+  @@index([listingId])
 }
 
 enum AlertChannel {

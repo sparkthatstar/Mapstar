@@ -142,6 +142,8 @@ export default function Home() {
   const [savedSheetOpen, setSavedSheetOpen] = useState(false)
   const [listingsLoaded, setListingsLoaded] = useState(false)
   const [listingsLoadSucceeded, setListingsLoadSucceeded] = useState(false)
+  // Which user's saved listings have already been synced from the backend.
+  const savedSyncUserRef = useRef<string | null>(null)
 
   const savedListingIds = useMemo(() => savedStored.map((s) => s.id), [savedStored])
 
@@ -163,44 +165,134 @@ export default function Home() {
   }, [savedStored, listingsData, listingsLoaded, listingsLoadSucceeded])
   const savedCount = savedEntries.length
 
-  // Load saved listings from localStorage on mount.
-  // Legacy format was a plain string[] of ids; snapshot objects are the new format.
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem('mapstar_saved_listings')
-      if (stored) {
-        const parsed = JSON.parse(stored)
-        if (Array.isArray(parsed)) {
-          const normalized: StoredSavedListing[] = []
-          const seen = new Set<string>()
-          for (const item of parsed as unknown[]) {
-            let entry: StoredSavedListing | null = null
-            if (typeof item === 'string' && item) {
-              entry = { id: item }
-            } else if (item && typeof item === 'object' && typeof (item as StoredSavedListing).id === 'string') {
-              const raw = item as StoredSavedListing
-              entry = {
-                id: raw.id,
-                category: isValidCategory(raw.category) ? normalizeCategory(raw.category) : undefined,
-                title: typeof raw.title === 'string' ? raw.title : undefined,
-                area: typeof raw.area === 'string' ? raw.area : undefined,
-                city: typeof raw.city === 'string' ? raw.city : undefined,
-                annualRent: typeof raw.annualRent === 'number' ? raw.annualRent : undefined,
-                photoUrl: typeof raw.photoUrl === 'string' ? raw.photoUrl : undefined,
-              }
-            }
-            if (entry && !seen.has(entry.id)) {
-              seen.add(entry.id)
-              normalized.push(entry)
-            }
-          }
-          setSavedStored(normalized)
+  // Post Listing button access: only people who applied and were approved
+  // (approval syncs Agent.approvalStatus=APPROVED; grants set AGENT/LANDLORD role).
+  const canPostListings = Boolean(
+    user &&
+      (!user.status || user.status === 'ACTIVE') &&
+      (user.role === 'ADMIN' ||
+        user.agentApprovalStatus === 'APPROVED' ||
+        user.role === 'AGENT' ||
+        user.role === 'LANDLORD'),
+  )
+
+  // Saved-listings storage: guests use the legacy device-local key; signed-in
+  // users sync to the backend (/api/saved-listings) and cache per-user locally.
+  const SAVED_GUEST_KEY = 'mapstar_saved_listings'
+  function savedStorageKey(userId: string | null | undefined) {
+    return userId ? `mapstar_saved_listings_${userId}` : SAVED_GUEST_KEY
+  }
+  function parseStoredSaved(raw: string | null): StoredSavedListing[] {
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    const normalized: StoredSavedListing[] = []
+    const seen = new Set<string>()
+    for (const item of parsed as unknown[]) {
+      let entry: StoredSavedListing | null = null
+      if (typeof item === 'string' && item) {
+        entry = { id: item }
+      } else if (item && typeof item === 'object' && typeof (item as StoredSavedListing).id === 'string') {
+        const rawEntry = item as StoredSavedListing
+        entry = {
+          id: rawEntry.id,
+          category: isValidCategory(rawEntry.category) ? normalizeCategory(rawEntry.category) : undefined,
+          title: typeof rawEntry.title === 'string' ? rawEntry.title : undefined,
+          area: typeof rawEntry.area === 'string' ? rawEntry.area : undefined,
+          city: typeof rawEntry.city === 'string' ? rawEntry.city : undefined,
+          annualRent: typeof rawEntry.annualRent === 'number' ? rawEntry.annualRent : undefined,
+          photoUrl: typeof rawEntry.photoUrl === 'string' ? rawEntry.photoUrl : undefined,
         }
       }
+      if (entry && !seen.has(entry.id)) {
+        seen.add(entry.id)
+        normalized.push(entry)
+      }
+    }
+    return normalized
+  }
+  function readStoredSaved(key: string): StoredSavedListing[] {
+    try {
+      return parseStoredSaved(localStorage.getItem(key))
     } catch {}
+    return []
+  }
+  function persistStoredSaved(entries: StoredSavedListing[], userId: string | null | undefined) {
+    try {
+      const key = savedStorageKey(userId)
+      if (entries.length > 0) {
+        localStorage.setItem(key, JSON.stringify(entries))
+      } else {
+        localStorage.removeItem(key)
+      }
+    } catch {}
+  }
+
+  // Load saved listings from localStorage on mount (guest key; the sync effect
+  // below replaces/merges them once a signed-in user is known).
+  useEffect(() => {
+    setSavedStored(readStoredSaved(SAVED_GUEST_KEY))
   }, [])
 
+  // Sync saved listings with the backend for the signed-in user: fetch the
+  // account's saves, push up any guest/local-only saves, then cache per-user.
+  // If the backend is unavailable, local saves keep working untouched.
+  useEffect(() => {
+    const uid = user?.id
+    if (!uid || savedSyncUserRef.current === uid) return
+    savedSyncUserRef.current = uid
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch('/api/saved-listings', { cache: 'no-store' })
+        if (!res.ok) throw new Error('saved-listings sync unavailable')
+        const data = await res.json()
+        const remoteIds: string[] = Array.isArray(data.listingIds)
+          ? data.listingIds.filter((x: unknown): x is string => typeof x === 'string')
+          : []
+
+        const pooled = new Map<string, StoredSavedListing>()
+        for (const e of [...readStoredSaved(SAVED_GUEST_KEY), ...readStoredSaved(savedStorageKey(uid))]) {
+          pooled.set(e.id, e)
+        }
+        const localEntries = [...pooled.values()]
+
+        for (const entry of localEntries) {
+          if (!remoteIds.includes(entry.id)) {
+            await fetch('/api/saved-listings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ listingId: entry.id }),
+            }).catch(() => null)
+          }
+        }
+
+        if (cancelled) return
+        const merged: StoredSavedListing[] = []
+        const seen = new Set<string>()
+        for (const e of [...localEntries, ...remoteIds.map((id) => ({ id }) as StoredSavedListing)]) {
+          if (!seen.has(e.id)) {
+            seen.add(e.id)
+            merged.push(pooled.get(e.id) ?? e)
+          }
+        }
+        setSavedStored(merged)
+        persistStoredSaved(merged, uid)
+        try {
+          localStorage.removeItem(SAVED_GUEST_KEY)
+        } catch {}
+      } catch {
+        savedSyncUserRef.current = null
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
+
   function toggleSaveListing(id: string) {
+    const prevEntries = savedStored
+    const wasSaved = prevEntries.some((s) => s.id === id)
     setSavedStored((prev) => {
       const exists = prev.some((s) => s.id === id)
       let next: StoredSavedListing[]
@@ -223,9 +315,7 @@ export default function Home() {
             : { id },
         ]
       }
-      try {
-        localStorage.setItem('mapstar_saved_listings', JSON.stringify(next))
-      } catch {}
+      persistStoredSaved(next, user?.id)
       if (exists) {
         toast.info('Removed from saved listings')
       } else {
@@ -233,14 +323,47 @@ export default function Home() {
       }
       return next
     })
+
+    // Signed-in users sync the change to their account (rollback on failure).
+    if (user?.id) {
+      const uid = user.id
+      const request = wasSaved
+        ? fetch(`/api/saved-listings?listingId=${encodeURIComponent(id)}`, { method: 'DELETE' })
+        : fetch('/api/saved-listings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ listingId: id }),
+          })
+      request
+        .then((res) => {
+          if (!res.ok) throw new Error('sync failed')
+        })
+        .catch(() => {
+          setSavedStored(prevEntries)
+          persistStoredSaved(prevEntries, uid)
+          toast.error('Could not sync saved listings — kept on this device only.')
+        })
+    }
   }
 
   function clearAllSaved() {
+    const prevEntries = savedStored
     setSavedStored([])
-    try {
-      localStorage.removeItem('mapstar_saved_listings')
-    } catch {}
+    persistStoredSaved([], user?.id)
     toast.info('All saved listings cleared')
+
+    if (user?.id) {
+      const uid = user.id
+      fetch('/api/saved-listings', { method: 'DELETE' })
+        .then((res) => {
+          if (!res.ok) throw new Error('sync failed')
+        })
+        .catch(() => {
+          setSavedStored(prevEntries)
+          persistStoredSaved(prevEntries, uid)
+          toast.error('Could not sync saved listings — kept on this device only.')
+        })
+    }
   }
 
   // Sync tab with URL search parameter (?tab=chat, ?tab=me, ?tab=settings, etc.) on initial mount and back/forward
@@ -319,13 +442,9 @@ export default function Home() {
           setSavedStored((prev) => {
             const next = prev.filter((s) => liveIds.has(s.id))
             if (next.length === prev.length) return prev
-            try {
-              if (next.length > 0) {
-                localStorage.setItem('mapstar_saved_listings', JSON.stringify(next))
-              } else {
-                localStorage.removeItem('mapstar_saved_listings')
-              }
-            } catch {}
+            // Mount-time closure: persist to the guest key; the login sync
+            // effect rewrites the per-user key once the user is known.
+            persistStoredSaved(next, null)
             return next
           })
         }
@@ -365,6 +484,12 @@ export default function Home() {
         localStorage.removeItem('mapstar_user')
       }
     } catch {}
+    if (!newUser) {
+      // Signed out: drop the account-synced saves from view and fall back to
+      // this device's guest saves, so another account on this device starts clean.
+      savedSyncUserRef.current = null
+      setSavedStored(readStoredSaved(SAVED_GUEST_KEY))
+    }
   }
 
   async function handleLogout() {
@@ -1148,13 +1273,16 @@ export default function Home() {
           if (!user) {
             setAuthMode('login')
             setAuthOpen(true)
-          } else {
+          } else if (canPostListings) {
             setListPropertyOpen(true)
+          } else {
+            handleTabChange('me')
+            toast.info('Post Listing unlocks once your agent/landlord application is approved. Apply in Me.')
           }
         }}
         isLoggedIn={Boolean(user)}
         isAdmin={user?.role === 'ADMIN'}
-        canPost={Boolean(user)}
+        canPost={canPostListings}
       />
 
       {/* Drawers & Dialogs */}
