@@ -11,6 +11,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
+import type { MarketplaceBrowseCategory } from '@/lib/categories'
 import { Filter, RotateCcw, X } from 'lucide-react'
 
 export interface FilterState {
@@ -63,6 +64,7 @@ interface FilterPanelProps {
   filters: FilterState
   onChange: (patch: Partial<FilterState>) => void
   onReset: () => void
+  category?: MarketplaceBrowseCategory
 }
 
 const ALL_PROPERTY_TYPES = Object.keys(PROPERTY_TYPE_LABELS)
@@ -80,8 +82,10 @@ export default function FilterPanel({
   filters,
   onChange,
   onReset,
+  category = 'ALL',
 }: FilterPanelProps) {
   const activeCount = countActive(filters)
+  const isRealEstate = category === 'REAL_ESTATE'
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -90,7 +94,9 @@ export default function FilterPanel({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />
-              <SheetTitle className="text-lg font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">Filter Lodges</SheetTitle>
+              <SheetTitle className="text-lg font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
+                {isRealEstate ? 'Filter Lodges' : 'Filter Marketplace'}
+              </SheetTitle>
             </div>
             <div className="flex items-center gap-2 pr-6">
               {activeCount > 0 && (
@@ -109,7 +115,9 @@ export default function FilterPanel({
             </div>
           </div>
           <SheetDescription className="text-xs text-[#2E4A68] dark:text-[#7F9CC4]">
-            Refine your lodge search across price, amenities, and trust signals.
+            {isRealEstate
+              ? 'Refine your lodge search across price, amenities, and trust signals.'
+              : 'Refine your marketplace search across price, location, and availability.'}
           </SheetDescription>
         </SheetHeader>
 
@@ -144,7 +152,7 @@ export default function FilterPanel({
           <section className="mb-5">
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4]">
-                Annual Rent Budget
+                {isRealEstate ? 'Annual Rent Budget' : 'Price Budget'}
               </h4>
               <div className="text-xs font-mono font-bold text-[#2A54BF] dark:text-[#6E9BF8]">
                 â‚¦{Number(filters.minRent || 0).toLocaleString()} â€” â‚¦{Number(filters.maxRent || 0).toLocaleString()}
@@ -207,40 +215,44 @@ export default function FilterPanel({
             </div>
           </section>
 
-          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
+          {isRealEstate && (
+            <>
+              <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
-          {/* Property type */}
-          <section className="mb-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2.5">
-              Lodge Type
-            </h4>
-            <div className="grid grid-cols-2 gap-2">
-              {ALL_PROPERTY_TYPES.map((t) => {
-                const checked = filters.propertyTypes.includes(t)
-                return (
-                  <label
-                    key={t}
-                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer transition ${
-                      checked
-                        ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#6E9BF8]'
-                        : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
-                    }`}
-                  >
-                    <Checkbox
-                      checked={checked}
-                      onCheckedChange={() => {
-                        const next = checked
-                          ? filters.propertyTypes.filter((x) => x !== t)
-                          : [...filters.propertyTypes, t]
-                        onChange({ propertyTypes: next })
-                      }}
-                    />
-                    <span className="truncate">{PROPERTY_TYPE_LABELS[t]}</span>
-                  </label>
-                )
-              })}
-            </div>
-          </section>
+              {/* Property type */}
+              <section className="mb-5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2.5">
+                  Lodge Type
+                </h4>
+                <div className="grid grid-cols-2 gap-2">
+                  {ALL_PROPERTY_TYPES.map((t) => {
+                    const checked = filters.propertyTypes.includes(t)
+                    return (
+                      <label
+                        key={t}
+                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer transition ${
+                          checked
+                            ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#6E9BF8]'
+                            : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
+                        }`}
+                      >
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={() => {
+                            const next = checked
+                              ? filters.propertyTypes.filter((x) => x !== t)
+                              : [...filters.propertyTypes, t]
+                            onChange({ propertyTypes: next })
+                          }}
+                        />
+                        <span className="truncate">{PROPERTY_TYPE_LABELS[t]}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </section>
+            </>
+          )}
 
           <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { LISTING_CATEGORIES, type ListingCategoryType } from '@/lib/categories'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const [realEstateActiveCount, carsActiveCount] = await Promise.all([
+    const [realEstateActiveCount, otherCategoryCounts] = await Promise.all([
       db.listing.count({
         where: {
           category: 'REAL_ESTATE',
@@ -65,17 +66,44 @@ export async function GET(req: NextRequest) {
           ],
         },
       }),
-      db.listing.count({
+      db.listing.groupBy({
+        by: ['category'],
         where: {
-          category: 'CARS',
+          category: { not: 'REAL_ESTATE' },
           sellerId: userId,
           status: { in: ['AVAILABLE', 'COMING_SOON', 'VERIFIED', 'UNDER_INSPECTION'] },
         },
+        _count: { _all: true },
       }),
     ])
 
-    const realEstateRep = user.reputations.find((r) => r.category === 'REAL_ESTATE')
-    const carsRep = user.reputations.find((r) => r.category === 'CARS')
+    const activeCountByCategory: Record<ListingCategoryType, number> = {
+      REAL_ESTATE: realEstateActiveCount,
+      CARS: 0,
+      ELECTRONICS: 0,
+      FASHION: 0,
+      HOME_GOODS: 0,
+      OTHER_ITEMS: 0,
+    }
+    for (const row of otherCategoryCounts) {
+      const cat = row.category as ListingCategoryType
+      if (cat in activeCountByCategory) {
+        activeCountByCategory[cat] = row._count._all
+      }
+    }
+
+    const credibility: Record<string, any> = {}
+    for (const cat of LISTING_CATEGORIES) {
+      const rep = user.reputations.find((r) => r.category === cat)
+      credibility[cat] = {
+        overallRating: rep?.ratingCount ? rep.overallRating : null,
+        ratingCount: rep?.ratingCount ?? 0,
+        reviewCount: rep?.reviewCount ?? 0,
+        completedDealsCount: rep?.completedDealsCount ?? 0,
+        tier: rep?.tier ?? 'NEW',
+        activeListingsCount: activeCountByCategory[cat] ?? 0,
+      }
+    }
 
     return NextResponse.json({
       ok: true,
@@ -89,24 +117,7 @@ export async function GET(req: NextRequest) {
         memberSince: user.createdAt,
       },
       agent: user.agent || null,
-      credibility: {
-        REAL_ESTATE: {
-          overallRating: realEstateRep?.ratingCount ? realEstateRep.overallRating : null,
-          ratingCount: realEstateRep?.ratingCount ?? 0,
-          reviewCount: realEstateRep?.reviewCount ?? 0,
-          completedDealsCount: realEstateRep?.completedDealsCount ?? 0,
-          tier: realEstateRep?.tier ?? 'NEW',
-          activeListingsCount: realEstateActiveCount,
-        },
-        CARS: {
-          overallRating: carsRep?.ratingCount ? carsRep.overallRating : null,
-          ratingCount: carsRep?.ratingCount ?? 0,
-          reviewCount: carsRep?.reviewCount ?? 0,
-          completedDealsCount: carsRep?.completedDealsCount ?? 0,
-          tier: carsRep?.tier ?? 'NEW',
-          activeListingsCount: carsActiveCount,
-        },
-      },
+      credibility,
     })
   } catch (err: any) {
     console.error('GET /api/reputation error:', err)

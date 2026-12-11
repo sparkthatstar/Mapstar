@@ -1,8 +1,9 @@
 'use client'
 
 import { Badge } from '@/components/ui/badge'
-import { Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles, Building2, ChevronRight, Bookmark } from 'lucide-react'
+import { Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles, Building2, ChevronRight, Bookmark, Tag, Truck } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
+import { getCategoryMeta, normalizeCategory } from '@/lib/categories'
 
 interface ListingCardProps {
   listing: MockListing
@@ -42,6 +43,8 @@ const STATUS_LABEL: Record<string, { label: string; color: string; dot: string }
 
 export default function ListingCard({ listing, selected, onSelect, isSaved = false, onToggleSave }: ListingCardProps) {
   const status = STATUS_LABEL[listing.status] ?? STATUS_LABEL.AVAILABLE
+  const category = normalizeCategory(listing.category)
+  const categoryMeta = getCategoryMeta(category)
 
   return (
     <div
@@ -115,7 +118,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                 <div className="text-base font-extrabold text-[#2A54BF] dark:text-[#6E9BF8] leading-none">
                   {formatNaira(listing.annualRent)}
                 </div>
-                {listing.category !== 'CARS' && (
+                {category === 'REAL_ESTATE' && (
                   <div className="text-[10px] text-[#2E4A68] dark:text-[#7F9CC4] font-mono mt-0.5">/year</div>
                 )}
               </div>
@@ -123,9 +126,11 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
 
             <div className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] mt-1 flex items-center gap-1.5 truncate">
               <span className="text-[#2A54BF] dark:text-[#6E9BF8] font-medium">
-                {listing.category === 'CARS'
+                {category === 'CARS'
                   ? `${listing.details?.year || ''} ${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'
-                  : (PROPERTY_TYPE_LABELS[listing.propertyType] || listing.propertyType)}
+                  : category === 'REAL_ESTATE'
+                    ? (PROPERTY_TYPE_LABELS[listing.propertyType] || listing.propertyType)
+                    : (listing.details?.subcategory || categoryMeta.shortLabel)}
               </span>
               <span className="text-[#DCE7F7] dark:text-[#223250]">Â·</span>
               <span className="truncate">{listing.area}, {listing.city}</span>
@@ -157,7 +162,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
 
           {/* Amenities & specs */}
           <div className="mt-2.5 pt-2 border-t border-[#DCE7F7]/70 dark:border-[#223250]/70 flex items-center justify-between gap-2 text-[10px] text-[#2E4A68] dark:text-[#7F9CC4]">
-            {listing.category === 'CARS' ? (
+            {category === 'CARS' ? (
               <div className="flex flex-wrap items-center gap-2 truncate">
                 {listing.details?.transmission && (
                   <span className="inline-flex items-center gap-1 text-[#0F1B2D] dark:text-[#EAF2FF] font-medium">
@@ -178,7 +183,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                   <span>{Number(listing.details.mileage).toLocaleString()} km</span>
                 ) : null}
               </div>
-            ) : (
+            ) : category === 'REAL_ESTATE' ? (
               <div className="flex flex-wrap items-center gap-2 truncate">
                 {listing.bedrooms > 0 && (
                   <span className="inline-flex items-center gap-1 text-[#0F1B2D] dark:text-[#EAF2FF] font-medium">
@@ -199,10 +204,33 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                   </span>
                 )}
               </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 truncate">
+                {listing.details?.condition && (
+                  <span className="inline-flex items-center gap-1 text-[#3B6FE0] dark:text-[#7FA8FF] font-medium">
+                    <Tag className="h-3 w-3" /> {listing.details.condition}
+                  </span>
+                )}
+                {listing.details?.brand && (
+                  <span className="text-[#0F1B2D] dark:text-[#EAF2FF] font-medium">
+                    {listing.details.brand}
+                  </span>
+                )}
+                {listing.details?.deliveryOption && (
+                  <span className="inline-flex items-center gap-1 text-[#5F7291] dark:text-[#93A7C4]">
+                    <Truck className="h-3 w-3" /> {listing.details.deliveryOption}
+                  </span>
+                )}
+                {listing.details?.negotiable && (
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                    Negotiable
+                  </span>
+                )}
+              </div>
             )}
 
             <div className="flex items-center text-[#2A54BF] hover:text-[#1E40AF] dark:text-[#6E9BF8] dark:group-hover:text-[#6E9BF8] font-semibold text-xs shrink-0">
-              <span>{listing.category === 'CARS' ? 'View' : 'Inspect'}</span>
+              <span>{category === 'REAL_ESTATE' ? 'Inspect' : 'View'}</span>
               <ChevronRight className="h-3.5 w-3.5 ml-0.5 group-hover:translate-x-0.5 transition" />
             </div>
           </div>

@@ -9,6 +9,12 @@ import {
 } from '@/lib/user-auth'
 import { db } from '@/lib/db'
 import { getStateCenter } from '@/lib/nigeria-states'
+import {
+  getCategoryMeta,
+  isValidCategory,
+  normalizeCategory,
+  type ListingCategoryType,
+} from '@/lib/categories'
 
 export const dynamic = 'force-dynamic'
 
@@ -68,8 +74,8 @@ export async function GET(req: NextRequest) {
   // Fetch live listings from Supabase PostgreSQL via Prisma
   try {
     const whereClause: any = {}
-    if (categoryParam === 'CARS' || categoryParam === 'REAL_ESTATE') {
-      whereClause.category = categoryParam
+    if (isValidCategory(categoryParam)) {
+      whereClause.category = categoryParam.toUpperCase()
     }
     if (mineUserId) {
       whereClause.OR = [
@@ -118,7 +124,7 @@ export async function GET(req: NextRequest) {
         photos = []
       }
 
-      const category: 'REAL_ESTATE' | 'CARS' = l.category === 'CARS' ? 'CARS' : 'REAL_ESTATE'
+      const category: ListingCategoryType = normalizeCategory(l.category)
       const details = (l.details && typeof l.details === 'object') ? l.details : {}
 
       const ownerUser =
@@ -139,25 +145,34 @@ export async function GET(req: NextRequest) {
         ownerUser?.role === 'ADMIN'
       )
 
-      if (category === 'CARS' || !l.property) {
-        const carCity = details.city || 'Lagos'
-        const coords = AREA_COORDINATES[details.area || carCity] || AREA_COORDINATES[carCity] || getStateCenter(details.state || carCity)
+      if (category !== 'REAL_ESTATE' || !l.property) {
+        const itemCity = details.city || 'Lagos'
+        const coords = AREA_COORDINATES[details.area || itemCity] || AREA_COORDINATES[itemCity] || getStateCenter(details.state || itemCity)
+        const categoryMeta = getCategoryMeta(category)
+        const defaultTitle =
+          category === 'CARS'
+            ? `${details.year || ''} ${details.make || ''} ${details.model || ''}`.trim() || 'Vehicle Listing'
+            : categoryMeta.label
+        const fallbackType =
+          category === 'CARS'
+            ? details.condition || 'Vehicle'
+            : details.subcategory || details.condition || categoryMeta.shortLabel
         return {
           id: l.id,
-          category: 'CARS',
+          category,
           propertyId: null,
           sellerId: ownerUser?.id || l.sellerId || null,
           sellerName: ownerUser?.fullName || ownerUser?.email || 'Mapstar Seller',
           sellerRole: ownerUser?.role || 'TENANT',
           sellerApprovalStatus: null,
           details,
-          title: details.title || `${details.year || ''} ${details.make || ''} ${details.model || ''}`.trim() || 'Vehicle Listing',
+          title: details.title || defaultTitle,
           description: details.description || '',
-          propertyType: details.condition || 'Vehicle',
-          city: carCity,
-          state: details.state || carCity,
-          area: details.area || carCity,
-          address: `${details.area || carCity}, ${carCity}`,
+          propertyType: fallbackType,
+          city: itemCity,
+          state: details.state || itemCity,
+          area: details.area || itemCity,
+          address: `${details.area || itemCity}, ${itemCity}`,
           latitude: coords[0],
           longitude: coords[1],
           bedrooms: 0,
@@ -312,9 +327,9 @@ export async function POST(req: NextRequest) {
 
     // Enforce listing permission by category:
     // - REAL_ESTATE: Only Admin or Agent with approvalStatus === 'APPROVED'
-    // - CARS: Any active registered user with canSellCars === true
+    // - CARS & Marketplace items: Any active registered user with selling privileges
     const body = await req.json()
-    const category = body.category === 'CARS' ? 'CARS' : 'REAL_ESTATE'
+    const category: ListingCategoryType = normalizeCategory(body.category)
 
     const dbUser = await db.user.findUnique({
       where: { id: user.id },
@@ -347,7 +362,7 @@ export async function POST(req: NextRequest) {
           { status: 403 }
         )
       }
-    } else {
+    } else if (category === 'CARS') {
       if (dbUser.role !== 'ADMIN' && !dbUser.canSellCars) {
         return NextResponse.json(
           { error: 'Vehicle listing privileges are currently suspended for this account.' },
@@ -419,6 +434,79 @@ export async function POST(req: NextRequest) {
         success: true,
         listing: createdCar,
         message: 'Vehicle listing published successfully.',
+      }, { status: 201 })
+    } else {
+      if (dbUser.role !== 'ADMIN' && !dbUser.canSellCars) {
+        return NextResponse.json(
+          { error: 'Marketplace listing privileges are currently suspended for this account.' },
+          { status: 403 }
+        )
+      }
+
+      const {
+        title,
+        description = '',
+        subcategory = '',
+        brand = '',
+        condition = 'Brand New',
+        deliveryOption = 'Local Pickup',
+        negotiable = false,
+        quantity = 1,
+        price,
+        city,
+        state,
+        area,
+        photos = [],
+        videoUrl = '',
+      } = body
+
+      const numericPrice = Number(price)
+      if (!title || !numericPrice || numericPrice <= 0 || !city) {
+        return NextResponse.json(
+          { error: 'Missing required item fields (title, price, city)' },
+          { status: 400 }
+        )
+      }
+
+      if (!Array.isArray(photos) || photos.length === 0) {
+        return NextResponse.json(
+          { error: 'At least one photo of the item is required.' },
+          { status: 400 }
+        )
+      }
+
+      const categoryMeta = getCategoryMeta(category)
+      const createdItem = await db.listing.create({
+        data: {
+          category,
+          propertyId: null,
+          sellerId: user.id,
+          status: 'AVAILABLE',
+          annualRent: numericPrice,
+          photoCount: photos.length,
+          hasVideoWalkthrough: Boolean(videoUrl),
+          photoUrlsJson: JSON.stringify(photos),
+          videoUrl: videoUrl || null,
+          details: {
+            title: String(title).trim(),
+            description: String(description || '').trim(),
+            subcategory: String(subcategory || categoryMeta.subcategories[0] || categoryMeta.shortLabel).trim(),
+            brand: String(brand || '').trim() || null,
+            condition: String(condition || 'Brand New').trim(),
+            deliveryOption: String(deliveryOption || 'Local Pickup').trim(),
+            negotiable: Boolean(negotiable),
+            quantity: Math.max(1, Number(quantity) || 1),
+            city: String(city).trim(),
+            state: String(state || city).trim(),
+            area: String(area || city).trim(),
+          },
+        },
+      })
+
+      return NextResponse.json({
+        success: true,
+        listing: createdItem,
+        message: `${categoryMeta.label} listing published successfully.`,
       }, { status: 201 })
     }
 

@@ -9,9 +9,10 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles,
   Home, MapPin, FileText, Calendar, CheckCircle2, AlertCircle, Building2, Navigation,
-  ChevronLeft, ChevronRight, Bookmark, MessageSquare,
+  ChevronLeft, ChevronRight, Bookmark, MessageSquare, Tag, Package, Truck,
 } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
+import { getCategoryMeta, normalizeCategory } from '@/lib/categories'
 
 interface ListingDetailProps {
   listing: MockListing | null
@@ -37,6 +38,9 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
   const [activeMediaIdx, setActiveMediaIdx] = useState(0)
 
   if (!listing) return null
+
+  const category = normalizeCategory(listing.category)
+  const categoryMeta = getCategoryMeta(category)
 
   // Build unified media slides: photos followed by video if available
   const mediaItems: Array<{ type: 'image' | 'video'; url: string }> = []
@@ -193,7 +197,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     {formatNaira(listing.annualRent)}
                   </div>
                   <div className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] font-mono">
-                    {listing.category === 'CARS' ? 'asking price' : 'annual rent'}
+                    {category === 'REAL_ESTATE' ? 'annual rent' : categoryMeta.priceLabel}
                   </div>
                 </div>
               </div>
@@ -226,16 +230,16 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             <p className="text-sm text-[#0F1B2D] dark:text-[#EFE7DE] leading-relaxed mb-6">{listing.description}</p>
 
             {/* Specs grid */}
-            {listing.category === 'CARS' ? (
+            {category === 'CARS' ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
                 <Spec icon={<Car className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Make & Model" value={`${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'} />
-                <Spec icon={<Calendar className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Year" value={String(listing.details?.year || 'â€”')} />
-                <Spec icon={<Sparkles className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Condition" value={String(listing.details?.condition || 'â€”')} />
+                <Spec icon={<Calendar className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Year" value={String(listing.details?.year || '—')} />
+                <Spec icon={<Sparkles className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Condition" value={String(listing.details?.condition || '—')} />
                 <Spec icon={<Zap className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Transmission" value={String(listing.details?.transmission || 'Automatic')} />
                 <Spec icon={<Droplet className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Fuel Type" value={String(listing.details?.fuelType || 'Petrol')} />
                 <Spec icon={<Navigation className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Mileage" value={listing.details?.mileage ? `${Number(listing.details.mileage).toLocaleString()} km` : 'Not specified'} />
               </div>
-            ) : (
+            ) : category === 'REAL_ESTATE' ? (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
                   <Spec icon={<Home className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Type" value={PROPERTY_TYPE_LABELS[listing.propertyType] || listing.propertyType} />
@@ -298,6 +302,19 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   </p>
                 </section>
               </>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
+                <Spec icon={<Package className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Category" value={categoryMeta.label} />
+                <Spec icon={<Tag className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Subcategory" value={String(listing.details?.subcategory || categoryMeta.shortLabel)} />
+                <Spec icon={<Sparkles className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Condition" value={String(listing.details?.condition || 'Brand New')} />
+                <Spec icon={<Building2 className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Brand" value={String(listing.details?.brand || 'Unbranded / Generic')} />
+                <Spec icon={<Truck className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />} label="Delivery" value={String(listing.details?.deliveryOption || 'Local Pickup')} />
+                <Spec
+                  icon={<CheckCircle2 className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />}
+                  label="Pricing & Qty"
+                  value={`${listing.details?.quantity ? `${listing.details.quantity} available` : '1 available'}${listing.details?.negotiable ? ' · Negotiable' : ''}`}
+                />
+              </div>
             )}
 
             {/* Availability */}
