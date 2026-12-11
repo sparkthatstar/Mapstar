@@ -57,6 +57,7 @@ import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
+import MarketplaceShowcase from '@/components/mapstar/marketplace-showcase'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import {
@@ -866,9 +867,47 @@ export default function Home() {
       className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] overflow-hidden transition-colors duration-200"
     >
       {/* =========================================================================
-          TOP HEADER: Classy Festive Mapstar Brand Header + Quick Actions
+          TOP UTILITY BAR (Ubuy-inspired) & MATURE FESTIVE HEADER
          ========================================================================= */}
-      <header className="relative shrink-0 bg-white/90 dark:bg-[#0B1220]/90 border-b border-[#DCE7F7] dark:border-[#223250] py-2.5 px-3.5 sm:px-6 z-20 backdrop-blur-xl transition-colors shadow-2xs">
+      <div className="shrink-0 bg-[#0F1B2D] text-white/85 text-[10px] sm:text-[11px] py-1 px-3.5 sm:px-6 z-20 border-b border-white/10">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          <span className="truncate font-medium">
+            Mapstar Nigeria · Verified Sellers, Live Vehicle Auctions &amp; 36 States Coverage
+          </span>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSavedSheetOpen(true)}
+              className="hover:text-white transition cursor-pointer font-semibold"
+            >
+              Saved ({savedCount})
+            </button>
+            <span className="text-white/30">|</span>
+            {user ? (
+              <button
+                type="button"
+                onClick={() => handleTabChange('me')}
+                className="hover:text-white transition cursor-pointer font-semibold truncate max-w-28"
+              >
+                {user.fullName?.split(' ')[0] || 'My Account'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode('login')
+                  setAuthOpen(true)
+                }}
+                className="hover:text-white transition cursor-pointer font-semibold"
+              >
+                Sign In / Register
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <header className="relative shrink-0 bg-white/95 dark:bg-[#0B1220]/95 border-b border-[#DCE7F7] dark:border-[#223250] py-2.5 px-3.5 sm:px-6 z-20 backdrop-blur-xl transition-colors shadow-2xs">
         <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#DC2626]/60 via-[#D97706]/80 to-[#16A34A]/60" />
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           <FestiveMapstarBrand
@@ -991,47 +1030,62 @@ export default function Home() {
                ========================================================================= */}
             <div className="shrink-0 bg-white dark:bg-[#0B1220] border-b border-[#DCE7F7] dark:border-[#223250] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
               <div className="flex flex-col gap-2.5 max-w-full mx-auto">
-                {/* Unified Search & Filter Command Bar */}
+                {/* Unified Ubuy-style Search & Category Command Bar */}
                 <div className="w-full flex items-center">
-                  <div className="relative flex-1 flex items-center">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#2E4A68] dark:text-[#7F9CC4] pointer-events-none" />
-                    <Input
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={
-                        activeCategory === 'ALL'
-                          ? 'Search houses, cars, phones, fashion & more...'
-                          : `Search ${getCategoryMeta(activeCategory).pluralLabel}, brand or city...`
-                      }
-                      className="h-10 pl-10 pr-24 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-slate-900 dark:text-slate-100 placeholder:text-[#2E4A68] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#2A54BF] rounded-xl shadow-2xs"
-                    />
-                    {searchQuery && (
-                      <button
-                        onClick={() => setSearchQuery('')}
-                        className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#2E4A68] dark:text-slate-500 dark:hover:text-slate-300 p-1"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-
-                    {/* Integrated Filter Trigger inside Search Bar */}
-                    <button
-                      onClick={() => setFilterOpen(true)}
-                      className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                        activeFilterCount > 0
-                          ? 'bg-[#3B6FE0] text-white shadow-xs dark:bg-[#2A54BF]'
-                          : 'bg-white dark:bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] hover:text-[#2A54BF] dark:hover:text-[#6E9BF8] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
-                      }`}
-                      title="Open advanced filters"
+                  <div className="relative flex-1 flex items-center rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] shadow-2xs overflow-hidden focus-within:border-[#2A54BF] dark:focus-within:border-[#6E9BF8]">
+                    <select
+                      aria-label="Search department"
+                      value={activeCategory}
+                      onChange={(e) => setActiveCategory(e.target.value as MarketplaceBrowseCategory)}
+                      className="hidden sm:block h-10 bg-[#EAF0FE]/70 dark:bg-[#101A2B] border-r border-[#DCE7F7] dark:border-[#223250] px-3 text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF] focus:outline-none cursor-pointer shrink-0"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
-                      <span>Filters</span>
-                      {activeFilterCount > 0 && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#2A54BF] text-[9px] font-bold">
-                          {activeFilterCount}
-                        </span>
+                      <option value="ALL">All Departments</option>
+                      {LISTING_CATEGORIES.map((catId) => (
+                        <option key={catId} value={catId}>
+                          {MARKETPLACE_CATEGORIES[catId].shortLabel}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="relative flex-1 flex items-center">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#2E4A68] dark:text-[#7F9CC4] pointer-events-none" />
+                      <Input
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={
+                          activeCategory === 'ALL'
+                            ? 'Search phones, laptops, cars, houses, fashion & more...'
+                            : `Search ${getCategoryMeta(activeCategory).pluralLabel}, brand or city...`
+                        }
+                        className="h-10 pl-10 pr-24 text-xs bg-transparent border-0 text-slate-900 dark:text-slate-100 placeholder:text-[#2E4A68] dark:placeholder:text-[#7F9CC4] focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
+                      />
+                      {searchQuery && (
+                        <button
+                          onClick={() => setSearchQuery('')}
+                          className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#2E4A68] dark:text-slate-500 dark:hover:text-slate-300 p-1"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
                       )}
-                    </button>
+
+                      {/* Integrated Filter Trigger inside Search Bar */}
+                      <button
+                        onClick={() => setFilterOpen(true)}
+                        className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                          activeFilterCount > 0
+                            ? 'bg-[#2A54BF] text-white shadow-xs dark:bg-[#2E5CCB]'
+                            : 'bg-white dark:bg-[#101A2B] text-[#0F1B2D] dark:text-[#EAF2FF] hover:text-[#2A54BF] dark:hover:text-[#6E9BF8] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
+                        }`}
+                        title="Open advanced filters"
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                        <span>Filters</span>
+                        {activeFilterCount > 0 && (
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#2A54BF] text-[9px] font-bold">
+                            {activeFilterCount}
+                          </span>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -1263,8 +1317,53 @@ export default function Home() {
               >
                 {/* Scrollable Listings Feed */}
                 <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 relative">
-                  <div className="max-w-7xl mx-auto space-y-4 pb-20">
+                  <div className="max-w-7xl mx-auto space-y-5 pb-20">
+                    <MarketplaceShowcase
+                      activeCategory={activeCategory}
+                      searchQuery={searchQuery}
+                      onSelectDepartment={(cat, q) => {
+                        setActiveCategory(cat)
+                        setSearchQuery(q ?? '')
+                      }}
+                      onOpenSell={() => {
+                        if (!user) {
+                          setAuthMode('login')
+                          setAuthOpen(true)
+                        } else {
+                          setListPropertyOpen(true)
+                        }
+                      }}
+                    />
+
                     <NewUserBanner onOpenGuide={() => setOnboardingOpen(true)} />
+
+                    {/* Mature Feed Header + Inline Sort */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div>
+                        <h2 className="text-sm sm:text-base font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] tracking-tight">
+                          {activeCategory === 'ALL'
+                            ? 'Latest Marketplace Listings'
+                            : `${getCategoryMeta(activeCategory).label}`}
+                        </h2>
+                        <p className="text-[11px] text-[#2E4A68] dark:text-[#7F9CC4]">
+                          {filtered.length} verified {filtered.length === 1 ? 'listing' : 'listings'} available
+                          {searchQuery ? ` for “${searchQuery}”` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label="Sort listings"
+                          value={filters.sort}
+                          onChange={(e) => patchFilters({ sort: e.target.value })}
+                          className="h-8 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#0B1220] px-2.5 text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] focus:outline-none cursor-pointer"
+                        >
+                          <option value="newest">Sort: Newest</option>
+                          <option value="price_asc">Price: Low to High</option>
+                          <option value="price_desc">Price: High to Low</option>
+                        </select>
+                      </div>
+                    </div>
 
                     {filtered.length === 0 ? (
                       <EmptyState
@@ -1294,6 +1393,48 @@ export default function Home() {
                         ))}
                       </div>
                     )}
+
+                    {/* Mature Storefront Footer */}
+                    <footer className="mt-8 rounded-2xl border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#0B1220] p-5 sm:p-6 text-xs text-[#2E4A68] dark:text-[#7F9CC4]">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                        <div>
+                          <h4 className="font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] mb-1.5">
+                            Mapstar Marketplace
+                          </h4>
+                          <p className="leading-relaxed">
+                            Nigeria&apos;s trusted marketplace for verified properties, live vehicle auctions, electronics, fashion, and everyday essentials.
+                          </p>
+                        </div>
+                        <div>
+                          <h4 className="font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] mb-1.5">
+                            Popular Departments
+                          </h4>
+                          <div className="flex flex-wrap gap-1.5">
+                            {LISTING_CATEGORIES.map((catId) => (
+                              <button
+                                key={catId}
+                                type="button"
+                                onClick={() => {
+                                  setActiveCategory(catId)
+                                  setSearchQuery('')
+                                }}
+                                className="px-2 py-1 rounded-lg bg-[#F6F9FF] dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] hover:text-[#2A54BF] text-[11px] font-semibold cursor-pointer transition"
+                              >
+                                {MARKETPLACE_CATEGORIES[catId].shortLabel}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div>
+                          <h4 className="font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] mb-1.5">
+                            Cities Covered
+                          </h4>
+                          <p className="leading-relaxed">
+                            Lagos · Abuja · Owerri · Enugu · Port Harcourt · Ibadan · Kano · Benin · Uyo &amp; all 36 States.
+                          </p>
+                        </div>
+                      </div>
+                    </footer>
                   </div>
                 </div>
               </div>
