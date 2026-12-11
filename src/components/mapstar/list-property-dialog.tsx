@@ -99,6 +99,10 @@ export default function ListPropertyDialog({
   const [carFuelType, setCarFuelType] = useState('Petrol')
   const [carCondition, setCarCondition] = useState('Foreign Used')
   const [carPrice, setCarPrice] = useState('')
+  const [carSaleType, setCarSaleType] = useState<'DIRECT_SALE' | 'AUCTION'>('DIRECT_SALE')
+  const [carBidIncrement, setCarBidIncrement] = useState('50000')
+  const [carReservePrice, setCarReservePrice] = useState('')
+  const [carAuctionDays, setCarAuctionDays] = useState('7')
 
   // Listing fields (All-Nigeria coverage)
   const [title, setTitle] = useState('')
@@ -224,10 +228,20 @@ export default function ListPropertyDialog({
 
     if (category === 'CARS') {
       const priceNum = parseInt(carPrice, 10)
+      const isAuction = carSaleType === 'AUCTION'
       if (!carMake.trim() || !carModel.trim() || !carYear.trim() || isNaN(priceNum) || priceNum <= 0) {
-        setError('Please enter vehicle make, model, year, and a valid price in Naira.')
+        setError(
+          isAuction
+            ? 'Please enter vehicle make, model, year, and a valid starting bid in Naira.'
+            : 'Please enter vehicle make, model, year, and a valid price in Naira.'
+        )
         return
       }
+
+      const auctionDaysNum = Math.max(1, parseInt(carAuctionDays, 10) || 7)
+      const auctionEndsAt = isAuction
+        ? new Date(Date.now() + auctionDaysNum * 24 * 60 * 60 * 1000).toISOString()
+        : undefined
 
       setLoading(true)
       try {
@@ -244,7 +258,16 @@ export default function ListPropertyDialog({
             transmission: carTransmission,
             fuelType: carFuelType,
             condition: carCondition,
+            saleType: carSaleType,
             price: priceNum,
+            ...(isAuction
+              ? {
+                  startingBid: priceNum,
+                  bidIncrement: parseInt(carBidIncrement, 10) || 50000,
+                  reservePrice: carReservePrice ? parseInt(carReservePrice, 10) : null,
+                  auctionEndsAt,
+                }
+              : {}),
             city: city.trim() || stateName,
             state: stateName,
             area: area.trim() || city.trim() || stateName,
@@ -267,6 +290,8 @@ export default function ListPropertyDialog({
           setCarModel('')
           setCarMileage('')
           setCarPrice('')
+          setCarReservePrice('')
+          setCarSaleType('DIRECT_SALE')
           setDescription('')
           setPhotos([])
           setVideoUrl('')
@@ -675,8 +700,35 @@ export default function ListPropertyDialog({
               ) : category === 'CARS' ? (
                 <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                   <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                    3. Vehicle Specifications
+                    3. Vehicle Specifications &amp; Sale Format
                   </Label>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCarSaleType('DIRECT_SALE')}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        carSaleType === 'DIRECT_SALE'
+                          ? 'border-[#C9A227] bg-[#FBF3D5] ring-1 ring-[#C9A227] text-[#7A5C00] dark:bg-[#2A2110] dark:border-[#C9A227] dark:text-[#E4C35A]'
+                          : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08] text-[#7C6859] dark:text-[#B8A598]'
+                      }`}
+                    >
+                      <div className="text-xs font-bold">Direct Sale</div>
+                      <div className="text-[10px] opacity-80">Fixed asking price</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCarSaleType('AUCTION')}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        carSaleType === 'AUCTION'
+                          ? 'border-[#C9A227] bg-[#FBF3D5] ring-1 ring-[#C9A227] text-[#7A5C00] dark:bg-[#2A2110] dark:border-[#C9A227] dark:text-[#E4C35A]'
+                          : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08] text-[#7C6859] dark:text-[#B8A598]'
+                      }`}
+                    >
+                      <div className="text-xs font-bold">Vehicle Auction</div>
+                      <div className="text-[10px] opacity-80">Accept live bids (good or wrecked)</div>
+                    </button>
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
@@ -714,11 +766,13 @@ export default function ListPropertyDialog({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Price (₦)</Label>
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
+                        {carSaleType === 'AUCTION' ? 'Starting Bid (₦) *' : 'Price (₦) *'}
+                      </Label>
                       <Input
                         required
                         type="number"
-                        placeholder="e.g. 8500000"
+                        placeholder={carSaleType === 'AUCTION' ? 'e.g. 1500000' : 'e.g. 8500000'}
                         value={carPrice}
                         onChange={(e) => setCarPrice(e.target.value)}
                         className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
@@ -735,6 +789,46 @@ export default function ListPropertyDialog({
                       />
                     </div>
                   </div>
+
+                  {carSaleType === 'AUCTION' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618]">
+                      <div className="space-y-1">
+                        <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Bid Increment (₦)</Label>
+                        <Input
+                          type="number"
+                          min={1000}
+                          placeholder="50000"
+                          value={carBidIncrement}
+                          onChange={(e) => setCarBidIncrement(e.target.value)}
+                          className="h-9 text-xs bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Reserve Price (₦, optional)</Label>
+                        <Input
+                          type="number"
+                          placeholder="Optional minimum"
+                          value={carReservePrice}
+                          onChange={(e) => setCarReservePrice(e.target.value)}
+                          className="h-9 text-xs bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Auction Duration</Label>
+                        <select
+                          value={carAuctionDays}
+                          onChange={(e) => setCarAuctionDays(e.target.value)}
+                          className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-white dark:bg-[#1A120B] px-3 text-xs"
+                        >
+                          <option value="1">1 Day</option>
+                          <option value="3">3 Days</option>
+                          <option value="5">5 Days</option>
+                          <option value="7">7 Days</option>
+                          <option value="14">14 Days</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
@@ -771,6 +865,8 @@ export default function ListPropertyDialog({
                         <option value="Foreign Used">Foreign Used</option>
                         <option value="Nigerian Used">Nigerian Used</option>
                         <option value="Brand New">Brand New</option>
+                        <option value="Needs Repair">Needs Repair</option>
+                        <option value="Wrecked / Salvage">Wrecked / Salvage</option>
                       </select>
                     </div>
                   </div>

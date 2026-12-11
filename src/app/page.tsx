@@ -1385,6 +1385,17 @@ export default function Home() {
         open={detailOpen}
         onOpenChange={setDetailOpen}
         fees={computedFees}
+        currentUser={user}
+        onRequireAuth={() => {
+          setAuthMode('login')
+          setAuthOpen(true)
+          toast.info('Please sign in to place a bid.')
+        }}
+        onBidPlaced={(listingId, annualRent, details) => {
+          setListingsData((prev) =>
+            prev.map((l) => (l.id === listingId ? { ...l, annualRent, details } : l))
+          )
+        }}
         isSaved={selected ? savedListingIds.includes(selected.id) : false}
         onToggleSave={toggleSaveListing}
         onMessageSeller={(listing) => {

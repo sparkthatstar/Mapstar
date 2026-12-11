@@ -394,6 +394,11 @@ export async function POST(req: NextRequest) {
         fuelType,
         condition,
         price,
+        saleType = 'DIRECT_SALE',
+        startingBid,
+        bidIncrement,
+        reservePrice,
+        auctionEndsAt,
         city,
         state,
         area,
@@ -401,9 +406,16 @@ export async function POST(req: NextRequest) {
         videoUrl = '',
       } = body
 
-      if (!title || !make || !model || !year || !price || !city) {
+      const isAuction = saleType === 'AUCTION'
+      const effectivePrice = isAuction ? Number(startingBid || price) : Number(price)
+
+      if (!title || !make || !model || !year || !effectivePrice || effectivePrice <= 0 || !city) {
         return NextResponse.json(
-          { error: 'Missing required vehicle fields (title, make, model, year, price, city)' },
+          {
+            error: isAuction
+              ? 'Missing required vehicle auction fields (title, make, model, year, startingBid, city)'
+              : 'Missing required vehicle fields (title, make, model, year, price, city)',
+          },
           { status: 400 }
         )
       }
@@ -415,13 +427,19 @@ export async function POST(req: NextRequest) {
         )
       }
 
+      const resolvedAuctionEndsAt = isAuction
+        ? (auctionEndsAt && !Number.isNaN(new Date(auctionEndsAt).getTime())
+            ? new Date(auctionEndsAt).toISOString()
+            : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString())
+        : null
+
       const createdCar = await db.listing.create({
         data: {
           category: 'CARS',
           propertyId: null,
           sellerId: user.id,
           status: 'AVAILABLE',
-          annualRent: Number(price),
+          annualRent: effectivePrice,
           photoCount: photos.length,
           hasVideoWalkthrough: Boolean(videoUrl),
           photoUrlsJson: JSON.stringify(photos),
@@ -436,6 +454,20 @@ export async function POST(req: NextRequest) {
             transmission: transmission || 'Automatic',
             fuelType: fuelType || 'Petrol',
             condition: condition || 'Foreign Used',
+            saleType: isAuction ? 'AUCTION' : 'DIRECT_SALE',
+            ...(isAuction
+              ? {
+                  startingBid: effectivePrice,
+                  currentBid: effectivePrice,
+                  bidIncrement: Math.max(1000, Number(bidIncrement) || 50000),
+                  reservePrice: reservePrice ? Number(reservePrice) : null,
+                  auctionEndsAt: resolvedAuctionEndsAt,
+                  bidCount: 0,
+                  bids: [],
+                  highestBidderId: null,
+                  highestBidderName: null,
+                }
+              : {}),
             city: String(city).trim(),
             state: String(state || city).trim(),
             area: String(area || city).trim(),
@@ -446,7 +478,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         listing: createdCar,
-        message: 'Vehicle listing published successfully.',
+        message: isAuction
+          ? 'Vehicle auction published successfully.'
+          : 'Vehicle listing published successfully.',
       }, { status: 201 })
     } else {
       if (dbUser.role !== 'ADMIN' && !dbUser.canSellCars) {

@@ -1,9 +1,10 @@
 'use client'
 
 import { Badge } from '@/components/ui/badge'
-import { Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles, Building2, ChevronRight, Bookmark, Tag, Truck } from 'lucide-react'
+import { Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles, Building2, ChevronRight, Bookmark, Tag, Truck, Gavel, Clock } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 import { getCategoryMeta, normalizeCategory } from '@/lib/categories'
+import { formatAuctionTimeLeft, isVehicleAuction } from '@/lib/auction'
 
 interface ListingCardProps {
   listing: MockListing
@@ -30,6 +31,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
   const status = STATUS_LABEL[listing.status] ?? STATUS_LABEL.AVAILABLE
   const category = normalizeCategory(listing.category)
   const categoryMeta = getCategoryMeta(category)
+  const isAuction = category === 'CARS' && isVehicleAuction(listing.details)
 
   return (
     <div
@@ -106,6 +108,13 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                 {category === 'REAL_ESTATE' && (
                   <div className="text-[10px] text-[#2E4A68] dark:text-[#7F9CC4] font-mono mt-0.5">/year</div>
                 )}
+                {isAuction && (
+                  <div className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold mt-0.5">
+                    {Number(listing.details?.bidCount) > 0
+                      ? `${listing.details?.bidCount} bid${Number(listing.details?.bidCount) === 1 ? '' : 's'}`
+                      : 'Starting bid'}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -127,6 +136,11 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                 <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
                 {status.label}
               </span>
+              {isAuction && (
+                <Badge variant="outline" className="h-5 text-[10px] gap-1 px-1.5 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300">
+                  <Gavel className="h-2.5 w-2.5" /> Auction · {formatAuctionTimeLeft(listing.details?.auctionEndsAt)}
+                </Badge>
+              )}
               {listing.physicallyVerified && (
                 <Badge variant="outline" className="h-5 text-[10px] gap-1 px-1.5 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:text-[#6E9BF8] dark:bg-[#16233A]">
                   <ShieldCheck className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Verified
