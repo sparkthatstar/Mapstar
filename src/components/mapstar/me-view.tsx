@@ -356,15 +356,15 @@ export default function MeView({
       ? 'Mapstar-Verified Agent'
       : 'Member'
 
-  const canPostListings = user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED' || user.role === 'AGENT'
+  // Listing privileges: applied-and-approved accounts only (mirrors the
+  // Post Listing button gate in page.tsx and the listings API rule).
+  const canPostListings =
+    (!user.status || user.status === 'ACTIVE') &&
+    (user.role === 'ADMIN' ||
+      user.agentApprovalStatus === 'APPROVED' ||
+      user.role === 'AGENT' ||
+      user.role === 'LANDLORD')
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
-  const pendingApplication = myApplications.find((a) => a.status === 'PENDING')
-  const pendingListingApp = myApplications.find(
-    (a) => a.type === 'AGENT' && a.status === 'PENDING'
-  )
-  const rejectedListingApp = myApplications.find(
-    (a) => a.type === 'AGENT' && a.status === 'REJECTED'
-  )
 
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#F8FAFC] dark:bg-[#080F1C]">
@@ -453,33 +453,6 @@ export default function MeView({
             >
               <LogOut className="h-4 w-4 mr-2" /> Sign Out
             </Button>
-          </div>
-        </div>
-
-        {/* Security & Account Details */}
-        <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-4">
-            <Shield className="h-4 w-4 text-[#3B6FE0]" /> Account Security & Protection
-          </h2>
-          <div className="space-y-3 text-xs text-slate-600 dark:text-slate-400">
-            <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
-              <span>Account ID</span>
-              <span className="font-mono text-[11px] text-slate-800 dark:text-slate-200">{user.id}</span>
-            </div>
-            <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
-              <span>User Role</span>
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{roleLabel}</span>
-            </div>
-            <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800/80">
-              <span>Identity Verification</span>
-              <span className={isIdentityVerified ? 'text-emerald-600 font-bold' : 'text-amber-600 font-medium'}>
-                {isIdentityVerified ? 'Verified' : 'Pending Verification'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between py-1">
-              <span>Direct Inquiries</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">Enabled & Protected</span>
-            </div>
           </div>
         </div>
 
@@ -765,109 +738,9 @@ export default function MeView({
           )}
         </div>
 
-        {/* Apply to List Properties (Only at the bottom of 'Me' for users not approved to list) */}
-        {!canPostListings && (
-          <div className="bg-white dark:bg-[#0B1322] border border-amber-200/80 dark:border-[#223250]/80 rounded-3xl p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-amber-100 dark:border-[#223250] pb-3">
-              <div className="flex items-center gap-2">
-                <Building className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Apply to List Properties
-                </h2>
-              </div>
-              {pendingListingApp ? (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 flex items-center gap-1">
-                  <Clock className="h-3 w-3 animate-spin text-amber-600" /> Under Admin Review
-                </span>
-              ) : (
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  Landlords &amp; Agents
-                </span>
-              )}
-            </div>
 
-            {pendingListingApp ? (
-              <div className="rounded-2xl bg-amber-50/70 dark:bg-[#101A2B]/80 border border-amber-200/80 dark:border-[#223250] p-4 space-y-3">
-                <div className="flex items-start gap-3">
-                  <div className="h-9 w-9 rounded-xl bg-amber-100 dark:bg-[#16233A] text-[#3B6FE0] dark:text-[#7FA8FF] flex items-center justify-center shrink-0 mt-0.5 border border-amber-200/60 dark:border-[#223250]">
-                    <Clock className="h-5 w-5" />
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                      Listing Application Under Review
-                    </h4>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                      You applied for <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingListingApp.type === 'AGENT' ? 'Accredited Agent' : 'Property Owner / Landlord'}</span> status. Mapstar administrators are reviewing your submission to verify property ownership or agency credentials.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-amber-200/60 dark:border-[#223250] text-[11px] text-slate-600 dark:text-slate-400 space-y-1">
-                  {pendingListingApp.businessName && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Business / Property:</span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingListingApp.businessName}</span>
-                    </div>
-                  )}
-                  {pendingListingApp.propertyOrOfficeAddress && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Address:</span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingListingApp.propertyOrOfficeAddress}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Submitted:</span>
-                    <span>{new Date(pendingListingApp.createdAt).toLocaleDateString()}</span>
-                  </div>
-                </div>
-
-                <div className="bg-white/80 dark:bg-black/30 rounded-xl p-2.5 text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
-                  <span>Once approved by an admin, the silver <strong>&apos;+ Post Listing&apos;</strong> button will automatically unlock in your navigation bar.</span>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Only administrators and verified property owners or accredited agents approved by admin can post lodge listings on Mapstar. Submit your application below to unlock listing privileges.
-                </p>
-
-                {rejectedListingApp && (
-                  <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 p-3 text-xs text-rose-700 dark:text-rose-300">
-                    <p className="font-bold">Previous Application Status: Declined</p>
-                    <p className="text-[11px] mt-0.5">You can update your details and submit a new application below.</p>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 py-1 text-[11px] text-slate-600 dark:text-slate-400">
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1220] border border-slate-200/80 dark:border-slate-800">
-                    <span className="font-bold block text-slate-800 dark:text-slate-200">1. Admin Review</span>
-                    <span className="text-[10px] text-slate-500">Verified credentials prevent ghost lodges</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1220] border border-slate-200/80 dark:border-slate-800">
-                    <span className="font-bold block text-slate-800 dark:text-slate-200">2. Verified Credibility</span>
-                    <span className="text-[10px] text-slate-500">Build trust with verified deals &amp; reviews</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B1220] border border-slate-200/80 dark:border-slate-800">
-                    <span className="font-bold block text-slate-800 dark:text-slate-200">3. Direct Inquiries</span>
-                    <span className="text-[10px] text-slate-500">Receive verified student call &amp; chat leads</span>
-                  </div>
-                </div>
-
-                <Button
-                  type="button"
-                  onClick={() => setListingModalOpen(true)}
-                  className="w-full h-10 rounded-2xl bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white text-xs font-bold shadow-md shadow-[#3B6FE0]/20 cursor-pointer"
-                >
-                  <Building className="h-4 w-4 mr-2" />
-                  Apply to List Properties
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* My Listings */}
+        {/* My Listings (listing-privileged users only) */}
+        {canPostListings && (
         <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -922,6 +795,7 @@ export default function MeView({
             </div>
           )}
         </div>
+        )}
 
         {/* My Deals & Verified Reviews */}
         <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
@@ -978,6 +852,17 @@ export default function MeView({
             </div>
           )}
         </div>
+
+        {!canPostListings && (
+          <Button
+            type="button"
+            onClick={() => setListingModalOpen(true)}
+            className="w-full h-10 rounded-2xl bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white text-xs font-bold shadow-md shadow-[#3B6FE0]/20 cursor-pointer"
+          >
+            <Building className="h-4 w-4 mr-2" />
+            Apply to List Properties
+          </Button>
+        )}
       </div>
 
       {/* Verified Review Modal */}
