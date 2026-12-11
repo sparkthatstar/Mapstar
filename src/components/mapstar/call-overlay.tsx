@@ -1047,7 +1047,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       } catch {}
     }
 
-    incomingPollTimerRef.current = setInterval(pollIncoming, 2000)
+    // 4s is responsive enough for calls while cutting background traffic in half.
+    incomingPollTimerRef.current = setInterval(pollIncoming, 4000)
     pollIncoming()
     return () => {
       if (incomingPollTimerRef.current) {
