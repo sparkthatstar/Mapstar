@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import {
@@ -211,6 +211,17 @@ export default function Home() {
   useEffect(() => {
     if (view === 'map') setMapMounted(true)
   }, [view])
+
+  // If the default category has nothing to show, land on the one that does.
+  // Runs once per visit so it never fights with a choice the user makes.
+  const didAutoPickCategoryRef = useRef(false)
+  useEffect(() => {
+    if (didAutoPickCategoryRef.current || listingsData.length === 0) return
+    didAutoPickCategoryRef.current = true
+    const hasHouses = listingsData.some((l) => (l.category || 'REAL_ESTATE') === 'REAL_ESTATE')
+    const hasCars = listingsData.some((l) => l.category === 'CARS')
+    if (!hasHouses && hasCars) setActiveCategory('CARS')
+  }, [listingsData])
 
   // Load fee config (admin-regulated) for the listing detail fee breakdown
   useEffect(() => {
@@ -911,7 +922,19 @@ export default function Home() {
                     <NewUserBanner onOpenGuide={() => setOnboardingOpen(true)} />
 
                     {filtered.length === 0 ? (
-                      <EmptyState onReset={resetFilters} />
+                      <EmptyState
+                        onReset={resetFilters}
+                        category={activeCategory}
+                        otherCategoryCount={
+                          activeCategory === 'REAL_ESTATE'
+                            ? listingsData.filter((l) => l.category === 'CARS').length
+                            : listingsData.filter((l) => (l.category || 'REAL_ESTATE') === 'REAL_ESTATE').length
+                        }
+                        onSwitchCategory={() => {
+                          setActiveCategory(activeCategory === 'REAL_ESTATE' ? 'CARS' : 'REAL_ESTATE')
+                          resetFilters()
+                        }}
+                      />
                     ) : (
                       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4">
                         {filtered.map((l) => (
@@ -1169,23 +1192,50 @@ export default function Home() {
   )
 }
 
-function EmptyState({ onReset }: { onReset: () => void }) {
+function EmptyState({
+  onReset,
+  category,
+  otherCategoryCount,
+  onSwitchCategory,
+}: {
+  onReset: () => void
+  category?: string
+  otherCategoryCount?: number
+  onSwitchCategory?: () => void
+}) {
+  const isCars = category === 'CARS'
+  const otherLabel = isCars ? 'houses' : 'vehicles'
   return (
     <div className="text-center py-16 px-4 rounded-2xl bg-white dark:bg-[#1A120B] border border-[#E5DAC8] dark:border-[#382618] shadow-sm my-4 max-w-md mx-auto">
       <div className="mx-auto h-12 w-12 rounded-full bg-amber-50 dark:bg-[#2A1810] border border-amber-200 dark:border-[#523018] flex items-center justify-center mb-3">
         <Search className="h-5 w-5 text-[#78350F] dark:text-[#E0904E]" />
       </div>
-      <h3 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">No lodges match your filters</h3>
+      <h3 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">
+        No {isCars ? 'vehicles' : 'houses'} match your filters
+      </h3>
       <p className="text-xs text-[#7C6859] dark:text-[#B8A598] mt-1.5 mb-5 max-w-xs mx-auto">
-        Try adjusting your budget range, changing the city, or removing amenity restrictions.
+        {(otherCategoryCount ?? 0) > 0
+          ? `There ${otherCategoryCount === 1 ? 'is' : 'are'} ${otherCategoryCount} ${otherLabel} available right now.`
+          : 'Try adjusting your budget range, changing the city, or removing amenity restrictions.'}
       </p>
-      <Button
-        size="sm"
-        onClick={onReset}
-        className="bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-xs px-4 h-9 shadow-md shadow-[#78350F]/25 cursor-pointer"
-      >
-        Reset all filters
-      </Button>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {(otherCategoryCount ?? 0) > 0 && onSwitchCategory && (
+          <Button
+            size="sm"
+            onClick={onSwitchCategory}
+            className="bg-white hover:bg-[#FAF7F2] dark:bg-[#24160E] dark:hover:bg-[#2F1C10] text-[#78350F] dark:text-[#E0904E] border border-[#E5DAC8] dark:border-[#382618] font-semibold text-xs px-4 h-9 cursor-pointer"
+          >
+            Browse {otherCategoryCount} {otherLabel}
+          </Button>
+        )}
+        <Button
+          size="sm"
+          onClick={onReset}
+          className="bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-xs px-4 h-9 shadow-md shadow-[#78350F]/25 cursor-pointer"
+        >
+          Reset all filters
+        </Button>
+      </div>
     </div>
   )
 }
