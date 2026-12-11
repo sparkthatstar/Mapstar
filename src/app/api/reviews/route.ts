@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
+import { normalizeCategory } from '@/lib/categories'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,13 +15,13 @@ function computeTier(overallRating: number | null, dealCount: number, memberSinc
 }
 
 /**
- * GET /api/reviews?userId=<id>&category=REAL_ESTATE|CARS
+ * GET /api/reviews?userId=<id>&category=REAL_ESTATE|CARS|ELECTRONICS|FASHION|HOME_GOODS|OTHER_ITEMS
  * Returns evidence-based reviews for a user in a specific marketplace category.
  */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const userId = searchParams.get('userId')?.trim()
-  const category = searchParams.get('category') === 'CARS' ? 'CARS' : 'REAL_ESTATE'
+  const category = normalizeCategory(searchParams.get('category'))
 
   if (!userId) {
     return NextResponse.json({ error: 'userId is required' }, { status: 400 })

@@ -123,6 +123,10 @@ enum AgentApprovalStatus {
 enum ListingCategory {
   REAL_ESTATE
   CARS
+  ELECTRONICS
+  FASHION
+  HOME_GOODS
+  OTHER_ITEMS
 }
 
 // ---------------------------------------------------------------------

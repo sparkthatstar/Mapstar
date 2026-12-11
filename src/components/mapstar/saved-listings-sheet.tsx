@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
+import { getCategoryMeta, normalizeCategory, type ListingCategoryType } from '@/lib/categories'
 import {
   Bookmark,
   Building2,
   Car,
+  Package,
   Trash2,
   ExternalLink,
   ShieldCheck,
@@ -25,7 +27,7 @@ import {
  */
 export interface StoredSavedListing {
   id: string
-  category?: 'REAL_ESTATE' | 'CARS'
+  category?: ListingCategoryType
   title?: string
   area?: string
   city?: string
@@ -57,7 +59,7 @@ interface SavedListingsSheetProps {
 
 type IconType = ComponentType<{ className?: string }>
 
-function entryCategory(entry: SavedListingEntry): 'REAL_ESTATE' | 'CARS' | undefined {
+function entryCategory(entry: SavedListingEntry): ListingCategoryType | undefined {
   if (entry.kind === 'listing') return entry.listing.category ?? 'REAL_ESTATE'
   return entry.snapshot.category
 }
@@ -101,15 +103,22 @@ export default function SavedListingsSheet({
 
   const houseEntries = savedEntries.filter((e) => entryCategory(e) === 'REAL_ESTATE')
   const vehicleEntries = savedEntries.filter((e) => entryCategory(e) === 'CARS')
+  const itemEntries = savedEntries.filter((e) => {
+    const cat = entryCategory(e)
+    return cat !== undefined && cat !== 'REAL_ESTATE' && cat !== 'CARS'
+  })
   // Deleted listings saved before snapshots existed have no known category.
   const unknownEntries = savedEntries.filter((e) => entryCategory(e) === undefined)
 
   const renderListingCard = (listing: MockListing) => {
-    const isCar = listing.category === 'CARS'
+    const cat = normalizeCategory(listing.category)
+    const isCar = cat === 'CARS'
     const sold = isSoldListing(listing)
     const typeLabel = isCar
       ? `${listing.details?.year || ''} ${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'
-      : PROPERTY_TYPE_LABELS[listing.propertyType] || 'House'
+      : cat === 'REAL_ESTATE'
+        ? PROPERTY_TYPE_LABELS[listing.propertyType] || 'House'
+        : listing.details?.subcategory || getCategoryMeta(cat).shortLabel
 
     return (
       <div
@@ -322,7 +331,7 @@ export default function SavedListingsSheet({
                   )}
                 </SheetTitle>
                 <SheetDescription className="text-xs text-[#2E4A68] dark:text-[#7F9CC4]">
-                  Your bookmarked houses and vehicles for quick review &amp; inspection
+                  Your bookmarked houses, vehicles &amp; marketplace items
                 </SheetDescription>
               </div>
             </div>
@@ -370,6 +379,15 @@ export default function SavedListingsSheet({
                   <SectionHeader icon={Car} label="Vehicles" count={vehicleEntries.length} />
                   <div className="space-y-3 pt-2">
                     {vehicleEntries.map(renderEntry)}
+                  </div>
+                </section>
+              )}
+
+              {itemEntries.length > 0 && (
+                <section>
+                  <SectionHeader icon={Package} label="Marketplace Items" count={itemEntries.length} />
+                  <div className="space-y-3 pt-2">
+                    {itemEntries.map(renderEntry)}
                   </div>
                 </section>
               )}

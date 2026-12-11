@@ -1089,7 +1089,7 @@ export default function MeView({
                         {deal.listing?.title || 'Marketplace Deal'}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {deal.category === 'CARS' ? 'Vehicle' : 'Property'} · Status: {deal.status}
+                        {deal.category === 'CARS' ? 'Vehicle' : deal.category === 'REAL_ESTATE' ? 'Property' : 'Marketplace Item'} · Status: {deal.status}
                       </p>
                     </div>
                     {isBuyer && deal.status === 'COMPLETED' && !alreadyReviewed && (

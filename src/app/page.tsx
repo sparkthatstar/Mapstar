@@ -26,6 +26,11 @@ import {
   Bookmark,
   Car,
   Home as HomeIcon,
+  Smartphone,
+  Shirt,
+  Sofa,
+  Package,
+  ShoppingBag,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -51,6 +56,14 @@ import type { CallTarget } from '@/components/mapstar/call-overlay'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
+import {
+  LISTING_CATEGORIES,
+  MARKETPLACE_CATEGORIES,
+  getCategoryMeta,
+  isValidCategory,
+  normalizeCategory,
+  type MarketplaceBrowseCategory,
+} from '@/lib/categories'
 import { toast } from 'sonner'
 
 // Heavy tabs and overlays are loaded on demand so the first screen stays light.
@@ -84,7 +97,7 @@ const CITIES = [
 
 export default function Home() {
   const [view, setView] = useState<ViewMode>('list')
-  const [activeCategory, setActiveCategory] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
+  const [activeCategory, setActiveCategory] = useState<MarketplaceBrowseCategory>('ALL')
   const [filters, setFilters] = useState<FilterState>({ ...DEFAULT_FILTERS })
   const [filterOpen, setFilterOpen] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -168,7 +181,7 @@ export default function Home() {
               const raw = item as StoredSavedListing
               entry = {
                 id: raw.id,
-                category: raw.category === 'CARS' || raw.category === 'REAL_ESTATE' ? raw.category : undefined,
+                category: isValidCategory(raw.category) ? normalizeCategory(raw.category) : undefined,
                 title: typeof raw.title === 'string' ? raw.title : undefined,
                 area: typeof raw.area === 'string' ? raw.area : undefined,
                 city: typeof raw.city === 'string' ? raw.city : undefined,
@@ -200,7 +213,7 @@ export default function Home() {
           listing
             ? {
                 id: listing.id,
-                category: listing.category === 'CARS' ? 'CARS' : 'REAL_ESTATE',
+                category: normalizeCategory(listing.category),
                 title: listing.title,
                 area: listing.area,
                 city: listing.city,
@@ -281,16 +294,7 @@ export default function Home() {
     if (view === 'map') setMapMounted(true)
   }, [view])
 
-  // If the default category has nothing to show, land on the one that does.
-  // Runs once per visit so it never fights with a choice the user makes.
-  const didAutoPickCategoryRef = useRef(false)
-  useEffect(() => {
-    if (didAutoPickCategoryRef.current || listingsData.length === 0) return
-    didAutoPickCategoryRef.current = true
-    const hasHouses = listingsData.some((l) => (l.category || 'REAL_ESTATE') === 'REAL_ESTATE')
-    const hasCars = listingsData.some((l) => l.category === 'CARS')
-    if (!hasHouses && hasCars) setActiveCategory('CARS')
-  }, [listingsData])
+  // Removed auto-pick override since 'ALL' shows everything by default.
 
   // Load fee config (admin-regulated) for the listing detail fee breakdown
   useEffect(() => {
@@ -382,11 +386,12 @@ export default function Home() {
   // Filtered listings
   const filtered = useMemo(() => {
     let r = listingsData.filter((l) => {
-      if ((l.category || 'REAL_ESTATE') !== activeCategory) return false
+      if (activeCategory !== 'ALL' && normalizeCategory(l.category) !== activeCategory) return false
       if (activeCity && l.city !== activeCity) return false
       if (filters.city && l.city !== filters.city) return false
       if (filters.propertyTypes.length && !filters.propertyTypes.includes(l.propertyType)) return false
-      if (l.annualRent < filters.minRent || l.annualRent > filters.maxRent) return false
+      if (l.annualRent < filters.minRent) return false
+      if (filters.maxRent < DEFAULT_FILTERS.maxRent && l.annualRent > filters.maxRent) return false
       if (!filters.statuses.includes(l.status)) return false
       if (filters.verifiedOnly && !l.physicallyVerified) return false
       if (filters.featuredOnly && !l.featured) return false
@@ -402,12 +407,21 @@ export default function Home() {
       if (filters.hasWiFi && !l.hasWiFi) return false
       if (searchQuery) {
         const q = searchQuery.toLowerCase()
-        if (
-          !l.title.toLowerCase().includes(q) &&
-          !l.area.toLowerCase().includes(q) &&
-          !l.city.toLowerCase().includes(q)
-        )
-          return false
+        const searchable = [
+          l.title,
+          l.description,
+          l.area,
+          l.city,
+          l.propertyType,
+          l.details?.brand,
+          l.details?.make,
+          l.details?.model,
+          l.details?.subcategory,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+        if (!searchable.includes(q)) return false
       }
       return true
     })
@@ -762,9 +776,9 @@ export default function Home() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={
-                        activeCategory === 'CARS'
-                          ? 'Search car, model or cityÃ¢â‚¬Â¦'
-                          : 'Search lodge, area or cityÃ¢â‚¬Â¦'
+                        activeCategory === 'ALL'
+                          ? 'Search houses, cars, phones, fashion & more...'
+                          : `Search ${getCategoryMeta(activeCategory).pluralLabel}, brand or city...`
                       }
                       className="h-10 pl-10 pr-24 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-slate-900 dark:text-slate-100 placeholder:text-[#2E4A68] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#2A54BF] rounded-xl shadow-2xs"
                     />
@@ -798,41 +812,56 @@ export default function Home() {
                   </div>
                 </div>
 
-                {/* Category + view switcher: one compact row instead of four big buttons */}
+                {/* Category + view switcher: scrollable eBay-style category pills + List/Map toggle */}
                 <div className="flex items-center gap-2 w-full">
-                  <div className="flex flex-1 items-center rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1">
+                  <div className="flex flex-1 items-center gap-1 overflow-x-auto no-scrollbar rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1">
                     <button
                       type="button"
-                      onClick={() => setActiveCategory('REAL_ESTATE')}
-                      aria-pressed={activeCategory === 'REAL_ESTATE'}
-                      className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        activeCategory === 'REAL_ESTATE'
-                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#6E9BF8] dark:border-[#223250]'
+                      onClick={() => setActiveCategory('ALL')}
+                      aria-pressed={activeCategory === 'ALL'}
+                      className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        activeCategory === 'ALL'
+                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#6E9BF8] dark:border-[#223250]'
                           : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
                       }`}
                     >
-                      <HomeIcon className="h-3.5 w-3.5" />
-                      <span>Houses</span>
-                      <span className="text-[10px] font-mono opacity-70">
-                        {listingsData.filter((l) => (l.category || 'REAL_ESTATE') === 'REAL_ESTATE').length}
-                      </span>
+                      <ShoppingBag className="h-3.5 w-3.5" />
+                      <span>All</span>
+                      <span className="text-[10px] font-mono opacity-70">{listingsData.length}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveCategory('CARS')}
-                      aria-pressed={activeCategory === 'CARS'}
-                      className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        activeCategory === 'CARS'
-                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#6E9BF8] dark:border-[#223250]'
-                          : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
-                      }`}
-                    >
-                      <Car className="h-3.5 w-3.5" />
-                      <span>Vehicles</span>
-                      <span className="text-[10px] font-mono opacity-70">
-                        {listingsData.filter((l) => l.category === 'CARS').length}
-                      </span>
-                    </button>
+                    {LISTING_CATEGORIES.map((catId) => {
+                      const meta = MARKETPLACE_CATEGORIES[catId]
+                      const count = listingsData.filter((l) => normalizeCategory(l.category) === catId).length
+                      const Icon =
+                        catId === 'REAL_ESTATE'
+                          ? HomeIcon
+                          : catId === 'CARS'
+                            ? Car
+                            : catId === 'ELECTRONICS'
+                              ? Smartphone
+                              : catId === 'FASHION'
+                                ? Shirt
+                                : catId === 'HOME_GOODS'
+                                  ? Sofa
+                                  : Package
+                      return (
+                        <button
+                          key={catId}
+                          type="button"
+                          onClick={() => setActiveCategory(catId)}
+                          aria-pressed={activeCategory === catId}
+                          className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                            activeCategory === catId
+                              ? 'bg-white text-[#3B6FE0] shadow-xs border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#7FA8FF] dark:border-[#223250]'
+                              : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4]'
+                          }`}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                          <span>{meta.shortLabel}</span>
+                          <span className="text-[10px] font-mono opacity-70">{count}</span>
+                        </button>
+                      )
+                    })}
                   </div>
 
                   <div className="flex items-center rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1 shrink-0">
@@ -1013,12 +1042,12 @@ export default function Home() {
                         onReset={resetFilters}
                         category={activeCategory}
                         otherCategoryCount={
-                          activeCategory === 'REAL_ESTATE'
-                            ? listingsData.filter((l) => l.category === 'CARS').length
-                            : listingsData.filter((l) => (l.category || 'REAL_ESTATE') === 'REAL_ESTATE').length
+                          activeCategory === 'ALL'
+                            ? 0
+                            : listingsData.filter((l) => normalizeCategory(l.category) !== activeCategory).length
                         }
                         onSwitchCategory={() => {
-                          setActiveCategory(activeCategory === 'REAL_ESTATE' ? 'CARS' : 'REAL_ESTATE')
+                          setActiveCategory('ALL')
                           resetFilters()
                         }}
                       />
@@ -1135,6 +1164,7 @@ export default function Home() {
         filters={filters}
         onChange={patchFilters}
         onReset={resetFilters}
+        category={activeCategory}
       />
       <ListingDetail
         listing={selected}
@@ -1161,8 +1191,8 @@ export default function Home() {
           setDetailOpen(false)
           setPendingDirectMessage({
             targetUserId: listing.sellerId,
-            targetName: listing.sellerName || (listing.category === 'CARS' ? 'Vehicle Seller' : 'Property Agent'),
-            targetRole: (listing.sellerRole as any) || (listing.category === 'CARS' ? 'TENANT' : 'AGENT'),
+            targetName: listing.sellerName || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'Property Agent' : 'Seller'),
+            targetRole: (listing.sellerRole as any) || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'AGENT' : 'TENANT'),
             listing,
           })
           setBottomTab('chat')
@@ -1171,8 +1201,8 @@ export default function Home() {
           if (!listing.sellerId) return
           setSellerProfileUser({
             id: listing.sellerId,
-            fullName: listing.sellerName || (listing.category === 'CARS' ? 'Vehicle Seller' : 'Property Agent'),
-            role: listing.sellerRole || (listing.category === 'CARS' ? 'TENANT' : 'AGENT'),
+            fullName: listing.sellerName || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'Property Agent' : 'Seller'),
+            role: listing.sellerRole || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'AGENT' : 'TENANT'),
           })
           setSellerProfileOpen(true)
         }}
@@ -1281,7 +1311,7 @@ export default function Home() {
 
 function EmptyState({
   onReset,
-  category,
+  category = 'ALL',
   otherCategoryCount,
   onSwitchCategory,
 }: {
@@ -1290,20 +1320,20 @@ function EmptyState({
   otherCategoryCount?: number
   onSwitchCategory?: () => void
 }) {
-  const isCars = category === 'CARS'
-  const otherLabel = isCars ? 'houses' : 'vehicles'
+  const isAll = category === 'ALL'
+  const categoryLabel = isAll ? 'listings' : getCategoryMeta(category).pluralLabel
   return (
     <div className="text-center py-16 px-4 rounded-2xl bg-white dark:bg-[#0B1220] border border-[#DCE7F7] dark:border-[#223250] shadow-sm my-4 max-w-md mx-auto">
       <div className="mx-auto h-12 w-12 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center mb-3">
         <Search className="h-5 w-5 text-[#2A54BF] dark:text-[#6E9BF8]" />
       </div>
       <h3 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
-        No {isCars ? 'vehicles' : 'houses'} match your filters
+        No {categoryLabel} match your filters
       </h3>
       <p className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] mt-1.5 mb-5 max-w-xs mx-auto">
         {(otherCategoryCount ?? 0) > 0
-          ? `There ${otherCategoryCount === 1 ? 'is' : 'are'} ${otherCategoryCount} ${otherLabel} available right now.`
-          : 'Try adjusting your budget range, changing the city, or removing amenity restrictions.'}
+          ? `There ${otherCategoryCount === 1 ? 'is' : 'are'} ${otherCategoryCount} other marketplace ${otherCategoryCount === 1 ? 'listing' : 'listings'} available right now.`
+          : 'Try adjusting your budget range, changing the city, or removing filter restrictions.'}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         {(otherCategoryCount ?? 0) > 0 && onSwitchCategory && (
@@ -1312,7 +1342,7 @@ function EmptyState({
             onClick={onSwitchCategory}
             className="bg-white hover:bg-[#F6F9FF] dark:bg-[#16233A] dark:hover:bg-[#101A2B] text-[#2A54BF] dark:text-[#6E9BF8] border border-[#DCE7F7] dark:border-[#223250] font-semibold text-xs px-4 h-9 cursor-pointer"
           >
-            Browse {otherCategoryCount} {otherLabel}
+            Browse all {otherCategoryCount} listings
           </Button>
         )}
         <Button

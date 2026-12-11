@@ -30,10 +30,22 @@ import {
   ShieldCheck,
   Sparkles,
   X,
+  Smartphone,
+  Shirt,
+  Sofa,
+  Package,
 } from 'lucide-react'
 import type { MockListing } from '@/lib/mock-data'
 import type { AuthedUser } from '@/lib/user-auth'
 import { NIGERIA_STATES } from '@/lib/nigeria-states'
+import {
+  LISTING_CATEGORIES,
+  MARKETPLACE_CATEGORIES,
+  ITEM_CONDITIONS,
+  DELIVERY_OPTIONS,
+  getCategoryMeta,
+  type ListingCategoryType,
+} from '@/lib/categories'
 
 interface ListPropertyDialogProps {
   open: boolean
@@ -63,10 +75,19 @@ export default function ListPropertyDialog({
   )
   const canPostCar = Boolean(user && user.canSellCars !== false)
 
-  // Category selection: REAL_ESTATE (approved agents/admins) or CARS (any active user)
-  const [category, setCategory] = useState<'REAL_ESTATE' | 'CARS'>(
+  // Category selection: REAL_ESTATE (approved agents/admins) or CARS & Marketplace items (any active user)
+  const [category, setCategory] = useState<ListingCategoryType>(
     canPostProperty ? 'REAL_ESTATE' : 'CARS'
   )
+
+  // Marketplace item fields (ELECTRONICS, FASHION, HOME_GOODS, OTHER_ITEMS)
+  const [itemSubcategory, setItemSubcategory] = useState('')
+  const [itemBrand, setItemBrand] = useState('')
+  const [itemCondition, setItemCondition] = useState<string>(ITEM_CONDITIONS[0])
+  const [itemPrice, setItemPrice] = useState('')
+  const [itemDelivery, setItemDelivery] = useState<string>(DELIVERY_OPTIONS[0])
+  const [itemNegotiable, setItemNegotiable] = useState(true)
+  const [itemQuantity, setItemQuantity] = useState('1')
 
   // Vehicle fields (for CARS)
   const [carMake, setCarMake] = useState('')
@@ -257,6 +278,63 @@ export default function ListPropertyDialog({
       return
     }
 
+    if (category !== 'REAL_ESTATE') {
+      const priceNum = parseInt(itemPrice, 10)
+      if (!title.trim() || isNaN(priceNum) || priceNum <= 0) {
+        setError('Please enter an item title and a valid price in Naira.')
+        return
+      }
+
+      const categoryMeta = getCategoryMeta(category)
+      setLoading(true)
+      try {
+        const res = await fetch('/api/listings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            category,
+            title: title.trim(),
+            subcategory: itemSubcategory || categoryMeta.subcategories[0],
+            brand: itemBrand.trim(),
+            condition: itemCondition,
+            deliveryOption: itemDelivery,
+            negotiable: itemNegotiable,
+            quantity: parseInt(itemQuantity, 10) || 1,
+            price: priceNum,
+            city: city.trim() || stateName,
+            state: stateName,
+            area: area.trim() || city.trim() || stateName,
+            description: description.trim() || `${itemCondition} ${title.trim()} available in ${area || city || stateName}.`,
+            photos,
+            videoUrl,
+          }),
+        })
+
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || `Failed to publish ${categoryMeta.singularLabel}`)
+
+        onListingCreated(data.listing, data.user)
+        setSuccess(true)
+        setTimeout(() => {
+          setSuccess(false)
+          onOpenChange(false)
+          setTitle('')
+          setItemSubcategory('')
+          setItemBrand('')
+          setItemPrice('')
+          setItemQuantity('1')
+          setDescription('')
+          setPhotos([])
+          setVideoUrl('')
+        }, 1600)
+      } catch (err: any) {
+        setError(err.message || 'Something went wrong while publishing the item.')
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
+
     const rentNum = parseInt(annualRent, 10)
     if (isNaN(rentNum) || rentNum <= 0) {
       setError('Please specify a valid annual rent in Naira.')
@@ -332,11 +410,11 @@ export default function ListPropertyDialog({
             <div className="h-7 w-7 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center">
               <Building className="h-4 w-4 text-amber-200" />
             </div>
-            <span className="font-bold tracking-tight text-lg text-white">List Your Property</span>
+            <span className="font-bold tracking-tight text-lg text-white">List on Mapstar</span>
           </div>
-          <DialogTitle className="sr-only">List Your Property</DialogTitle>
+          <DialogTitle className="sr-only">List on Mapstar</DialogTitle>
           <DialogDescription className="text-amber-100/80 text-xs">
-            Connect directly with tenants and buyers across all 36 Nigerian states &amp; FCT.
+            Sell items, vehicles, or list properties across all 36 Nigerian states &amp; FCT.
           </DialogDescription>
         </div>
 
@@ -369,9 +447,9 @@ export default function ListPropertyDialog({
               <div className="mx-auto h-12 w-12 rounded-full bg-amber-50 dark:bg-[#2A1810] border border-amber-300 dark:border-[#523018] flex items-center justify-center">
                 <CheckCircle2 className="h-7 w-7 text-[#78350F] dark:text-[#E0904E]" />
               </div>
-              <h3 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">Property Listed Successfully!</h3>
+              <h3 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">Listing Published Successfully!</h3>
               <p className="text-xs text-[#7C6859] dark:text-[#B8A598] max-w-sm mx-auto">
-                Your listing is now live on the Mapstar map and list views for verified tenants to explore.
+                Your listing is now live on Mapstar for buyers and tenants to explore.
               </p>
             </div>
           ) : (
@@ -383,59 +461,59 @@ export default function ListPropertyDialog({
                 </div>
               )}
 
-              {/* CATEGORY SELECTION: PROPERTY (APPROVED AGENTS) VS VEHICLE (ANY ACTIVE USER) */}
+              {/* CATEGORY SELECTION */}
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
                   1. What would you like to list?
                 </Label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCategory('REAL_ESTATE')
-                      setError(null)
-                    }}
-                    className={`flex flex-col p-3 rounded-xl border text-left transition cursor-pointer ${
-                      category === 'REAL_ESTATE'
-                        ? 'border-[#78350F] bg-amber-50 ring-1 ring-[#78350F] text-[#78350F] dark:bg-[#2A1810] dark:border-[#B45309] dark:ring-[#B45309] dark:text-[#E0904E]'
-                        : 'border-[#E5DAC8] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#3B2314] dark:border-[#382618] dark:bg-[#120C08] dark:hover:bg-[#24160E] dark:text-stone-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="flex items-center gap-1.5 font-semibold text-xs text-[#271810] dark:text-[#FAF6F0]">
-                        <Home className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
-                        <span>Property</span>
-                      </div>
-                      {category === 'REAL_ESTATE' && <Check className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
-                    </div>
-                    <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-tight">
-                      {canPostProperty ? 'Approved Agent · Publish rentals' : 'Requires Admin Agent Approval'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCategory('CARS')
-                      setError(null)
-                    }}
-                    className={`flex flex-col p-3 rounded-xl border text-left transition cursor-pointer ${
-                      category === 'CARS'
-                        ? 'border-[#78350F] bg-amber-50 ring-1 ring-[#78350F] text-[#78350F] dark:bg-[#2A1810] dark:border-[#B45309] dark:ring-[#B45309] dark:text-[#E0904E]'
-                        : 'border-[#E5DAC8] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#3B2314] dark:border-[#382618] dark:bg-[#120C08] dark:hover:bg-[#24160E] dark:text-stone-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="flex items-center gap-1.5 font-semibold text-xs text-[#271810] dark:text-[#FAF6F0]">
-                        <Car className="h-4 w-4 text-[#78350F] dark:text-[#E0904E]" />
-                        <span>Vehicle</span>
-                      </div>
-                      {category === 'CARS' && <Check className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
-                    </div>
-                    <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] leading-tight">
-                      Sell a car directly · Open to all users
-                    </span>
-                  </button>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {LISTING_CATEGORIES.map((catId) => {
+                    const meta = MARKETPLACE_CATEGORIES[catId]
+                    const isSelected = category === catId
+                    const Icon =
+                      catId === 'REAL_ESTATE'
+                        ? Home
+                        : catId === 'CARS'
+                          ? Car
+                          : catId === 'ELECTRONICS'
+                            ? Smartphone
+                            : catId === 'FASHION'
+                              ? Shirt
+                              : catId === 'HOME_GOODS'
+                                ? Sofa
+                                : Package
+                    return (
+                      <button
+                        key={catId}
+                        type="button"
+                        onClick={() => {
+                          setCategory(catId)
+                          setItemSubcategory(meta.subcategories[0] || '')
+                          setError(null)
+                        }}
+                        className={`flex flex-col p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                          isSelected
+                            ? 'border-[#78350F] bg-amber-50 ring-1 ring-[#78350F] text-[#78350F] dark:bg-[#2A1810] dark:border-[#B45309] dark:ring-[#B45309] dark:text-[#E0904E]'
+                            : 'border-[#E5DAC8] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#3B2314] dark:border-[#382618] dark:bg-[#120C08] dark:hover:bg-[#24160E] dark:text-stone-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center gap-1.5 font-semibold text-xs text-[#271810] dark:text-[#FAF6F0]">
+                            <Icon className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />
+                            <span>{meta.shortLabel}</span>
+                          </div>
+                          {isSelected && <Check className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
+                        </div>
+                        <span className="text-[10px] text-[#7C6859] dark:text-[#B8A598] leading-tight line-clamp-2">
+                          {catId === 'REAL_ESTATE'
+                            ? canPostProperty
+                              ? 'Approved Agent · Rentals'
+                              : 'Requires Agent Approval'
+                            : meta.description}
+                        </span>
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
 
@@ -594,6 +672,147 @@ export default function ListPropertyDialog({
                       onChange={(e) => setTitle(e.target.value)}
                       className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
                     />
+                  </div>
+                </div>
+              ) : category !== 'REAL_ESTATE' ? (
+                <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
+                  <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                    2. {getCategoryMeta(category).label} Details
+                  </Label>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Item Title *</Label>
+                    <Input
+                      required
+                      placeholder="e.g. iPhone 15 Pro Max 256GB, Nike Air Force 1, 6-Seater Sofa..."
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Subcategory</Label>
+                      <select
+                        value={itemSubcategory || getCategoryMeta(category).subcategories[0]}
+                        onChange={(e) => setItemSubcategory(e.target.value)}
+                        className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
+                      >
+                        {getCategoryMeta(category).subcategories.map((sub) => (
+                          <option key={sub} value={sub}>
+                            {sub}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Condition</Label>
+                      <select
+                        value={itemCondition}
+                        onChange={(e) => setItemCondition(e.target.value)}
+                        className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
+                      >
+                        {ITEM_CONDITIONS.map((cond) => (
+                          <option key={cond} value={cond}>
+                            {cond}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Brand (Optional)</Label>
+                      <Input
+                        placeholder="e.g. Apple, Samsung, Zara"
+                        value={itemBrand}
+                        onChange={(e) => setItemBrand(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Price (₦) *</Label>
+                      <Input
+                        required
+                        type="number"
+                        placeholder="e.g. 250000"
+                        value={itemPrice}
+                        onChange={(e) => setItemPrice(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Quantity</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={itemQuantity}
+                        onChange={(e) => setItemQuantity(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Delivery</Label>
+                      <select
+                        value={itemDelivery}
+                        onChange={(e) => setItemDelivery(e.target.value)}
+                        className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
+                      >
+                        {DELIVERY_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-[#271810] dark:text-[#FAF6F0] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={itemNegotiable}
+                      onChange={(e) => setItemNegotiable(e.target.checked)}
+                      className="rounded border-[#E5DAC8]"
+                    />
+                    <span>Price is negotiable (open to offers)</span>
+                  </label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">State</Label>
+                      <select
+                        value={stateName}
+                        onChange={(e) => setStateName(e.target.value)}
+                        className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs"
+                      >
+                        {NIGERIA_STATES.map((s) => (
+                          <option key={s.name} value={s.name}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City / Town *</Label>
+                      <Input
+                        required
+                        placeholder="e.g. Ikeja, Wuse, Owerri"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Area / Market</Label>
+                      <Input
+                        placeholder="e.g. Computer Village"
+                        value={area}
+                        onChange={(e) => setArea(e.target.value)}
+                        className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                      />
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -996,7 +1215,7 @@ export default function ListPropertyDialog({
               >
                 {loading ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Publishing Lodge Listing…
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Publishing Listing...
                   </>
                 ) : (
                   <>

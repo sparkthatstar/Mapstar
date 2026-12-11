@@ -5,6 +5,8 @@
  * Coordinates are real lat/lng for Owerri & Enugu anchor neighborhoods.
  */
 
+import type { ListingCategoryType } from './categories'
+
 export type PinStatus =
   | 'AVAILABLE'
   | 'COMING_SOON'
@@ -14,7 +16,7 @@ export type PinStatus =
 
 export interface MockListing {
   id: string
-  category?: 'REAL_ESTATE' | 'CARS'
+  category?: ListingCategoryType
   propertyId: string | null
   sellerId?: string | null
   sellerName?: string | null
