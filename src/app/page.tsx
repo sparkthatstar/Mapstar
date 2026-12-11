@@ -890,23 +890,6 @@ export default function Home() {
               <HelpCircle className="h-4 w-4" />
               <span className="hidden sm:inline ml-1.5">Guide</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!user) {
-                  setAuthMode('login')
-                  setAuthOpen(true)
-                } else {
-                  setListPropertyOpen(true)
-                }
-              }}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-[#2A54BF] hover:bg-[#1E40AF] dark:bg-[#2E5CCB] dark:hover:bg-[#3B6FE0] text-white text-xs font-bold shadow-xs shadow-[#2A54BF]/25 transition cursor-pointer"
-              title="List an item, vehicle, auction, or property"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Sell / List</span>
-            </button>
           </div>
         </div>
       </header>
