@@ -525,22 +525,32 @@ export default function Home() {
       if (activeCategory !== 'ALL' && normalizeCategory(l.category) !== activeCategory) return false
       if (activeCity && l.city !== activeCity) return false
       if (filters.city && l.city !== filters.city) return false
-      if (filters.propertyTypes.length && !filters.propertyTypes.includes(l.propertyType)) return false
+      const itemCategory = normalizeCategory(l.category)
       if (l.annualRent < filters.minRent) return false
-      if (filters.maxRent < DEFAULT_FILTERS.maxRent && l.annualRent > filters.maxRent) return false
+      if (filters.maxRent > 0 && l.annualRent > filters.maxRent) return false
       if (!filters.statuses.includes(l.status)) return false
-      if (filters.verifiedOnly && !l.physicallyVerified) return false
       if (filters.featuredOnly && !l.featured) return false
-      if (filters.fairPriceOnly && !l.fairPriceBadge) return false
       if (filters.has360 && !l.has360Tour) return false
       if (filters.hasVideo && !l.hasVideoWalkthrough) return false
-      if (filters.furnished && !l.furnished) return false
-      if (filters.hasBorehole && !l.hasBorehole) return false
-      if (filters.hasPrepaidMeter && !l.hasPrepaidMeter) return false
-      if (filters.hasInsideToilet && !l.hasInsideToilet) return false
-      if (filters.hasCCTV && !l.hasCCTV) return false
-      if (filters.hasGenerator && !l.hasGenerator) return false
-      if (filters.hasWiFi && !l.hasWiFi) return false
+      // House-only filters apply only to houses (vehicles/items pass through),
+      // so one filter set stays useful in the All view and every category.
+      if (itemCategory === 'REAL_ESTATE') {
+        if (filters.propertyTypes.length && !filters.propertyTypes.includes(l.propertyType)) return false
+        if (filters.verifiedOnly && !l.physicallyVerified) return false
+        if (filters.fairPriceOnly && !l.fairPriceBadge) return false
+        if (filters.furnished && !l.furnished) return false
+        if (filters.hasBorehole && !l.hasBorehole) return false
+        if (filters.hasPrepaidMeter && !l.hasPrepaidMeter) return false
+        if (filters.hasInsideToilet && !l.hasInsideToilet) return false
+        if (filters.hasCCTV && !l.hasCCTV) return false
+        if (filters.hasGenerator && !l.hasGenerator) return false
+        if (filters.hasWiFi && !l.hasWiFi) return false
+      }
+      // Condition applies to vehicles/marketplace items.
+      if (itemCategory !== 'REAL_ESTATE' && filters.conditions.length) {
+        const condition = String(l.details?.condition || l.propertyType || '')
+        if (!filters.conditions.includes(condition)) return false
+      }
       if (searchQuery) {
         const q = searchQuery.toLowerCase()
         const searchable = [
@@ -574,6 +584,24 @@ export default function Home() {
     }
     return r
   }, [listingsData, filters, activeCity, searchQuery, activeCategory])
+
+  // Filter options derived from the loaded listings (cities / conditions present in data)
+  const availableCities = useMemo(
+    () => [...new Set(listingsData.map((l) => l.city).filter(Boolean))].sort(),
+    [listingsData],
+  )
+  const availableConditions = useMemo(
+    () =>
+      [
+        ...new Set(
+          listingsData
+            .filter((l) => normalizeCategory(l.category) !== 'REAL_ESTATE')
+            .map((l) => String(l.details?.condition || l.propertyType || ''))
+            .filter(Boolean),
+        ),
+      ].sort(),
+    [listingsData],
+  )
 
   const selected = useMemo(
     () => filtered.find((l) => l.id === selectedId) ?? listingsData.find((l) => l.id === selectedId) ?? null,
@@ -1349,6 +1377,8 @@ export default function Home() {
         onChange={patchFilters}
         onReset={resetFilters}
         category={activeCategory}
+        cities={availableCities}
+        conditions={availableConditions}
       />
       <ListingDetail
         listing={selected}

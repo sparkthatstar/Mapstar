@@ -18,6 +18,7 @@ export interface FilterState {
   city: string | null
   area: string | null
   propertyTypes: string[]
+  conditions: string[]
   minRent: number
   maxRent: number
   statuses: string[]
@@ -40,8 +41,11 @@ export const DEFAULT_FILTERS: FilterState = {
   city: null,
   area: null,
   propertyTypes: [],
+  conditions: [],
   minRent: 0,
-  maxRent: 2000000,
+  // No effective price cap by default (slider bound varies by category;
+  // this sentinel is above every bound, so nothing is price-excluded).
+  maxRent: 100000000,
   statuses: ['AVAILABLE', 'COMING_SOON', 'VERIFIED', 'UNDER_INSPECTION', 'RECENTLY_LET'],
   verifiedOnly: false,
   featuredOnly: false,
@@ -65,6 +69,10 @@ interface FilterPanelProps {
   onChange: (patch: Partial<FilterState>) => void
   onReset: () => void
   category?: MarketplaceBrowseCategory
+  /** Cities actually present in the current listings (falls back to Owerri/Enugu). */
+  cities?: string[]
+  /** Condition values present in vehicle/item listings (for the Condition chips). */
+  conditions?: string[]
 }
 
 const ALL_PROPERTY_TYPES = Object.keys(PROPERTY_TYPE_LABELS)
@@ -83,9 +91,19 @@ export default function FilterPanel({
   onChange,
   onReset,
   category = 'ALL',
+  cities,
+  conditions,
 }: FilterPanelProps) {
   const activeCount = countActive(filters)
   const isRealEstate = category === 'REAL_ESTATE'
+  const cityOptions = cities && cities.length > 0 ? cities : ['Owerri', 'Enugu']
+  // Price slider bound per category (houses rent-scale, vehicles/items higher).
+  const priceBound =
+    category === 'REAL_ESTATE' ? 2000000 : category === 'CARS' || category === 'ALL' ? 100000000 : 10000000
+  const priceStep = priceBound >= 100000000 ? 500000 : priceBound >= 10000000 ? 50000 : 25000
+  const priceRangeLabel = `\u20A6${Number(filters.minRent || 0).toLocaleString()} \u2014 ${
+    filters.maxRent >= priceBound ? 'No max' : `\u20A6${Number(filters.maxRent || 0).toLocaleString()}`
+  }`
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -95,7 +113,7 @@ export default function FilterPanel({
             <div className="flex items-center gap-2">
               <Filter className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />
               <SheetTitle className="text-lg font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
-                {isRealEstate ? 'Filter Lodges' : 'Filter Marketplace'}
+                Filter Listings
               </SheetTitle>
             </div>
             <div className="flex items-center gap-2 pr-6">
@@ -115,22 +133,32 @@ export default function FilterPanel({
             </div>
           </div>
           <SheetDescription className="text-xs text-[#2E4A68] dark:text-[#7F9CC4]">
-            {isRealEstate
-              ? 'Refine your lodge search across price, amenities, and trust signals.'
-              : 'Refine your marketplace search across price, location, and availability.'}
+            Refine by location, price, availability and more — for every category.
           </SheetDescription>
         </SheetHeader>
 
         <ScrollArea className="h-[calc(100vh-140px)] px-5 py-4">
+          {/* Sort */}
+          <section className="mb-5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2">Sort by</h4>
+            <select
+              value={filters.sort}
+              onChange={(e) => onChange({ sort: e.target.value })}
+              className="w-full h-9 rounded-md border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] px-3 text-xs"
+            >
+              <option value="newest">Newest first</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+          </section>
+
+          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
+
           {/* City */}
           <section className="mb-5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2">Location</h4>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { id: null, label: 'All cities' },
-                { id: 'Owerri', label: 'Owerri' },
-                { id: 'Enugu', label: 'Enugu' },
-              ].map((opt) => (
+            <div className="flex flex-wrap gap-2">
+              {[{ id: null, label: 'All cities' }, ...cityOptions.map((c) => ({ id: c as string | null, label: c }))].map((opt) => (
                 <button
                   key={opt.label}
                   onClick={() => onChange({ city: opt.id })}
@@ -152,17 +180,15 @@ export default function FilterPanel({
           <section className="mb-5">
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4]">
-                {isRealEstate ? 'Annual Rent Budget' : 'Price Budget'}
+                Price
               </h4>
-              <div className="text-xs font-mono font-bold text-[#2A54BF] dark:text-[#6E9BF8]">
-                â‚¦{Number(filters.minRent || 0).toLocaleString()} â€” â‚¦{Number(filters.maxRent || 0).toLocaleString()}
-              </div>
+              <div className="text-xs font-mono font-bold text-[#2A54BF] dark:text-[#6E9BF8]">{priceRangeLabel}</div>
             </div>
             <Slider
-              value={[filters.minRent, Math.min(filters.maxRent, 2000000)]}
+              value={[Math.min(filters.minRent, priceBound), Math.min(filters.maxRent, priceBound)]}
               min={0}
-              max={2000000}
-              step={25000}
+              max={priceBound}
+              step={priceStep}
               onValueChange={(v) => onChange({ minRent: v[0], maxRent: v[1] })}
               className="my-3"
             />
@@ -170,7 +196,7 @@ export default function FilterPanel({
             <div className="grid grid-cols-2 gap-2.5 mt-2">
               <div>
                 <label className="text-[10px] font-bold text-[#2E4A68] dark:text-[#7F9CC4] uppercase block mb-1">
-                  Min Rent (â‚¦)
+                  Min Price (â‚¦)
                 </label>
                 <div className="relative">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#2E4A68] dark:text-[#7F9CC4] pointer-events-none">
@@ -192,7 +218,7 @@ export default function FilterPanel({
               </div>
               <div>
                 <label className="text-[10px] font-bold text-[#2E4A68] dark:text-[#7F9CC4] uppercase block mb-1">
-                  Max Rent (â‚¦)
+                  Max Price (â‚¦)
                 </label>
                 <div className="relative">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#2E4A68] dark:text-[#7F9CC4] pointer-events-none">
@@ -202,10 +228,10 @@ export default function FilterPanel({
                     type="number"
                     min={0}
                     step={10000}
-                    value={filters.maxRent === 0 ? '' : filters.maxRent}
-                    placeholder="2,000,000"
+                    value={filters.maxRent >= priceBound ? '' : filters.maxRent}
+                    placeholder="No max"
                     onChange={(e) => {
-                      const val = e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
+                      const val = e.target.value === '' ? priceBound : Math.max(0, parseInt(e.target.value, 10) || 0)
                       onChange({ maxRent: val })
                     }}
                     className="h-9 pl-7 pr-2 text-xs font-mono bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
@@ -254,6 +280,45 @@ export default function FilterPanel({
             </>
           )}
 
+          {!isRealEstate && conditions && conditions.length > 0 && (
+            <>
+              <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
+
+              {/* Condition (vehicles & marketplace items) */}
+              <section className="mb-5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2.5">
+                  Condition
+                </h4>
+                <div className="grid grid-cols-2 gap-2">
+                  {conditions.map((cond) => {
+                    const checked = filters.conditions.includes(cond)
+                    return (
+                      <label
+                        key={cond}
+                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer transition ${
+                          checked
+                            ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#6E9BF8]'
+                            : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
+                        }`}
+                      >
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={() => {
+                            const next = checked
+                              ? filters.conditions.filter((x) => x !== cond)
+                              : [...filters.conditions, cond]
+                            onChange({ conditions: next })
+                          }}
+                        />
+                        <span className="truncate">{cond}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </section>
+            </>
+          )}
+
           <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
           {/* Availability / Pin status */}
@@ -291,29 +356,43 @@ export default function FilterPanel({
             </h4>
             <div className="space-y-3">
               <ToggleRow
-                label="Physically verified only"
-                desc="Lodge visited and checked by a Mapstar agent"
+                label="Mapstar verified only"
+                desc="Physically verified places and approved sellers"
                 checked={filters.verifiedOnly}
                 onChange={(v) => onChange({ verifiedOnly: v })}
               />
               <ToggleRow
-                label="Fair Price certified only"
+                label="Fair price only"
                 desc="Rent is within Â±10% of local median"
                 checked={filters.fairPriceOnly}
                 onChange={(v) => onChange({ fairPriceOnly: v })}
               />
               <ToggleRow
-                label="Featured lodges only"
-                desc="Verified high-priority lodges"
+                label="Featured only"
+                desc="Highlighted listings"
                 checked={filters.featuredOnly}
                 onChange={(v) => onChange({ featuredOnly: v })}
+              />
+              <ToggleRow
+                label="Has video"
+                desc="Listings with a video walkthrough"
+                checked={filters.hasVideo}
+                onChange={(v) => onChange({ hasVideo: v })}
+              />
+              <ToggleRow
+                label="Has 360° tour"
+                desc="Listings with a 360° tour"
+                checked={filters.has360}
+                onChange={(v) => onChange({ has360: v })}
               />
             </div>
           </section>
 
+          {(isRealEstate || category === 'ALL') && (
+            <>
           <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
-          {/* Amenities & Infrastructure */}
+          {/* Amenities & Infrastructure (houses only) */}
           <section className="mb-5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-3">
               Essential Amenities
@@ -357,6 +436,8 @@ export default function FilterPanel({
               />
             </div>
           </section>
+            </>
+          )}
         </ScrollArea>
 
         {/* Footer actions */}
@@ -408,7 +489,8 @@ function countActive(filters: FilterState): number {
   let c = 0
   if (filters.city !== null) c++
   if (filters.propertyTypes.length > 0) c += filters.propertyTypes.length
-  if (filters.minRent > 0 || filters.maxRent < 2000000) c++
+  if (filters.conditions.length > 0) c += filters.conditions.length
+  if (filters.minRent > 0 || filters.maxRent < DEFAULT_FILTERS.maxRent) c++
   if (filters.statuses.length < 5) c++
   if (filters.verifiedOnly) c++
   if (filters.featuredOnly) c++
