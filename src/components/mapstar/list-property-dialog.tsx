@@ -82,6 +82,7 @@ export default function ListPropertyDialog({
 
   // Marketplace item fields (ELECTRONICS, FASHION, HOME_GOODS, OTHER_ITEMS)
   const [itemSubcategory, setItemSubcategory] = useState('')
+  const [customSubcategory, setCustomSubcategory] = useState('')
   const [itemBrand, setItemBrand] = useState('')
   const [itemCondition, setItemCondition] = useState<string>(ITEM_CONDITIONS[0])
   const [itemPrice, setItemPrice] = useState('')
@@ -111,10 +112,10 @@ export default function ListPropertyDialog({
   const [description, setDescription] = useState('')
   const [status, setStatus] = useState<'AVAILABLE' | 'COMING_SOON' | 'UNDER_INSPECTION'>('AVAILABLE')
 
-  // Amenities
-  const [hasBorehole, setHasBorehole] = useState(true)
-  const [hasPrepaidMeter, setHasPrepaidMeter] = useState(true)
-  const [hasInsideToilet, setHasInsideToilet] = useState(true)
+  // Amenities (none preselected — posters tick only what the property has)
+  const [hasBorehole, setHasBorehole] = useState(false)
+  const [hasPrepaidMeter, setHasPrepaidMeter] = useState(false)
+  const [hasInsideToilet, setHasInsideToilet] = useState(false)
   const [hasGenerator, setHasGenerator] = useState(false)
   const [hasCCTV, setHasCCTV] = useState(false)
   const [hasWiFi, setHasWiFi] = useState(false)
@@ -216,8 +217,8 @@ export default function ListPropertyDialog({
     e.preventDefault()
     setError(null)
 
-    if (photos.length === 0) {
-      setError('Photos are required. Please upload at least one photo.')
+    if (photos.length === 0 && !videoUrl) {
+      setError('Please upload at least one photo or one video.')
       return
     }
 
@@ -294,7 +295,10 @@ export default function ListPropertyDialog({
           body: JSON.stringify({
             category,
             title: title.trim(),
-            subcategory: itemSubcategory || categoryMeta.subcategories[0],
+            subcategory:
+              (itemSubcategory || categoryMeta.subcategories[0]) === 'General / Other'
+                ? customSubcategory.trim() || 'General / Other'
+                : itemSubcategory || categoryMeta.subcategories[0],
             brand: itemBrand.trim(),
             condition: itemCondition,
             deliveryOption: itemDelivery,
@@ -320,6 +324,7 @@ export default function ListPropertyDialog({
           onOpenChange(false)
           setTitle('')
           setItemSubcategory('')
+          setCustomSubcategory('')
           setItemBrand('')
           setItemPrice('')
           setItemQuantity('1')
@@ -387,6 +392,15 @@ export default function ListPropertyDialog({
         setAgentFee('')
         setCustomAmenities([])
         setCustomAmenityInput('')
+        setHasBorehole(false)
+        setHasPrepaidMeter(false)
+        setHasInsideToilet(false)
+        setHasGenerator(false)
+        setHasCCTV(false)
+        setHasWiFi(false)
+        setFurnished(false)
+        setVideoUploadStatus('idle')
+        setVideoUploadMsg('')
         setDescription('')
         setAddress('')
         setPhotos([])
@@ -461,10 +475,141 @@ export default function ListPropertyDialog({
                 </div>
               )}
 
+              {/* MEDIA: PHOTOS & VIDEO — enlarged dynamic upload space at the top of the form.
+                  The same space is the upload control when empty and shows the uploaded
+                  photos/video once present (with add-more controls always available). */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                    1. Photos and Video
+                  </Label>
+                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                    * Photo or Video Required
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border-2 border-dashed border-[#C9A227]/70 dark:border-[#C9A227]/50 bg-[#FBF3D5]/40 dark:bg-[#241A08]/40 p-4 space-y-3 min-h-[190px] flex flex-col">
+                  {photos.length === 0 && !videoUrl && !uploadingPhotos && !uploadingVideo ? (
+                    <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
+                      <UploadCloud className="h-10 w-10 text-[#A9821A] dark:text-[#E4C35A] mb-2" />
+                      <p className="text-xs font-semibold text-[#3B2314] dark:text-[#FAF6F0]">Upload photos or a video</p>
+                      <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] mt-1 max-w-xs leading-relaxed">
+                        At least one photo or one video is required to publish. Use the buttons below — your uploads will appear right here.
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {photos.length > 0 && (
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                          {photos.map((url, idx) => (
+                            <div key={idx} className="relative group rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100">
+                              <img src={url} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
+                              <button
+                                type="button"
+                                onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                                className="absolute top-1 right-1 p-1 rounded-full bg-red-600/90 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                                title="Remove photo"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {uploadingVideo && (
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 animate-pulse">
+                          <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold">{videoUploadMsg || 'Uploading video...'}</p>
+                            <p className="text-[10px] text-amber-700/80 dark:text-amber-400/80">Please keep this dialog open while the video uploads.</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {videoUploadStatus === 'error' && (
+                        <div className="flex items-center justify-between p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-xs text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800/80">
+                          <span className="font-medium">{videoUploadMsg}</span>
+                          <button
+                            type="button"
+                            onClick={() => setVideoUploadStatus('idle')}
+                            className="text-red-600 dark:text-red-400 hover:underline text-[11px] font-bold ml-2 cursor-pointer"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      )}
+
+                      {videoUrl && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Video uploaded successfully
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVideoUrl('')
+                                setVideoUploadStatus('idle')
+                                setVideoUploadMsg('')
+                              }}
+                              className="inline-flex items-center gap-1 text-red-500 hover:text-red-700 text-xs font-semibold cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>Remove</span>
+                            </button>
+                          </div>
+                          <div className="relative rounded-lg overflow-hidden border border-[#E5DAC8] dark:border-[#382618] bg-black aspect-video max-h-52 flex items-center justify-center">
+                            <video
+                              src={videoUrl}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="w-full h-full object-contain"
+                            >
+                              Your browser does not support the video tag.
+                            </video>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#78350F] text-white hover:bg-[#854D0E] dark:bg-[#B45309] cursor-pointer shadow-xs">
+                      {uploadingPhotos ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
+                      <span>{uploadingPhotos ? 'Uploading...' : 'Upload Photos'}</span>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handlePhotoUpload}
+                        disabled={uploadingPhotos || uploadingVideo}
+                      />
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[#E5DAC8] dark:border-[#382618] bg-white dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shadow-xs transition">
+                      {uploadingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[#78350F] dark:text-[#E0904E]" /> : <UploadCloud className="h-3.5 w-3.5 text-slate-500" />}
+                      <span>{uploadingVideo ? 'Uploading...' : videoUrl ? 'Change Video' : 'Upload Video'}</span>
+                      <input
+                        type="file"
+                        accept="video/*"
+                        className="hidden"
+                        onChange={handleVideoUpload}
+                        disabled={uploadingPhotos || uploadingVideo}
+                      />
+                    </label>
+                    <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] ml-auto">
+                      {photos.length} photo{photos.length === 1 ? '' : 's'}{videoUrl ? ' · 1 video' : ''}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {/* CATEGORY SELECTION */}
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                  1. What would you like to list?
+                  2. What would you like to list?
                 </Label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {LISTING_CATEGORIES.map((catId) => {
@@ -489,20 +634,21 @@ export default function ListPropertyDialog({
                         onClick={() => {
                           setCategory(catId)
                           setItemSubcategory(meta.subcategories[0] || '')
+                          setCustomSubcategory('')
                           setError(null)
                         }}
                         className={`flex flex-col p-2.5 rounded-xl border text-left transition cursor-pointer ${
                           isSelected
-                            ? 'border-[#78350F] bg-amber-50 ring-1 ring-[#78350F] text-[#78350F] dark:bg-[#2A1810] dark:border-[#B45309] dark:ring-[#B45309] dark:text-[#E0904E]'
+                            ? 'border-[#C9A227] bg-[#FBF3D5] ring-1 ring-[#C9A227] text-[#7A5C00] dark:bg-[#2A2110] dark:border-[#C9A227] dark:ring-[#C9A227] dark:text-[#E4C35A]'
                             : 'border-[#E5DAC8] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#3B2314] dark:border-[#382618] dark:bg-[#120C08] dark:hover:bg-[#24160E] dark:text-stone-300'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1">
                           <div className="flex items-center gap-1.5 font-semibold text-xs text-[#271810] dark:text-[#FAF6F0]">
-                            <Icon className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />
+                            <Icon className={`h-3.5 w-3.5 ${isSelected ? 'text-[#B08A1E] dark:text-[#E4C35A]' : 'text-[#78350F] dark:text-[#E0904E]'}`} />
                             <span>{meta.shortLabel}</span>
                           </div>
-                          {isSelected && <Check className="h-3.5 w-3.5 text-[#78350F] dark:text-[#E0904E]" />}
+                          {isSelected && <Check className="h-3.5 w-3.5 text-[#B08A1E] dark:text-[#E4C35A]" />}
                         </div>
                         <span className="text-[10px] text-[#7C6859] dark:text-[#B8A598] leading-tight line-clamp-2">
                           {catId === 'REAL_ESTATE'
@@ -529,7 +675,7 @@ export default function ListPropertyDialog({
               ) : category === 'CARS' ? (
                 <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                   <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                    2. Vehicle Specifications
+                    3. Vehicle Specifications
                   </Label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -677,7 +823,7 @@ export default function ListPropertyDialog({
               ) : category !== 'REAL_ESTATE' ? (
                 <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                   <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                    2. {getCategoryMeta(category).label} Details
+                    3. {getCategoryMeta(category).label} Details
                   </Label>
 
                   <div className="space-y-1">
@@ -705,6 +851,14 @@ export default function ListPropertyDialog({
                           </option>
                         ))}
                       </select>
+                      {(itemSubcategory || getCategoryMeta(category).subcategories[0]) === 'General / Other' && (
+                        <Input
+                          placeholder="Specify e.g. Generator, Tools, Furniture..."
+                          value={customSubcategory}
+                          onChange={(e) => setCustomSubcategory(e.target.value)}
+                          className="mt-2 h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618]"
+                        />
+                      )}
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Condition</Label>
@@ -820,7 +974,7 @@ export default function ListPropertyDialog({
               {/* BASIC DETAILS */}
               <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                 <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                  2. Lodge Details
+                  3. Lodge Details
                 </Label>
 
                 <div className="space-y-1">
@@ -923,7 +1077,7 @@ export default function ListPropertyDialog({
               {/* FINANCIALS */}
               <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                 <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                  3. Pricing & Fees
+                  4. Pricing & Fees
                 </Label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -961,7 +1115,7 @@ export default function ListPropertyDialog({
               {/* AMENITIES */}
               <div className="space-y-2 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                 <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                  4. Key Amenities Included
+                  5. Key Amenities Included
                 </Label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {[
@@ -1057,7 +1211,7 @@ export default function ListPropertyDialog({
               {/* DESCRIPTION */}
               <div className="space-y-1 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                 <Label htmlFor="prop-desc" className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
-                  Brief Lodge Description
+                  Brief Description
                 </Label>
                 <Textarea
                   id="prop-desc"
@@ -1069,143 +1223,6 @@ export default function ListPropertyDialog({
                 />
               </div>
 
-              {/* MEDIA: PHOTOS & VIDEO (REQUIRED, STORED IN SUPABASE) */}
-              <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
-                    5. Photos &amp; Video Walkthrough
-                  </Label>
-                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                    * Photos Required
-                  </span>
-                </div>
-
-                {/* Upload Photos */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#7C6859] dark:text-[#B8A598] font-medium flex items-center gap-1">
-                      <ImageIcon className="h-3.5 w-3.5" /> Lodge Photos ({photos.length} uploaded)
-                    </span>
-                    <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#78350F] text-white hover:bg-[#854D0E] dark:bg-[#B45309] cursor-pointer shadow-xs">
-                      {uploadingPhotos ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
-                      <span>{uploadingPhotos ? 'Uploading...' : 'Upload Photos'}</span>
-                      <input
-                        type="file"
-                        multiple
-                        accept="image/*"
-                        className="hidden"
-                        onChange={handlePhotoUpload}
-                        disabled={uploadingPhotos || uploadingVideo}
-                      />
-                    </label>
-                  </div>
-
-                  {photos.length > 0 ? (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
-                      {photos.map((url, idx) => (
-                        <div key={idx} className="relative group rounded-lg overflow-hidden border border-slate-200 aspect-video bg-slate-100">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={url} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
-                          <button
-                            type="button"
-                            onClick={() => setPhotos((prev) => prev.filter((_, i) => i !== idx))}
-                            className="absolute top-1 right-1 p-1 rounded-full bg-red-600/90 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer"
-                            title="Remove photo"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="p-3.5 rounded-xl border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 text-center">
-                      <p className="text-xs text-amber-800 dark:text-amber-300 font-medium">
-                        No photos uploaded yet. Upload at least 1 photo to publish this listing.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Upload Video Walkthrough */}
-                <div className="space-y-2 pt-2 border-t border-dashed border-[#E5DAC8]/70 dark:border-[#382618]/70">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#7C6859] dark:text-[#B8A598] font-medium flex items-center gap-1">
-                      <Video className="h-3.5 w-3.5" /> Video Walkthrough (Optional)
-                    </span>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shadow-xs transition">
-                      {uploadingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[#78350F] dark:text-[#E0904E]" /> : <UploadCloud className="h-3.5 w-3.5 text-slate-500" />}
-                      <span>{uploadingVideo ? 'Uploading...' : videoUrl ? 'Change Video' : 'Upload Video'}</span>
-                      <input
-                        type="file"
-                        accept="video/*"
-                        className="hidden"
-                        onChange={handleVideoUpload}
-                        disabled={uploadingPhotos || uploadingVideo}
-                      />
-                    </label>
-                  </div>
-
-                  {/* Status Banner */}
-                  {uploadingVideo && (
-                    <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 animate-pulse">
-                      <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold">{videoUploadMsg || 'Uploading video walkthrough...'}</p>
-                        <p className="text-[10px] text-amber-700/80 dark:text-amber-400/80">Please keep this dialog open while the video uploads.</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {videoUploadStatus === 'error' && (
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-red-50 dark:bg-red-950/40 text-xs text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800/80">
-                      <span className="font-medium">{videoUploadMsg}</span>
-                      <button
-                        type="button"
-                        onClick={() => setVideoUploadStatus('idle')}
-                        className="text-red-600 dark:text-red-400 hover:underline text-[11px] font-bold ml-2 cursor-pointer"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Video Player & Success State */}
-                  {videoUrl && (
-                    <div className="space-y-2 p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618]">
-                      <div className="flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Video uploaded successfully
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setVideoUrl('')
-                            setVideoUploadStatus('idle')
-                            setVideoUploadMsg('')
-                          }}
-                          className="inline-flex items-center gap-1 text-red-500 hover:text-red-700 text-xs font-semibold cursor-pointer"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          <span>Remove</span>
-                        </button>
-                      </div>
-
-                      {/* Interactive Video Player */}
-                      <div className="relative rounded-lg overflow-hidden border border-[#E5DAC8] dark:border-[#382618] bg-black aspect-video max-h-52 flex items-center justify-center">
-                        <video
-                          src={videoUrl}
-                          controls
-                          playsInline
-                          preload="metadata"
-                          className="w-full h-full object-contain"
-                        >
-                          Your browser does not support the video tag.
-                        </video>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
 
               {/* SUBMIT BUTTON */}
               <Button

@@ -395,9 +395,9 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      if (!Array.isArray(photos) || photos.length === 0) {
+      if ((!Array.isArray(photos) || photos.length === 0) && !videoUrl) {
         return NextResponse.json(
-          { error: 'At least one photo of the vehicle is required.' },
+          { error: 'At least one photo or video of the vehicle is required.' },
           { status: 400 }
         )
       }
@@ -468,9 +468,9 @@ export async function POST(req: NextRequest) {
         )
       }
 
-      if (!Array.isArray(photos) || photos.length === 0) {
+      if ((!Array.isArray(photos) || photos.length === 0) && !videoUrl) {
         return NextResponse.json(
-          { error: 'At least one photo of the item is required.' },
+          { error: 'At least one photo or video of the item is required.' },
           { status: 400 }
         )
       }
@@ -541,9 +541,9 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    if (!Array.isArray(photos) || photos.length === 0) {
+    if ((!Array.isArray(photos) || photos.length === 0) && !videoUrl) {
       return NextResponse.json(
-        { error: 'At least one photo of the property/lodge is required to be uploaded.' },
+        { error: 'At least one photo or video is required to publish this listing.' },
         { status: 400 }
       )
     }
