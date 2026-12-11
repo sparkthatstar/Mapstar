@@ -1104,11 +1104,12 @@ export async function GET(req: NextRequest) {
     // 7. Regular channel messages fetch
     const channelId = searchParams.get('channelId') || 'world-square'
     const limit = parseInt(searchParams.get('limit') || '100', 10)
+    const latestOnly = searchParams.get('latest') === '1'
 
     const rawMessages = await db.chatMessage.findMany({
       where: { channelId },
-      orderBy: { createdAt: 'asc' },
-      take: Math.min(limit, 300),
+      orderBy: { createdAt: latestOnly ? 'desc' : 'asc' },
+      take: latestOnly ? 10 : Math.min(limit, 300),
       select: {
         id: true,
         channelId: true,
@@ -1122,13 +1123,14 @@ export async function GET(req: NextRequest) {
 
     // Never expose internal signaling/control rows as chat bubbles. Call logs
     // are kept so the "Voice call" card still renders after a call.
-    const messages = rawMessages.filter(
+    const visibleMessages = rawMessages.filter(
       (m) =>
         !m.content.startsWith('[INCOMING_CALL:') &&
         !m.content.startsWith('[CALL_INITIATE:') &&
         !m.content.startsWith('[CALL_SIGNAL:') &&
         !m.content.startsWith('[CALL_STATUS:')
     )
+    const messages = latestOnly ? visibleMessages.slice(0, 1).reverse() : visibleMessages
 
     // Fetch channel metadata & moderation info if applicable
     let channelMeta: any = null

@@ -203,7 +203,7 @@ model Listing {
   annualRent          Int
   cautionFee          Int           @default(0)
   legalFee            Int           @default(0)
-  agentFeeCap         Int           @default(0)
+  agentFee            Int           @default(0)
   availableFrom       DateTime      @default(now())
   vacatingDate        DateTime?
   comingSoon          Boolean       @default(false)
@@ -267,7 +267,6 @@ enum ListingStatus {
 model FeeConfig {
   id                         String   @id @default(cuid())
   successFeePercent          Float    @default(3.0)
-  agentFeeCapPercent         Float    @default(5.0)
   tenantServiceFeeNaira      Int      @default(3000)
   agreementFeeNaira          Int      @default(3000)
   featuredBoost7DayNaira     Int      @default(5000)

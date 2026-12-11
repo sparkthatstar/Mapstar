@@ -638,8 +638,8 @@ function OverviewTab({
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <ActionCard
-            title="Adjust fee caps"
-            description="Change success fee, agent cap, tenant service fee, agreement fee, and bounty rates."
+            title="Adjust fees"
+            description="Change success fee, tenant service fee, agreement fee, and bounty rates."
             cta="Open fee config"
             icon={<DollarSign className="h-5 w-5" />}
             onClick={() => onNavigate('fees')}
@@ -667,9 +667,8 @@ function OverviewTab({
               Current fee policy snapshot
             </h2>
             <div className="rounded-xl border border-slate-800 overflow-hidden text-sm bg-[#070A12]">
-              <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-slate-800">
+              <div className="grid grid-cols-2 sm:grid-cols-3 divide-x divide-slate-800">
                 <FeeSnap label="Success fee" value={`${fees.successFeePercent}%`} />
-                <FeeSnap label="Agent cap" value={`${fees.agentFeeCapPercent}%`} />
                 <FeeSnap label="Stamp duty" value={`${fees.stampDutyPercent}%`} />
                 <FeeSnap label="Fair Price tol." value={`±${fees.fairPriceTolerancePercent}%`} />
               </div>
@@ -795,7 +794,7 @@ function FeesTab() {
         <div>
           <h1 className="text-xl font-bold text-slate-900">Fee Configuration</h1>
           <p className="text-sm text-slate-500 mt-1">
-            All fee caps, rates, and bounties are regulated here. Changes apply to all new transactions immediately.
+            All fees, rates, and bounties are regulated here. Changes apply to all new transactions immediately.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -817,9 +816,8 @@ function FeesTab() {
 
           <Separator />
 
-          <Section title="Landlord & Agent fees" subtitle="Caps enforced on every listing">
+          <Section title="Landlord & Agent fees" subtitle="Fees applied on every listing">
             <FeeField label="Success fee (Mapstar commission)" unit="%" step={0.5} value={config.successFeePercent} onChange={(v) => patch('successFeePercent', v)} help="Percent of annual rent, charged on deposit release" />
-            <FeeField label="Agent fee cap (hard ceiling)" unit="%" step={0.5} value={config.agentFeeCapPercent} onChange={(v) => patch('agentFeeCapPercent', v)} help="Maximum any agent can charge via Mapstar — kills excess fees" />
             <FeeField label="Verified agent annual subscription" unit="₦" value={config.verifiedAgentAnnualNaira} onChange={(v) => patch('verifiedAgentAnnualNaira', v)} help="Annual KYC refresh + verified badge" />
             <FeeField label="First-time landlord listing cap" unit="listings" value={config.firstTimeLandlordListingCap} onChange={(v) => patch('firstTimeLandlordListingCap', v)} help="New landlords limited to N listings until first tenancy completes" />
           </Section>
@@ -1396,7 +1394,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
               Applications to List Properties
             </h1>
             <p className="text-xs text-slate-400 mt-1">
-              Identity verification is handled securely via Persona API. Admin reviews applications to list properties as Landlord or Agent.
+              Identity verification is handled through applications reviewed by admins. Admin reviews applications to list properties as Landlord or Agent.
             </p>
           </div>
           <Button
@@ -1540,7 +1538,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
                         : 'bg-stone-500/20 text-stone-300 border-stone-500/40 text-[10px]'
                     }
                   >
-                    {acc.isIdentityVerified ? 'Persona Verified' : 'Unverified Identity'}
+                    {acc.isIdentityVerified ? 'Identity Verified' : 'Unverified Identity'}
                   </Badge>
                 </div>
 
@@ -1756,7 +1754,7 @@ function AgentLandlordChatsTab() {
                       </Badge>
                       {selectedThread.user?.ninVerified || selectedThread.user?.bvnVerified ? (
                         <Badge className="bg-emerald-500/20 text-emerald-300 text-[9px] border-emerald-500/30">
-                          Persona Verified
+                          Identity Verified
                         </Badge>
                       ) : null}
                     </div>
@@ -2449,7 +2447,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                     rows={3}
                     placeholder={
                       targetStatus === 'RESOLVED'
-                        ? 'e.g., Landlord agreed to refund excess agency fee of ₦38,888 within 24 hours. Formal warning issued for breach of 5% fee cap.'
+                        ? 'e.g., Landlord agreed to refund excess agency fee of ₦38,888 within 24 hours. Formal warning issued.'
                         : 'e.g., Reviewed documentation; charges complied with lease terms agreed before inspection.'
                     }
                     value={resolutionNotes}

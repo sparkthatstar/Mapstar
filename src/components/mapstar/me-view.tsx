@@ -59,11 +59,7 @@ export default function MeView({
   onLogout,
   onUserUpdated,
 }: MeViewProps) {
-  // 1. Identity Verification dialog state (Persona API - for all users)
-  const [identityModalOpen, setIdentityModalOpen] = useState(false)
-  const [personaLoading, setPersonaLoading] = useState(false)
-
-  // 2. Help & Support state (Simplified & effective, embedded under Me)
+  // 1. Help & Support state (Simplified & effective, embedded under Me)
   const [showComplaintForm, setShowComplaintForm] = useState(false)
   const [complaintCategory, setComplaintCategory] = useState('')
   const [otherCategory, setOtherCategory] = useState('')
@@ -203,17 +199,6 @@ export default function MeView({
     }
   }
 
-  // Dynamically inject Persona Embedded SDK script if not already present
-  useEffect(() => {
-    if (typeof window !== 'undefined' && !document.getElementById('persona-embedded-script')) {
-      const script = document.createElement('script')
-      script.id = 'persona-embedded-script'
-      script.src = 'https://embed.withpersona.com/v1/latest.js'
-      script.async = true
-      document.body.appendChild(script)
-    }
-  }, [])
-
   async function fetchMyApplications() {
     try {
       const res = await fetch('/api/verification')
@@ -237,111 +222,6 @@ export default function MeView({
         }
       }
     } catch {}
-  }
-
-  /**
-   * Launch Persona Identity Verification using official Persona API & SDK
-   */
-  async function handleStartPersona() {
-    if (!user) return
-    setPersonaLoading(true)
-
-    try {
-      const res = await fetch('/api/verification/persona', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      })
-      const data = await res.json()
-
-      if (!res.ok || !data.success) {
-        toast.error(data.error || 'Failed to initiate Persona verification.')
-        setPersonaLoading(false)
-        return
-      }
-
-      const PersonaSDK = (window as any).Persona
-      if (PersonaSDK && data.templateId) {
-        const client = new PersonaSDK.Client({
-          templateId: data.templateId,
-          environmentId: data.environmentId,
-          inquiryId: data.inquiryId?.startsWith('inq_') && data.mode === 'live' ? data.inquiryId : undefined,
-          sessionToken: data.sessionToken || undefined,
-          referenceId: user.id,
-          fields: {
-            nameFirst: user.fullName ? user.fullName.split(' ')[0] : undefined,
-            nameLast: user.fullName ? user.fullName.split(' ').slice(1).join(' ') : undefined,
-            emailAddress: user.email,
-            phoneNumber: user.phone || undefined,
-          },
-          onReady: () => {
-            client.open()
-          },
-          onComplete: async ({ inquiryId, status }: any) => {
-            try {
-              const completeRes = await fetch('/api/verification/persona/complete', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ inquiryId, status }),
-              })
-              const completeData = await completeRes.json()
-              if (completeData.user && onUserUpdated) {
-                onUserUpdated(completeData.user)
-              } else if (onUserUpdated && user) {
-                onUserUpdated({ ...user, ninVerified: true, bvnVerified: true })
-              }
-              toast.success('Persona identity verified! Credibility badge activated.')
-            } catch {
-              if (onUserUpdated && user) {
-                onUserUpdated({ ...user, ninVerified: true, bvnVerified: true })
-              }
-              toast.success('Persona identity verified! Credibility badge activated.')
-            }
-            setIdentityModalOpen(false)
-            fetchMyApplications()
-          },
-          onCancel: () => {
-            toast.info('Persona verification closed.')
-          },
-          onError: (err: any) => {
-            console.error('Persona SDK error:', err)
-            toast.error('Persona verification encountered an issue.')
-          },
-        })
-        client.open()
-      } else if (data.inquiryUrl) {
-        window.open(data.inquiryUrl, '_blank')
-        toast.info('Opened Persona verification window. Complete steps to verify.')
-        setIdentityModalOpen(false)
-      } else {
-        // Fallback / sandbox test mode
-        try {
-          const completeRes = await fetch('/api/verification/persona/complete', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ inquiryId: data.inquiryId, status: 'sandbox_verified' }),
-          })
-          const completeData = await completeRes.json()
-          if (completeData.user && onUserUpdated) {
-            onUserUpdated(completeData.user)
-          } else if (onUserUpdated && user) {
-            onUserUpdated({ ...user, ninVerified: true, bvnVerified: true })
-          }
-          toast.success('Persona verification completed! Credibility badge activated.')
-        } catch {
-          if (onUserUpdated && user) {
-            onUserUpdated({ ...user, ninVerified: true, bvnVerified: true })
-          }
-          toast.success('Persona verification completed! Credibility badge activated.')
-        }
-        setIdentityModalOpen(false)
-        fetchMyApplications()
-      }
-    } catch (err: any) {
-      console.error('Persona verification error:', err)
-      toast.error('Could not connect to Persona verification service.')
-    } finally {
-      setPersonaLoading(false)
-    }
   }
 
   async function handleComplaintSubmit(e: React.FormEvent) {
@@ -557,15 +437,7 @@ export default function MeView({
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     {user.agentApprovalStatus === 'APPROVED' || user.role === 'AGENT' ? 'Verified Agent' : 'Verified Member'}
                   </div>
-                ) : (
-                  <button
-                    onClick={() => setIdentityModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 hover:bg-amber-100 transition-colors cursor-pointer"
-                  >
-                    <Shield className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                    Get Verified (Boost Credibility)
-                  </button>
-                )}
+                ) : null}
               </div>
             </div>
           </div>
@@ -574,21 +446,10 @@ export default function MeView({
 
           {/* Action buttons */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {!isIdentityVerified && (
-              <Button
-                onClick={() => setIdentityModalOpen(true)}
-                className="h-10 bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
-              >
-                <Shield className="h-4 w-4 mr-2" /> Get Verified on Mapstar
-              </Button>
-            )}
-
             <Button
               variant="outline"
               onClick={onLogout}
-              className={`h-10 border-slate-200 dark:border-slate-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold cursor-pointer ${
-                isIdentityVerified ? 'col-span-full' : ''
-              }`}
+              className="h-10 col-span-full border-slate-200 dark:border-slate-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold cursor-pointer"
             >
               <LogOut className="h-4 w-4 mr-2" /> Sign Out
             </Button>
@@ -1171,83 +1032,7 @@ export default function MeView({
         </DialogContent>
       </Dialog>
 
-      {/* 1. Identity Verification Modal (Persona API - NO application types) */}
-      <Dialog open={identityModalOpen} onOpenChange={setIdentityModalOpen}>
-        <DialogContent className="max-w-md bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-6 shadow-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Get Verified on Mapstar
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-              Identity verification is powered by Persona to build credibility across Mapstar.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 mt-2">
-            <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 p-4 space-y-3">
-              <div className="flex items-start gap-3">
-                <div className="h-9 w-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-[#3B6FE0] dark:text-[#7FA8FF] flex items-center justify-center shrink-0 mt-0.5">
-                  <Shield className="h-5 w-5" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                    Mapstar Identity Verification <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                  </h4>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                    Verify your government ID (Passport, National ID, Voter&apos;s Card, or Driver&apos;s License) securely via the Persona API.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-1 text-[11px] text-slate-600 dark:text-slate-300">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Instant verified credibility badge on your profile and inquiries</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Bank-grade privacy &amp; automated ID scanning via Persona</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Higher response rate &amp; trust from lodge owners and landlords</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setIdentityModalOpen(false)}
-                className="text-xs h-9"
-              >
-                Close
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={personaLoading}
-                onClick={handleStartPersona}
-                className="bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white text-xs h-9 px-4 font-semibold shadow-md shadow-[#3B6FE0]/20 cursor-pointer"
-              >
-                {personaLoading ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Connecting Persona...
-                  </>
-                ) : (
-                  <>
-                    <ShieldCheck className="h-3.5 w-3.5 mr-1.5" /> Start Persona Verification
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* 2. Apply to List Properties Modal (Landlord / Agent Listing Privileges Application) */}
+      {/* Apply to List Properties Modal (Landlord / Agent Listing Privileges Application) */}
       <Dialog open={listingModalOpen} onOpenChange={setListingModalOpen}>
         <DialogContent className="max-w-md bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>

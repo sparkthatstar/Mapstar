@@ -1942,7 +1942,7 @@ export default function StarPowerView({
                               : 'bg-stone-500/20 text-stone-300 border-stone-500/40'
                           }`}
                         >
-                          {acc.isIdentityVerified ? 'Persona Verified' : 'Unverified Identity'}
+                          {acc.isIdentityVerified ? 'Identity Verified' : 'Unverified Identity'}
                         </Badge>
                       </div>
 
@@ -2089,7 +2089,7 @@ export default function StarPowerView({
                               </Badge>
                               {selectedAgentThread.user?.ninVerified || selectedAgentThread.user?.bvnVerified ? (
                                 <Badge className="bg-emerald-500/20 text-emerald-300 text-[9px] border-emerald-500/30">
-                                  Persona Verified
+                                  Identity Verified
                                 </Badge>
                               ) : null}
                             </div>

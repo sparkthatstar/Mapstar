@@ -232,7 +232,7 @@ export async function POST(req: NextRequest) {
               annualRent: item.annualRent,
               cautionFee: item.cautionFee,
               legalFee: item.legalFee,
-              agentFeeCap: item.agentFeeCap,
+              agentFee: item.agentFee || 0,
               comingSoon: item.comingSoon,
               featured: item.featured,
               physicallyVerified: item.physicallyVerified,

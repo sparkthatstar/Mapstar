@@ -190,7 +190,7 @@ export async function GET(req: NextRequest) {
           annualRent: l.annualRent,
           cautionFee: 0,
           legalFee: 0,
-          agentFeeCap: 0,
+          agentFee: 0,
           availableFrom: l.availableFrom ? l.availableFrom.toISOString() : new Date().toISOString(),
           vacatingDate: undefined,
           comingSoon: false,
@@ -242,7 +242,7 @@ export async function GET(req: NextRequest) {
         annualRent: l.annualRent,
         cautionFee: l.cautionFee,
         legalFee: l.legalFee,
-        agentFeeCap: l.agentFeeCap,
+        agentFee: l.agentFee,
         availableFrom: l.availableFrom ? l.availableFrom.toISOString() : new Date().toISOString(),
         vacatingDate: l.vacatingDate ? l.vacatingDate.toISOString() : undefined,
         comingSoon: l.comingSoon,
@@ -552,7 +552,7 @@ export async function POST(req: NextRequest) {
     const cautionNumber = Number(cautionFee) || 0
     const agentFee = rawAgentFee !== undefined && rawAgentFee !== null && rawAgentFee !== ''
       ? Math.max(0, Number(rawAgentFee) || 0)
-      : Math.round(rentNumber * 0.05)
+      : 0
     const sanitizedCustomAmenities = Array.isArray(customAmenities)
       ? customAmenities.map((a: any) => String(a).trim()).filter(Boolean).slice(0, 20)
       : []
@@ -600,7 +600,7 @@ export async function POST(req: NextRequest) {
       annualRent: rentNumber,
       cautionFee: cautionNumber,
       legalFee: Math.round(rentNumber * 0.05),
-      agentFeeCap: agentFee,
+      agentFee: agentFee,
       availableFrom: new Date().toISOString(),
       comingSoon: status === 'COMING_SOON',
       featured: false,
@@ -667,7 +667,7 @@ export async function POST(req: NextRequest) {
             annualRent: newListing.annualRent,
             cautionFee: newListing.cautionFee,
             legalFee: newListing.legalFee,
-            agentFeeCap: newListing.agentFeeCap,
+            agentFee: newListing.agentFee,
             comingSoon: newListing.comingSoon,
             featured: newListing.featured,
             physicallyVerified: false,

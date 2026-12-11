@@ -27,7 +27,6 @@ export async function PATCH(req: NextRequest) {
     const patch: Partial<FeeConfig> = {}
 
     if (typeof body.successFeePercent === 'number') patch.successFeePercent = body.successFeePercent
-    if (typeof body.agentFeeCapPercent === 'number') patch.agentFeeCapPercent = body.agentFeeCapPercent
     if (typeof body.tenantServiceFeeNaira === 'number') patch.tenantServiceFeeNaira = body.tenantServiceFeeNaira
     if (typeof body.agreementFeeNaira === 'number') patch.agreementFeeNaira = body.agreementFeeNaira
     if (typeof body.featuredBoost7DayNaira === 'number') patch.featuredBoost7DayNaira = body.featuredBoost7DayNaira
@@ -41,9 +40,6 @@ export async function PATCH(req: NextRequest) {
 
     if (patch.successFeePercent !== undefined && (patch.successFeePercent < 0 || patch.successFeePercent > 20)) {
       return NextResponse.json({ error: 'successFeePercent must be 0–20' }, { status: 400 })
-    }
-    if (patch.agentFeeCapPercent !== undefined && (patch.agentFeeCapPercent < 0 || patch.agentFeeCapPercent > 20)) {
-      return NextResponse.json({ error: 'agentFeeCapPercent must be 0–20' }, { status: 400 })
     }
     if (patch.stampDutyPercent !== undefined && (patch.stampDutyPercent < 0 || patch.stampDutyPercent > 5)) {
       return NextResponse.json({ error: 'stampDutyPercent must be 0–5' }, { status: 400 })

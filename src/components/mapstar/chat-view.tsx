@@ -395,6 +395,16 @@ export default function ChatView({
 
   // Messages state
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  // Latest World Square message (for the Socials list row preview)
+  const [worldLastMessage, setWorldLastMessage] = useState<ChatMessage | null>(null)
+  const worldPreviewSource =
+    currentChannelId === 'world-square' && messages.length > 0 ? messages[messages.length - 1] : worldLastMessage
+  const worldPreviewContent = worldPreviewSource?.content.replace(/\[[^\]]*\]/g, '').trim() || ''
+  const worldPreviewText = worldPreviewSource
+    ? worldPreviewContent
+      ? `${worldPreviewSource.senderName}: ${worldPreviewContent}`
+      : worldPreviewSource.senderName
+    : null
   const [loading, setLoading] = useState(false)
   const [sending, setSending] = useState(false)
   const [input, setInput] = useState('')
@@ -404,6 +414,30 @@ export default function ChatView({
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [showQuickPrompts, setShowQuickPrompts] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+
+  // Keep the World Square row preview current with the latest world message.
+  useEffect(() => {
+    let cancelled = false
+    const loadLatestWorldMessage = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      try {
+        const res = await fetch('/api/chat?channelId=world-square&latest=1')
+        if (!res.ok) return
+        const data = await res.json()
+        const latest: ChatMessage[] = Array.isArray(data.messages) ? data.messages : []
+        const clean = latest.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
+        if (!cancelled && clean.length > 0) {
+          setWorldLastMessage(clean[clean.length - 1])
+        }
+      } catch {}
+    }
+    loadLatestWorldMessage()
+    const timer = setInterval(loadLatestWorldMessage, 15000)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [])
 
   // Creation dialog states
   const [createGroupOpen, setCreateGroupOpen] = useState(false)
@@ -2373,11 +2407,10 @@ export default function ChatView({
                   <span className="text-xs font-extrabold text-[#0F1B2D] truncate">World Square</span>
                   <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full shrink-0">Live</span>
                 </div>
-                <p className="text-[11px] text-[#5F7291] truncate mt-0.5">Public Campus Square · Live for all students, landlords &amp; agents</p>
-                <div className="flex items-center gap-1.5 text-[10px] text-[#3B6FE0] mt-1 font-medium">
-                  <Radio className="h-2.5 w-2.5 text-emerald-600 animate-pulse" />
-                  <span>All Universities &amp; Lodges</span>
-                  <span className="text-[#5F7291]">· Nigeria</span>
+                <p className="text-[11px] text-[#5F7291] truncate mt-0.5">Live for everyone, communicate respectfully</p>
+                <div className="flex items-center gap-1.5 text-[10px] text-[#3B6FE0] mt-1 font-medium min-w-0">
+                  <Radio className="h-2.5 w-2.5 text-emerald-600 animate-pulse shrink-0" />
+                  <span className="truncate">{worldPreviewText || 'All Universities & Lodges · Nigeria'}</span>
                 </div>
               </div>
             </div>

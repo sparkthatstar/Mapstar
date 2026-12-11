@@ -44,11 +44,6 @@ interface FaqItem {
 
 const FAQS: FaqItem[] = [
   {
-    question: 'What is the legal 5% Mapstar Agent Fee Cap?',
-    answer:
-      'Under Mapstar platform regulations and State Tenancy consumer protection standards, certified agents are strictly prohibited from demanding more than 5% of annual rent as agency or finding fees. Unapproved inspection charges or registration fees are strictly banned. If an agent overcharges, file a complaint under "Me" for fee reimbursement and agent sanctions.',
-  },
-  {
     question: 'How do I know if a property or seller is verified?',
     answer:
       'Mapstar uses evidence-based credibility profiles and identity verification. Property agents undergo approval and identity checks, and buyers/renters can view verified deal history and transaction-gated reviews before messaging an agent or seller.',
@@ -522,10 +517,10 @@ export default function SettingsView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-1">
                 <span className="text-xs font-extrabold text-[#0F1B2D] dark:text-white flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> 5% Legal Agent Fee Cap
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Transparent Upfront Fees
                 </span>
                 <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
-                  Certified agents are legally restricted to maximum 5% finding fees. Unapproved inspection or registration charges are prohibited.
+                  Every listing shows its full fee breakdown — rent, agent fee, legal and caution fees — before you commit, so there are no surprises.
                 </p>
               </div>
 

@@ -22,7 +22,7 @@ async function verifyIsAdmin(): Promise<{ isAuthorized: boolean; email?: string 
 /**
  * GET /api/admin/verifications
  * Returns Applications to List Properties and Verified Agents & Landlords.
- * (Identity verification is processed automatically via Persona API).
+ * (Identity verification applications are reviewed by admins here).
  */
 export async function GET() {
   const auth = await verifyIsAdmin()

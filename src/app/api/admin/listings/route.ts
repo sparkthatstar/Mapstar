@@ -65,7 +65,7 @@ function mapDatabaseRecordToMock(l: any): MockListing {
     annualRent: l.annualRent,
     cautionFee: l.cautionFee,
     legalFee: l.legalFee,
-    agentFeeCap: l.agentFeeCap,
+    agentFee: l.agentFee,
     availableFrom: l.availableFrom || new Date().toISOString(),
     vacatingDate: l.vacatingDate || undefined,
     comingSoon: !!l.comingSoon,

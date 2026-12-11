@@ -144,6 +144,9 @@ export default function Home() {
   const [listingsLoadSucceeded, setListingsLoadSucceeded] = useState(false)
   // Which user's saved listings have already been synced from the backend.
   const savedSyncUserRef = useRef<string | null>(null)
+  // Set when a horizontal slide switches category, so the click that follows
+  // the touch doesn't also open the touched listing.
+  const categorySwipeConsumedRef = useRef(false)
 
   const savedListingIds = useMemo(() => savedStored.map((s) => s.id), [savedStored])
 
@@ -573,21 +576,24 @@ export default function Home() {
   const computedFees = useMemo(() => {
     if (!selected || !fees) return null
     const successFee = Math.round((selected.annualRent * fees.successFeePercent) / 100)
-    const agentFeeCap = Math.round((selected.annualRent * fees.agentFeeCapPercent) / 100)
     const stampDuty = Math.round((selected.annualRent * fees.stampDutyPercent) / 100)
     return {
       successFee,
-      agentFeeCap,
       stampDuty,
       tenantServiceFee: fees.tenantServiceFeeNaira,
       agreementFee: fees.agreementFeeNaira,
       totalTenantPays:
         selected.annualRent + selected.cautionFee + stampDuty + fees.tenantServiceFeeNaira + fees.agreementFeeNaira,
-      totalLandlordReceives: selected.annualRent - successFee - agentFeeCap,
+      totalLandlordReceives: selected.annualRent - successFee,
     }
   }, [selected, fees])
 
   function openListing(id: string) {
+    // A category slide just consumed this touch — don't also open the listing.
+    if (categorySwipeConsumedRef.current) {
+      categorySwipeConsumedRef.current = false
+      return
+    }
     setSelectedId(id)
     setDetailOpen(true)
   }
@@ -676,6 +682,7 @@ export default function Home() {
       if (
         target &&
         (target.closest('[role="slider"]') ||
+          target.closest('button') ||
           target.closest('.mapboxgl-canvas') ||
           target.closest('.mapboxgl-map') ||
           target.closest('input[type="range"]') ||
@@ -723,6 +730,10 @@ export default function Home() {
       return
     }
 
+    // In Listings, horizontal slides navigate categories (handled on touch end)
+    // and take precedence over tab swiping: never drag the tab carousel here.
+    if (bottomTab === 'listings') return
+
     const currentIndex = swipeableTabs.indexOf(bottomTab)
     if (currentIndex === -1) return
 
@@ -747,11 +758,33 @@ export default function Home() {
 
     const elapsed = Date.now() - touchStart.time
     const currentOffset = dragOffset
+    const startX = touchStart.x
     const currentIndex = swipeableTabs.indexOf(bottomTab)
 
     setTouchStart(null)
     setDragOffset(0)
     setIsDragging(false)
+
+    // Listings tab: horizontal slides switch category and override tab swiping.
+    if (bottomTab === 'listings') {
+      const endX = e.changedTouches?.[0]?.clientX ?? startX
+      const deltaX = endX - startX
+      const browseOrder: MarketplaceBrowseCategory[] = ['ALL', ...LISTING_CATEGORIES]
+      const catIndex = browseOrder.indexOf(activeCategory)
+      const isFlick = elapsed < 320 && Math.abs(deltaX) > 35
+      const isDragPastThreshold = Math.abs(deltaX) > 55
+      if (catIndex !== -1 && (isFlick || isDragPastThreshold)) {
+        const nextIndex = deltaX < 0 ? catIndex + 1 : catIndex - 1
+        if (nextIndex >= 0 && nextIndex < browseOrder.length) {
+          categorySwipeConsumedRef.current = true
+          setTimeout(() => {
+            categorySwipeConsumedRef.current = false
+          }, 400)
+          setActiveCategory(browseOrder[nextIndex])
+        }
+      }
+      return
+    }
 
     if (currentIndex === -1) return
 

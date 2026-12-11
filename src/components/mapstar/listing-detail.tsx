@@ -25,7 +25,6 @@ interface ListingDetailProps {
   onStartDeal?: (listing: MockListing) => void
   fees?: {
     successFee: number
-    agentFeeCap: number
     stampDuty: number
     tenantServiceFee: number
     agreementFee: number
@@ -280,7 +279,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   </h4>
                   <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] overflow-hidden bg-[#F6F9FF] dark:bg-[#0B1220]">
                     <FeeRow label="Annual rent" value={formatNaira(listing.annualRent)} bold />
-                    <FeeRow label="Agent fee" value={formatNaira(listing.agentFeeCap)} />
+                    <FeeRow label="Agent fee" value={formatNaira(listing.agentFee)} />
                     <FeeRow label="Legal fee" value={formatNaira(listing.legalFee)} />
                     {fees && (
                       <>
@@ -292,7 +291,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     <div className="bg-[#EAF0FE] dark:bg-[#16233A] px-4 py-3 flex items-center justify-between border-t border-[#DCE7F7] dark:border-[#223250]">
                       <span className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">Total payable by tenant</span>
                       <span className="text-xl font-extrabold text-[#2A54BF] dark:text-[#6E9BF8]">
-                        {formatNaira(fees?.totalTenantPays ?? listing.annualRent + listing.cautionFee + listing.legalFee + listing.agentFeeCap)}
+                        {formatNaira(fees?.totalTenantPays ?? listing.annualRent + listing.cautionFee + listing.legalFee + listing.agentFee)}
                       </span>
                     </div>
                   </div>

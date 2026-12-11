@@ -3,7 +3,7 @@ import { db } from './db'
 /**
  * Fee configuration helper.
  *
- * All fee caps and rates are stored in the FeeConfig table (single row).
+ * All fees and rates are stored in the FeeConfig table (single row).
  * Admin users update these via the /admin panel — no code deploy needed
  * to change pricing.
  *
@@ -13,7 +13,6 @@ import { db } from './db'
 
 export const DEFAULT_FEES = {
   successFeePercent: 3.0,
-  agentFeeCapPercent: 5.0,
   tenantServiceFeeNaira: 3000,
   agreementFeeNaira: 3000,
   featuredBoost7DayNaira: 5000,
@@ -37,7 +36,6 @@ export async function getFeeConfig(): Promise<FeeConfig> {
     if (!row) return { ...DEFAULT_FEES }
     return {
       successFeePercent: row.successFeePercent,
-      agentFeeCapPercent: row.agentFeeCapPercent,
       tenantServiceFeeNaira: row.tenantServiceFeeNaira,
       agreementFeeNaira: row.agreementFeeNaira,
       featuredBoost7DayNaira: row.featuredBoost7DayNaira,
@@ -61,19 +59,17 @@ export async function getFeeConfig(): Promise<FeeConfig> {
 export async function computeFees(annualRent: number) {
   const cfg = await getFeeConfig()
   const successFee = Math.round((annualRent * cfg.successFeePercent) / 100)
-  const agentFeeCap = Math.round((annualRent * cfg.agentFeeCapPercent) / 100)
   const stampDuty = Math.round((annualRent * cfg.stampDutyPercent) / 100)
   const tenantServiceFee = cfg.tenantServiceFeeNaira
   const agreementFee = cfg.agreementFeeNaira
   return {
     config: cfg,
     successFee,
-    agentFeeCap,
     stampDuty,
     tenantServiceFee,
     agreementFee,
     totalTenantPays: annualRent + tenantServiceFee + agreementFee + stampDuty,
-    totalLandlordReceives: annualRent - successFee - agentFeeCap,
+    totalLandlordReceives: annualRent - successFee,
   }
 }
 

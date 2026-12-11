@@ -404,7 +404,7 @@ export default function CustomerServiceView({
             <p className="text-[10px] text-[#5F7291] truncate">
               {isAdmin
                 ? 'Review, investigate, and enforce resolutions on tenant complaints & fee disputes'
-                : 'Dispute resolution · 5% fee cap protection · Fraud reporting · 24/7 assistance'}
+                : 'Dispute resolution · Fraud reporting · 24/7 assistance'}
             </p>
           </div>
         </div>
@@ -466,7 +466,7 @@ export default function CustomerServiceView({
               }`}
             >
               <Scale className="h-3.5 w-3.5" />
-              <span>5% Fee Cap Law</span>
+              <span>Fee Regulations</span>
             </button>
           </div>
         ) : (
@@ -1067,15 +1067,6 @@ export default function CustomerServiceView({
 
                 <div className="space-y-3 divide-y divide-[#DCE7F7]/60 text-xs text-[#5F7291]">
                   <div className="pt-3 first:pt-0 space-y-1">
-                    <h4 className="font-bold text-[#0F1B2D] text-xs">
-                      What is the legal 5% Mapstar Agent Fee Cap?
-                    </h4>
-                    <p className="leading-relaxed">
-                      Under Mapstar platform regulations and State Tenancy consumer standards, certified agents are strictly prohibited from demanding more than 5% of annual rent. If an agent asks for 10%, 15%, or 20%, file an immediate complaint with evidence for automatic fee refund and agent sanction.
-                    </p>
-                  </div>
-
-                  <div className="pt-3 space-y-1">
                     <h4 className="font-bold text-[#0F1B2D] text-xs">
                       What should I do if a lodge photos were fake or scam?
                     </h4>
