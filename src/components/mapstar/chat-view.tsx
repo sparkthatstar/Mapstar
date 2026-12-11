@@ -2880,10 +2880,27 @@ export default function ChatView({
             {chatFilter === 'all' && dms.length === 0 && groups.length === 0 && channels.length === 0 && (
               <div className="p-8 text-center text-[#5F7291]">
                 <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
-                <p className="text-xs font-semibold">No direct messages or groups yet</p>
+                <p className="text-xs font-semibold">No private chats yet</p>
                 <p className="text-[11px] text-[#5F7291] mt-1">
-                  Use the floating message button at the bottom right to start a DM or create a group!
+                  World Square is live — jump in, or start a private chat with a landlord or agent.
                 </p>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={openWorldChat}
+                    className="h-8 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Globe className="h-3.5 w-3.5 mr-1" /> Open World Square
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setCreateDMOpen(true)}
+                    className="h-8 text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1" /> New Direct Message
+                  </Button>
+                </div>
               </div>
             )}
 
