@@ -151,7 +151,7 @@ export default function MeView({
   async function handleDelist(listingId: string) {
     setDelistingId(listingId)
     try {
-      const res = await fetch(`/api/listings?id=${encodeURIComponent(listingId)}`, {
+      const res = await fetch(`/api/listings?listingId=${encodeURIComponent(listingId)}`, {
         method: 'DELETE',
       })
       if (res.ok) {

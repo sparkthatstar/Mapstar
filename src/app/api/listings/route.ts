@@ -54,7 +54,20 @@ export async function GET(req: NextRequest) {
   const hasVideo = searchParams.get('hasVideo') === 'true'
   const furnished = searchParams.get('furnished') === 'true'
   const statusParam = searchParams.get('status')
-  const statuses = statusParam ? statusParam.split(',') : ['AVAILABLE', 'COMING_SOON', 'VERIFIED', 'UNDER_INSPECTION', 'RECENTLY_LET']
+  let statuses = statusParam ? statusParam.split(',') : ['AVAILABLE', 'COMING_SOON', 'VERIFIED', 'UNDER_INSPECTION', 'RECENTLY_LET']
+  // Delisted listings are visible only to administrators (admin endpoints
+  // return them separately with a Delisted badge); never from the public API.
+  if (statuses.includes('DELISTED')) {
+    let requesterIsAdmin = false
+    try {
+      const sessionUser = await getUserSession()
+      requesterIsAdmin = sessionUser?.role === 'ADMIN'
+    } catch {}
+    const adminSession = await getAdminSession().catch(() => null)
+    if (!requesterIsAdmin && !adminSession) {
+      statuses = statuses.filter((s) => s !== 'DELISTED')
+    }
+  }
   const sort = searchParams.get('sort') || 'newest'
   const userLat = searchParams.get('userLat') ? Number(searchParams.get('userLat')) : null
   const userLng = searchParams.get('userLng') ? Number(searchParams.get('userLng')) : null
