@@ -883,7 +883,7 @@ export default function Home() {
 
         <div
           className={`relative max-w-4xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3 ${
-            bottomTab === 'listings' ? 'py-4 sm:py-5' : 'py-3.5'
+            bottomTab === 'listings' ? 'py-7 sm:py-9' : 'py-3.5'
           }`}
         >
           {/* Brand Logo + Mapstar PRO */}
