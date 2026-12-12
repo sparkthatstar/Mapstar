@@ -38,6 +38,13 @@ it there **and** in Firebase/Apple configs, then run `npx cap sync`.
 1. Firebase Console → create Android app with package `com.mapstar.app`.
 2. Download `google-services.json` → place at `android/app/google-services.json`
    (the build applies the google-services plugin only when this file exists).
+   ✅ Done: `google-services.json` for project `mapstar-pro` is now committed
+   (`android/app/google-services.json`, package `com.mapstar.app`); root
+   `android/build.gradle` already carries the google-services 4.4.2 classpath
+   (Groovy equivalent of the Kotlin-DSL snippet) and `firebase-messaging` is a
+   direct app dependency. ⚠️ Restrict the API key in Google Cloud Console →
+   APIs & Services → Credentials → Android key → Application restrictions →
+   Android apps → package `com.mapstar.app` + your SHA-1 (debug + release).
 3. Build: install JDK 17 + Android SDK, then
    `npx cap sync android` and open `android/` in Android Studio (or
    `cd android && ./gradlew assembleDebug`).

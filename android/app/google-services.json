@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "969281527856",
+    "project_id": "mapstar-pro",
+    "storage_bucket": "mapstar-pro.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:969281527856:android:018badac4a4a98ae86cdf5",
+        "android_client_info": {
+          "package_name": "com.mapstar.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNLZRlzaub7_syZAMI1uiSwdzN9hH0ILA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
