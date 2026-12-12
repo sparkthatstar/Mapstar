@@ -2090,6 +2090,18 @@ export default function ChatView({
       ? activeGroup?.name || 'Group'
       : activeBroadcast?.name || 'Channel'
 
+  // DM header name taps through to that user's profile.
+  const dmProfileUserId =
+    activeTab === 'dms' && activeChatOpen
+      ? activeDM?.otherUserId ||
+        (activeDM?.channelId?.startsWith('dm-')
+          ? activeDM.channelId
+              .replace('dm-', '')
+              .split('__')
+              .find((p) => p && p !== user?.id)
+          : undefined)
+      : undefined
+
   const conversationSubtitle =
     activeTab === 'world'
       ? 'Live Public Campus Square · All Nigeria'
@@ -2135,7 +2147,15 @@ export default function ChatView({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="text-sm font-bold text-[#0F1B2D] truncate">
+                <h1
+                  onClick={() => {
+                    if (dmProfileUserId && activeDM) {
+                      handleOpenUserProfile(dmProfileUserId, activeDM.name || 'User', activeDM.role)
+                    }
+                  }}
+                  title={dmProfileUserId ? `View ${activeDM?.name}'s profile` : undefined}
+                  className={`text-sm font-bold text-[#0F1B2D] truncate ${dmProfileUserId ? 'cursor-pointer hover:underline' : ''}`}
+                >
                   {activeChatOpen ? conversationTitle : 'Mapstar Socials'}
                 </h1>
                 <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" title="Live Connection" />

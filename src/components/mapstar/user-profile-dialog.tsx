@@ -215,17 +215,6 @@ export default function UserProfileDialog({
     }
   }
 
-  const roleBadgeColor = () => {
-    switch (profileUser.role) {
-      case 'ADMIN':
-        return 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300'
-      case 'AGENT':
-        return 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-300'
-      default:
-        return 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300'
-    }
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md p-0 overflow-hidden rounded-3xl bg-[#F6F9FF] dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl">
@@ -261,19 +250,9 @@ export default function UserProfileDialog({
           {/* User Name & Role */}
           <h3 className="mt-3 text-lg font-extrabold flex items-center gap-1.5 text-center text-white">
             <span>{profileUser.fullName || 'Mapstar User'}</span>
-            {profileUser.role === 'ADMIN' && (
-              <span className="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded-full font-bold">
-                ADMIN
-              </span>
-            )}
           </h3>
 
           <div className="flex items-center gap-2 mt-1">
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${roleBadgeColor()}`}
-            >
-              {profileUser.role || 'MEMBER'}
-            </span>
             {profileUser.status && profileUser.status !== 'ACTIVE' && (
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                 profileUser.status === 'BANNED'

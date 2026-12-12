@@ -898,6 +898,27 @@ export async function GET(req: NextRequest) {
           },
         })
       } catch (err: any) {
+        // Pre-migration fallback (legacy enum values in DB): read role as text
+        // so profile taps still work until the enum migration is applied.
+        try {
+          const rows = await db.$queryRaw<any[]>`
+            SELECT "id", "fullName", "email", "phone", "role"::text AS "role",
+                   "status", "suspensionReason", "avatarUrl", "ninVerified", "bvnVerified", "createdAt"
+            FROM "User"
+            WHERE "id" = ${targetUserId}
+            LIMIT 1
+          `
+          const raw = rows?.[0]
+          if (raw) {
+            return NextResponse.json({
+              user: {
+                ...raw,
+                role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
+                listingsCount: 0,
+              },
+            })
+          }
+        } catch {}
         return NextResponse.json({ error: err.message }, { status: 500 })
       }
     }
