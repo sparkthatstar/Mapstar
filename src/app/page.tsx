@@ -55,6 +55,7 @@ import NewUserBanner from '@/components/mapstar/new-user-banner'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
+import { initNativeCalling } from '@/lib/native-calls'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
 import MarketplaceShowcase from '@/components/mapstar/marketplace-showcase'
@@ -489,6 +490,13 @@ export default function Home() {
       .catch(() => {})
   }, [])
 
+  // Native (Capacitor) calling bridges: push registration + incoming-call events.
+  useEffect(() => {
+    if (user?.id) {
+      initNativeCalling(user.id).catch(() => {})
+    }
+  }, [user?.id])
+
   function updateUser(newUser: AuthedUser | null) {
     setUser(newUser)
     try {
@@ -529,7 +537,7 @@ export default function Home() {
     let r = listingsData.filter((l) => {
       if (activeCategory !== 'ALL' && normalizeCategory(l.category) !== activeCategory) return false
       if (activeCity && l.city !== activeCity) return false
-      if (filters.city && l.city !== filters.city) return false
+      if (filters.city && l.city !== filters.city && l.state !== filters.city) return false
       const itemCategory = normalizeCategory(l.category)
       if (l.annualRent < filters.minRent) return false
       if (filters.maxRent > 0 && l.annualRent > filters.maxRent) return false
@@ -590,23 +598,15 @@ export default function Home() {
     return r
   }, [listingsData, filters, activeCity, searchQuery, activeCategory])
 
-  // Filter options derived from the loaded listings (cities / conditions present in data)
-  const availableCities = useMemo(
-    () => [...new Set(listingsData.map((l) => l.city).filter(Boolean))].sort(),
-    [listingsData],
-  )
-  const availableConditions = useMemo(
-    () =>
-      [
-        ...new Set(
-          listingsData
-            .filter((l) => normalizeCategory(l.category) !== 'REAL_ESTATE')
-            .map((l) => String(l.details?.condition || l.propertyType || ''))
-            .filter(Boolean),
-        ),
-      ].sort(),
-    [listingsData],
-  )
+  // Condition options derived from loaded listings, adapted to the selected
+  // category (All = every non-house condition; a specific category = its own).
+  const availableConditions = useMemo(() => {
+    const pool = listingsData.filter((l) => {
+      const cat = normalizeCategory(l.category)
+      return activeCategory === 'ALL' ? cat !== 'REAL_ESTATE' : cat === activeCategory && cat !== 'REAL_ESTATE'
+    })
+    return [...new Set(pool.map((l) => String(l.details?.condition || l.propertyType || '')).filter(Boolean))].sort()
+  }, [listingsData, activeCategory])
 
   const selected = useMemo(
     () => filtered.find((l) => l.id === selectedId) ?? listingsData.find((l) => l.id === selectedId) ?? null,
@@ -1192,7 +1192,7 @@ export default function Home() {
                     {/* Lodge Status Counts */}
                     <div className="flex items-center gap-2.5 text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] shrink-0">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#3B6FE0] shadow-xs shadow-[#3B6FE0]/40" />
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
                       </span>
                       <span className="inline-flex items-center gap-1.5">
@@ -1521,7 +1521,7 @@ export default function Home() {
         onChange={patchFilters}
         onReset={resetFilters}
         category={activeCategory}
-        cities={availableCities}
+        onCategoryChange={setActiveCategory}
         conditions={availableConditions}
       />
       <ListingDetail

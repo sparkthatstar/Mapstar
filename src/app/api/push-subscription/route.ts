@@ -7,6 +7,7 @@ import {
   notifyUsersOutsideApp,
 } from '@/lib/push-service'
 import { getUserSession } from '@/lib/user-auth'
+import { db } from '@/lib/db'
 
 export async function GET() {
   return NextResponse.json({
@@ -51,6 +52,23 @@ export async function POST(req: NextRequest) {
         })
         return NextResponse.json({ success: true, message: 'Dispatched test push' })
       }
+    }
+
+    // Native (Capacitor/FCM) device token registration. Stored alongside web
+    // subscriptions; a future FCM sender reads tokens from this channel.
+    if (body.fcmToken && typeof body.fcmToken === 'string') {
+      try {
+        await db.chatMessage.create({
+          data: {
+            channelId: 'system-fcm-tokens',
+            senderId: targetUserId,
+            senderName: 'FCM',
+            senderRole: 'MEMBER' as any,
+            content: body.fcmToken,
+          },
+        })
+      } catch {}
+      return NextResponse.json({ success: true, fcm: true })
     }
 
     const { subscription } = body

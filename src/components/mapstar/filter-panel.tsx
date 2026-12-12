@@ -2,7 +2,6 @@
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
-import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Separator } from '@/components/ui/separator'
@@ -11,7 +10,8 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
-import type { MarketplaceBrowseCategory } from '@/lib/categories'
+import { LISTING_CATEGORIES, MARKETPLACE_CATEGORIES, type MarketplaceBrowseCategory } from '@/lib/categories'
+import { NIGERIA_STATES } from '@/lib/nigeria-states'
 import { Filter, RotateCcw, X } from 'lucide-react'
 
 export interface FilterState {
@@ -69,19 +69,38 @@ interface FilterPanelProps {
   onChange: (patch: Partial<FilterState>) => void
   onReset: () => void
   category?: MarketplaceBrowseCategory
-  /** Cities actually present in the current listings (falls back to Owerri/Enugu). */
-  cities?: string[]
+  /** Switching category from inside the filter panel (same state as the pills row). */
+  onCategoryChange?: (category: MarketplaceBrowseCategory) => void
   /** Condition values present in vehicle/item listings (for the Condition chips). */
   conditions?: string[]
 }
 
 const ALL_PROPERTY_TYPES = Object.keys(PROPERTY_TYPE_LABELS)
-const ALL_STATUSES = [
+// Availability choices offered in the dropdown (Verified/Recently-let stay
+// visible under "All statuses" but aren't separate choices).
+const STATUS_OPTIONS = [
   { id: 'AVAILABLE', label: 'Available now' },
   { id: 'COMING_SOON', label: 'Coming soon' },
   { id: 'UNDER_INSPECTION', label: 'Under inspection' },
-  { id: 'RECENTLY_LET', label: 'Recently let' },
-  { id: 'VERIFIED', label: 'Verified by Mapstar' },
+]
+
+type AmenityKey =
+  | 'hasBorehole'
+  | 'hasPrepaidMeter'
+  | 'hasInsideToilet'
+  | 'hasGenerator'
+  | 'hasCCTV'
+  | 'hasWiFi'
+  | 'furnished'
+
+const AMENITY_OPTIONS: Array<{ key: AmenityKey; label: string }> = [
+  { key: 'hasBorehole', label: 'Borehole running water' },
+  { key: 'hasPrepaidMeter', label: 'Prepaid meter' },
+  { key: 'hasInsideToilet', label: 'Private inside toilet' },
+  { key: 'hasGenerator', label: 'Generator / inverter' },
+  { key: 'hasCCTV', label: 'CCTV / security' },
+  { key: 'hasWiFi', label: 'WiFi ready' },
+  { key: 'furnished', label: 'Furnished' },
 ]
 
 export default function FilterPanel({
@@ -91,18 +110,20 @@ export default function FilterPanel({
   onChange,
   onReset,
   category = 'ALL',
-  cities,
+  onCategoryChange,
   conditions,
 }: FilterPanelProps) {
   const activeCount = countActive(filters)
   const isRealEstate = category === 'REAL_ESTATE'
-  const cityOptions = cities && cities.length > 0 ? cities : ['Owerri', 'Enugu']
+  // Searchable-state input is uncontrolled (keyed by the selected state) so
+  // partial typing isn't cleared before an exact match is picked.
+  const selectedAmenityKey = AMENITY_OPTIONS.find((o) => filters[o.key])?.key || ''
   // Price slider bound per category (houses rent-scale, vehicles/items higher).
   const priceBound =
     category === 'REAL_ESTATE' ? 2000000 : category === 'CARS' || category === 'ALL' ? 100000000 : 10000000
   const priceStep = priceBound >= 100000000 ? 500000 : priceBound >= 10000000 ? 50000 : 25000
-  const priceRangeLabel = `\u20A6${Number(filters.minRent || 0).toLocaleString()} \u2014 ${
-    filters.maxRent >= priceBound ? 'No max' : `\u20A6${Number(filters.maxRent || 0).toLocaleString()}`
+  const priceRangeLabel = `NGN ${Number(filters.minRent || 0).toLocaleString()} \u2014 ${
+    filters.maxRent >= priceBound ? 'No max' : `NGN ${Number(filters.maxRent || 0).toLocaleString()}`
   }`
 
   return (
@@ -138,6 +159,33 @@ export default function FilterPanel({
         </SheetHeader>
 
         <ScrollArea className="h-[calc(100vh-140px)] px-5 py-4">
+          {/* Category */}
+          <section className="mb-5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2">Category</h4>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {[{ id: 'ALL' as MarketplaceBrowseCategory, label: 'All' }, ...LISTING_CATEGORIES.map((id) => ({ id: id as MarketplaceBrowseCategory, label: MARKETPLACE_CATEGORIES[id].shortLabel }))].map((opt) => {
+                const selected = category === opt.id
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => onCategoryChange?.(opt.id)}
+                    className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      selected
+                        ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#2A54BF] shadow-xs dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#6E9BF8]'
+                        : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
+
           {/* Sort */}
           <section className="mb-5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2">Sort by</h4>
@@ -154,23 +202,37 @@ export default function FilterPanel({
 
           <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
-          {/* City */}
+          {/* Location: searchable Nigerian-states dropdown (compact) */}
           <section className="mb-5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2">Location</h4>
-            <div className="flex flex-wrap gap-2">
-              {[{ id: null, label: 'All cities' }, ...cityOptions.map((c) => ({ id: c as string | null, label: c }))].map((opt) => (
+            <div className="relative">
+              <Input
+                key={filters.city ?? 'all'}
+                list="filter-state-options"
+                defaultValue={filters.city ?? ''}
+                onChange={(e) => {
+                  const typed = e.target.value
+                  const match = NIGERIA_STATES.find((s) => s.name.toLowerCase() === typed.trim().toLowerCase())
+                  onChange({ city: match ? match.name : null })
+                }}
+                placeholder="Search state (All Nigeria)"
+                className="h-9 pr-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
+              />
+              <datalist id="filter-state-options">
+                {NIGERIA_STATES.map((s) => (
+                  <option key={s.name} value={s.name} />
+                ))}
+              </datalist>
+              {filters.city && (
                 <button
-                  key={opt.label}
-                  onClick={() => onChange({ city: opt.id })}
-                  className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition cursor-pointer ${
-                    filters.city === opt.id
-                      ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#2A54BF] shadow-xs dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#6E9BF8]'
-                      : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
-                  }`}
+                  type="button"
+                  onClick={() => onChange({ city: null })}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 cursor-pointer"
+                  title="Clear location"
                 >
-                  {opt.label}
+                  <X className="h-3.5 w-3.5" />
                 </button>
-              ))}
+              )}
             </div>
           </section>
 
@@ -196,11 +258,11 @@ export default function FilterPanel({
             <div className="grid grid-cols-2 gap-2.5 mt-2">
               <div>
                 <label className="text-[10px] font-bold text-[#2E4A68] dark:text-[#7F9CC4] uppercase block mb-1">
-                  Min Price (â‚¦)
+                  Min Price (NGN)
                 </label>
                 <div className="relative">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#2E4A68] dark:text-[#7F9CC4] pointer-events-none">
-                    â‚¦
+                    NGN
                   </span>
                   <Input
                     type="number"
@@ -212,17 +274,17 @@ export default function FilterPanel({
                       const val = e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0)
                       onChange({ minRent: val })
                     }}
-                    className="h-9 pl-7 pr-2 text-xs font-mono bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
+                    className="h-9 pl-11 pr-2 text-xs font-mono bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                   />
                 </div>
               </div>
               <div>
                 <label className="text-[10px] font-bold text-[#2E4A68] dark:text-[#7F9CC4] uppercase block mb-1">
-                  Max Price (â‚¦)
+                  Max Price (NGN)
                 </label>
                 <div className="relative">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#2E4A68] dark:text-[#7F9CC4] pointer-events-none">
-                    â‚¦
+                    NGN
                   </span>
                   <Input
                     type="number"
@@ -234,7 +296,7 @@ export default function FilterPanel({
                       const val = e.target.value === '' ? priceBound : Math.max(0, parseInt(e.target.value, 10) || 0)
                       onChange({ maxRent: val })
                     }}
-                    className="h-9 pl-7 pr-2 text-xs font-mono bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
+                    className="h-9 pl-11 pr-2 text-xs font-mono bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                   />
                 </div>
               </div>
@@ -284,111 +346,56 @@ export default function FilterPanel({
             <>
               <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
-              {/* Condition (vehicles & marketplace items) */}
+              {/* Condition (vehicles & marketplace items; adapts to the selected category) */}
               <section className="mb-5">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2">
                   Condition
                 </h4>
-                <div className="grid grid-cols-2 gap-2">
-                  {conditions.map((cond) => {
-                    const checked = filters.conditions.includes(cond)
-                    return (
-                      <label
-                        key={cond}
-                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium cursor-pointer transition ${
-                          checked
-                            ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#2E5CCB] dark:bg-[#16233A] dark:text-[#6E9BF8]'
-                            : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#1E3355] hover:bg-[#EAF1FC] dark:border-[#223250] dark:bg-[#0B1220] dark:text-slate-300 dark:hover:bg-[#14213A]'
-                        }`}
-                      >
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={() => {
-                            const next = checked
-                              ? filters.conditions.filter((x) => x !== cond)
-                              : [...filters.conditions, cond]
-                            onChange({ conditions: next })
-                          }}
-                        />
-                        <span className="truncate">{cond}</span>
-                      </label>
-                    )
-                  })}
-                </div>
+                <select
+                  value={filters.conditions[0] || ''}
+                  onChange={(e) => onChange({ conditions: e.target.value ? [e.target.value] : [] })}
+                  className="w-full h-9 rounded-md border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] px-3 text-xs"
+                >
+                  <option value="">Any condition</option>
+                  {conditions.map((cond) => (
+                    <option key={cond} value={cond}>
+                      {cond}
+                    </option>
+                  ))}
+                </select>
               </section>
             </>
           )}
 
           <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
-          {/* Availability / Pin status */}
+          {/* Availability status (compact dropdown) */}
           <section className="mb-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2">
               Availability Status
             </h4>
-            <div className="space-y-2">
-              {ALL_STATUSES.map((s) => {
-                const checked = filters.statuses.includes(s.id)
-                return (
-                  <label key={s.id} className="flex items-center gap-2.5 text-xs text-[#1E3355] dark:text-[#EAF2FF] cursor-pointer hover:text-[#2A54BF] dark:hover:text-[#6E9BF8]">
-                    <Checkbox
-                      checked={checked}
-                      onCheckedChange={() => {
-                        const next = checked
-                          ? filters.statuses.filter((x) => x !== s.id)
-                          : [...filters.statuses, s.id]
-                        onChange({ statuses: next })
-                      }}
-                    />
-                    <span>{s.label}</span>
-                  </label>
-                )
-              })}
-            </div>
+            <select
+              value={
+                filters.statuses.length === 1 && STATUS_OPTIONS.some((o) => o.id === filters.statuses[0])
+                  ? filters.statuses[0]
+                  : 'ALL'
+              }
+              onChange={(e) => {
+                const v = e.target.value
+                onChange({ statuses: v === 'ALL' ? [...DEFAULT_FILTERS.statuses] : [v] })
+              }}
+              className="w-full h-9 rounded-md border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] px-3 text-xs"
+            >
+              <option value="ALL">All statuses</option>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
           </section>
 
-          <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
-
-          {/* Trust & Verification */}
-          <section className="mb-5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-3">
-              Trust & Verification
-            </h4>
-            <div className="space-y-3">
-              <ToggleRow
-                label="Mapstar verified only"
-                desc="Physically verified places and approved sellers"
-                checked={filters.verifiedOnly}
-                onChange={(v) => onChange({ verifiedOnly: v })}
-              />
-              <ToggleRow
-                label="Fair price only"
-                desc="Rent is within Â±10% of local median"
-                checked={filters.fairPriceOnly}
-                onChange={(v) => onChange({ fairPriceOnly: v })}
-              />
-              <ToggleRow
-                label="Featured only"
-                desc="Highlighted listings"
-                checked={filters.featuredOnly}
-                onChange={(v) => onChange({ featuredOnly: v })}
-              />
-              <ToggleRow
-                label="Has video"
-                desc="Listings with a video walkthrough"
-                checked={filters.hasVideo}
-                onChange={(v) => onChange({ hasVideo: v })}
-              />
-              <ToggleRow
-                label="Has 360° tour"
-                desc="Listings with a 360° tour"
-                checked={filters.has360}
-                onChange={(v) => onChange({ has360: v })}
-              />
-            </div>
-          </section>
-
-          {(isRealEstate || category === 'ALL') && (
+          {isRealEstate && (
             <>
           <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
@@ -397,44 +404,25 @@ export default function FilterPanel({
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-3">
               Essential Amenities
             </h4>
-            <div className="space-y-3">
-              <ToggleRow
-                label="Borehole running water"
-                desc="Private water source on premises"
-                checked={filters.hasBorehole}
-                onChange={(v) => onChange({ hasBorehole: v })}
-              />
-              <ToggleRow
-                label="Prepaid meter installed"
-                desc="Individual NEPA meter â€” no shared bill disputes"
-                checked={filters.hasPrepaidMeter}
-                onChange={(v) => onChange({ hasPrepaidMeter: v })}
-              />
-              <ToggleRow
-                label="Private inside toilet"
-                desc="En-suite bathroom â€” not shared"
-                checked={filters.hasInsideToilet}
-                onChange={(v) => onChange({ hasInsideToilet: v })}
-              />
-              <ToggleRow
-                label="Generator / Inverter wiring"
-                desc="Changeover switch installed"
-                checked={filters.hasGenerator}
-                onChange={(v) => onChange({ hasGenerator: v })}
-              />
-              <ToggleRow
-                label="Furnished lodge"
-                desc="Bed frame, wardrobe, and basic furniture included"
-                checked={filters.furnished}
-                onChange={(v) => onChange({ furnished: v })}
-              />
-              <ToggleRow
-                label="WiFi connection ready"
-                desc="Fibre or router installed"
-                checked={filters.hasWiFi}
-                onChange={(v) => onChange({ hasWiFi: v })}
-              />
-            </div>
+            <select
+              value={selectedAmenityKey}
+              onChange={(e) => {
+                const chosen = e.target.value as AmenityKey | ''
+                const patch: Partial<FilterState> = {}
+                AMENITY_OPTIONS.forEach((o) => {
+                  patch[o.key] = o.key === chosen
+                })
+                onChange(patch)
+              }}
+              className="w-full h-9 rounded-md border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] px-3 text-xs"
+            >
+              <option value="">Any (no requirement)</option>
+              {AMENITY_OPTIONS.map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
           </section>
             </>
           )}
@@ -460,28 +448,6 @@ export default function FilterPanel({
         </div>
       </SheetContent>
     </Sheet>
-  )
-}
-
-function ToggleRow({
-  label,
-  desc,
-  checked,
-  onChange,
-}: {
-  label: string
-  desc: string
-  checked: boolean
-  onChange: (checked: boolean) => void
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex-1">
-        <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] cursor-pointer">{label}</Label>
-        <p className="text-[10px] text-[#2E4A68] dark:text-[#7F9CC4] mt-0.5">{desc}</p>
-      </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
-    </div>
   )
 }
 

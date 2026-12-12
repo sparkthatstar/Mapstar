@@ -101,9 +101,17 @@ export async function GET() {
     }
   }
 
-  // Always include a working relay when no custom TURN was configured.
-  if (iceServers.length === 0) {
-    iceServers.push(...(await getCloudflareTurnServers()))
+  // Always append the Cloudflare relay as a fallback path too: if the custom
+  // TURN server is unreachable from a carrier network, candidates from the
+  // second relay often still connect. Deduped against identical URLs above.
+  const cloudflareServers = await getCloudflareTurnServers()
+  for (const server of cloudflareServers) {
+    const firstUrl = Array.isArray(server.urls) ? server.urls[0] : server.urls
+    const alreadyPresent = iceServers.some((s) => {
+      const existing = Array.isArray(s.urls) ? s.urls[0] : s.urls
+      return existing === firstUrl
+    })
+    if (!alreadyPresent) iceServers.push(server)
   }
 
   return NextResponse.json(

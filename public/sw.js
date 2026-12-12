@@ -1,5 +1,5 @@
 // Mapstar Service Worker for Push & In-App Notifications
-const CACHE_NAME = 'mapstar-sw-v3'
+const CACHE_NAME = 'mapstar-sw-v4'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -74,6 +74,7 @@ self.addEventListener('push', (event) => {
         isCall: true,
         callId: targetCallId,
         callerName,
+        video: Boolean(data.video),
         channelId: targetChannelId,
         url: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(targetCallId)}`,
         answerUrl: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(targetCallId)}&autoAnswer=true`,
@@ -91,6 +92,7 @@ self.addEventListener('push', (event) => {
           type: 'INCOMING_CALL_ALERT',
           callId: targetCallId,
           callerName,
+          video: Boolean(data.video),
           channelId: targetChannelId,
         })
       }
@@ -186,6 +188,7 @@ self.addEventListener('notificationclick', (event) => {
             type: isCall ? 'INCOMING_CALL_ALERT' : 'NAVIGATE_CONVERSATION',
             callId: notifData.callId,
             callerName: notifData.callerName,
+            video: Boolean(notifData.video),
             channelId: notifData.channelId,
             autoAnswer: event.action === 'answer',
             tab: notifData.tab || 'dms',

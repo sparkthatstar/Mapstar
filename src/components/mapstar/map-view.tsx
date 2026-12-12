@@ -1105,7 +1105,7 @@ export default function MapView({
                     <span
                       className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border ${badgeColor}`}
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                      <span className={`w-1.5 h-1.5 rounded-full ${state === 'AVAILABLE' ? 'bg-emerald-500' : 'bg-current'}`} />
                       {state.replace('_', ' ')}
                     </span>
                   )

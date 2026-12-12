@@ -1,0 +1,174 @@
+package com.mapstar.app;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.drawable.Icon;
+import android.os.Bundle;
+import android.telecom.Connection;
+import android.telecom.ConnectionRequest;
+import android.telecom.ConnectionService;
+import android.telecom.DisconnectCause;
+import android.telecom.PhoneAccount;
+import android.telecom.PhoneAccountHandle;
+import android.telecom.TelecomManager;
+import android.telecom.VideoProfile;
+import android.util.Log;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Self-managed Telecom ConnectionService for Mapstar calls.
+ * Incoming calls reach here via TelecomManager.addNewIncomingCall from the
+ * FCM service; system answer/reject (lock screen, headset, Bluetooth) is
+ * forwarded into the app by launching MainActivity with call extras, which
+ * MainActivity turns into 'mapstar-incoming-call' / 'mapstar-call-control'
+ * window events consumed by src/lib/native-calls.ts + call-overlay.
+ */
+public class MapstarConnectionService extends ConnectionService {
+
+    private static final String TAG = "MapstarConnectionService";
+    private static final String ACCOUNT_ID = "mapstar";
+
+    public static PhoneAccountHandle getPhoneAccountHandle(Context context) {
+        return new PhoneAccountHandle(
+            new ComponentName(context, MapstarConnectionService.class),
+            ACCOUNT_ID
+        );
+    }
+
+    public static void registerPhoneAccount(Context context) {
+        try {
+            TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
+            if (telecomManager == null) return;
+            PhoneAccount account = new PhoneAccount.Builder(getPhoneAccountHandle(context), "Mapstar")
+                .setCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)
+                .setShortDescription("Mapstar Calls")
+                .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
+                .build();
+            telecomManager.registerPhoneAccount(account);
+        } catch (Exception e) {
+            Log.w(TAG, "registerPhoneAccount failed (full-screen incoming UI will use the foreground-service path): " + e.getMessage());
+        }
+    }
+
+    private static class MapstarConnection extends Connection {
+        private final String callId;
+        private boolean ended = false;
+
+        MapstarConnection(String callId) {
+            this.callId = callId;
+        }
+
+        private void launchApp(boolean autoAnswer, String controlAction) {
+            try {
+                Intent intent = new Intent(MainActivity.getInstance(), MainActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                if (callId != null) intent.putExtra("callId", callId);
+                if (autoAnswer) intent.putExtra("autoAnswer", true);
+                if (controlAction != null) intent.putExtra("callControl", controlAction);
+                MainActivity.getInstance().startActivity(intent);
+            } catch (Exception ignored) {}
+        }
+
+        private void notifyControl(String action) {
+            if (ended) return;
+            ended = true;
+            try {
+                JSONObject detail = new JSONObject();
+                detail.put("action", action);
+                detail.put("callId", callId == null ? "" : callId);
+                MainActivity.dispatchCallEvent("mapstar-call-control", detail);
+            } catch (JSONException ignored) {}
+        }
+
+        @Override
+        public void onAnswer(int videoState) {
+            launchApp(true, null);
+            if (getState() != STATE_ACTIVE) {
+                setActive();
+            }
+        }
+
+        @Override
+        public void onReject() {
+            notifyControl("reject");
+            setDisconnected(new DisconnectCause(DisconnectCause.REJECTED));
+            destroy();
+            // Dismiss any fallback foreground-service notification.
+            try {
+                Intent stop = new Intent(MainActivity.getInstance(), IncomingCallService.class);
+                MainActivity.getInstance().stopService(stop);
+            } catch (Exception ignored) {}
+        }
+
+        @Override
+        public void onDisconnect() {
+            notifyControl("end");
+            setDisconnected(new DisconnectCause(DisconnectCause.OTHER));
+            destroy();
+            try {
+                Intent stop = new Intent(MainActivity.getInstance(), IncomingCallService.class);
+                MainActivity.getInstance().stopService(stop);
+            } catch (Exception ignored) {}
+        }
+
+        @Override
+        public void onAbort() {
+            notifyControl("end");
+            setDisconnected(new DisconnectCause(DisconnectCause.OTHER));
+            destroy();
+        }
+    }
+
+    private Connection configureConnection(Connection connection, ConnectionRequest request) {
+        Bundle extras = request != null ? request.getExtras() : null;
+        String video = extras != null ? extras.getString("video", "false") : "false";
+        boolean hasVideo = "true".equalsIgnoreCase(video);
+        connection.setConnectionCapabilities(
+            Connection.CAPABILITY_SUPPORTS_VIDEOS | Connection.CAPABILITY_HOLD | Connection.CAPABILITY_MERGE_CONFLICT
+        );
+        connection.setAudioModeIsVoip(true);
+        try {
+            connection.setAudioRouteAvailable(
+                Connection.AUDIO_ROUTE_EARPIECE | Connection.AUDIO_ROUTE_SPEAKER | Connection.AUDIO_ROUTE_WIRED_HEADSET | Connection.AUDIO_ROUTE_BLUETOOTH,
+                true
+            );
+        } catch (Exception ignored) {}
+        connection.setVideoState(hasVideo ? VideoProfile.STATE_BIDIRECTIONAL : VideoProfile.STATE_AUDIO_ONLY);
+        return connection;
+    }
+
+    @Override
+    public Connection onCreateIncomingConnection(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
+        Bundle extras = request != null ? request.getExtras() : null;
+        String callId = extras != null ? extras.getString("callId", "") : "";
+        MapstarConnection connection = new MapstarConnection(callId);
+        configureConnection(connection, request);
+        connection.setRinging();
+        return connection;
+    }
+
+    @Override
+    public Connection onCreateIncomingConnectionFailed(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
+        Log.w(TAG, "onCreateIncomingConnectionFailed");
+        return null;
+    }
+
+    @Override
+    public Connection onCreateOutgoingConnection(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
+        Bundle extras = request != null ? request.getExtras() : null;
+        String callId = extras != null ? extras.getString("callId", "") : "";
+        MapstarConnection connection = new MapstarConnection(callId);
+        configureConnection(connection, request);
+        connection.setDialing();
+        return connection;
+    }
+
+    @Override
+    public Connection onCreateOutgoingConnectionFailed(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
+        Log.w(TAG, "onCreateOutgoingConnectionFailed");
+        return null;
+    }
+}

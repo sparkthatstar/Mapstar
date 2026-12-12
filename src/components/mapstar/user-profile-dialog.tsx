@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import {
   MessageSquare,
   Phone,
+  Video,
   ShieldCheck,
   CheckCircle2,
   Mail,
@@ -52,7 +53,7 @@ interface UserProfileDialogProps {
   loading?: boolean
   currentUser: AuthedUser | null
   onStartDM?: (targetUser: UserProfileData) => void
-  onStartCall?: (targetUser: UserProfileData) => void
+  onStartCall?: (targetUser: UserProfileData, opts?: { video?: boolean }) => void
   onOpenAuth?: (mode?: 'login' | 'signup') => void
 }
 
@@ -70,12 +71,52 @@ export default function UserProfileDialog({
   const [reportReason, setReportReason] = useState('Scam or fake lodge listing')
   const [reportDetails, setReportDetails] = useState('')
   const [submittingReport, setSubmittingReport] = useState(false)
+  const [reputation, setReputation] = useState<{ REAL_ESTATE?: any; CARS?: any }>({})
+  const [reviews, setReviews] = useState<any[]>([])
+  const [reviewTab, setReviewTab] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
 
   useEffect(() => {
     setShowReportForm(false)
     setReportDetails('')
     setReportReason('Scam or fake lodge listing')
   }, [open, profileUser?.id])
+
+  useEffect(() => {
+    if (!open || !profileUser?.id) return
+    let cancelled = false
+    fetch(`/api/reputation?userId=${encodeURIComponent(profileUser.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.profiles) {
+          const map: { REAL_ESTATE?: any; CARS?: any } = {}
+          for (const p of data.profiles) {
+            if (p.category === 'REAL_ESTATE') map.REAL_ESTATE = p
+            if (p.category === 'CARS') map.CARS = p
+          }
+          setReputation(map)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [open, profileUser?.id])
+
+  useEffect(() => {
+    if (!open || !profileUser?.id) return
+    let cancelled = false
+    fetch(`/api/reviews?userId=${encodeURIComponent(profileUser.id)}&category=${reviewTab}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.reviews) {
+          setReviews(data.reviews)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [open, profileUser?.id, reviewTab])
 
   if (!profileUser) return null
 
@@ -129,47 +170,6 @@ export default function UserProfileDialog({
     }
   }
 
-  const [reputation, setReputation] = useState<{ REAL_ESTATE?: any; CARS?: any }>({})
-  const [reviews, setReviews] = useState<any[]>([])
-  const [reviewTab, setReviewTab] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
-
-  useEffect(() => {
-    if (!open || !profileUser?.id) return
-    let cancelled = false
-    fetch(`/api/reputation?userId=${encodeURIComponent(profileUser.id)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.profiles) {
-          const map: { REAL_ESTATE?: any; CARS?: any } = {}
-          for (const p of data.profiles) {
-            if (p.category === 'REAL_ESTATE') map.REAL_ESTATE = p
-            if (p.category === 'CARS') map.CARS = p
-          }
-          setReputation(map)
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [open, profileUser?.id])
-
-  useEffect(() => {
-    if (!open || !profileUser?.id) return
-    let cancelled = false
-    fetch(`/api/reviews?userId=${encodeURIComponent(profileUser.id)}&category=${reviewTab}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.reviews) {
-          setReviews(data.reviews)
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [open, profileUser?.id, reviewTab])
-
   const copyToClipboard = (text: string, label: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(text)
@@ -196,7 +196,7 @@ export default function UserProfileDialog({
     }
   }
 
-  const handleCallClick = () => {
+  const handleCallClick = (video = false) => {
     if (!currentUser && onOpenAuth) {
       onOpenAuth('login')
       return
@@ -211,18 +211,7 @@ export default function UserProfileDialog({
     }
     onOpenChange(false)
     if (onStartCall) {
-      onStartCall(profileUser)
-    }
-  }
-
-  const roleBadgeColor = () => {
-    switch (profileUser.role) {
-      case 'ADMIN':
-        return 'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300'
-      case 'AGENT':
-        return 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/60 dark:text-purple-300'
-      default:
-        return 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300'
+      onStartCall(profileUser, { video })
     }
   }
 
@@ -261,19 +250,9 @@ export default function UserProfileDialog({
           {/* User Name & Role */}
           <h3 className="mt-3 text-lg font-extrabold flex items-center gap-1.5 text-center text-white">
             <span>{profileUser.fullName || 'Mapstar User'}</span>
-            {profileUser.role === 'ADMIN' && (
-              <span className="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded-full font-bold">
-                ADMIN
-              </span>
-            )}
           </h3>
 
           <div className="flex items-center gap-2 mt-1">
-            <span
-              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${roleBadgeColor()}`}
-            >
-              {profileUser.role || 'MEMBER'}
-            </span>
             {profileUser.status && profileUser.status !== 'ACTIVE' && (
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                 profileUser.status === 'BANNED'
@@ -306,7 +285,7 @@ export default function UserProfileDialog({
           </button>
 
           <button
-            onClick={handleCallClick}
+            onClick={() => handleCallClick(false)}
             disabled={isMe || isMemberBlockedFromAdmin}
             title={isMemberBlockedFromAdmin ? 'You cannot call Mapstar Admin' : 'Start an in-app voice call'}
             className="flex flex-col items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:opacity-80 transition disabled:opacity-40 cursor-pointer"
@@ -315,6 +294,18 @@ export default function UserProfileDialog({
               <Phone className="h-5 w-5" />
             </div>
             <span className="text-[11px] font-bold">Audio Call</span>
+          </button>
+
+          <button
+            onClick={() => handleCallClick(true)}
+            disabled={isMe || isMemberBlockedFromAdmin}
+            title={isMemberBlockedFromAdmin ? 'You cannot call Mapstar Admin' : 'Start an in-app video call'}
+            className="flex flex-col items-center gap-1 text-[#3B6FE0] dark:text-[#7FA8FF] hover:opacity-80 transition disabled:opacity-40 cursor-pointer"
+          >
+            <div className="h-10 w-10 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center shadow-xs">
+              <Video className="h-5 w-5" />
+            </div>
+            <span className="text-[11px] font-bold">Video Call</span>
           </button>
 
           {profileUser.phone && (

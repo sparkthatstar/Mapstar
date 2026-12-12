@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mapstar</string>
+    <string name="title_activity_main">Mapstar</string>
+    <string name="package_name">com.mapstar.app</string>
+    <string name="custom_url_scheme">com.mapstar.app</string>
+</resources>
