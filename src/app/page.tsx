@@ -58,6 +58,7 @@ import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
 import { initNativeCalling } from '@/lib/native-calls'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
+import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
 import MarketplaceShowcase from '@/components/mapstar/marketplace-showcase'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
@@ -898,9 +899,7 @@ export default function Home() {
             <MapstarAppIcon className="h-12 w-12 sm:h-13 sm:w-13 shadow-[0_6px_18px_-4px_rgba(212,175,55,0.55)] shrink-0 group-hover:scale-105 transition-transform" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[26px] sm:text-3xl font-extrabold tracking-tight leading-none text-white">
-                  Mapstar
-                </span>
+                <MapstarWordmark className="h-7 w-auto sm:h-8 drop-shadow-[0_1px_0_rgba(3,10,26,0.35)]" />
                 <span className="inline-flex items-center rounded-md bg-gradient-to-b from-[#F5D76E] to-[#D4AF37] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#0F1E3D] shadow-sm">
                   PRO
                 </span>
