@@ -373,10 +373,19 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     const existing = localStreamRef.current
     if (existing && existing.getAudioTracks().some((track) => track.readyState === 'live')) {
       if (wantVideo && !existing.getVideoTracks().some((track) => track.readyState === 'live')) {
-        const videoStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
-        })
-        videoStream.getVideoTracks().forEach((track) => existing.addTrack(track))
+        try {
+          const videoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+          })
+          videoStream.getVideoTracks().forEach((track) => existing.addTrack(track))
+        } catch (err: any) {
+          if (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError') {
+            setIsVideoCall(false)
+            toast.info('No camera available — continuing with voice only.')
+            return existing
+          }
+          throw err
+        }
       }
       return existing
     }
@@ -405,6 +414,21 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       return stream
     } catch (err: any) {
       console.warn('[WebRTC getUserMedia error]', err)
+      // No usable camera (desktop without webcam, constraints too strict):
+      // degrade to a voice-only call instead of failing the setup.
+      if (wantVideo && (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError')) {
+        try {
+          const audioStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          })
+          localStreamRef.current = audioStream
+          setIsVideoCall(false)
+          toast.info('No camera available — continuing with voice only.')
+          return audioStream
+        } catch {
+          // fall through to the permission error below
+        }
+      }
       toast.error(
         wantVideo
           ? 'Microphone and camera permission required for calls. Please grant them in Settings or your browser.'
@@ -714,7 +738,13 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         ringbackPlayer.stop()
         cleanupCall()
         setCallState('ENDED')
-        toast.error('Voice call setup failed: ' + (err.message || 'Error'))
+        if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+          toast.error(
+            'Permission denied — allow microphone/camera in Settings → Device Access & Hardware Controls (Enable Voice & Video Calls), then try again.'
+          )
+        } else {
+          toast.error('Call setup failed: ' + (err.message || 'Error'))
+        }
         setTimeout(() => {
           setCallState('IDLE')
           setCallId(null)

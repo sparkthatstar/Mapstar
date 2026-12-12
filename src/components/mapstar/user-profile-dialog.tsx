@@ -28,6 +28,7 @@ import {
   Star,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { requestCallMediaPermission } from '@/lib/native-calls'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 
 export interface UserProfileData {
@@ -196,7 +197,7 @@ export default function UserProfileDialog({
     }
   }
 
-  const handleCallClick = (video = false) => {
+  const handleCallClick = async (video = false) => {
     if (!currentUser && onOpenAuth) {
       onOpenAuth('login')
       return
@@ -209,6 +210,8 @@ export default function UserProfileDialog({
       toast.info('Calls to Mapstar Admin are not allowed.')
       return
     }
+    // Ask for mic/camera right here, inside the tap gesture.
+    if (!(await requestCallMediaPermission(video))) return
     onOpenChange(false)
     if (onStartCall) {
       onStartCall(profileUser, { video })

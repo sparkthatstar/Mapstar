@@ -1,5 +1,7 @@
 'use client'
 
+import { toast } from 'sonner'
+
 /**
  * Native (Capacitor Android/iOS) calling bridge.
  *
@@ -161,6 +163,44 @@ export async function initNativeCalling(userId?: string): Promise<boolean> {
 
     return true
   } catch {
+    return false
+  }
+}
+
+/**
+ * Ask for microphone (and camera for video) permission from a call-button
+ * tap. Calling this synchronously inside the click handler keeps the
+ * browser permission prompt tied to the user gesture (required on Safari).
+ * Returns true when media access is available (video may degrade to
+ * voice-only when no camera exists); false after showing guidance.
+ */
+export async function requestCallMediaPermission(wantVideo: boolean): Promise<boolean> {
+  if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    toast.error('Voice/video calling is not supported in this browser.')
+    return false
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: wantVideo ? { facingMode: 'user' } : false,
+    })
+    stream.getTracks().forEach((track) => track.stop())
+    return true
+  } catch (err: any) {
+    if (wantVideo && (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError')) {
+      try {
+        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        audioStream.getTracks().forEach((track) => track.stop())
+        return true
+      } catch {}
+    }
+    if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+      toast.error(
+        'Permission denied — allow microphone/camera here, or in Settings → Device Access & Hardware Controls → Enable Voice & Video Calls, then try again.'
+      )
+    } else {
+      toast.error('Could not access microphone/camera: ' + (err?.message || 'Error'))
+    }
     return false
   }
 }

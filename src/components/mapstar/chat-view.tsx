@@ -42,6 +42,7 @@ import {
   Briefcase,
 } from 'lucide-react'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
+import { requestCallMediaPermission } from '@/lib/native-calls'
 import {
   isThreadMuted,
   toggleThreadMute,
@@ -2290,12 +2291,13 @@ export default function ChatView({
           {activeTab === 'dms' && activeDM && !isAdminDMBlocked && (
             <Button
               size="sm"
-              onClick={() => {
+              onClick={async () => {
                 if (!user) {
                   onOpenAuth('login')
                   toast.info('Please sign in to make voice calls.')
                   return
                 }
+                if (!(await requestCallMediaPermission(false))) return
                 let targetUserId = activeDM.otherUserId
                 if (!targetUserId) {
                   const clean = activeDM.channelId.replace('dm-', '')
@@ -2325,12 +2327,13 @@ export default function ChatView({
           {activeTab === 'dms' && activeDM && !isAdminDMBlocked && (
             <Button
               size="sm"
-              onClick={() => {
+              onClick={async () => {
                 if (!user) {
                   onOpenAuth('login')
                   toast.info('Please sign in to make video calls.')
                   return
                 }
+                if (!(await requestCallMediaPermission(true))) return
                 let targetUserId = activeDM.otherUserId
                 if (!targetUserId) {
                   const clean = activeDM.channelId.replace('dm-', '')
@@ -3957,13 +3960,14 @@ export default function ChatView({
                       variant="outline"
                       className="h-7 px-2 border-emerald-600 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1"
                       title="Call this user directly"
-                      onClick={(e) => {
+                      onClick={async (e) => {
                         e.stopPropagation()
                         if (!user) {
                           onOpenAuth('login')
                           toast.info('Please sign in to make voice calls.')
                           return
                         }
+                        if (!(await requestCallMediaPermission(false))) return
                         setCreateDMOpen(false)
                         const ids = [user.id, u.id].sort()
                         const dmChannelId = `dm-${ids[0]}__${ids[1]}`
