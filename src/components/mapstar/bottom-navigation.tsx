@@ -1,6 +1,6 @@
 'use client'
 
-import { Building2, User, Settings, Users, Plus } from 'lucide-react'
+import { Home, User, Settings, Users, Plus } from 'lucide-react'
 
 export type NavTab = 'listings' | 'chat' | 'support' | 'post_listing' | 'star_power' | 'me' | 'settings'
 
@@ -27,7 +27,7 @@ export default function BottomNavigation({
     {
       id: 'listings' as NavTab,
       label: 'Listings',
-      icon: Building2,
+      icon: Home,
       isStarPower: false,
       isPostListing: false,
     },
@@ -86,9 +86,9 @@ export default function BottomNavigation({
   return (
     <nav
       aria-label="Bottom Navigation"
-      className="fixed bottom-0 left-0 right-0 z-50 w-full bg-white/92 dark:bg-[#101A2B]/95 backdrop-blur-xl shadow-[0_-18px_40px_-28px_rgba(13,26,46,0.45)] transition-colors py-1.5 px-2 sm:px-6 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-      <span className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#C9A227]/80 to-transparent" />
-      <div className="max-w-lg mx-auto flex items-center justify-around">
+      className="fixed bottom-0 left-0 right-0 z-50 px-2.5 sm:px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pointer-events-none"
+    >
+      <div className="pointer-events-auto max-w-lg mx-auto rounded-[28px] bg-white/95 dark:bg-[#101A2B]/95 backdrop-blur-xl shadow-[0_10px_35px_-10px_rgba(15,27,45,0.22)] border border-slate-200/80 dark:border-[#223250] py-1.5 px-2 flex items-center justify-around divide-x divide-slate-200/60 dark:divide-[#223250]/80">
         {tabs.map((tab) => {
           const isActive = currentTab === tab.id
 
@@ -106,7 +106,7 @@ export default function BottomNavigation({
                   }
                 }}
                 className="relative flex flex-col items-center justify-center -mt-3.5 group cursor-pointer px-1 sm:px-1.5 focus:outline-none"
-                title="Post a new lodge listing (+ Silver Button)"
+                title="Post a new listing, vehicle, auction, or property"
               >
                 {/* Outer Champagne Gold Glow / Aura */}
                 <div
@@ -201,29 +201,29 @@ export default function BottomNavigation({
               key={tab.id}
               type="button"
               onClick={() => onTabChange(tab.id)}
-              className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-2.5 rounded-xl transition-all cursor-pointer relative min-w-[46px] sm:min-w-[56px] ${
+              className={`flex-1 flex flex-col items-center justify-center py-1 px-1.5 sm:px-2.5 transition-all cursor-pointer relative min-w-[46px] sm:min-w-[56px] ${
                 isActive
-                  ? 'text-[#3B6FE0] dark:text-[#7FA8FF] font-bold'
-                  : 'text-[#5F7291] hover:text-[#0F1B2D] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF] font-medium'
+                  ? 'text-[#1D5BFF] dark:text-[#7FA8FF] font-bold'
+                  : 'text-[#0F1E3D]/80 hover:text-[#1D5BFF] dark:text-[#93A7C4] dark:hover:text-[#EAF2FF] font-medium'
               }`}
             >
               <div className="relative">
                 <Icon
                   className={`h-5 w-5 transition-transform ${
-                    isActive ? 'scale-110 stroke-[2.5]' : 'stroke-[1.8]'
+                    isActive ? 'scale-105 stroke-[2.2] fill-[#1D5BFF]/15' : 'stroke-[1.8]'
                   }`}
                 />
                 {tab.badge && (
-                  <span className="absolute -top-1 -right-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#3B6FE0] dark:bg-[#2E5CCB] text-[9px] font-bold text-white shadow-xs">
+                  <span className="absolute -top-1 -right-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#1D5BFF] dark:bg-[#2E5CCB] text-[9px] font-bold text-white shadow-xs">
                     {tab.badge}
                   </span>
                 )}
               </div>
-                <span className={`text-[10px] sm:text-[11px] mt-0.5 tracking-tight ${isActive ? 'font-bold' : 'font-medium'}`}>
+              <span className={`text-[11px] mt-0.5 tracking-tight ${isActive ? 'font-bold' : 'font-medium'}`}>
                 {tab.label}
               </span>
               {isActive && (
-                <span className="absolute bottom-0 w-8 h-[2px] rounded-full bg-gradient-to-r from-[#E4C35A] via-[#C9A227] to-[#E4C35A] shadow-[0_0_6px_rgba(201,162,39,0.6)]" />
+                <span className="absolute -bottom-0.5 w-10 h-[2.5px] rounded-full bg-[#1D5BFF] dark:bg-[#7FA8FF]" />
               )}
             </button>
           )

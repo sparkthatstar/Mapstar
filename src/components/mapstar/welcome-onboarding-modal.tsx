@@ -32,6 +32,7 @@ import {
   Move,
 } from 'lucide-react'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
+import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 
 interface WelcomeOnboardingModalProps {
   open: boolean
@@ -99,10 +100,12 @@ export default function WelcomeOnboardingModal({
             <div className="flex items-center gap-2">
               <MapstarAppIcon className="h-8 w-8 shadow-md" />
               <div>
-                <span className="font-extrabold tracking-tight text-lg text-white">Mapstar</span>
-                <span className="ml-1.5 text-[10px] font-mono bg-[#14213A]/80 px-1.5 py-0.5 rounded border border-[#2E5CCB]/50 text-amber-200">
-                  Quick Guide
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <MapstarWordmark className="h-[22px] w-auto" />
+                  <span className="text-[10px] font-mono bg-[#14213A]/80 px-1.5 py-0.5 rounded border border-[#2E5CCB]/50 text-amber-200">
+                    Quick Guide
+                  </span>
+                </div>
               </div>
             </div>
 

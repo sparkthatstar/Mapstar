@@ -43,14 +43,14 @@ export default function NewUserBanner({ onOpenGuide }: NewUserBannerProps) {
           <div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
-                ðŸ‘‹ First time on Mapstar?
+                Welcome to Mapstar
               </span>
               <span className="text-[10px] font-semibold text-[#2A54BF] dark:text-[#6E9BF8] bg-[#EAF0FE] dark:bg-[#16233A] px-1.5 py-0.2 rounded border border-[#DCE7F7] dark:border-[#223250]">
-                New User Guide
+                Quick Guide
               </span>
             </div>
             <p className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] mt-1 leading-relaxed">
-              Green pins = Available lodges. Gold pins = Coming soon. Click <strong>Inspect</strong> on any card for regulated fee breakdowns, or use <strong>Directions</strong> to route directly to the gate with spoken GPS.
+              Browse houses, bid in live vehicle auctions, or shop electronics, fashion &amp; more. Tap any card to inspect details, message sellers, or route on the map.
             </p>
             <div className="mt-2.5 flex items-center gap-2">
               <button

@@ -18,7 +18,8 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import MapstarAppIcon from '@/components/mapstar/app-icon'
+import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
+import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -76,8 +77,8 @@ export default function SignupPage() {
         </div>
 
         <div className="flex items-center justify-center gap-2 mb-2">
-          <MapstarAppIcon className="h-9 w-9 shadow-lg shadow-[#C9A227]/35" />
-          <span className="brand-wordmark-gold text-2xl font-black tracking-tight">Mapstar</span>
+          <Mapstar3DIcon className="h-9 w-9 shrink-0" depth={6} />
+          <MapstarWordmark tone="gold" className="h-8 w-auto" />
         </div>
         <div className="gold-rule mx-auto mt-3 w-28" />
         <h2 className="text-center text-xl font-bold tracking-tight text-[#0F1B2D] dark:text-white">

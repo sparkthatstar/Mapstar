@@ -9,10 +9,19 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles,
   Home, MapPin, FileText, Calendar, CheckCircle2, AlertCircle, Building2, Navigation,
-  ChevronLeft, ChevronRight, Bookmark, MessageSquare, Tag, Package, Truck,
+  ChevronLeft, ChevronRight, Bookmark, MessageSquare, Tag, Package, Truck, Gavel, Clock, Loader2,
 } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { toast } from 'sonner'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 import { getCategoryMeta, normalizeCategory } from '@/lib/categories'
+import {
+  formatAuctionTimeLeft,
+  getAuctionMinimumBid,
+  isAuctionEnded,
+  isVehicleAuction,
+  type VehicleBid,
+} from '@/lib/auction'
 
 interface ListingDetailProps {
   listing: MockListing | null
@@ -23,6 +32,9 @@ interface ListingDetailProps {
   onMessageSeller?: (listing: MockListing) => void
   onViewSellerProfile?: (listing: MockListing) => void
   onStartDeal?: (listing: MockListing) => void
+  currentUser?: { id: string; fullName?: string | null; email?: string } | null
+  onBidPlaced?: (listingId: string, annualRent: number, details: Record<string, any>) => void
+  onRequireAuth?: () => void
   fees?: {
     successFee: number
     stampDuty: number
@@ -33,13 +45,58 @@ interface ListingDetailProps {
   } | null
 }
 
-export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller, onViewSellerProfile, onStartDeal }: ListingDetailProps) {
+export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller, onViewSellerProfile, onStartDeal, currentUser, onBidPlaced, onRequireAuth }: ListingDetailProps) {
   const [activeMediaIdx, setActiveMediaIdx] = useState(0)
+  const [bidAmount, setBidAmount] = useState('')
+  const [placingBid, setPlacingBid] = useState(false)
 
   if (!listing) return null
 
   const category = normalizeCategory(listing.category)
   const categoryMeta = getCategoryMeta(category)
+  const isAuction = category === 'CARS' && isVehicleAuction(listing.details)
+  const minBid = isAuction ? getAuctionMinimumBid(listing.details) : 0
+  const auctionEnded = isAuction ? isAuctionEnded(listing.details) : false
+  const bidCount = Number(listing.details?.bidCount) || 0
+  const bids: VehicleBid[] = Array.isArray(listing.details?.bids) ? listing.details.bids : []
+  const isOwner = Boolean(currentUser?.id && listing.sellerId && currentUser.id === listing.sellerId)
+
+  async function handlePlaceBid(amountToBid: number) {
+    if (!listing) return
+    if (!currentUser) {
+      if (onRequireAuth) onRequireAuth()
+      return
+    }
+    if (isOwner) {
+      toast.info('You cannot bid on your own vehicle.')
+      return
+    }
+    if (!Number.isFinite(amountToBid) || amountToBid < minBid) {
+      toast.error(`Minimum bid is ${formatNaira(minBid)}.`)
+      return
+    }
+    setPlacingBid(true)
+    try {
+      const res = await fetch('/api/listings/bid', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ listingId: listing.id, amount: amountToBid }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to place bid')
+      }
+      toast.success(data.message || 'Bid placed successfully!')
+      setBidAmount('')
+      if (onBidPlaced) {
+        onBidPlaced(listing.id, data.annualRent, data.details)
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to place bid.')
+    } finally {
+      setPlacingBid(false)
+    }
+  }
 
   // Build unified media slides: photos followed by video if available
   const mediaItems: Array<{ type: 'image' | 'video'; url: string }> = []
@@ -192,7 +249,13 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     {formatNaira(listing.annualRent)}
                   </div>
                   <div className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] font-mono">
-                    {category === 'REAL_ESTATE' ? 'annual rent' : categoryMeta.priceLabel}
+                    {isAuction
+                      ? bidCount > 0
+                        ? `current bid (${bidCount} bid${bidCount === 1 ? '' : 's'})`
+                        : 'starting bid'
+                      : category === 'REAL_ESTATE'
+                        ? 'annual rent'
+                        : categoryMeta.priceLabel}
                   </div>
                 </div>
               </div>
@@ -226,14 +289,104 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 
             {/* Specs grid */}
             {category === 'CARS' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
-                <Spec icon={<Car className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Make & Model" value={`${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'} />
-                <Spec icon={<Calendar className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Year" value={String(listing.details?.year || '—')} />
-                <Spec icon={<Sparkles className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Condition" value={String(listing.details?.condition || '—')} />
-                <Spec icon={<Zap className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Transmission" value={String(listing.details?.transmission || 'Automatic')} />
-                <Spec icon={<Droplet className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Fuel Type" value={String(listing.details?.fuelType || 'Petrol')} />
-                <Spec icon={<Navigation className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Mileage" value={listing.details?.mileage ? `${Number(listing.details.mileage).toLocaleString()} km` : 'Not specified'} />
-              </div>
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6">
+                  <Spec icon={<Car className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Make & Model" value={`${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'} />
+                  <Spec icon={<Calendar className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Year" value={String(listing.details?.year || '—')} />
+                  <Spec icon={<Sparkles className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Condition" value={String(listing.details?.condition || '—')} />
+                  <Spec icon={<Zap className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Transmission" value={String(listing.details?.transmission || 'Automatic')} />
+                  <Spec icon={<Droplet className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Fuel Type" value={String(listing.details?.fuelType || 'Petrol')} />
+                  <Spec icon={<Navigation className="h-4 w-4 text-[#2A54BF] dark:text-[#6E9BF8]" />} label="Mileage" value={listing.details?.mileage ? `${Number(listing.details.mileage).toLocaleString()} km` : 'Not specified'} />
+                </div>
+
+                {isAuction && (
+                  <section className="mb-6 rounded-2xl border border-amber-300/80 dark:border-amber-700/50 bg-amber-50/70 dark:bg-amber-950/25 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center">
+                          <Gavel className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-extrabold uppercase tracking-wider text-amber-900 dark:text-amber-200">
+                            Live Vehicle Auction
+                          </h4>
+                          <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            <span>{formatAuctionTimeLeft(listing.details?.auctionEndsAt)}</span>
+                            {listing.details?.reservePrice ? (
+                              <span>
+                                · {Number(listing.annualRent) >= Number(listing.details.reservePrice) ? 'Reserve met' : 'Reserve not met'}
+                              </span>
+                            ) : null}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[10px] uppercase font-bold text-amber-800/80 dark:text-amber-300/80">
+                          Minimum Next Bid
+                        </div>
+                        <div className="text-sm font-extrabold text-amber-900 dark:text-amber-200">
+                          {formatNaira(minBid)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {!auctionEnded && !isOwner && (
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <div className="relative flex-1">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#2E4A68] dark:text-[#7F9CC4]">
+                            ₦
+                          </span>
+                          <Input
+                            type="number"
+                            min={minBid}
+                            step={Number(listing.details?.bidIncrement) || 50000}
+                            placeholder={`Enter ${minBid.toLocaleString()} or more`}
+                            value={bidAmount}
+                            onChange={(e) => setBidAmount(e.target.value)}
+                            className="h-9 pl-7 text-xs bg-white dark:bg-[#0B1220] border-amber-300 dark:border-amber-800/60"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          disabled={placingBid}
+                          onClick={() => handlePlaceBid(bidAmount ? Number(bidAmount) : minBid)}
+                          className="h-9 px-4 bg-[#2A54BF] hover:bg-[#1E40AF] text-white text-xs font-bold cursor-pointer"
+                        >
+                          {placingBid ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Gavel className="h-3.5 w-3.5 mr-1.5" />}
+                          {bidAmount ? 'Place Custom Bid' : `Quick Bid ${formatNaira(minBid)}`}
+                        </Button>
+                      </div>
+                    )}
+
+                    {auctionEnded && (
+                      <div className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                        This auction has ended.{listing.details?.highestBidderName ? ` Winning bidder: ${listing.details.highestBidderName}.` : ''}
+                      </div>
+                    )}
+
+                    {bids.length > 0 && (
+                      <div className="pt-2 border-t border-amber-200/80 dark:border-amber-800/40 space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900/80 dark:text-amber-300/80">
+                          Recent Bids ({bidCount})
+                        </div>
+                        <div className="max-h-28 overflow-y-auto space-y-1">
+                          {bids.slice(0, 8).map((b, idx) => (
+                            <div key={b.id || idx} className="flex items-center justify-between text-xs bg-white/80 dark:bg-[#0B1220]/70 rounded-lg px-2.5 py-1.5">
+                              <span className="font-medium text-[#0F1B2D] dark:text-[#EAF2FF] truncate">
+                                {idx === 0 ? '🏆 ' : ''}{b.bidderName}
+                              </span>
+                              <span className="font-mono font-bold text-[#2A54BF] dark:text-[#6E9BF8]">
+                                {formatNaira(b.amount)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+              </>
             ) : category === 'REAL_ESTATE' ? (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">

@@ -28,6 +28,7 @@ import {
   EyeOff,
 } from 'lucide-react'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
+import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import AccountAppealPortal, { SanctionedUserInfo } from '@/components/mapstar/account-appeal-portal'
 import type { AuthedUser } from '@/lib/user-auth'
 
@@ -270,7 +271,7 @@ export default function LoginSignupDialog({
         <div className="bg-gradient-to-r from-[#1B2B45] via-[#223250] to-[#14213A] px-6 py-5 text-white border-b border-[#223250]">
           <div className="flex items-center gap-2 mb-1.5">
             <MapstarAppIcon className="h-7 w-7 shadow-sm" />
-            <span className="font-bold tracking-tight text-lg text-white">Mapstar</span>
+            <MapstarWordmark className="h-[22px] w-auto" />
           </div>
 
           <DialogTitle className="text-xl font-semibold text-white">
