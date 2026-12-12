@@ -34,7 +34,6 @@ import {
   Scale,
   Wifi,
   Bell,
-  MapPin,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -896,9 +895,7 @@ export default function Home() {
             }}
             className="flex items-center gap-3 cursor-pointer group text-left select-none focus:outline-none"
           >
-            <div className="h-12 w-12 sm:h-13 sm:w-13 rounded-[16px] bg-gradient-to-br from-[#F4D35E] via-[#E0B73B] to-[#C2971F] shadow-[0_6px_18px_-4px_rgba(212,175,55,0.55)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-              <MapPin className="h-7 w-7 text-white fill-white" />
-            </div>
+            <MapstarAppIcon className="h-12 w-12 sm:h-13 sm:w-13 shadow-[0_6px_18px_-4px_rgba(212,175,55,0.55)] shrink-0 group-hover:scale-105 transition-transform" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-[26px] sm:text-3xl font-extrabold tracking-tight leading-none text-white">
