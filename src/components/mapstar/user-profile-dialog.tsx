@@ -70,12 +70,52 @@ export default function UserProfileDialog({
   const [reportReason, setReportReason] = useState('Scam or fake lodge listing')
   const [reportDetails, setReportDetails] = useState('')
   const [submittingReport, setSubmittingReport] = useState(false)
+  const [reputation, setReputation] = useState<{ REAL_ESTATE?: any; CARS?: any }>({})
+  const [reviews, setReviews] = useState<any[]>([])
+  const [reviewTab, setReviewTab] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
 
   useEffect(() => {
     setShowReportForm(false)
     setReportDetails('')
     setReportReason('Scam or fake lodge listing')
   }, [open, profileUser?.id])
+
+  useEffect(() => {
+    if (!open || !profileUser?.id) return
+    let cancelled = false
+    fetch(`/api/reputation?userId=${encodeURIComponent(profileUser.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.profiles) {
+          const map: { REAL_ESTATE?: any; CARS?: any } = {}
+          for (const p of data.profiles) {
+            if (p.category === 'REAL_ESTATE') map.REAL_ESTATE = p
+            if (p.category === 'CARS') map.CARS = p
+          }
+          setReputation(map)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [open, profileUser?.id])
+
+  useEffect(() => {
+    if (!open || !profileUser?.id) return
+    let cancelled = false
+    fetch(`/api/reviews?userId=${encodeURIComponent(profileUser.id)}&category=${reviewTab}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.reviews) {
+          setReviews(data.reviews)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [open, profileUser?.id, reviewTab])
 
   if (!profileUser) return null
 
@@ -128,47 +168,6 @@ export default function UserProfileDialog({
       setSubmittingReport(false)
     }
   }
-
-  const [reputation, setReputation] = useState<{ REAL_ESTATE?: any; CARS?: any }>({})
-  const [reviews, setReviews] = useState<any[]>([])
-  const [reviewTab, setReviewTab] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
-
-  useEffect(() => {
-    if (!open || !profileUser?.id) return
-    let cancelled = false
-    fetch(`/api/reputation?userId=${encodeURIComponent(profileUser.id)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.profiles) {
-          const map: { REAL_ESTATE?: any; CARS?: any } = {}
-          for (const p of data.profiles) {
-            if (p.category === 'REAL_ESTATE') map.REAL_ESTATE = p
-            if (p.category === 'CARS') map.CARS = p
-          }
-          setReputation(map)
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [open, profileUser?.id])
-
-  useEffect(() => {
-    if (!open || !profileUser?.id) return
-    let cancelled = false
-    fetch(`/api/reviews?userId=${encodeURIComponent(profileUser.id)}&category=${reviewTab}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.reviews) {
-          setReviews(data.reviews)
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [open, profileUser?.id, reviewTab])
 
   const copyToClipboard = (text: string, label: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
