@@ -33,6 +33,8 @@ import {
   ShoppingBag,
   Scale,
   Wifi,
+  Bell,
+  MapPin,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -88,7 +90,7 @@ const MapView = dynamic(() => import('@/components/mapstar/map-view'), {
   loading: () => (
     <div className="h-full w-full flex flex-col items-center justify-center bg-[#F6F9FF] dark:bg-[#0B1220] text-sm text-[#2E4A68] dark:text-[#7F9CC4] gap-2">
       <div className="h-6 w-6 border-2 border-[#3B6FE0] border-t-transparent rounded-full animate-spin" />
-      <span>Loading Google Maps NavigationÃ¢â‚¬Â¦</span>
+      <span>Loading Google Maps Navigation…</span>
     </div>
   ),
 })
@@ -864,76 +866,74 @@ export default function Home() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] overflow-hidden transition-colors duration-200"
+      className="flex flex-col h-screen h-[100dvh] max-h-[100dvh] bg-[#EEF3FB] dark:bg-[#070B14] text-[#0F1E3D] dark:text-[#EAF2FF] overflow-hidden transition-colors duration-200"
     >
       {/* =========================================================================
-          TOP UTILITY BAR (Ubuy-inspired) & MATURE FESTIVE HEADER
+          TOP NAVY HERO HEADER (Mapstar PRO)
          ========================================================================= */}
-      <div className="shrink-0 bg-[#0F1B2D] text-white/85 text-[10px] sm:text-[11px] py-1 px-3.5 sm:px-6 z-20 border-b border-white/10">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
-          <span className="truncate font-medium">
-            Mapstar Nigeria · Verified Sellers, Live Vehicle Auctions &amp; 36 States Coverage
-          </span>
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSavedSheetOpen(true)}
-              className="hover:text-white transition cursor-pointer font-semibold"
-            >
-              Saved ({savedCount})
-            </button>
-            <span className="text-white/30">|</span>
-            {user ? (
-              <button
-                type="button"
-                onClick={() => handleTabChange('me')}
-                className="hover:text-white transition cursor-pointer font-semibold truncate max-w-28"
-              >
-                {user.fullName?.split(' ')[0] || 'My Account'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode('login')
-                  setAuthOpen(true)
-                }}
-                className="hover:text-white transition cursor-pointer font-semibold"
-              >
-                Sign In / Register
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#071636] via-[#0D2352] to-[#16346E] text-white z-20 shadow-md">
+        {/* Subtle atmospheric lighting & architectural depth */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_80%_25%,rgba(212,175,55,0.22),transparent_55%),radial-gradient(ellipse_at_20%_80%,rgba(59,111,224,0.28),transparent_60%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 top-0 bottom-0 w-1/2 opacity-20 bg-[linear-gradient(135deg,transparent_25%,rgba(255,255,255,0.12)_25%,rgba(255,255,255,0.12)_26%,transparent_26%,transparent_50%,rgba(255,255,255,0.08)_50%,rgba(255,255,255,0.08)_51%,transparent_51%)]"
+        />
 
-      <header className="relative shrink-0 bg-white/95 dark:bg-[#0B1220]/95 border-b border-[#DCE7F7] dark:border-[#223250] py-2.5 px-3.5 sm:px-6 z-20 backdrop-blur-xl transition-colors shadow-2xs">
-        <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-[#DC2626]/60 via-[#D97706]/80 to-[#16A34A]/60" />
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-          <FestiveMapstarBrand
+        <div
+          className={`relative max-w-4xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3 ${
+            bottomTab === 'listings' ? 'pt-4 pb-10' : 'py-3.5'
+          }`}
+        >
+          {/* Brand Logo + Mapstar PRO */}
+          <button
+            type="button"
             onClick={() => {
               setBottomTab('listings')
               resetFilters()
             }}
-          />
+            className="flex items-center gap-3 cursor-pointer group text-left select-none focus:outline-none"
+          >
+            <div className="h-12 w-12 sm:h-13 sm:w-13 rounded-[16px] bg-gradient-to-br from-[#F4D35E] via-[#E0B73B] to-[#C2971F] shadow-[0_6px_18px_-4px_rgba(212,175,55,0.55)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <MapPin className="h-7 w-7 text-white fill-white" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[26px] sm:text-3xl font-extrabold tracking-tight leading-none text-white">
+                  Mapstar
+                </span>
+                <span className="inline-flex items-center rounded-md bg-gradient-to-b from-[#F5D76E] to-[#D4AF37] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#0F1E3D] shadow-sm">
+                  PRO
+                </span>
+              </div>
+              <p className="text-[12px] sm:text-[13px] text-blue-100/90 font-medium mt-1 truncate">
+                Properties, Vehicles &amp; Marketplace
+              </p>
+            </div>
+          </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setOnboardingOpen(true)}
-              className="inline-flex items-center justify-center h-8 w-8 sm:w-auto sm:px-2.5 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#101A2B] text-[#2E4A68] dark:text-[#7F9CC4] hover:text-[#2A54BF] dark:hover:text-[#6E9BF8] text-xs font-semibold transition cursor-pointer"
-              title="Quick Tour & Help"
-              aria-label="Quick Tour & Help"
-            >
-              <HelpCircle className="h-4 w-4" />
-              <span className="hidden sm:inline ml-1.5">Guide</span>
-            </button>
-          </div>
+          {/* Right Notification / Guide Bell */}
+          <button
+            type="button"
+            onClick={() => setOnboardingOpen(true)}
+            className="relative h-10 w-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0"
+            title="Notifications & Quick Guide"
+            aria-label="Notifications and Quick Guide"
+          >
+            <Bell className="h-6 w-6 stroke-[2]" />
+            <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#0D2352]" />
+          </button>
         </div>
       </header>
 
       {/* Main Content Area: WhatsApp-style Sliding Carousel Track */}
-      <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16">
+      <main
+        className={`flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16 ${
+          bottomTab === 'listings' ? '-mt-6 z-30' : ''
+        }`}
+      >
         <div
           className="flex flex-row h-full w-full will-change-transform"
           style={{
@@ -1007,97 +1007,90 @@ export default function Home() {
 
               {/* TAB 3: Main Listings Feed & Interactive Map */}
               {tab === 'listings' && bottomTab === 'listings' && (
-                <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-transparent">
             {/* =========================================================================
-                MIDDLE ROW: Search + Filter Bar
+                FLOATING PILL SEARCH BAR + CATEGORY PILLS
                ========================================================================= */}
-            <div className="shrink-0 bg-white dark:bg-[#0B1220] border-b border-[#DCE7F7] dark:border-[#223250] px-3 py-2.5 sm:px-5 sm:py-3 z-10 transition-colors">
-              <div className="flex flex-col gap-2.5 max-w-full mx-auto">
-                {/* Unified Ubuy-style Search & Category Command Bar */}
+            <div className="shrink-0 px-3.5 sm:px-6 pt-0 pb-2.5 z-10">
+              <div className="flex flex-col gap-3 max-w-4xl mx-auto">
+                {/* Floating Pill Search & Filters Bar */}
                 <div className="w-full flex items-center">
-                  <div className="relative flex-1 flex items-center rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] shadow-2xs overflow-hidden focus-within:border-[#2A54BF] dark:focus-within:border-[#6E9BF8]">
-                    <select
-                      aria-label="Search department"
-                      value={activeCategory}
-                      onChange={(e) => setActiveCategory(e.target.value as MarketplaceBrowseCategory)}
-                      className="hidden sm:block h-10 bg-[#EAF0FE]/70 dark:bg-[#101A2B] border-r border-[#DCE7F7] dark:border-[#223250] px-3 text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF] focus:outline-none cursor-pointer shrink-0"
-                    >
-                      <option value="ALL">All Departments</option>
-                      {LISTING_CATEGORIES.map((catId) => (
-                        <option key={catId} value={catId}>
-                          {MARKETPLACE_CATEGORIES[catId].shortLabel}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="relative flex-1 flex items-center">
-                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#2E4A68] dark:text-[#7F9CC4] pointer-events-none" />
-                      <Input
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder={
-                          activeCategory === 'ALL'
-                            ? 'Search phones, laptops, cars, houses, fashion & more...'
-                            : `Search ${getCategoryMeta(activeCategory).pluralLabel}, brand or city...`
-                        }
-                        className="h-10 pl-10 pr-24 text-xs bg-transparent border-0 text-slate-900 dark:text-slate-100 placeholder:text-[#2E4A68] dark:placeholder:text-[#7F9CC4] focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
-                      />
-                      {searchQuery && (
-                        <button
-                          onClick={() => setSearchQuery('')}
-                          className="absolute right-22 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#2E4A68] dark:text-slate-500 dark:hover:text-slate-300 p-1"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-
-                      {/* Integrated Filter Trigger inside Search Bar */}
+                  <div className="relative flex-1 flex items-center h-[52px] rounded-full bg-white dark:bg-[#0E192D] border border-white/90 dark:border-[#223250] border-l-[4px] border-l-[#D4AF37] shadow-[0_10px_28px_-10px_rgba(15,27,45,0.22)] focus-within:ring-2 focus-within:ring-[#D4AF37]/40 transition">
+                    <Search className="ml-4 h-5 w-5 text-[#0F1E3D]/70 dark:text-[#93A7C4] shrink-0 pointer-events-none" />
+                    <Input
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={
+                        activeCategory === 'ALL'
+                          ? 'Search houses, cars, phones & more...'
+                          : `Search ${getCategoryMeta(activeCategory).pluralLabel}, brand or city...`
+                      }
+                      className="h-full flex-1 px-3 text-[14px] bg-transparent border-0 text-[#0F1E3D] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-[#7F9CC4] focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
+                    />
+                    {searchQuery && (
                       <button
-                        onClick={() => setFilterOpen(true)}
-                        className={`absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                          activeFilterCount > 0
-                            ? 'bg-[#2A54BF] text-white shadow-xs dark:bg-[#2E5CCB]'
-                            : 'bg-white dark:bg-[#101A2B] text-[#0F1B2D] dark:text-[#EAF2FF] hover:text-[#2A54BF] dark:hover:text-[#6E9BF8] border border-[#DCE7F7] dark:border-[#223250] shadow-2xs'
-                        }`}
-                        title="Open advanced filters"
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        aria-label="Clear search"
+                        className="text-slate-400 hover:text-[#0F1E3D] dark:text-slate-500 dark:hover:text-slate-200 p-1.5 mr-1 cursor-pointer"
                       >
-                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                        <span>Filters</span>
-                        {activeFilterCount > 0 && (
-                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#2A54BF] text-[9px] font-bold">
-                            {activeFilterCount}
-                          </span>
-                        )}
+                        <X className="h-4 w-4" />
                       </button>
-                    </div>
+                    )}
+
+                    <span className="h-6 w-px bg-slate-200 dark:bg-[#223250] shrink-0" />
+
+                    {/* Integrated Filter Trigger inside Pill */}
+                    <button
+                      type="button"
+                      onClick={() => setFilterOpen(true)}
+                      className={`h-full px-4 sm:px-5 rounded-r-full flex items-center gap-2 text-[14px] font-bold transition cursor-pointer shrink-0 ${
+                        activeFilterCount > 0
+                          ? 'text-[#1D5BFF] dark:text-[#7FA8FF]'
+                          : 'text-[#0F1E3D] hover:text-[#1D5BFF] dark:text-[#EAF2FF] dark:hover:text-[#7FA8FF]'
+                      }`}
+                      title="Open advanced filters"
+                    >
+                      <SlidersHorizontal className="h-4 w-4" />
+                      <span>Filters</span>
+                      {activeFilterCount > 0 && (
+                        <span className="flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-[#0F1E3D] text-[#F5D76E] text-[10px] font-extrabold">
+                          {activeFilterCount}
+                        </span>
+                      )}
+                    </button>
                   </div>
                 </div>
 
-                {/* Category + view switcher: scrollable eBay-style category pills + List/Map toggle */}
+                {/* Scrollable Category Pills (Active: Navy + Gold border) + Compact Map Toggle */}
                 <div className="flex items-center gap-2 w-full">
                   <div
                     data-no-swipe="true"
                     onTouchStart={handleCategoryTouchStart}
                     onTouchMove={(e) => e.stopPropagation()}
                     onTouchEnd={handleCategoryTouchEnd}
-                    className="flex flex-1 items-center gap-1 overflow-x-auto no-scrollbar rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1"
+                    className="flex flex-1 items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
                   >
                     <button
                       type="button"
                       onClick={() => setActiveCategory('ALL')}
                       aria-pressed={activeCategory === 'ALL'}
-                      className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-bold transition-all cursor-pointer ${
                         activeCategory === 'ALL'
-                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#6E9BF8] dark:border-[#223250]'
-                          : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
+                          ? 'bg-[#0F1E3D] text-white border-2 border-[#D4AF37] shadow-[0_4px_12px_-4px_rgba(15,30,61,0.4)]'
+                          : 'bg-white text-[#0F1E3D] border border-white/80 shadow-[0_2px_8px_-4px_rgba(15,27,45,0.12)] hover:bg-[#F6F9FF] dark:bg-[#0E192D] dark:text-[#EAF2FF] dark:border-[#223250]'
                       }`}
                     >
-                      <ShoppingBag className="h-3.5 w-3.5" />
+                      <LayoutGrid className="h-4 w-4" />
                       <span>All</span>
-                      <span className="text-[10px] font-mono opacity-70">{listingsData.length}</span>
+                      <span className={`text-[12px] font-extrabold ${activeCategory === 'ALL' ? 'text-white/95' : 'text-[#0F1E3D]/70 dark:text-[#93A7C4]'}`}>
+                        {listingsData.length}
+                      </span>
                     </button>
                     {LISTING_CATEGORIES.map((catId) => {
                       const meta = MARKETPLACE_CATEGORIES[catId]
                       const count = listingsData.filter((l) => normalizeCategory(l.category) === catId).length
+                      const isActive = activeCategory === catId
                       const Icon =
                         catId === 'REAL_ESTATE'
                           ? HomeIcon
@@ -1115,51 +1108,47 @@ export default function Home() {
                           key={catId}
                           type="button"
                           onClick={() => setActiveCategory(catId)}
-                          aria-pressed={activeCategory === catId}
-                          className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                            activeCategory === catId
-                              ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#101A2B] dark:text-[#6E9BF8] dark:border-[#223250]'
-                              : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
+                          aria-pressed={isActive}
+                          className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-bold transition-all cursor-pointer ${
+                            isActive
+                              ? 'bg-[#0F1E3D] text-white border-2 border-[#D4AF37] shadow-[0_4px_12px_-4px_rgba(15,30,61,0.4)]'
+                              : 'bg-white text-[#0F1E3D] border border-white/80 shadow-[0_2px_8px_-4px_rgba(15,27,45,0.12)] hover:bg-[#F6F9FF] dark:bg-[#0E192D] dark:text-[#EAF2FF] dark:border-[#223250]'
                           }`}
                         >
-                          <Icon className="h-3.5 w-3.5" />
+                          <Icon className="h-4 w-4" />
                           <span>{meta.shortLabel}</span>
-                          <span className="text-[10px] font-mono opacity-70">{count}</span>
+                          <span className={`text-[12px] font-extrabold ${isActive ? 'text-white/95' : 'text-[#0F1E3D]/70 dark:text-[#93A7C4]'}`}>
+                            {count}
+                          </span>
                         </button>
                       )
                     })}
                   </div>
 
-                  <div className="flex items-center rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setView('list')}
-                      aria-label="List view"
-                      aria-pressed={view === 'list'}
-                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        view === 'list'
-                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#6E9BF8] dark:border-[#223250]'
-                          : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
-                      }`}
-                    >
-                      <LayoutGrid className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">List</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setView('map')}
-                      aria-label="Map view"
-                      aria-pressed={view === 'map'}
-                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        view === 'map'
-                          ? 'bg-white text-[#2A54BF] shadow-xs border border-[#DCE7F7] dark:bg-[#0B1220] dark:text-[#6E9BF8] dark:border-[#223250]'
-                          : 'text-[#2E4A68] hover:text-[#0F1B2D] dark:text-[#7F9CC4]'
-                      }`}
-                    >
-                      <MapIcon className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Map</span>
-                    </button>
-                  </div>
+                  {/* Compact Map/List Toggle Pill */}
+                  <button
+                    type="button"
+                    onClick={() => setView(view === 'list' ? 'map' : 'list')}
+                    aria-label={view === 'list' ? 'Switch to map view' : 'Switch to list view'}
+                    className={`shrink-0 h-9 px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-bold transition cursor-pointer shadow-[0_2px_8px_-4px_rgba(15,27,45,0.15)] ${
+                      view === 'map'
+                        ? 'bg-[#0F1E3D] text-white border-2 border-[#D4AF37]'
+                        : 'bg-white text-[#0F1E3D] border border-white/80 hover:bg-[#F6F9FF] dark:bg-[#0E192D] dark:text-[#EAF2FF] dark:border-[#223250]'
+                    }`}
+                    title={view === 'list' ? 'Map view' : 'List view'}
+                  >
+                    {view === 'list' ? (
+                      <>
+                        <MapIcon className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Map</span>
+                      </>
+                    ) : (
+                      <>
+                        <LayoutGrid className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">List</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
                 {/* Quick Filters (Property-specific) */}
@@ -1294,60 +1283,13 @@ export default function Home() {
             <div className="flex-1 min-h-0 relative flex overflow-hidden">
               {/* Full Listings Feed View */}
               <div
-                className={`flex-1 flex flex-col h-full bg-[#F6F9FF] dark:bg-[#070A12] overflow-hidden transition-all duration-300 ${
+                className={`flex-1 flex flex-col h-full bg-[#EEF3FB] dark:bg-[#070B14] overflow-hidden transition-all duration-300 ${
                   view === 'list' ? 'flex' : 'hidden'
                 }`}
               >
                 {/* Scrollable Listings Feed */}
-                <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 relative">
-                  <div className="max-w-7xl mx-auto space-y-5 pb-20">
-                    <MarketplaceShowcase
-                      activeCategory={activeCategory}
-                      searchQuery={searchQuery}
-                      onSelectDepartment={(cat, q) => {
-                        setActiveCategory(cat)
-                        setSearchQuery(q ?? '')
-                      }}
-                      onOpenSell={() => {
-                        if (!user) {
-                          setAuthMode('login')
-                          setAuthOpen(true)
-                        } else {
-                          setListPropertyOpen(true)
-                        }
-                      }}
-                    />
-
-                    <NewUserBanner onOpenGuide={() => setOnboardingOpen(true)} />
-
-                    {/* Mature Feed Header + Inline Sort */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div>
-                        <h2 className="text-sm sm:text-base font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] tracking-tight">
-                          {activeCategory === 'ALL'
-                            ? 'Latest Marketplace Listings'
-                            : `${getCategoryMeta(activeCategory).label}`}
-                        </h2>
-                        <p className="text-[11px] text-[#2E4A68] dark:text-[#7F9CC4]">
-                          {filtered.length} verified {filtered.length === 1 ? 'listing' : 'listings'} available
-                          {searchQuery ? ` for “${searchQuery}”` : ''}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <select
-                          aria-label="Sort listings"
-                          value={filters.sort}
-                          onChange={(e) => patchFilters({ sort: e.target.value })}
-                          className="h-8 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#0B1220] px-2.5 text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] focus:outline-none cursor-pointer"
-                        >
-                          <option value="newest">Sort: Newest</option>
-                          <option value="price_asc">Price: Low to High</option>
-                          <option value="price_desc">Price: High to Low</option>
-                        </select>
-                      </div>
-                    </div>
-
+                <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 pt-2 pb-28 relative">
+                  <div className="max-w-4xl mx-auto space-y-4">
                     {filtered.length === 0 ? (
                       <EmptyState
                         onReset={resetFilters}
@@ -1363,7 +1305,7 @@ export default function Home() {
                         }}
                       />
                     ) : (
-                      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4">
+                      <div className="grid gap-3.5 grid-cols-1 md:grid-cols-2">
                         {filtered.map((l) => (
                           <ListingCard
                             key={l.id}
@@ -1376,48 +1318,6 @@ export default function Home() {
                         ))}
                       </div>
                     )}
-
-                    {/* Mature Storefront Footer */}
-                    <footer className="mt-8 rounded-2xl border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#0B1220] p-5 sm:p-6 text-xs text-[#2E4A68] dark:text-[#7F9CC4]">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                        <div>
-                          <h4 className="font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] mb-1.5">
-                            Mapstar Marketplace
-                          </h4>
-                          <p className="leading-relaxed">
-                            Nigeria&apos;s trusted marketplace for verified properties, live vehicle auctions, electronics, fashion, and everyday essentials.
-                          </p>
-                        </div>
-                        <div>
-                          <h4 className="font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] mb-1.5">
-                            Popular Departments
-                          </h4>
-                          <div className="flex flex-wrap gap-1.5">
-                            {LISTING_CATEGORIES.map((catId) => (
-                              <button
-                                key={catId}
-                                type="button"
-                                onClick={() => {
-                                  setActiveCategory(catId)
-                                  setSearchQuery('')
-                                }}
-                                className="px-2 py-1 rounded-lg bg-[#F6F9FF] dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] hover:text-[#2A54BF] text-[11px] font-semibold cursor-pointer transition"
-                              >
-                                {MARKETPLACE_CATEGORIES[catId].shortLabel}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        <div>
-                          <h4 className="font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] mb-1.5">
-                            Cities Covered
-                          </h4>
-                          <p className="leading-relaxed">
-                            Lagos · Abuja · Owerri · Enugu · Port Harcourt · Ibadan · Kano · Benin · Uyo &amp; all 36 States.
-                          </p>
-                        </div>
-                      </div>
-                    </footer>
                   </div>
                 </div>
               </div>
@@ -1462,27 +1362,20 @@ export default function Home() {
       </main>
 
       {/* =========================================================================
-          FLOATING SAVE LABEL-LIKE ICON ON BOTTOM LEFT IN 'listings' TAB
+          FLOATING SAVED PILL ON BOTTOM LEFT IN 'listings' TAB
          ========================================================================= */}
       {bottomTab === 'listings' && (
-        <div className="fixed bottom-20 sm:bottom-22 left-3 sm:left-6 z-40 pointer-events-auto animate-in fade-in duration-200">
+        <div className="fixed bottom-24 sm:bottom-24 left-3.5 sm:left-6 z-40 pointer-events-auto animate-in fade-in duration-200">
           <button
             type="button"
             onClick={() => setSavedSheetOpen(true)}
-            className="group flex items-center gap-2 px-3 py-2 rounded-2xl bg-white/95 dark:bg-[#0B1220]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] text-[#2A54BF] dark:text-[#EAF2FF] text-xs font-bold shadow-xl border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer backdrop-blur-md shadow-[#3B6FE0]/20 ring-1 ring-[#3B6FE0]/20"
+            className="group flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0F1E3D] hover:bg-[#162B56] text-white text-[14px] font-bold shadow-[0_8px_22px_-6px_rgba(15,30,61,0.55)] border-2 border-[#D4AF37] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
             title="View saved listings"
           >
-            <div className="relative">
-              <Bookmark className={`h-4 w-4 ${savedCount > 0 ? 'fill-[#3B6FE0] text-[#2A54BF] dark:fill-[#7FA8FF] dark:text-[#6E9BF8]' : 'text-[#2A54BF] dark:text-[#6E9BF8]'} transition-transform group-hover:scale-110`} />
-              {savedCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#3B6FE0] dark:bg-[#2A54BF] text-white text-[8px] font-bold ring-1 ring-white dark:ring-[#0B1220]">
-                  {savedCount}
-                </span>
-              )}
-            </div>
-            <span className="font-extrabold tracking-tight">Saved</span>
+            <Bookmark className={`h-4 w-4 ${savedCount > 0 ? 'fill-[#F5D76E] text-[#F5D76E]' : 'text-white'} transition-transform group-hover:scale-110`} />
+            <span className="tracking-tight">Saved</span>
             {savedCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] text-[#2A54BF] dark:text-[#6E9BF8] text-[10px] font-bold">
+              <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[#D4AF37] text-[#0F1E3D] text-[10px] font-extrabold leading-tight">
                 {savedCount}
               </span>
             )}
