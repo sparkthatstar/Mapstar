@@ -524,7 +524,7 @@ export default function Home() {
     let r = listingsData.filter((l) => {
       if (activeCategory !== 'ALL' && normalizeCategory(l.category) !== activeCategory) return false
       if (activeCity && l.city !== activeCity) return false
-      if (filters.city && l.city !== filters.city) return false
+      if (filters.city && l.city !== filters.city && l.state !== filters.city) return false
       const itemCategory = normalizeCategory(l.category)
       if (l.annualRent < filters.minRent) return false
       if (filters.maxRent > 0 && l.annualRent > filters.maxRent) return false
@@ -585,23 +585,15 @@ export default function Home() {
     return r
   }, [listingsData, filters, activeCity, searchQuery, activeCategory])
 
-  // Filter options derived from the loaded listings (cities / conditions present in data)
-  const availableCities = useMemo(
-    () => [...new Set(listingsData.map((l) => l.city).filter(Boolean))].sort(),
-    [listingsData],
-  )
-  const availableConditions = useMemo(
-    () =>
-      [
-        ...new Set(
-          listingsData
-            .filter((l) => normalizeCategory(l.category) !== 'REAL_ESTATE')
-            .map((l) => String(l.details?.condition || l.propertyType || ''))
-            .filter(Boolean),
-        ),
-      ].sort(),
-    [listingsData],
-  )
+  // Condition options derived from loaded listings, adapted to the selected
+  // category (All = every non-house condition; a specific category = its own).
+  const availableConditions = useMemo(() => {
+    const pool = listingsData.filter((l) => {
+      const cat = normalizeCategory(l.category)
+      return activeCategory === 'ALL' ? cat !== 'REAL_ESTATE' : cat === activeCategory && cat !== 'REAL_ESTATE'
+    })
+    return [...new Set(pool.map((l) => String(l.details?.condition || l.propertyType || '')).filter(Boolean))].sort()
+  }, [listingsData, activeCategory])
 
   const selected = useMemo(
     () => filtered.find((l) => l.id === selectedId) ?? listingsData.find((l) => l.id === selectedId) ?? null,
@@ -1377,7 +1369,7 @@ export default function Home() {
         onChange={patchFilters}
         onReset={resetFilters}
         category={activeCategory}
-        cities={availableCities}
+        onCategoryChange={setActiveCategory}
         conditions={availableConditions}
       />
       <ListingDetail
