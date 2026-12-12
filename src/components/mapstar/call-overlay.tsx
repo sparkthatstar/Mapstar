@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { ringbackPlayer, incomingRingPlayer, primeAudioContext } from '@/lib/notifications'
+import { consumePendingNativeCall, reportOutgoingCallNative, endNativeCall } from '@/lib/native-calls'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 
 export interface CallTarget {
@@ -296,6 +297,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             duration: durationRef.current,
           }),
         }).catch(() => {})
+        endNativeCall(activeCallId)
       }
 
       setTimeout(() => {
@@ -683,6 +685,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         callIdRef.current = activeId
         isEndingRef.current = false
         setCallId(activeId)
+        reportOutgoingCallNative(activeId, Boolean(target.video))
 
         // 3. Setup WebRTC PeerConnection
         const pc = await setupPeerConnection(activeId, Boolean(target.video))
@@ -1058,6 +1061,69 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       navigator.serviceWorker.removeEventListener('message', handleSwMessage)
     }
   }, [handleAcceptCall, onCallClosed])
+
+  // --------------------------------------------------------------------------
+  // Native (Capacitor) incoming-call bridge events (FCM/CallKit/telecom)
+  // --------------------------------------------------------------------------
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const applyIncoming = (detail: any) => {
+      const alertId = detail?.callId
+      if (!alertId) return
+      if (!(callStateRef.current === 'IDLE' || callStateRef.current === 'INCOMING_RINGING')) return
+      callIdRef.current = alertId
+      setCallId(alertId)
+      setPeerName(detail.callerName || 'Caller')
+      setPeerRole('CALLER')
+      setIsVideoCall(Boolean(detail.video))
+      setIncomingCallData({
+        callId: alertId,
+        callerName: detail.callerName,
+        channelId: detail.channelId,
+        video: Boolean(detail.video),
+        status: 'RINGING',
+      })
+      if (detail.autoAnswer) {
+        handleAcceptCall(alertId)
+      } else {
+        setCallState('INCOMING_RINGING')
+        primeAudioContext()
+        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+          try { navigator.vibrate([400, 200, 400]) } catch {}
+        }
+        incomingRingPlayer.start()
+      }
+    }
+
+    const onIncoming = (e: Event) => applyIncoming((e as CustomEvent).detail)
+    const onControl = (e: Event) => {
+      const detail = (e as CustomEvent).detail || {}
+      if (detail.action === 'reject' && callStateRef.current === 'INCOMING_RINGING') {
+        handleRejectCall()
+      } else if (
+        detail.action === 'end' &&
+        callStateRef.current !== 'IDLE' &&
+        callStateRef.current !== 'ENDED'
+      ) {
+        handleEndCall(false)
+      }
+    }
+
+    window.addEventListener('mapstar-incoming-call', onIncoming)
+    window.addEventListener('mapstar-call-control', onControl)
+
+    // Cold-start hand-off: the bridge may have fired before this mounted.
+    const pending = consumePendingNativeCall()
+    if (pending?.callId) {
+      queueMicrotask(() => applyIncoming(pending))
+    }
+
+    return () => {
+      window.removeEventListener('mapstar-incoming-call', onIncoming)
+      window.removeEventListener('mapstar-call-control', onControl)
+    }
+  }, [handleAcceptCall, handleRejectCall, handleEndCall])
 
   // --------------------------------------------------------------------------
   // Trigger outgoing call when activeCallTarget changes

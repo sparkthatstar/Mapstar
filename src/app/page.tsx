@@ -53,6 +53,7 @@ import NewUserBanner from '@/components/mapstar/new-user-banner'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
+import { initNativeCalling } from '@/lib/native-calls'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
@@ -483,6 +484,13 @@ export default function Home() {
       })
       .catch(() => {})
   }, [])
+
+  // Native (Capacitor) calling bridges: push registration + incoming-call events.
+  useEffect(() => {
+    if (user?.id) {
+      initNativeCalling(user.id).catch(() => {})
+    }
+  }, [user?.id])
 
   function updateUser(newUser: AuthedUser | null) {
     setUser(newUser)
