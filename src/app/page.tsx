@@ -57,7 +57,7 @@ import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
 import { initNativeCalling } from '@/lib/native-calls'
-import MapstarAppIcon from '@/components/mapstar/app-icon'
+import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
 import MarketplaceShowcase from '@/components/mapstar/marketplace-showcase'
@@ -896,7 +896,7 @@ export default function Home() {
             }}
             className="flex items-center gap-3 cursor-pointer group text-left select-none focus:outline-none"
           >
-            <MapstarAppIcon className="h-12 w-12 sm:h-13 sm:w-13 shadow-[0_6px_18px_-4px_rgba(212,175,55,0.55)] shrink-0 group-hover:scale-105 transition-transform" />
+            <Mapstar3DIcon className="h-12 w-12 sm:h-13 sm:w-13 shrink-0 group-hover:scale-105 transition-transform" depth={8} />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <MapstarWordmark className="h-7 w-auto sm:h-8 drop-shadow-[0_1px_0_rgba(3,10,26,0.35)]" />

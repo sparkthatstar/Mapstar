@@ -304,3 +304,187 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* =========================================================================
+   3D rotating Mapstar coin (header + auth brand lockups)
+   ========================================================================= */
+.ms3d {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  perspective: 760px;
+  perspective-origin: 50% 42%;
+  isolation: isolate;
+}
+
+.ms3d__glow {
+  position: absolute;
+  inset: -22%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 46%,
+    rgba(244, 214, 120, 0.5) 0%,
+    rgba(201, 162, 39, 0.22) 42%,
+    rgba(201, 162, 39, 0) 70%
+  );
+  filter: blur(3px);
+  pointer-events: none;
+  animation: ms3d-glow 7s ease-in-out infinite;
+}
+
+.ms3d__stage {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+
+.ms3d__coin {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(-7deg);
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  animation: ms3d-turn var(--ms3d-duration, 18s) linear infinite;
+  will-change: transform;
+}
+
+/* Gold slices stacked through the depth, forming the extruded body */
+.ms3d__edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 23.4%;
+  background: linear-gradient(
+    180deg,
+    #f6e2a0 0%,
+    #d9b64a 26%,
+    #a9821a 52%,
+    #8a6a14 64%,
+    #c9a227 84%,
+    #f3da94 100%
+  );
+}
+
+/* Side walls: keep a solid, polished rim when the coin passes 90deg */
+.ms3d__rim {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  height: 100%;
+  width: var(--ms3d-depth, 6px);
+  margin-left: calc(var(--ms3d-depth, 6px) * -0.5);
+  border-radius: 50% / 23.4%;
+  background: linear-gradient(
+    90deg,
+    #6e4f0a 0%,
+    #c9a227 24%,
+    #f6e2a0 50%,
+    #c9a227 76%,
+    #6e4f0a 100%
+  );
+  box-shadow: inset 0 0 0 0.5px rgba(255, 246, 201, 0.35);
+  transform: rotateY(90deg);
+}
+
+.ms3d__rim--left {
+  left: 0;
+  transform: rotateY(-90deg);
+}
+
+.ms3d__face {
+  position: absolute;
+  inset: 0;
+  border-radius: 23.4%;
+  overflow: hidden;
+  background: #c9a227;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 246, 201, 0.28),
+    inset 0 -2px 4px rgba(90, 62, 8, 0.35);
+}
+
+.ms3d__face--front {
+  transform: translateZ(calc(var(--ms3d-depth, 6px) * 0.5));
+}
+
+.ms3d__face--back {
+  transform: translateZ(calc(var(--ms3d-depth, 6px) * -0.5)) rotateY(180deg);
+}
+
+/* Travelling specular highlight */
+.ms3d__sheen {
+  position: absolute;
+  inset: -35% -75%;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    112deg,
+    transparent 42%,
+    rgba(255, 255, 255, 0) 46%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0.9) 52%,
+    rgba(255, 255, 255, 0.4) 56%,
+    transparent 60%
+  );
+  animation: ms3d-sheen var(--ms3d-duration, 18s) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes ms3d-turn {
+  0%,
+  28% {
+    transform: rotateX(-7deg) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.62, 0.02, 0.38, 0.98);
+  }
+  100% {
+    transform: rotateX(-7deg) rotateY(360deg);
+  }
+}
+
+/* The sheen rides the leading edge of the turn */
+@keyframes ms3d-sheen {
+  0%,
+  28% {
+    transform: translate3d(-95%, 0, 0);
+    opacity: 0;
+  }
+  31% {
+    opacity: 0.9;
+  }
+  39% {
+    opacity: 0.9;
+  }
+  46%,
+  100% {
+    transform: translate3d(95%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes ms3d-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms3d__coin,
+  .ms3d__sheen,
+  .ms3d__glow {
+    animation: none;
+  }
+
+  .ms3d__sheen {
+    opacity: 0;
+  }
+}
+
+

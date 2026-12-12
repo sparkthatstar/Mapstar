@@ -6,8 +6,8 @@ interface MapstarWordmarkProps {
   className?: string
   /** Accessible name. Defaults to "Mapstar". */
   label?: string
-  /** "light" for navy headers, "dark" for white/light surfaces. */
-  tone?: 'light' | 'dark'
+  /** "light" for navy headers, "dark" for white/light surfaces, "gold" for champagne lockups. */
+  tone?: 'light' | 'dark' | 'gold'
 }
 
 /**
@@ -30,7 +30,11 @@ export default function MapstarWordmark({
   const inkStops =
     tone === 'dark'
       ? ['#0E2244', '#1E3C6E', '#2E5CCB']
+      : tone === 'gold'
+      ? ['#EBD384', '#C9A227', '#A9821A']
       : ['#FFFFFF', '#EDF4FF', '#C2D8FF']
+
+  const starStops = tone === 'gold' ? ['#E2C45F', '#C29A20', '#8F6B0E'] : ['#FFF6C9', '#EFCE6A', '#C9A227']
 
   const A = (x: number) => (
     <g transform={`translate(${x} 0)`}>
@@ -57,9 +61,9 @@ export default function MapstarWordmark({
           <stop offset="1" stopColor={inkStops[2]} />
         </linearGradient>
         <linearGradient id={goldId} x1="0" y1="8" x2="0" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FFF6C9" />
-          <stop offset="0.45" stopColor="#EFCE6A" />
-          <stop offset="1" stopColor="#C9A227" />
+          <stop offset="0" stopColor={starStops[0]} />
+          <stop offset="0.45" stopColor={starStops[1]} />
+          <stop offset="1" stopColor={starStops[2]} />
         </linearGradient>
       </defs>
 
