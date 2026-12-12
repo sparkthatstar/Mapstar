@@ -883,7 +883,7 @@ export default function Home() {
 
         <div
           className={`relative max-w-4xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3 ${
-            bottomTab === 'listings' ? 'pt-4 pb-10' : 'py-3.5'
+            bottomTab === 'listings' ? 'py-4 sm:py-5' : 'py-3.5'
           }`}
         >
           {/* Brand Logo + Mapstar PRO */}
@@ -926,11 +926,7 @@ export default function Home() {
       </header>
 
       {/* Main Content Area: WhatsApp-style Sliding Carousel Track */}
-      <main
-        className={`flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16 ${
-          bottomTab === 'listings' ? '-mt-6 z-30' : ''
-        }`}
-      >
+      <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16">
         <div
           className="flex flex-row h-full w-full will-change-transform"
           style={{
@@ -1008,7 +1004,7 @@ export default function Home() {
             {/* =========================================================================
                 FLOATING PILL SEARCH BAR + CATEGORY PILLS
                ========================================================================= */}
-            <div className="shrink-0 px-3.5 sm:px-6 pt-0 pb-2.5 z-10">
+            <div className="shrink-0 px-3.5 sm:px-6 pt-3.5 pb-2.5 z-10">
               <div className="flex flex-col gap-3 max-w-4xl mx-auto">
                 {/* Floating Pill Search & Filters Bar */}
                 <div className="w-full flex items-center">

@@ -45,8 +45,8 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
       }`}
     >
       <div className="flex gap-3.5 items-stretch">
-        {/* Square / Tall Rounded Thumbnail */}
-        <div className="relative w-[124px] sm:w-[136px] min-h-[132px] shrink-0 overflow-hidden rounded-[16px] bg-gradient-to-br from-[#F4F7FC] via-[#EAF0FE] to-[#F4F7FC] dark:from-[#0B1220] dark:via-[#14223B] dark:to-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex items-center justify-center">
+        {/* Uniform Rounded Thumbnail */}
+        <div className="relative h-[132px] w-[124px] sm:h-[136px] sm:w-[136px] shrink-0 overflow-hidden rounded-[16px] bg-gradient-to-br from-[#F4F7FC] via-[#EAF0FE] to-[#F4F7FC] dark:from-[#0B1220] dark:via-[#14223B] dark:to-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex items-center justify-center">
           {listing.photoUrls && listing.photoUrls[0] ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
@@ -54,7 +54,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
               alt={listing.title}
               loading="lazy"
               decoding="async"
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
             />
           ) : (
             <Building2 className="h-9 w-9 text-[#1D3E8A]/30 dark:text-[#6E9BF8]/30 group-hover:text-[#1D3E8A] dark:group-hover:text-[#6E9BF8] transition duration-300" />
@@ -98,7 +98,7 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
         </div>
 
         {/* Card Body */}
-        <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+        <div className="flex-1 min-w-0 h-[132px] sm:h-[136px] flex flex-col justify-between py-0.5 overflow-hidden">
           <div className="space-y-1.5">
             {/* Title + Price Row */}
             <div className="flex items-start justify-between gap-2">
