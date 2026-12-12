@@ -1914,6 +1914,8 @@ export default function ChatView({
   // Open WhatsApp-style User Profile Modal
   const handleOpenUserProfile = useCallback(async (targetUserId: string, fallbackName: string, fallbackRole?: string) => {
     if (!targetUserId) return
+    // Admin profiles don't respond to taps in chat.
+    if (fallbackRole === 'ADMIN') return
     setUserProfileModalOpen(true)
     setLoadingProfile(true)
     setSelectedUserProfile({
@@ -2092,7 +2094,7 @@ export default function ChatView({
 
   // DM header name taps through to that user's profile.
   const dmProfileUserId =
-    activeTab === 'dms' && activeChatOpen
+    activeTab === 'dms' && activeChatOpen && activeDM?.role !== 'ADMIN'
       ? activeDM?.otherUserId ||
         (activeDM?.channelId?.startsWith('dm-')
           ? activeDM.channelId
