@@ -174,9 +174,43 @@ export async function initNativeCalling(userId?: string): Promise<boolean> {
  * Returns true when media access is available (video may degrade to
  * voice-only when no camera exists); false after showing guidance.
  */
+/** Ask the app shell to switch to the Settings tab (Device & Hardware Controls). */
+export function openSettingsTab() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('mapstar-open-settings'))
+  }
+}
+
+async function queryMediaPermission(name: 'microphone' | 'camera'): Promise<PermissionState | null> {
+  try {
+    if (!('permissions' in navigator) || !navigator.permissions?.query) return null
+    const res = await navigator.permissions.query({ name: name as any })
+    return res.state
+  } catch {
+    return null
+  }
+}
+
 export async function requestCallMediaPermission(wantVideo: boolean): Promise<boolean> {
   if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
     toast.error('Voice/video calling is not supported in this browser.')
+    return false
+  }
+
+  // Browser policy: once access is DENIED, getUserMedia can never re-prompt —
+  // the site must first be unblocked in browser site settings. Detect that
+  // state up front and route the user straight to the unblock guidance
+  // instead of silently failing call setup.
+  const micState = await queryMediaPermission('microphone')
+  const cameraState = wantVideo ? await queryMediaPermission('camera') : 'granted'
+  if (micState === 'denied' || cameraState === 'denied') {
+    toast.error(
+      'Microphone/camera access is blocked for Mapstar. Tap Open Settings, then unblock it there (or via your browser\'s site settings) and try again.',
+      {
+        duration: 9000,
+        action: { label: 'Open Settings', onClick: () => openSettingsTab() },
+      },
+    )
     return false
   }
   try {
@@ -196,7 +230,11 @@ export async function requestCallMediaPermission(wantVideo: boolean): Promise<bo
     }
     if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
       toast.error(
-        'Permission denied — allow microphone/camera here, or in Settings → Device Access & Hardware Controls → Enable Voice & Video Calls, then try again.'
+        'Permission denied — allow microphone/camera here, or in Settings → Device Access & Hardware Controls → Enable Voice & Video Calls, then try again.',
+        {
+          duration: 9000,
+          action: { label: 'Open Settings', onClick: () => openSettingsTab() },
+        },
       )
     } else {
       toast.error('Could not access microphone/camera: ' + (err?.message || 'Error'))

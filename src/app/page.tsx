@@ -499,6 +499,13 @@ export default function Home() {
     }
   }, [user?.id])
 
+  // Deep-link from permission-denied toasts into Device & Hardware Controls.
+  useEffect(() => {
+    const goToSettings = () => handleTabChange('settings')
+    window.addEventListener('mapstar-open-settings', goToSettings)
+    return () => window.removeEventListener('mapstar-open-settings', goToSettings)
+  }, [])
+
   function updateUser(newUser: AuthedUser | null) {
     setUser(newUser)
     try {
