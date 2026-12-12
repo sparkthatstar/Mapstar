@@ -1127,7 +1127,7 @@ export default function Home() {
                     {/* Lodge Status Counts */}
                     <div className="flex items-center gap-2.5 text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] shrink-0">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-[#3B6FE0] shadow-xs shadow-[#3B6FE0]/40" />
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-xs shadow-emerald-500/50" />
                         <strong className="text-slate-800 dark:text-slate-200 font-semibold">{counts.available}</strong> Available
                       </span>
                       <span className="inline-flex items-center gap-1.5">

@@ -19,7 +19,7 @@ const STATUS_NEUTRAL_COLOR =
 const STATUS_NEUTRAL_DOT = 'bg-[#3B6FE0] dark:bg-[#6E9BF8]'
 
 const STATUS_LABEL: Record<string, { label: string; color: string; dot: string }> = {
-  AVAILABLE: { label: 'Available Now', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
+  AVAILABLE: { label: 'Available Now', color: STATUS_NEUTRAL_COLOR, dot: 'bg-emerald-500 dark:bg-emerald-400' },
   COMING_SOON: { label: 'Coming Soon', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
   UNDER_INSPECTION: { label: 'In Inspection', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
   RECENTLY_LET: { label: 'Recently Let', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
