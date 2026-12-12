@@ -73,6 +73,21 @@ Calls** requests microphone + camera in one tap, then notifications + push
 subscription (needed for ringing when the app is closed). Individual
 Mic/Camera/Notification rows remain for granular control.
 
+## Permission deep links
+
+Browsers/OSes never re-show a permission prompt after a denial. When a call
+tap detects `denied` state (or the prompt is refused), the app now offers
+**Open App Settings**:
+
+- **Android**: `window.MapstarNative.openPermissionSettings()` (JS bridge in
+  `MainActivity`) opens `ACTION_APPLICATION_DETAILS_SETTINGS` for the app —
+  the exact page with Microphone/Camera/Notifications toggles.
+- **iOS**: `NativeCall.openPermissionSettings()` opens
+  `UIApplication.openSettingsURLString` — this app's page in iOS Settings.
+- **Web/PWA**: falls back to the in-app Settings tab
+  (Device Access & Hardware Controls) with unblock guidance, since browsers
+  expose no API to jump to their site-settings page.
+
 ## Testing checklist
 
 - [ ] Two devices, both apps killed: voice call rings on callee lock screen

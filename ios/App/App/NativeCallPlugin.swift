@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Capacitor
 
 /**
@@ -15,6 +16,7 @@ public class NativeCallPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getPendingCall", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reportOutgoingCall", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "endCall", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openPermissionSettings", returnType: CAPPluginReturnPromise),
     ]
 
     override public func load() {
@@ -58,6 +60,16 @@ public class NativeCallPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func endCall(_ call: CAPPluginCall) {
+        call.resolve()
+    }
+
+    /** Deep-link to this app's page in iOS Settings (mic/camera toggles live there). */
+    @objc func openPermissionSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        }
         call.resolve()
     }
 }

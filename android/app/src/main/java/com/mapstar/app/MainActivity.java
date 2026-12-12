@@ -3,8 +3,11 @@ package com.mapstar.app;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import com.getcapacitor.BridgeActivity;
@@ -32,6 +35,25 @@ public class MainActivity extends BridgeActivity {
         return instance;
     }
 
+    /** JS -> native bridge (window.MapstarNative). */
+    private class NativeBridge {
+        @JavascriptInterface
+        public void openPermissionSettings(String kind) {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    intent.setData(Uri.parse("package:" + getPackageName()));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_SETTINGS));
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+    }
+
     public static boolean isResumed() {
         return sResumed;
     }
@@ -42,6 +64,9 @@ public class MainActivity extends BridgeActivity {
         instance = this;
         try {
             sWebView = bridge.getWebView();
+            if (sWebView != null) {
+                sWebView.addJavascriptInterface(new NativeBridge(), "MapstarNative");
+            }
         } catch (Exception ignored) {}
         MapstarConnectionService.registerPhoneAccount(this);
         requestCallRuntimePermissions();
