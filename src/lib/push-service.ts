@@ -40,6 +40,7 @@ export interface PushPayload {
   isCall?: boolean
   callId?: string
   callerName?: string
+  video?: boolean
 }
 
 /**
@@ -145,11 +146,13 @@ export async function sendPushNotification(
       isCall: Boolean(payload.isCall),
       callId: payload.callId,
       callerName: payload.callerName,
+      video: Boolean(payload.video),
     })
 
     ensureVapidConfigured()
     await webpush.sendNotification(subscription, dataString, {
-      TTL: 60 * 60 * 24, // 24 hours
+      // Ringing pushes must not arrive stale: short TTL for calls, long for chat.
+      TTL: payload.isCall ? 60 : 60 * 60 * 24,
       urgency: 'high',
     })
 

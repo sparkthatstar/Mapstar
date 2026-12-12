@@ -22,6 +22,7 @@ interface ActiveCallSession {
   calleeName: string
   channelId: string
   status: 'RINGING' | 'CONNECTED' | 'REJECTED' | 'ENDED' | 'MISSED' | 'BUSY'
+  video?: boolean
   createdAt: number
   connectedAt?: number
   endedAt?: number
@@ -116,6 +117,7 @@ export async function GET(req: NextRequest) {
               callerName: call.callerName,
               channelId: call.channelId,
               status: call.status,
+              video: Boolean(call.video),
               createdAt: call.createdAt,
             },
           })
@@ -209,6 +211,7 @@ export async function GET(req: NextRequest) {
                 callerName: callData.callerName,
                 channelId: callData.channelId,
                 status: 'RINGING',
+                video: Boolean(callData.video),
                 createdAt: callData.createdAt || m.createdAt.getTime(),
               },
             })
@@ -558,7 +561,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
     }
 
-    const { action, callId, calleeId, calleeName, channelId, type, payload, duration } = body
+    const { action, callId, calleeId, calleeName, channelId, type, payload, duration, video } = body
 
     // 1. INITIATE CALL
     if (action === 'initiate') {
@@ -633,6 +636,7 @@ export async function POST(req: NextRequest) {
         calleeRole: calleeUser?.role || 'MEMBER',
         channelId: targetChannelId,
         status: 'RINGING' as const,
+        video: Boolean(video),
         createdAt: now,
       }
 
@@ -743,6 +747,7 @@ export async function POST(req: NextRequest) {
         isCall: true,
         callId: newCallId,
         callerName: user.fullName || user.email || 'Mapstar User',
+        video: Boolean(video),
       }).catch(() => {})
 
       return NextResponse.json({
@@ -934,6 +939,7 @@ export async function POST(req: NextRequest) {
     if (action === 'end') {
       const now = Date.now()
       const durationSeconds = duration || 0
+      const memBeforeEnd = memCalls.get(callId)
 
       // A. Write call status to DB
       await db.chatMessage.create({
@@ -981,6 +987,7 @@ export async function POST(req: NextRequest) {
 
       // Record call log in chat thread
       let endLogChannelId = channelId
+      let endCallData: any = null
       let endPartyIds: string[] = [user.id]
       if (mem?.callerId) endPartyIds.push(mem.callerId)
       if (mem?.calleeId) endPartyIds.push(mem.calleeId)
@@ -998,6 +1005,7 @@ export async function POST(req: NextRequest) {
             const match = initMsg.content.match(/\[CALL_INITIATE:(.*?)\]/)
             if (match && match[1]) {
               const initData = JSON.parse(match[1])
+              endCallData = initData
               endLogChannelId = initData.channelId
               if (initData.callerId) endPartyIds.push(initData.callerId)
               if (initData.calleeId) endPartyIds.push(initData.calleeId)
@@ -1008,6 +1016,23 @@ export async function POST(req: NextRequest) {
 
       // Automatically dismiss active ringing banner from both phone screens
       dismissCallNotificationOnDevices(endPartyIds, callId).catch(() => {})
+
+      // Missed-call push: the call was never answered (no duration, never
+      // connected) — notify the callee outside the app so it surfaces even
+      // with Mapstar closed, alongside the MISSED log card written below.
+      const missedCalleeId = memBeforeEnd?.calleeId || endCallData?.calleeId
+      const missedCallerName =
+        memBeforeEnd?.callerName || endCallData?.callerName || user.fullName || user.email || 'Mapstar User'
+      const wasConnected = Boolean(memBeforeEnd?.connectedAt)
+      if (missedCalleeId && durationSeconds === 0 && !wasConnected && missedCalleeId !== user.id) {
+        notifyUsersOutsideApp([missedCalleeId], {
+          title: `Missed call from ${missedCallerName}`,
+          body: 'You missed a call on Mapstar. Tap to open the chat.',
+          url: `/?tab=chat&channelId=${encodeURIComponent(endCallData?.channelId || endLogChannelId || '')}`,
+          channelId: endCallData?.channelId || endLogChannelId || '',
+          tab: 'dms',
+        }).catch(() => {})
+      }
 
       if (endLogChannelId && !endLogChannelId.startsWith('call-') && !(await hasCallLog(endLogChannelId, callId))) {
         try {

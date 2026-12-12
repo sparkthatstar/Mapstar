@@ -23,6 +23,8 @@ import {
   Info,
   Mic,
   MicOff,
+  Video,
+  PhoneCall,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -75,10 +77,12 @@ export default function SettingsView({
   const [locationStatus, setLocationStatus] = useState<'granted' | 'prompt' | 'denied' | 'loading'>('loading')
   const [notificationStatus, setNotificationStatus] = useState<'granted' | 'default' | 'denied' | 'unsupported'>('default')
   const [micStatus, setMicStatus] = useState<'granted' | 'prompt' | 'denied' | 'loading'>('loading')
+  const [cameraStatus, setCameraStatus] = useState<'granted' | 'prompt' | 'denied' | 'loading'>('loading')
   const [permissionNotice, setPermissionNotice] = useState<string | null>(null)
   const [showLocationHelp, setShowLocationHelp] = useState(false)
   const [showNotificationHelp, setShowNotificationHelp] = useState(false)
   const [showMicHelp, setShowMicHelp] = useState(false)
+  const [showCameraHelp, setShowCameraHelp] = useState(false)
 
   // Expanded FAQ items state
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null)
@@ -133,6 +137,27 @@ export default function SettingsView({
       }
     } else {
       setMicStatus('denied')
+    }
+
+    // 4. Camera check
+    if (typeof window !== 'undefined' && 'navigator' in window) {
+      if ('permissions' in navigator && navigator.permissions?.query) {
+        try {
+          const res = await navigator.permissions.query({ name: 'camera' as any })
+          setCameraStatus(res.state as 'granted' | 'prompt' | 'denied')
+          if (res.state === 'granted') setShowCameraHelp(false)
+          res.onchange = () => {
+            setCameraStatus(res.state as 'granted' | 'prompt' | 'denied')
+            if (res.state === 'granted') setShowCameraHelp(false)
+          }
+        } catch {
+          setCameraStatus('prompt')
+        }
+      } else {
+        setCameraStatus('prompt')
+      }
+    } else {
+      setCameraStatus('denied')
     }
   }, [])
 
@@ -190,7 +215,7 @@ export default function SettingsView({
       if (permission === 'granted') {
         setShowNotificationHelp(false)
         setPermissionNotice('Notifications enabled!')
-        await subscribeUserToPush()
+        if (user) await subscribeUserToPush(user.id)
         setTimeout(() => setPermissionNotice(null), 4000)
       } else if (permission === 'denied') {
         setShowNotificationHelp(true)
@@ -227,6 +252,77 @@ export default function SettingsView({
       }
       setTimeout(() => setPermissionNotice(null), 6000)
     }
+  }
+
+  const requestCamera = async () => {
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setPermissionNotice('Camera is not supported by your browser.')
+      return
+    }
+    setPermissionNotice('Requesting camera access...')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+      setCameraStatus('granted')
+      setShowCameraHelp(false)
+      setPermissionNotice('Camera access granted! In-app video calling is ready.')
+      stream.getTracks().forEach((track) => track.stop())
+      setTimeout(() => setPermissionNotice(null), 4000)
+    } catch (err: any) {
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        setCameraStatus('denied')
+        setShowCameraHelp(true)
+        setPermissionNotice('Camera was blocked. Please tap "Unblock in Browser" below.')
+      } else {
+        setPermissionNotice('Could not access camera: ' + err.message)
+      }
+      setTimeout(() => setPermissionNotice(null), 6000)
+    }
+  }
+
+  // One tap to enable everything calling needs: microphone + camera (single
+  // prompt), then notifications + push subscription for incoming-call ringing.
+  const requestCallPermissions = async () => {
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setPermissionNotice('Calls are not supported in this browser.')
+      return
+    }
+    setPermissionNotice('Requesting microphone and camera access...')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { facingMode: 'user' },
+      })
+      stream.getTracks().forEach((track) => track.stop())
+      setMicStatus('granted')
+      setCameraStatus('granted')
+      setShowMicHelp(false)
+      setShowCameraHelp(false)
+    } catch (err: any) {
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        setMicStatus('denied')
+        setCameraStatus('denied')
+        setShowMicHelp(true)
+        setShowCameraHelp(true)
+        setPermissionNotice('Microphone/camera blocked. Please allow them in your browser settings.')
+      } else {
+        setPermissionNotice('Could not access microphone/camera: ' + err.message)
+      }
+      setTimeout(() => setPermissionNotice(null), 6000)
+      return
+    }
+
+    if ('Notification' in window) {
+      const permission = await Notification.requestPermission().catch(() => 'denied' as NotificationPermission)
+      setNotificationStatus(permission)
+      if (permission === 'granted') {
+        setShowNotificationHelp(false)
+        if (user) await subscribeUserToPush(user.id).catch(() => false)
+      }
+    }
+
+    setPermissionNotice('Voice & video calls enabled! You can now place and receive calls.')
+    setTimeout(() => setPermissionNotice(null), 4000)
+    checkPermissions()
   }
 
   return (
@@ -288,6 +384,14 @@ export default function SettingsView({
               <RefreshCw className="h-3 w-3 mr-1" /> Re-check
             </Button>
           </div>
+
+          <Button
+            type="button"
+            onClick={requestCallPermissions}
+            className="w-full h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white text-xs font-bold rounded-xl cursor-pointer shadow-md shadow-[#3B6FE0]/20"
+          >
+            <PhoneCall className="h-4 w-4 mr-2" /> Enable Voice & Video Calls
+          </Button>
 
           <div className="space-y-3">
             {/* GPS Location Row */}
@@ -481,6 +585,73 @@ export default function SettingsView({
                     className="w-full h-8 text-xs font-semibold bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white rounded-lg cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-check & Enable Microphone
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Camera Permission Row */}
+            <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="p-2 rounded-xl bg-cyan-100/70 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-400 shrink-0 mt-0.5">
+                    <Video className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
+                        Camera Hardware Access
+                      </span>
+                      {cameraStatus === 'granted' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3 w-3" /> Enabled
+                        </span>
+                      )}
+                      {cameraStatus === 'denied' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                          <AlertCircle className="h-3 w-3" /> Blocked
+                        </span>
+                      )}
+                      {cameraStatus === 'prompt' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500">
+                          Permission Needed
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
+                      Required to place and receive video calls with verified landlords, agents, and members.
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={requestCamera}
+                  className={`h-8 px-3 text-xs font-semibold shrink-0 rounded-xl cursor-pointer transition ${
+                    cameraStatus === 'granted'
+                      ? 'border-emerald-200 text-emerald-700 bg-emerald-50/50 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300'
+                      : 'border-[#DCE7F7] dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-white dark:hover:bg-[#101A2B]'
+                  }`}
+                >
+                  {cameraStatus === 'granted' ? 'Camera Ready' : 'Enable Camera'}
+                </Button>
+              </div>
+
+              {showCameraHelp && cameraStatus === 'denied' && (
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-[#14213A] border border-amber-200 dark:border-amber-900/60 text-xs text-[#3B6FE0] dark:text-[#7FA8FF] space-y-2">
+                  <p className="text-[11px] leading-relaxed">
+                    <strong>To unblock in your phone or browser:</strong> Tap the lock or tune icon in your browser address bar (or on mobile: Phone Settings &gt; Apps &gt; Browser &gt; Permissions &gt; Camera), set to <strong>Allow</strong>, then tap Re-check below.
+                  </p>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      checkPermissions()
+                      requestCamera()
+                    }}
+                    className="w-full h-8 text-xs font-semibold bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] text-white rounded-lg cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Re-check & Enable Camera
                   </Button>
                 </div>
               )}

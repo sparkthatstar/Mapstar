@@ -12,6 +12,7 @@ import {
   Sparkles,
   Phone,
   PhoneIncoming,
+  Video,
   Building2,
   X,
   Plus,
@@ -1956,7 +1957,7 @@ export default function ChatView({
   }, [user, onOpenAuth])
 
   // Start voice call from User Profile card
-  const handleStartCallFromProfile = useCallback((targetUser: UserProfileData) => {
+  const handleStartCallFromProfile = useCallback((targetUser: UserProfileData, opts?: { video?: boolean }) => {
     if (!user) {
       onOpenAuth('login')
       return
@@ -1968,6 +1969,7 @@ export default function ChatView({
       calleeName: targetUser.fullName || targetUser.email || 'Mapstar User',
       calleeRole: (targetUser.role as any) || 'MEMBER',
       channelId: dmChannelId,
+      video: opts?.video,
     }
     if (onStartVoiceCall) {
       onStartVoiceCall(target)
@@ -2317,6 +2319,42 @@ export default function ChatView({
             >
               <Phone className="h-3 w-3" />
               <span className="hidden sm:inline">Voice Call</span>
+            </Button>
+          )}
+
+          {activeTab === 'dms' && activeDM && !isAdminDMBlocked && (
+            <Button
+              size="sm"
+              onClick={() => {
+                if (!user) {
+                  onOpenAuth('login')
+                  toast.info('Please sign in to make video calls.')
+                  return
+                }
+                let targetUserId = activeDM.otherUserId
+                if (!targetUserId) {
+                  const clean = activeDM.channelId.replace('dm-', '')
+                  const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
+                  targetUserId = parts.find((p) => p !== user.id) || (parts[0] === user.id ? parts[1] : parts[0])
+                }
+                const target: CallTarget = {
+                  calleeId: targetUserId || activeDM.id,
+                  calleeName: activeDM.name,
+                  channelId: activeDM.channelId,
+                  calleeRole: activeDM.role,
+                  video: true,
+                }
+                if (onStartVoiceCall) {
+                  onStartVoiceCall(target)
+                } else {
+                  setActiveCallTarget(target)
+                }
+              }}
+              className="h-7 px-2.5 rounded-lg bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer shadow-xs flex items-center gap-1"
+              title="Start private in-app video call"
+            >
+              <Video className="h-3 w-3" />
+              <span className="hidden sm:inline">Video Call</span>
             </Button>
           )}
 

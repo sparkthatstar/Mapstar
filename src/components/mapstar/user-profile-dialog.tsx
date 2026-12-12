@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import {
   MessageSquare,
   Phone,
+  Video,
   ShieldCheck,
   CheckCircle2,
   Mail,
@@ -52,7 +53,7 @@ interface UserProfileDialogProps {
   loading?: boolean
   currentUser: AuthedUser | null
   onStartDM?: (targetUser: UserProfileData) => void
-  onStartCall?: (targetUser: UserProfileData) => void
+  onStartCall?: (targetUser: UserProfileData, opts?: { video?: boolean }) => void
   onOpenAuth?: (mode?: 'login' | 'signup') => void
 }
 
@@ -195,7 +196,7 @@ export default function UserProfileDialog({
     }
   }
 
-  const handleCallClick = () => {
+  const handleCallClick = (video = false) => {
     if (!currentUser && onOpenAuth) {
       onOpenAuth('login')
       return
@@ -210,7 +211,7 @@ export default function UserProfileDialog({
     }
     onOpenChange(false)
     if (onStartCall) {
-      onStartCall(profileUser)
+      onStartCall(profileUser, { video })
     }
   }
 
@@ -284,7 +285,7 @@ export default function UserProfileDialog({
           </button>
 
           <button
-            onClick={handleCallClick}
+            onClick={() => handleCallClick(false)}
             disabled={isMe || isMemberBlockedFromAdmin}
             title={isMemberBlockedFromAdmin ? 'You cannot call Mapstar Admin' : 'Start an in-app voice call'}
             className="flex flex-col items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:opacity-80 transition disabled:opacity-40 cursor-pointer"
@@ -293,6 +294,18 @@ export default function UserProfileDialog({
               <Phone className="h-5 w-5" />
             </div>
             <span className="text-[11px] font-bold">Audio Call</span>
+          </button>
+
+          <button
+            onClick={() => handleCallClick(true)}
+            disabled={isMe || isMemberBlockedFromAdmin}
+            title={isMemberBlockedFromAdmin ? 'You cannot call Mapstar Admin' : 'Start an in-app video call'}
+            className="flex flex-col items-center gap-1 text-[#3B6FE0] dark:text-[#7FA8FF] hover:opacity-80 transition disabled:opacity-40 cursor-pointer"
+          >
+            <div className="h-10 w-10 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center shadow-xs">
+              <Video className="h-5 w-5" />
+            </div>
+            <span className="text-[11px] font-bold">Video Call</span>
           </button>
 
           {profileUser.phone && (
