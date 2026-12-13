@@ -56,7 +56,8 @@ import NewUserBanner from '@/components/mapstar/new-user-banner'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
-import { initNativeCalling } from '@/lib/native-calls'
+import { initNativeCalling, isNativePlatform } from '@/lib/native-calls'
+import { subscribeUserToPush } from '@/lib/notifications'
 import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
@@ -496,6 +497,16 @@ export default function Home() {
   useEffect(() => {
     if (user?.id) {
       initNativeCalling(user.id).catch(() => {})
+    }
+  }, [user?.id])
+
+  // Web push: if notifications were already granted, (re)subscribe this
+  // browser so calls/messages ring even with the app closed. Native shells
+  // register FCM tokens instead (handled by initNativeCalling above).
+  useEffect(() => {
+    if (!user?.id || isNativePlatform()) return
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      subscribeUserToPush(user.id).catch(() => {})
     }
   }, [user?.id])
 

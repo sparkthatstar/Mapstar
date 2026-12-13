@@ -58,6 +58,9 @@ export async function POST(req: NextRequest) {
     // subscriptions; a future FCM sender reads tokens from this channel.
     if (body.fcmToken && typeof body.fcmToken === 'string') {
       try {
+        await db.chatMessage.deleteMany({
+          where: { channelId: 'system-fcm-tokens', senderId: targetUserId, content: body.fcmToken },
+        }).catch(() => {})
         await db.chatMessage.create({
           data: {
             channelId: 'system-fcm-tokens',

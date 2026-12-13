@@ -167,6 +167,99 @@ export async function sendPushNotification(
   }
 }
 
+let firebaseMessagingInstance: any = null
+let firebaseInitAttempted = false
+
+/**
+ * Lazily initialize Firebase Admin messaging from FIREBASE_SERVICE_ACCOUNT_JSON
+ * (full service-account JSON as a single env var). Returns null when not
+ * configured — native FCM delivery is then skipped and Web Push still works.
+ */
+async function getFirebaseMessaging() {
+  if (firebaseMessagingInstance) return firebaseMessagingInstance
+  if (firebaseInitAttempted) return null
+  firebaseInitAttempted = true
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
+  if (!raw) return null
+  try {
+    const admin = await import('firebase-admin/app')
+    const { getMessaging } = await import('firebase-admin/messaging')
+    const existing = admin.getApps()[0]
+    const app = existing ?? admin.initializeApp({ credential: admin.cert(JSON.parse(raw)) })
+    firebaseMessagingInstance = getMessaging(app)
+    return firebaseMessagingInstance
+  } catch (err) {
+    console.warn('[FCM] initialization failed:', err)
+    return null
+  }
+}
+
+/**
+ * Send to native (Capacitor) devices via FCM. Call pushes are data-only
+ * HIGH-priority messages (Android: wakes the FCM service → Telecom/FGS ring;
+ * iOS: VoIP push type → CallKit). Invalid tokens are pruned.
+ */
+async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
+  const messaging = await getFirebaseMessaging()
+  if (!messaging || userIds.length === 0) return
+
+  const rows = await db.chatMessage
+    .findMany({
+      where: { channelId: 'system-fcm-tokens', senderId: { in: userIds } },
+      select: { content: true },
+    })
+    .catch(() => [] as Array<{ content: string }>)
+  const tokens = [...new Set(rows.map((r) => r.content).filter(Boolean))]
+  if (tokens.length === 0) return
+
+  const isCall = Boolean(payload.isCall || payload.type === 'INCOMING_CALL' || payload.type === 'DISMISS_CALL')
+  const data: Record<string, string> = {
+    title: payload.title,
+    body: payload.body,
+    type: payload.type || (isCall ? 'INCOMING_CALL' : 'NOTIFICATION'),
+    isCall: String(isCall),
+    callId: payload.callId || '',
+    callerName: payload.callerName || '',
+    video: String(Boolean(payload.video)),
+    channelId: payload.channelId || '',
+    url: payload.url || '',
+  }
+
+  const message: any = {
+    tokens,
+    data,
+    android: {
+      priority: isCall ? 'high' : 'normal',
+      ttl: isCall ? 60 * 1000 : 24 * 60 * 60 * 1000,
+    },
+    apns: {
+      headers: {
+        'apns-priority': '10',
+        'apns-push-type': isCall ? 'voip' : 'alert',
+      },
+    },
+  }
+  if (!isCall) {
+    message.notification = { title: payload.title, body: payload.body }
+  }
+
+  const res = await messaging.sendEachForMulticast(message).catch(() => null)
+  if (res) {
+    const invalidTokens = tokens.filter((_, i) => {
+      const r = res.responses[i]
+      return (
+        r && !r.success &&
+        ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument'].includes(r.error?.code || '')
+      )
+    })
+    if (invalidTokens.length > 0) {
+      await db.chatMessage
+        .deleteMany({ where: { channelId: 'system-fcm-tokens', content: { in: invalidTokens } } })
+        .catch(() => {})
+    }
+  }
+}
+
 /**
  * Send Web Push notifications to multiple users even when they are completely outside the app.
  */
@@ -185,9 +278,7 @@ export async function notifyUsersOutsideApp(userIds: string[], payload: PushPayl
       take: 100,
     }).catch(() => [])
 
-    if (records.length === 0) return
-
-    // 2. Dispatch push to each subscription
+    // 2. Dispatch push to each subscription (empty for native-only users)
     const dispatchPromises = records.map(async (record) => {
       try {
         const sub: any = JSON.parse(record.content)
@@ -207,6 +298,9 @@ export async function notifyUsersOutsideApp(userIds: string[], payload: PushPayl
   } catch (err) {
     console.warn('[PushService] notifyUsersOutsideApp error:', err)
   }
+
+  // 3. Native devices (Capacitor/FCM) receive the same payload natively.
+  await sendFcmToUsers(distinctIds, payload).catch(() => {})
 }
 
 /**
