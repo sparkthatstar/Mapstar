@@ -187,6 +187,8 @@ export async function DELETE(req: NextRequest) {
 
     // Action 1: Clear all listings and properties directly from PostgreSQL
     if (isClearAll) {
+      await db.review.updateMany({ where: { dealId: { not: null } }, data: { dealId: null } })
+      await db.deal.deleteMany({})
       const res = await db.listing.deleteMany({})
       await db.property.deleteMany({})
 
@@ -202,6 +204,8 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Valid listing ID is required' }, { status: 400 })
     }
 
+    await db.review.updateMany({ where: { deal: { listingId: id } }, data: { dealId: null } })
+    await db.deal.deleteMany({ where: { listingId: id } })
     await db.listing.delete({ where: { id } })
     return NextResponse.json({ success: true, message: `Listing ${id} deleted successfully.` })
   } catch (err: any) {
