@@ -1159,9 +1159,9 @@ export default function StarPowerView({
   // MAIN STAR POWER DASHBOARD: ACTIVE WHEN USER IS ADMIN
   // =========================================================================
   return (
-    <div data-star-power="true" data-no-swipe="true" className={`flex-1 flex flex-col min-h-0 overflow-hidden transition-colors duration-300 ${starLight ? 'bg-[#F6F9FF] text-[#223250]' : 'bg-[#080F1C] text-slate-100'}`}>
+    <div data-star-power="true" data-no-swipe="true" className={`flex-1 flex flex-col min-h-0 overflow-hidden transition-colors duration-300 ${starLight ? 'bg-[#F6F9FF] text-[#0F1B2D]' : 'bg-[#080F1C] text-slate-100'}`}>
       {/* Top Glassy Star Power Banner */}
-      <div className={`shrink-0 border-b px-4 py-3 sm:px-6 relative overflow-hidden shadow-lg transition-colors duration-300 ${starLight ? 'bg-gradient-to-r from-[#FFFFFF] via-[#F0F6FF] to-[#DCE7F7] border-[#C9A227]/40' : 'bg-gradient-to-r from-[#0B1322] via-[#101A2B] to-[#0B1322] border-amber-500/20'}`}>
+      <div className={`shrink-0 border-b px-4 py-3 sm:px-6 relative overflow-hidden shadow-sm transition-colors duration-300 ${starLight ? 'bg-gradient-to-r from-[#FFFFFF] via-[#F6F9FF] to-[#EEF4FF] border-[#DCE7F7]' : 'bg-gradient-to-r from-[#0B1322] via-[#101A2B] to-[#0B1322] border-amber-500/20'}`}>
         {/* Ambient gold glow */}
         <div className="absolute -top-12 left-1/3 w-96 h-24 bg-amber-500/10 blur-3xl pointer-events-none" />
 
@@ -1184,11 +1184,11 @@ export default function StarPowerView({
 
             <div>
               <div className="flex items-center gap-2">
-                <h1 className={`text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-1.5 ${starLight ? 'text-[#223250]' : 'text-white'}`}>
+                <h1 className={`text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-1.5 ${starLight ? 'text-[#0F1B2D]' : 'text-white'}`}>
                   Star Power
                   <span className="text-amber-400">⚡</span>
                 </h1>
-                <Badge className={`font-mono text-[10px] uppercase font-bold tracking-wider ${starLight ? 'gold-chip border border-[#E4C35A]' : 'bg-amber-500/20 text-amber-300 border-amber-400/40'}`}>
+                <Badge className={`font-mono text-[10px] uppercase font-bold tracking-wider ${starLight ? 'bg-[#EEF4FF] text-[#3B6FE0] border border-[#DCE7F7]' : 'bg-amber-500/20 text-amber-300 border-amber-400/40'}`}>
                   Admin DB Center
                 </Badge>
               </div>
@@ -1205,8 +1205,8 @@ export default function StarPowerView({
 
           {/* Quick Actions */}
           <div className="flex items-center gap-2 shrink-0">
-            <div className={`flex items-center gap-2 h-8 px-2.5 rounded-lg border ${starLight ? 'bg-[#FFFFFF]/90 border-[#C9A227] text-[#2E4364]' : 'bg-slate-900/80 border-slate-700 text-slate-200'}`}>
-              <Star className={`h-3.5 w-3.5 ${starLight ? 'fill-amber-400 text-amber-500' : 'text-amber-300'}`} />
+            <div className={`flex items-center gap-2 h-8 px-2.5 rounded-lg border ${starLight ? 'bg-white border-[#DCE7F7] text-[#0F1B2D] shadow-xs' : 'bg-slate-900/80 border-slate-700 text-slate-200'}`}>
+              <Star className={`h-3.5 w-3.5 ${starLight ? 'fill-[#3B6FE0] text-[#3B6FE0]' : 'text-amber-300'}`} />
               <span className="text-[10px] font-bold whitespace-nowrap">Star Light</span>
               <Switch
                 checked={starLight}
@@ -1254,7 +1254,7 @@ export default function StarPowerView({
 
       {/* Active module navigation */}
       {activeTab !== null && (
-      <div className={`shrink-0 border-b px-4 sm:px-6 transition-colors duration-300 ${starLight ? 'bg-[#FFFFFF] border-[#C9A227]/40' : 'bg-[#0B1322] border-slate-800/80'}`}>
+      <div className={`shrink-0 border-b px-4 sm:px-6 transition-colors duration-300 ${starLight ? 'bg-[#FFFFFF] border-[#DCE7F7]' : 'bg-[#0B1322] border-slate-800/80'}`}>
         <div className="max-w-7xl mx-auto flex items-center gap-1 sm:gap-2 overflow-x-auto py-2">
           <button
             onClick={() => setActiveTab('users')}
@@ -1441,10 +1441,10 @@ export default function StarPowerView({
           {activeTab === null && (
             <section className="min-h-full flex flex-col items-center justify-center py-6 sm:py-10">
               <div className="text-center mb-7 sm:mb-9">
-                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-bold tracking-[0.18em] uppercase mb-3 ${starLight ? 'border-[#C9A227]/60 bg-[#FBF3DC] text-[#A9821A]' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>
+                <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[10px] font-bold tracking-[0.18em] uppercase mb-3 ${starLight ? 'border-[#DCE7F7] bg-[#EEF4FF] text-[#3B6FE0]' : 'border-amber-400/30 bg-amber-400/10 text-amber-300'}`}>
                   <Star className="h-3 w-3 fill-amber-300" /> Star Power Command
                 </div>
-                <h2 className={`text-xl sm:text-3xl font-black tracking-tight ${starLight ? 'text-[#223250]' : 'text-white'}`}>
+                <h2 className={`text-xl sm:text-3xl font-black tracking-tight ${starLight ? 'text-[#0F1B2D]' : 'text-white'}`}>
                   My Lord, which star power do you wish to use today?
                 </h2>
               </div>
@@ -1481,7 +1481,7 @@ export default function StarPowerView({
                       className="group flex flex-col items-center gap-3 text-center cursor-pointer"
                     >
                       <div className={`relative h-24 w-24 sm:h-28 sm:w-28 ${item.shape} bg-gradient-to-br ${item.color} p-[2px] shadow-xl shadow-black/40 transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-105 group-active:scale-95`}>
-                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center ${starLight ? 'bg-[#FFFFFF]/80 border-[#A9821A]/25' : 'bg-[#080F1C]/65 border-white/20'}`}>
+                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center ${starLight ? 'bg-white/95 border-[#DCE7F7] shadow-sm' : 'bg-[#080F1C]/65 border-white/20'}`}>
                           <Icon className="h-9 w-9 sm:h-10 sm:w-10 text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.8)]" />
                         </div>
                         {item.count > 0 && (
@@ -1490,7 +1490,7 @@ export default function StarPowerView({
                           </span>
                         )}
                       </div>
-                      <span className={`max-w-28 text-[11px] sm:text-xs font-bold leading-tight transition-colors ${starLight ? 'text-[#2E4364] group-hover:text-[#A9821A]' : 'text-slate-200 group-hover:text-amber-300'}`}>
+                      <span className={`max-w-28 text-[11px] sm:text-xs font-bold leading-tight transition-colors ${starLight ? 'text-[#0F1B2D] group-hover:text-[#3B6FE0]' : 'text-slate-200 group-hover:text-amber-300'}`}>
                         {item.title}
                       </span>
                     </button>
