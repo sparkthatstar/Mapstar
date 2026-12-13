@@ -11,12 +11,12 @@ interface MapstarWordmarkProps {
 }
 
 /**
- * "Mapstar Meridian" — a one-off logotype drawn by hand as geometric outlines.
+ * Mapstar logotype — heavy, condensed, italic techno lettering.
  *
- * It is deliberately not a system or web font: no font file to download, no
- * FOUT, and the exact same shapes render on every device. The letterforms use
- * a 68-unit cap height with 45° chamfered turns, flat-topped A's and an
- * angular S; a gold four-point spark closes the word like a north star.
+ * The mark is set in Orbitron Black and sheared for the dynamic italics of the
+ * brand sheet. textLength pins the word to a fixed width, so the fallback font
+ * and the loaded webfont occupy exactly the same space. A gold north-star
+ * spark closes the word and a soft extrusion keeps it feeling like metal.
  */
 export default function MapstarWordmark({
   className = 'h-7 w-auto',
@@ -31,22 +31,26 @@ export default function MapstarWordmark({
     tone === 'dark'
       ? ['#0E2244', '#1E3C6E', '#2E5CCB']
       : tone === 'gold'
-      ? ['#EBD384', '#C9A227', '#A9821A']
-      : ['#FFFFFF', '#EDF4FF', '#C2D8FF']
+      ? ['#FFEFAF', '#E0BC43', '#B08A18']
+      : ['#FFFFFF', '#F2F8FF', '#BACFF0']
 
   const starStops = tone === 'gold' ? ['#E2C45F', '#C29A20', '#8F6B0E'] : ['#FFF6C9', '#EFCE6A', '#C9A227']
 
-  const A = (x: number) => (
-    <g transform={`translate(${x} 0)`}>
-      <path d="M6 104L26 36H38L58 104" />
-      <path d="M18 80H46" />
-    </g>
-  )
+  const depth = tone === 'dark' ? 'rgba(11,18,32,0.16)' : tone === 'gold' ? 'rgba(120,88,10,0.18)' : 'rgba(4,14,32,0.45)'
+
+  const type = {
+    x: 8,
+    y: 103,
+    fontFamily: 'var(--font-display), Orbitron, sans-serif',
+    fontWeight: 900,
+    fontSize: 118,
+    letterSpacing: '-1',
+  } as const
 
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 560 114"
+      viewBox="0 0 610 120"
       role="img"
       aria-label={label}
       className={`shrink-0 ${className}`}
@@ -55,62 +59,41 @@ export default function MapstarWordmark({
       <title>{label}</title>
 
       <defs>
-        <linearGradient id={inkId} x1="0" y1="20" x2="0" y2="112" gradientUnits="userSpaceOnUse">
+        <linearGradient id={inkId} x1="0" y1="14" x2="0" y2="112" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor={inkStops[0]} />
-          <stop offset="0.55" stopColor={inkStops[1]} />
+          <stop offset="0.52" stopColor={inkStops[1]} />
           <stop offset="1" stopColor={inkStops[2]} />
         </linearGradient>
-        <linearGradient id={goldId} x1="0" y1="8" x2="0" y2="40" gradientUnits="userSpaceOnUse">
+        <linearGradient id={goldId} x1="0" y1="0" x2="0" y2="34" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor={starStops[0]} />
           <stop offset="0.45" stopColor={starStops[1]} />
           <stop offset="1" stopColor={starStops[2]} />
         </linearGradient>
       </defs>
 
-      <g
-        stroke={`url(#${inkId})`}
-        strokeWidth="12.6"
-        strokeLinecap="butt"
-        strokeLinejoin="miter"
-        fill="none"
-      >
-        {/* M — twin peaks with a sharp valley */}
-        <path d="M6 104V36L32 70L58 36V104" />
-
-        {/* A */}
-        {A(82)}
-
-        {/* P — squared, chamfered bowl */}
-        <g transform="translate(160 0)">
-          <path d="M8 104V36H40L52 48V58L40 70H8" />
-        </g>
-
-        {/* S — angular compass line */}
-        <g transform="translate(234 0)">
-          <path d="M50 40H24L10 52V58L22 70H38L50 82V88L38 100H10" />
-        </g>
-
-        {/* T — weighted, extended shoulders */}
-        <g transform="translate(306 0)">
-          <path d="M4 40H60M32 40V104" />
-        </g>
-
-        {/* A */}
-        {A(382)}
-
-        {/* R */}
-        <g transform="translate(460 0)">
-          <path d="M8 104V36H40L52 48V58L40 70H8" />
-          <path d="M40 70L56 104" />
-        </g>
+      <g transform="translate(16 0) skewX(-8)">
+        {/* Extruded shadow gives the letters a thin machined depth */}
+        <text
+          {...type}
+          textLength="540"
+          lengthAdjust="spacingAndGlyphs"
+          fill={depth}
+          transform="translate(2.6 3.2)"
+        >
+          MAPSTAR
+        </text>
+        <text {...type} textLength="540" lengthAdjust="spacingAndGlyphs" fill={`url(#${inkId})`}>
+          MAPSTAR
+        </text>
       </g>
 
       {/* Signature: gold north-star spark closing the word */}
       <path
-        transform="translate(541 22)"
-        d="M0 -17L3.8 -3.8L17 0L3.8 3.8L0 17L-3.8 3.8L-17 0L-3.8 -3.8Z"
+        transform="translate(575 17)"
+        d="M0 -15L3.4 -3.4L15 0L3.4 3.4L0 15L-3.4 3.4L-15 0L-3.4 -3.4Z"
         fill={`url(#${goldId})`}
       />
     </svg>
   )
 }
+
