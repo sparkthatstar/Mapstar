@@ -10,47 +10,64 @@ interface MapstarWordmarkProps {
   tone?: 'light' | 'dark' | 'gold'
 }
 
+/* Letter slots: individual widths keep the word exact and let the gold A/R be placed precisely. */
+const LETTERS = [
+  { c: 'M', x: 8, w: 94, gold: false },
+  { c: 'A', x: 110, w: 88, gold: false },
+  { c: 'P', x: 206, w: 78, gold: false },
+  { c: 'S', x: 292, w: 84, gold: false },
+  { c: 'T', x: 384, w: 82, gold: false },
+  { c: 'A', x: 474, w: 88, gold: true },
+  { c: 'R', x: 570, w: 86, gold: true },
+]
+
+const STAR_5 =
+  'M0 -1L0.2245 -0.309L0.9511 -0.309L0.3633 0.118L0.5878 0.809L0 0.382L-0.5878 0.809L-0.3633 0.118L-0.9511 -0.309L-0.2245 -0.309Z'
+
+const SPARK_4 = 'M0 -1L0.16 -0.16L1 0L0.16 0.16L0 1L-0.16 0.16L-1 0L-0.16 -0.16Z'
+
 /**
- * Mapstar logotype — heavy, condensed, italic techno lettering.
+ * Mapstar lockup — the brand-sheet wordmark: heavy italic techno lettering,
+ * silver "MAPST" with a gold "AR", gold stars set inside both A counters, a
+ * gold orbit swoosh and a blazing north star over the T/A seam.
  *
- * The mark is set in Orbitron Black and sheared for the dynamic italics of the
- * brand sheet. textLength pins the word to a fixed width, so the fallback font
- * and the loaded webfont occupy exactly the same space. A gold north-star
- * spark closes the word and a soft extrusion keeps it feeling like metal.
+ * Each glyph carries its own textLength so the fallback and webfont occupy the
+ * identical footprint, and the two-tone gold accents never drift.
  */
 export default function MapstarWordmark({
-  className = 'h-7 w-auto',
+  className = 'h-8 w-auto',
   label = 'Mapstar',
   tone = 'light',
 }: MapstarWordmarkProps) {
   const uid = React.useId().replace(/[^a-zA-Z0-9]/g, '')
-  const inkId = `ms-ink-${uid}`
-  const goldId = `ms-gold-${uid}`
+  const silver = `ms-silver-${uid}`
+  const gold = `ms-gold-${uid}`
+  const navy = `ms-navy-${uid}`
+  const glow = `ms-glow-${uid}`
 
-  const inkStops =
-    tone === 'dark'
-      ? ['#0E2244', '#1E3C6E', '#2E5CCB']
-      : tone === 'gold'
-      ? ['#FFEFAF', '#E0BC43', '#B08A18']
-      : ['#FFFFFF', '#F2F8FF', '#BACFF0']
+  const silverStops =
+    tone === 'gold'
+      ? ['#FFFFFF', '#FDF6DE', '#E8D9AC']
+      : tone === 'dark'
+      ? ['#1B3A6B', '#12305F', '#0B2146']
+      : ['#FFFFFF', '#F3F8FF', '#AEBDD4']
 
-  const starStops = tone === 'gold' ? ['#E2C45F', '#C29A20', '#8F6B0E'] : ['#FFF6C9', '#EFCE6A', '#C9A227']
-
-  const depth = tone === 'dark' ? 'rgba(11,18,32,0.16)' : tone === 'gold' ? 'rgba(120,88,10,0.18)' : 'rgba(4,14,32,0.45)'
+  const goldStops =
+    tone === 'gold'
+      ? ['#FFEFAF', '#E7C14C', '#B78E1B']
+      : ['#FFF7C9', '#FFD75A', '#E7A416', '#B57A07']
 
   const type = {
-    x: 8,
-    y: 103,
     fontFamily: 'var(--font-display), Orbitron, sans-serif',
     fontWeight: 900,
-    fontSize: 118,
-    letterSpacing: '-1',
+    fontSize: 140,
+    y: 158,
   } as const
 
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 610 120"
+      viewBox="0 0 690 174"
       role="img"
       aria-label={label}
       className={`shrink-0 ${className}`}
@@ -59,41 +76,80 @@ export default function MapstarWordmark({
       <title>{label}</title>
 
       <defs>
-        <linearGradient id={inkId} x1="0" y1="14" x2="0" y2="112" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor={inkStops[0]} />
-          <stop offset="0.52" stopColor={inkStops[1]} />
-          <stop offset="1" stopColor={inkStops[2]} />
+        <linearGradient id={silver} x1="0" y1="46" x2="0" y2="160" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor={silverStops[0]} />
+          <stop offset="0.48" stopColor={silverStops[1]} />
+          <stop offset="1" stopColor={silverStops[2]} />
         </linearGradient>
-        <linearGradient id={goldId} x1="0" y1="0" x2="0" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor={starStops[0]} />
-          <stop offset="0.45" stopColor={starStops[1]} />
-          <stop offset="1" stopColor={starStops[2]} />
+        <linearGradient id={gold} x1="0" y1="40" x2="0" y2="162" gradientUnits="userSpaceOnUse">
+          {goldStops.map((c, i) => (
+            <stop key={c + i} offset={i / (goldStops.length - 1)} stopColor={c} />
+          ))}
         </linearGradient>
+        <linearGradient id={navy} x1="0" y1="52" x2="0" y2="156" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#122B52" />
+          <stop offset="1" stopColor="#081326" />
+        </linearGradient>
+        <radialGradient id={glow} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#FFF8D2" stopOpacity="0.95" />
+          <stop offset="0.45" stopColor="#FFD75A" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#FFD75A" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
-      <g transform="translate(16 0) skewX(-8)">
-        {/* Extruded shadow gives the letters a thin machined depth */}
+      {/* Orbit swoosh, tapered at both ends */}
+      <path
+        d="M40 60C178 12 396 2 528 36C396 24 178 34 40 60Z"
+        fill={`url(#${gold})`}
+        opacity="0.95"
+      />
+
+      {/* The word */}
+      <g transform="translate(14 0) skewX(-8)">
+        {LETTERS.map((l, i) => (
+          <text
+            key={i}
+            {...type}
+            x={l.x}
+            textLength={l.w}
+            lengthAdjust="spacingAndGlyphs"
+            fill={l.gold || tone === 'gold' ? `url(#${gold})` : `url(#${silver})`}
+          >
+            {l.c}
+          </text>
+        ))}
+
+        {/* Stars set in the A counters: one gold, one navy cut-out */}
+        <path
+          transform={`translate(${110 + 44} 134) scale(11)`}
+          d={STAR_5}
+          fill={tone === 'gold' ? `url(#${navy})` : `url(#${gold})`}
+        />
+        <path
+          transform={`translate(${474 + 44} 134) scale(11)`}
+          d={STAR_5}
+          fill={`url(#${navy})`}
+        />
+
+        {/* Registered mark */}
         <text
-          {...type}
-          textLength="540"
-          lengthAdjust="spacingAndGlyphs"
-          fill={depth}
-          transform="translate(2.6 3.2)"
+          x="646"
+          y="68"
+          fontFamily="var(--font-geist-sans), Inter, sans-serif"
+          fontWeight={600}
+          fontSize={30}
+          fill={tone === 'gold' ? '#B78E1B' : '#E9F1FF'}
         >
-          MAPSTAR
-        </text>
-        <text {...type} textLength="540" lengthAdjust="spacingAndGlyphs" fill={`url(#${inkId})`}>
-          MAPSTAR
+          ®
         </text>
       </g>
 
-      {/* Signature: gold north-star spark closing the word */}
-      <path
-        transform="translate(575 17)"
-        d="M0 -15L3.4 -3.4L15 0L3.4 3.4L0 15L-3.4 3.4L-15 0L-3.4 -3.4Z"
-        fill={`url(#${goldId})`}
-      />
+      {/* Blazing north star over the T/A seam */}
+      <circle cx="516" cy="34" r="44" fill={`url(#${glow})`} />
+      <path transform="translate(516 34) scale(27)" d={SPARK_4} fill={`url(#${gold})`} />
+      <path transform="translate(516 34) scale(11.5)" d={SPARK_4} fill="#FFFFFF" opacity="0.9" />
     </svg>
   )
 }
+
 
