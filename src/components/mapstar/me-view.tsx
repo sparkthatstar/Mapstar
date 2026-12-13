@@ -360,10 +360,7 @@ export default function MeView({
   // Post Listing button gate in page.tsx and the listings API rule).
   const canPostListings =
     (!user.status || user.status === 'ACTIVE') &&
-    (user.role === 'ADMIN' ||
-      user.agentApprovalStatus === 'APPROVED' ||
-      user.role === 'AGENT' ||
-      user.role === 'LANDLORD')
+    (user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED')
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
 
   return (

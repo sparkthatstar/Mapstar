@@ -36,7 +36,6 @@ interface SettingsViewProps {
   user: AuthedUser | null
   onOpenAuth: (mode?: 'login' | 'signup') => void
   onLogout: () => void
-  onOpenGuide: () => void
 }
 
 interface FaqItem {
@@ -71,7 +70,6 @@ export default function SettingsView({
   user,
   onOpenAuth,
   onLogout,
-  onOpenGuide,
 }: SettingsViewProps) {
   // Device & App Permissions state
   const [locationStatus, setLocationStatus] = useState<'granted' | 'prompt' | 'denied' | 'loading'>('loading')
@@ -760,17 +758,6 @@ export default function SettingsView({
             </div>
           </div>
 
-          {/* Interactive User Guide Button */}
-          <div className="pt-2">
-            <Button
-              variant="outline"
-              onClick={onOpenGuide}
-              className="w-full h-10 rounded-2xl border-[#DCE7F7] dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#F6F9FF] dark:hover:bg-[#0B1220] text-xs font-bold cursor-pointer shadow-2xs"
-            >
-              <HelpCircle className="h-4 w-4 mr-2" />
-              Launch Interactive Walkthrough & Guide
-            </Button>
-          </div>
         </div>
       </div>
     </div>

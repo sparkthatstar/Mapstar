@@ -33,7 +33,6 @@ import {
   ShoppingBag,
   Scale,
   Wifi,
-  Bell,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -51,8 +50,6 @@ import SavedListingsSheet from '@/components/mapstar/saved-listings-sheet'
 import type { SavedListingEntry, StoredSavedListing } from '@/components/mapstar/saved-listings-sheet'
 import FilterPanel, { DEFAULT_FILTERS, FilterState } from '@/components/mapstar/filter-panel'
 import LoginSignupDialog, { AuthedUser } from '@/components/mapstar/login-signup-dialog'
-import WelcomeOnboardingModal from '@/components/mapstar/welcome-onboarding-modal'
-import NewUserBanner from '@/components/mapstar/new-user-banner'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
@@ -127,8 +124,7 @@ export default function Home() {
   // List property dialog state
   const [listPropertyOpen, setListPropertyOpen] = useState(false)
 
-  // Interactive Onboarding & User Guide Modal state
-  const [onboardingOpen, setOnboardingOpen] = useState(false)
+
 
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
@@ -178,16 +174,12 @@ export default function Home() {
   }, [savedStored, listingsData, listingsLoaded, listingsLoadSucceeded])
   const savedCount = savedEntries.length
 
-  // Post Listing button access: any active user can sell vehicles & marketplace items;
-  // approved agents/admins can also publish real estate listings.
+  // Post Listing button access: administrators and members who applied to
+  // list and were approved by an admin (verified agents) only.
   const canPostListings = Boolean(
     user &&
       (!user.status || user.status === 'ACTIVE') &&
-      (user.role === 'ADMIN' ||
-        user.agentApprovalStatus === 'APPROVED' ||
-        user.role === 'AGENT' ||
-        user.role === 'LANDLORD' ||
-        user.canSellCars !== false),
+      (user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED'),
   )
 
   // Saved-listings storage: guests use the legacy device-local key; signed-in
@@ -415,19 +407,6 @@ export default function Home() {
       window.history.pushState({}, '', url.toString())
     } catch {}
   }
-
-  // Automatically welcome new users on first visit (only once)
-  useEffect(() => {
-    try {
-      const hasSeen = localStorage.getItem('mapstar_has_seen_onboarding')
-      if (!hasSeen) {
-        const timer = setTimeout(() => {
-          setOnboardingOpen(true)
-        }, 750)
-        return () => clearTimeout(timer)
-      }
-    } catch {}
-  }, [])
 
   // Mount the heavy map bundle only after the user actually opens Map view.
   // List-only visitors never download Mapbox.
@@ -928,17 +907,6 @@ export default function Home() {
             </div>
           </button>
 
-          {/* Right Notification / Guide Bell */}
-          <button
-            type="button"
-            onClick={() => setOnboardingOpen(true)}
-            className="relative h-10 w-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0"
-            title="Notifications & Quick Guide"
-            aria-label="Notifications and Quick Guide"
-          >
-            <Bell className="h-6 w-6 stroke-[2]" />
-            <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-[#0D2352]" />
-          </button>
         </div>
       </header>
 
@@ -982,7 +950,6 @@ export default function Home() {
                     setAuthOpen(true)
                   }}
                   onLogout={handleLogout}
-                  onOpenGuide={() => setOnboardingOpen(true)}
                 />
               )}
 
@@ -1557,12 +1524,6 @@ export default function Home() {
         user={user}
         onListingCreated={handleListingCreated}
       />
-      <WelcomeOnboardingModal
-        open={onboardingOpen}
-        onOpenChange={setOnboardingOpen}
-        onSelectCity={(city) => setActiveCity(city)}
-      />
-
       {/* Global In-App Voice Calling Overlay - Active across all tabs for instant call signaling (Feature 5) */}
       <CallOverlay
         user={user}
