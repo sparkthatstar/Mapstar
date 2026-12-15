@@ -583,6 +583,8 @@ export default function ChatView({
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const messageInputRef = useRef<HTMLInputElement>(null)
   const knownMessageIdsRef = useRef<Set<string>>(new Set())
+  // Guards against a slow fetch for the previous channel overwriting the new one.
+  const fetchSeqRef = useRef(0)
   const isInitialLoadRef = useRef(true)
   const isAtBottomRef = useRef(true)
   const prevMessagesLengthRef = useRef(0)
@@ -1210,10 +1212,14 @@ export default function ChatView({
       setMessages([])
       return
     }
+    const fetchSeq = ++fetchSeqRef.current
     try {
       setLoading(true)
       const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
       const res = await fetch(`/api/chat?channelId=${encodeURIComponent(channelId)}${userIdParam}`)
+      // A newer fetch (channel switch) superseded this one — drop the result
+      // so the previous chat's messages never repaint over the new chat.
+      if (fetchSeq !== fetchSeqRef.current) return
       if (res.ok) {
         const data = await res.json()
         if (data.messages) {
@@ -1234,7 +1240,9 @@ export default function ChatView({
     } catch (err: any) {
       console.warn('[Socials fetch error]', err)
     } finally {
-      setLoading(false)
+      if (fetchSeq === fetchSeqRef.current) {
+        setLoading(false)
+      }
     }
   }
 
@@ -1246,6 +1254,9 @@ export default function ChatView({
       isAtBottomRef.current = true
       setShowScrollBottomBtn(false)
       setUnreadCountBelow(0)
+      // Clear the previous chat immediately so its messages never render
+      // under the new chat's header while the fetch is in flight.
+      setMessages([])
       fetchMessages(currentChannelId)
     }
   }, [currentChannelId])
