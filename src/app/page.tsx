@@ -868,7 +868,7 @@ export default function Home() {
       {/* =========================================================================
           TOP NAVY HERO HEADER (Mapstar PRO)
          ========================================================================= */}
-      <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#071636] via-[#0D2352] to-[#16346E] text-white z-20 shadow-md">
+      <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#071636] via-[#0D2352] to-[#16346E] text-white z-20 shadow-md [padding-top:env(safe-area-inset-top)]">
         {/* Subtle atmospheric lighting & architectural depth */}
         <div
           aria-hidden="true"

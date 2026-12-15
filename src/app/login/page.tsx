@@ -92,7 +92,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mapstar-ambient min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
+    <div className="mapstar-ambient min-h-screen [padding-top:env(safe-area-inset-top)] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         {/* Back to map link */}
         <div className="mb-4">

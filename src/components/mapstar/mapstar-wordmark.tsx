@@ -46,7 +46,9 @@ export default function MapstarWordmark({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 560 114"
+      viewBox="-4 0 568 114"
+      width="560"
+      height="114"
       role="img"
       aria-label={label}
       className={`shrink-0 ${className}`}
