@@ -12,6 +12,7 @@ import {
   Download,
   FileText,
   Forward,
+  Link2,
   MapPin,
   Megaphone,
   MoreHorizontal,
@@ -46,6 +47,12 @@ import {
   formatEventDate,
   mediaIconFor,
 } from './group-chat-ui'
+import {
+  RichMessageText,
+  extractMessageLinks,
+  linkHostLabel,
+  normalizeLink,
+} from './rich-message-text'
 
 export interface BubbleHandlers {
   onReply: (m: GroupMessage) => void
@@ -66,6 +73,7 @@ export interface BubbleHandlers {
   onJumpTo: (messageId: string) => void
   onStartVoiceCall?: () => void
   onStartVideoCall?: () => void
+  onCopy?: (notice: string) => void
 }
 
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏']
@@ -76,48 +84,6 @@ function isMediaEditAllowed(m: GroupMessage) {
 
 function isForwardable(m: GroupMessage) {
   return ['TEXT', 'IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'GIF', 'STICKER'].includes(m.type)
-}
-
-function linkifyMentions(
-  content: string,
-  mentions: string[],
-  members: GroupMemberInfo[],
-  ownBubble: boolean
-) {
-  const names = new Set<string>()
-  for (const m of members) {
-    if (mentions.includes(m.userId)) {
-      names.add(m.name)
-      const first = m.name.split(/\s+/)[0]
-      if (first) names.add(first)
-    }
-  }
-  // Also highlight visible @Name tokens for current members (e.g. legacy/edited text)
-  for (const m of members) {
-    if (content.includes(`@${m.name}`)) names.add(m.name)
-  }
-  const sorted = Array.from(names)
-    .filter((n) => n.length > 0)
-    .sort((a, b) => b.length - a.length)
-  if (sorted.length === 0) return content
-  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const regex = new RegExp(`(@(?:${sorted.map(escape).join('|')}))`, 'g')
-  const parts = content.split(regex)
-  return parts.map((part, i) => {
-    if (i % 2 === 1) {
-      return (
-        <span
-          key={i}
-          className={`font-bold rounded px-0.5 ${
-            ownBubble ? 'bg-white/20 text-white' : 'bg-[#C9A227]/20 text-[#8a6d12]'
-          }`}
-        >
-          {part}
-        </span>
-      )
-    }
-    return <span key={i}>{part}</span>
-  })
 }
 
 export default function GroupMessageBubble({
@@ -145,6 +111,22 @@ export default function GroupMessageBubble({
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [showAttendees, setShowAttendees] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
+
+  // Links & mention names for rich rendering ("Copy link", tappable URLs, @mentions)
+  const messageLinks = useMemo(() => extractMessageLinks(message.content), [message.content])
+  const mentionNames = useMemo(() => {
+    const names = new Set<string>()
+    const content = message.content || ''
+    for (const m of members) {
+      if ((message.mentions || []).includes(m.userId)) {
+        names.add(m.name)
+        const first = m.name.split(/\s+/)[0]
+        if (first) names.add(first)
+      }
+      if (content.includes(`@${m.name}`)) names.add(m.name)
+    }
+    return Array.from(names).filter((n) => n.length > 0)
+  }, [members, message.mentions, message.content])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -499,11 +481,15 @@ export default function GroupMessageBubble({
           {/* Text / caption */}
           {message.type !== 'STICKER' && message.content && (
             <div
-              className={`text-[12.5px] leading-relaxed whitespace-pre-wrap break-words ${
+              className={`text-[12.5px] leading-relaxed whitespace-pre-wrap break-words select-text ${
                 message.type === 'POLL' || message.type === 'EVENT' || isCallMessage ? 'hidden' : ''
               }`}
             >
-              {linkifyMentions(message.content, message.mentions || [], members, own)}
+              <RichMessageText
+                text={message.content}
+                own={own}
+                mentionNames={mentionNames}
+              />
             </div>
           )}
           {message.type === 'STICKER' && message.content && !message.mediaUrl && null}
@@ -627,9 +613,26 @@ export default function GroupMessageBubble({
                   onClick={async () => {
                     await copyText(message.content)
                     setMenuOpen(false)
+                    handlers.onCopy?.('Message copied')
                   }}
                 />
               )}
+              {messageLinks.map((link, i) => (
+                <MenuItem
+                  key={`copy-link-${link}`}
+                  icon={<Link2 className="h-3.5 w-3.5" />}
+                  label={
+                    messageLinks.length === 1
+                      ? 'Copy link'
+                      : `Copy link · ${linkHostLabel(link)}`
+                  }
+                  onClick={async () => {
+                    await copyText(normalizeLink(link))
+                    setMenuOpen(false)
+                    handlers.onCopy?.('Link copied')
+                  }}
+                />
+              ))}
               {message.mediaUrl && message.mediaUrl.startsWith('/api/groups/media') && (
                 <a
                   href={`${message.mediaUrl}&download=1`}

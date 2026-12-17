@@ -737,6 +737,7 @@ export default function GroupConversation({
     onJumpTo: handleJumpTo,
     onStartVoiceCall: () => startCall('VOICE'),
     onStartVideoCall: () => startCall('VIDEO'),
+    onCopy: (notice) => onToast(notice),
   }
 
   // ------------------------------------------------------------------

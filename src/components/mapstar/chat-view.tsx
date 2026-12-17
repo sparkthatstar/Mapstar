@@ -40,7 +40,11 @@ import {
   Reply,
   Megaphone,
   Briefcase,
+  Copy,
+  Link2,
 } from 'lucide-react'
+import { RichMessageText, extractMessageLinks, normalizeLink } from '@/components/mapstar/rich-message-text'
+import { copyText } from '@/components/mapstar/group-chat-ui'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import { requestCallMediaPermission } from '@/lib/native-calls'
 import {
@@ -3459,6 +3463,7 @@ export default function ChatView({
                     const canDelete = isMe || isAdmin
                     const isDeleting = deletingId === msg.id
                     const { lodgeId, replyMeta, callLog, cleanText } = parseLodgeId(msg.content)
+                    const messageLinks = extractMessageLinks(cleanText)
                     const attachedListing = lodgeId
                       ? availableLodges.find((l) => l.id === lodgeId) ||
                         MOCK_LISTINGS.find((l) => l.id === lodgeId) ||
@@ -3510,6 +3515,23 @@ export default function ChatView({
                           <span className="text-[9px] text-[#5F7291]">
                             {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
+
+                          {/* Copy message (visible on touch devices, hover on desktop) */}
+                          {cleanText && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await copyText(cleanText)
+                                if (ok) toast.success('Message copied')
+                                else toast.error('Could not copy message')
+                              }}
+                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-[#5F7291] hover:text-[#3B6FE0] p-0.5 ml-1 transition cursor-pointer"
+                              title="Copy message"
+                              aria-label="Copy message"
+                            >
+                              <Copy className="h-3 w-3" />
+                            </button>
+                          )}
 
                           {/* WhatsApp-Style Reply Action Button */}
                           <button
@@ -3628,7 +3650,41 @@ export default function ChatView({
                             </button>
                           )}
 
-                          {cleanText && <p className="whitespace-pre-wrap">{cleanText}</p>}
+                          {cleanText && (
+                            <p className="whitespace-pre-wrap break-words select-text">
+                              <RichMessageText text={cleanText} own={isMe} />
+                            </p>
+                          )}
+
+                          {/* Links inside the message: tappable above, copyable here */}
+                          {messageLinks.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {messageLinks.map((link, i) => (
+                                <button
+                                  key={`${link}-${i}`}
+                                  type="button"
+                                  onClick={async (e) => {
+                                    e.stopPropagation()
+                                    const ok = await copyText(normalizeLink(link))
+                                    if (ok) {
+                                      toast.success(
+                                        messageLinks.length > 1 ? `Link ${i + 1} copied` : 'Link copied'
+                                      )
+                                    } else toast.error('Could not copy link')
+                                  }}
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9.5px] font-bold border transition cursor-pointer ${
+                                    isMe
+                                      ? 'border-white/30 bg-white/10 text-white hover:bg-white/20'
+                                      : 'border-[#DCE7F7] bg-white text-[#3B6FE0] hover:bg-[#F6F9FF]'
+                                  }`}
+                                  title={link}
+                                >
+                                  <Link2 className="h-2.5 w-2.5" />
+                                  Copy link{messageLinks.length > 1 ? ` ${i + 1}` : ''}
+                                </button>
+                              ))}
+                            </div>
+                          )}
 
                           {/* Existing Reactions Pill */}
                           {msg.reactions && Object.keys(msg.reactions).length > 0 && (
