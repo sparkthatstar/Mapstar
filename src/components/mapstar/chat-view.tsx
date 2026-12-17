@@ -2215,20 +2215,20 @@ export default function ChatView({
       {/* =========================================================================
           TOP APP BAR: Header, Star Power Space Controls, & Connection
          ========================================================================= */}
-      <header className="relative shrink-0 bg-white border-b border-[#DCE7F7] px-3 sm:px-4 py-2.5 flex items-center justify-between">
+      <header className="relative shrink-0 bg-white border-b border-[#DCE7F7] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-[#C9A227]/60 to-transparent" />
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           {activeChatOpen && (
             <button
               onClick={handleBackToList}
-              className="md:hidden p-1.5 -ml-1 text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl transition cursor-pointer"
+              className="md:hidden p-1.5 -ml-1 text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl transition cursor-pointer shrink-0"
               title="Back to all chats"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] flex items-center justify-center text-white shrink-0 shadow-xs">
               {activeChatOpen && activeTab === 'world' ? (
                 <Globe className="h-4.5 w-4.5 text-white/90" />
@@ -2265,9 +2265,9 @@ export default function ChatView({
         </div>
 
         {/* Right side actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Notification Mute / Unmute Toggle (Feature 4) */}
-          {currentChannelId && (
+          {activeChatOpen && currentChannelId && (
             <Button
               variant="outline"
               size="sm"
@@ -2292,7 +2292,7 @@ export default function ChatView({
           )}
 
           {/* Report Channel / Group button (Feature 3) */}
-          {(activeTab === 'groups' || activeTab === 'channels') && (activeGroup || activeBroadcast) && (
+          {activeChatOpen && (activeTab === 'groups' || activeTab === 'channels') && (activeGroup || activeBroadcast) && (
             <Button
               variant="outline"
               size="sm"
@@ -2306,7 +2306,7 @@ export default function ChatView({
           )}
 
           {/* Join / Leave Group button if in group view */}
-          {activeTab === 'groups' && activeGroup && (
+          {activeChatOpen && activeTab === 'groups' && activeGroup && (
             <div className="flex items-center gap-1">
               {activeGroup.hasJoined ? (
                 <Button
@@ -2333,7 +2333,7 @@ export default function ChatView({
           )}
 
           {/* Subscribe / Unsubscribe Channel button if in channel view */}
-          {activeTab === 'channels' && activeBroadcast && (
+          {activeChatOpen && activeTab === 'channels' && activeBroadcast && (
             <div className="flex items-center gap-1">
               <Button
                 variant={activeBroadcast.hasSubscribed ? 'outline' : 'default'}
@@ -2361,7 +2361,7 @@ export default function ChatView({
           )}
 
           {/* Admin Moderation Action: Ban, Suspend, Reinstate */}
-          {isAdmin && (activeGroup || activeBroadcast) && (
+          {activeChatOpen && isAdmin && (activeGroup || activeBroadcast) && (
             <Button
               variant="outline"
               size="sm"
@@ -2380,7 +2380,7 @@ export default function ChatView({
           )}
 
           {/* Independent In-App WebRTC Voice Call button for Direct Messages (Feature 5) */}
-          {activeTab === 'dms' && activeDM && !isAdminDMBlocked && (
+          {activeChatOpen && activeTab === 'dms' && activeDM && !isAdminDMBlocked && (
             <Button
               size="sm"
               onClick={async () => {
@@ -2416,7 +2416,7 @@ export default function ChatView({
             </Button>
           )}
 
-          {activeTab === 'dms' && activeDM && !isAdminDMBlocked && (
+          {activeChatOpen && activeTab === 'dms' && activeDM && !isAdminDMBlocked && (
             <Button
               size="sm"
               onClick={async () => {
@@ -2468,7 +2468,7 @@ export default function ChatView({
           )}
 
           {/* Admin direct DM text clear to save storage */}
-          {isAdmin && activeTab === 'dms' && activeDM && (
+          {activeChatOpen && isAdmin && activeTab === 'dms' && activeDM && (
             <Button
               variant="outline"
               size="sm"
