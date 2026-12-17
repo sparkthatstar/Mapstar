@@ -66,6 +66,7 @@ import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
 import EmojiPicker from '@/components/mapstar/emoji-picker'
 import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
+import GroupChatWorkspace from '@/components/mapstar/group-chat-workspace'
 import { MOCK_LISTINGS, MockListing, formatNaira } from '@/lib/mock-data'
 import { toast } from 'sonner'
 
@@ -383,6 +384,72 @@ export default function ChatView({
   onConsumePendingDirectMessage,
 }: ChatViewProps) {
   const [activeTab, setActiveTab] = useState<SocialTab>('world')
+
+  // WhatsApp-style private group chat workspace
+  const [privateGroupsOpen, setPrivateGroupsOpen] = useState(false)
+  const [groupInitial, setGroupInitial] = useState<{
+    groupId: string | null
+    inviteToken: string | null
+    callId: string | null
+    create: boolean
+  }>({ groupId: null, inviteToken: null, callId: null, create: false })
+  const groupAuthPromptedRef = useRef(false)
+
+  // Deep links: /?group=<id>&groupCall=<callId>, /?groupInvite=<token>
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    try {
+      const url = new URL(window.location.href)
+      const invite = (url.searchParams.get('groupInvite') || '').trim()
+      const groupId = (url.searchParams.get('group') || '').trim()
+      const callId = (url.searchParams.get('groupCall') || '').trim()
+      if (invite || groupId) {
+        setGroupInitial({
+          groupId: groupId || null,
+          inviteToken: invite || null,
+          callId: groupId && callId ? callId : null,
+          create: false,
+        })
+        setPrivateGroupsOpen(true)
+      }
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    if (
+      privateGroupsOpen &&
+      !user &&
+      (groupInitial.inviteToken || groupInitial.groupId) &&
+      !groupAuthPromptedRef.current
+    ) {
+      groupAuthPromptedRef.current = true
+      onOpenAuth('login')
+    }
+  }, [privateGroupsOpen, user, groupInitial, onOpenAuth])
+
+  const closePrivateGroups = useCallback(() => {
+    setPrivateGroupsOpen(false)
+    setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })
+  }, [])
+
+  const consumeGroupInitialParams = useCallback(() => {
+    setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })
+    if (typeof window === 'undefined') return
+    try {
+      const url = new URL(window.location.href)
+      let changed = false
+      for (const key of ['groupInvite', 'group', 'groupCall']) {
+        if (url.searchParams.has(key)) {
+          url.searchParams.delete(key)
+          changed = true
+        }
+      }
+      if (changed) {
+        const query = url.searchParams.toString()
+        window.history.replaceState({}, '', `${url.pathname}${query ? `?${query}` : ''}${url.hash}`)
+      }
+    } catch {}
+  }, [])
 
   // Real dynamic user groups, channels, and DMs (stored in state and synced with localStorage + Supabase)
   const [groups, setGroups] = useState<UserGroup[]>([])
@@ -2140,7 +2207,7 @@ export default function ChatView({
       : `${activeBroadcast?.badgeText} · Official Channel`
 
   return (
-    <div className="h-full flex flex-col bg-[#F6F9FF] text-[#0F1B2D] overflow-hidden select-none">
+    <div className="relative h-full flex flex-col bg-[#F6F9FF] text-[#0F1B2D] overflow-hidden select-none">
       {/* =========================================================================
           TOP APP BAR: Header, Star Power Space Controls, & Connection
          ========================================================================= */}
@@ -2676,6 +2743,59 @@ export default function ChatView({
                     </div>
                   )
                 })}
+
+            {/* Private Group Chats (WhatsApp-style workspace) */}
+            {(chatFilter === 'all' || chatFilter === 'groups') && (
+              <div className="m-3 rounded-2xl border border-[#C9D8F5] bg-gradient-to-br from-[#EDF3FD] via-white to-[#FFF9E6] p-3 shadow-xs">
+                <div className="flex items-start gap-2.5">
+                  <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <Lock className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11.5px] font-extrabold text-[#0F1B2D]">Private Group Chats</span>
+                      <span className="rounded-full bg-[#FFF6D6] border border-[#E9D48A] text-[#8a6d12] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide">
+                        New
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] text-[#5F7291] leading-relaxed">
+                      WhatsApp-style invite-only groups with photos, documents, voice notes, polls, events, group calls
+                      and admin controls.
+                    </p>
+                    <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) {
+                            onOpenAuth('login')
+                            return
+                          }
+                          setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })
+                          setPrivateGroupsOpen(true)
+                        }}
+                        className="h-8 px-3 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] hover:brightness-105 text-white text-[10.5px] font-extrabold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" /> Open Group Chats
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) {
+                            onOpenAuth('signup')
+                            return
+                          }
+                          setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: true })
+                          setPrivateGroupsOpen(true)
+                        }}
+                        className="h-8 px-2.5 rounded-xl border border-[#C9D8F5] bg-white hover:bg-[#F6F9FF] text-[#2A54BF] text-[10.5px] font-bold flex items-center gap-1 transition cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> New group
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Groups List (Shown in 'all' or 'groups' filters) */}
             {(chatFilter === 'all' || chatFilter === 'groups') &&
@@ -4560,6 +4680,51 @@ export default function ChatView({
           activeCallTarget={activeCallTarget}
           onCallClosed={() => setActiveCallTarget(null)}
         />
+      )}
+
+      {/* WhatsApp-style Private Group Chat Workspace */}
+      {privateGroupsOpen && user && (
+        <GroupChatWorkspace
+          user={{
+            id: user.id,
+            fullName: user.fullName || null,
+            email: user.email || null,
+            role: user.role,
+          }}
+          initialGroupId={groupInitial.groupId}
+          initialInviteToken={groupInitial.inviteToken}
+          initialCallId={groupInitial.callId}
+          initialCreate={groupInitial.create}
+          onClose={closePrivateGroups}
+          onConsumeInitialParams={consumeGroupInitialParams}
+        />
+      )}
+      {privateGroupsOpen && !user && (
+        <div className="absolute inset-0 z-40 bg-[#F6F9FF]/97 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 text-center select-text">
+          <div className="h-16 w-16 rounded-3xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center shadow-lg">
+            <Lock className="h-7 w-7" />
+          </div>
+          <div className="text-sm font-extrabold text-[#0F1B2D]">Sign in to open Group Chats</div>
+          <p className="text-[11.5px] text-[#5F7291] max-w-xs leading-relaxed">
+            Private group conversations, invites, calls, polls and events are available to signed-in Mapstar members.
+          </p>
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => onOpenAuth('login')}
+              className="h-10 px-4 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white text-[11.5px] font-extrabold cursor-pointer"
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={closePrivateGroups}
+              className="h-10 px-4 rounded-xl border border-[#DCE7F7] bg-white text-[#5F7291] text-[11.5px] font-bold cursor-pointer"
+            >
+              Back to Socials
+            </button>
+          </div>
+        </div>
       )}
 
     </div>
