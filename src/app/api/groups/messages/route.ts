@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { db } from '@/lib/db'
 import {
   GroupApiError,
@@ -15,6 +15,7 @@ import {
   serializeGroupMessage,
   type GroupMessageWithRelations,
 } from '@/lib/group-serializers'
+import { broadcastGroupPoke } from '@/lib/group-realtime'
 import { notifyNewGroupMessage, sendGroupNotifications } from '@/lib/group-notify'
 import { copyGroupMediaToGroup, isInlineDataUrl, isValidGroupMediaUrl } from '@/lib/group-media'
 
@@ -447,25 +448,38 @@ export async function POST(req: NextRequest) {
         }),
       ])
 
+      const members = await getGroupMembers(groupId)
+      const payload = serializeGroupMessage(message, { userId, members })
+
       if (type !== 'SYSTEM') {
-        await notifyNewGroupMessage({
-          group: { id: group.id, name: group.name },
-          sender: { id: userId, name: userName },
-          message: {
-            id: message.id,
-            type: message.type,
-            content: message.content,
-            mediaName: message.mediaName,
-            mentions,
-            isAnnouncement: message.isAnnouncement,
-          },
-        })
+        // Wake every member's open conversation immediately. The poke carries
+        // no content; clients fetch the message through the authenticated API.
+        await broadcastGroupPoke(
+          groupId,
+          'messages',
+          members.filter((m) => m.userId !== userId).map((m) => m.userId)
+        ).catch(() => {})
+
+        // Notification rows + push fan-out happen after the response is sent so
+        // sending stays instant even in large groups.
+        after(() =>
+          notifyNewGroupMessage({
+            skipPoke: true,
+            group: { id: group.id, name: group.name },
+            sender: { id: userId, name: userName },
+            message: {
+              id: message.id,
+              type: message.type,
+              content: message.content,
+              mediaName: message.mediaName,
+              mentions,
+              isAnnouncement: message.isAnnouncement,
+            },
+          })
+        )
       }
 
-      const members = await getGroupMembers(groupId)
-      return NextResponse.json({
-        message: serializeGroupMessage(message, { userId, members }),
-      })
+      return NextResponse.json({ message: payload })
     }
 
     // ------------------------------------------------------------------
@@ -488,6 +502,7 @@ export async function POST(req: NextRequest) {
         data: { content, editedAt: new Date() },
         include: groupMessageInclude,
       })
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ message: await serializeFor(updated, groupId, userId) })
     }
 
@@ -530,6 +545,7 @@ export async function POST(req: NextRequest) {
         where: { id: message.id },
         include: groupMessageInclude,
       })
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({
         success: true,
         message: fresh ? await serializeFor(fresh, groupId, userId) : null,
@@ -558,6 +574,7 @@ export async function POST(req: NextRequest) {
       }
       await db.groupMessage.update({ where: { id: message.id }, data: { updatedAt: new Date() } })
       const fresh = await findLiveMessage(groupId, message.id)
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ message: await serializeFor(fresh, groupId, userId) })
     }
 
@@ -579,6 +596,7 @@ export async function POST(req: NextRequest) {
           : { pinnedAt: null, pinnedById: null },
       })
       const fresh = await findLiveMessage(groupId, message.id)
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ message: await serializeFor(fresh, groupId, userId) })
     }
 
@@ -615,6 +633,7 @@ export async function POST(req: NextRequest) {
         })
       }
       const fresh = await findLiveMessage(groupId, message.id)
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ message: await serializeFor(fresh, groupId, userId) })
     }
 
@@ -626,6 +645,7 @@ export async function POST(req: NextRequest) {
         where: { id: membership.id },
         data: { lastReadAt: now, lastDeliveredAt: now },
       })
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ success: true, lastReadAt: now.toISOString() })
     }
 
@@ -646,6 +666,7 @@ export async function POST(req: NextRequest) {
         where: { id: membership.id },
         data: { typingUntil: typing ? new Date(Date.now() + 6000) : null },
       })
+      await broadcastGroupPoke(groupId, 'detail')
       return NextResponse.json({ success: true })
     }
 

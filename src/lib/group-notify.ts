@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { notifyUsersOutsideApp } from '@/lib/push-service'
+import { broadcastGroupPoke, broadcastUserPoke, type GroupPokeKind } from '@/lib/group-realtime'
 
 type PrefMember = {
   userId: string
@@ -89,6 +90,20 @@ export async function sendGroupNotifications(input: GroupNotificationInput) {
     )
     if (targets.length === 0) return
 
+    // Instant realtime signal (no private content in the payload) before DB writes
+    const pokeKind: GroupPokeKind =
+      input.type === 'CALL'
+        ? 'call'
+        : input.type === 'INVITE' ||
+          input.type === 'JOIN_REQUEST' ||
+          input.type === 'ROLE' ||
+          input.type === 'GROUP_UPDATE' ||
+          input.type === 'MEMBER_JOINED' ||
+          input.type === 'REMOVED'
+        ? 'detail'
+        : 'messages'
+    await broadcastGroupPoke(input.group.id, pokeKind, targets.map((t) => t.userId))
+
     const body = previewText(input.body || '')
     for (const target of targets) {
       if (input.aggregate) {
@@ -163,6 +178,7 @@ export async function sendGroupNotifications(input: GroupNotificationInput) {
 export async function notifyNewGroupMessage(params: {
   group: { id: string; name: string }
   sender: { id: string; name: string }
+  skipPoke?: boolean
   message: {
     id: string
     type: string
@@ -178,6 +194,11 @@ export async function notifyNewGroupMessage(params: {
       where: { groupId: group.id, userId: { not: sender.id } },
       select: { userId: true, notifications: true, mutedUntil: true },
     })
+    // Deliver the poke before any notification preference filtering so muted
+    // members with the conversation open still get the message instantly.
+    if (!params.skipPoke) {
+      await broadcastGroupPoke(group.id, 'messages', members.map((m) => m.userId))
+    }
     if (members.length === 0) return
     const now = Date.now()
     const mentionIds = new Set(message.mentions || [])
@@ -329,6 +350,7 @@ export async function pushUsersDirectly(
 ) {
   if (!userIds || userIds.length === 0) return
   try {
+    await broadcastUserPoke(userIds)
     await notifyUsersOutsideApp(userIds, {
       title: payload.title,
       body: payload.body,

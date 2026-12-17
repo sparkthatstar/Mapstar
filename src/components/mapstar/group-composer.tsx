@@ -67,6 +67,8 @@ interface GroupComposerProps {
   onCancelEdit: () => void
   onSent: () => void
   onMessageCreated: (message: GroupMessage, scroll?: boolean) => void
+  onMessageConfirmed: (tempId: string, message: GroupMessage) => void
+  onMessageFailed: (tempId: string, error: string) => void
   onMessageUpdated: (message: GroupMessage) => void
   onToast: (msg: string, tone?: 'ok' | 'err') => void
 }
@@ -84,6 +86,8 @@ export default function GroupComposer({
   onCancelEdit,
   onSent,
   onMessageCreated,
+  onMessageConfirmed,
+  onMessageFailed,
   onMessageUpdated,
   onToast,
 }: GroupComposerProps) {
@@ -362,29 +366,99 @@ export default function GroupComposer({
       return
     }
     if (!content) return
-    setSending(true)
+    const mentions = activeMentions()
+    const reply = replyTarget
+    const me = members.find((m) => m.isMe || m.userId === userId)
+    const tempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const nowIso = new Date().toISOString()
+    const optimistic: GroupMessage = {
+      id: tempId,
+      groupId,
+      senderId: userId,
+      senderName: me?.name || 'You',
+      senderRole: me?.platformRole || 'USER',
+      senderAvatarUrl: me?.avatarUrl || null,
+      type: 'TEXT',
+      content,
+      mediaUrl: null,
+      mediaMime: null,
+      mediaName: null,
+      mediaSize: null,
+      durationSec: null,
+      replyToId: reply?.id || null,
+      replyTo: reply
+        ? {
+            id: reply.id,
+            senderId: reply.senderId,
+            senderName: reply.senderName,
+            content: reply.content,
+            type: reply.type,
+            mediaName: reply.mediaName,
+            mediaMime: reply.mediaMime,
+            isDeleted: reply.isDeleted,
+          }
+        : null,
+      forwardedFrom: null,
+      mentions,
+      isDeleted: false,
+      editedAt: null,
+      pinnedAt: null,
+      pinnedById: null,
+      isAnnouncement: false,
+      metadata: null,
+      expiresAt:
+        detail.disappearingSeconds > 0
+          ? new Date(Date.now() + detail.disappearingSeconds * 1000).toISOString()
+          : null,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      reactions: [],
+      poll: null,
+      event: null,
+      own: true,
+      deliveredCount: 0,
+      readCount: 0,
+      totalOthers: Math.max(0, detail.memberCount - 1),
+      delivered: false,
+      readByAll: false,
+      _pending: true,
+    }
+
+    // Show the bubble and clear the input immediately — the network request
+    // runs in the background so sending and typing the next message feel instant.
     setAttachOpen(false)
     setStickerOpen(false)
     setMentionQuery(null)
-    try {
-      const data = await apiJson('/api/groups/messages', {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'send',
-          groupId,
-          type: 'TEXT',
-          content,
-          replyToId: replyTarget?.id || undefined,
-          mentions: activeMentions(),
-        }),
+    clearComposer()
+    onMessageCreated(optimistic, true)
+
+    apiJson('/api/groups/messages', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'send',
+        groupId,
+        type: 'TEXT',
+        content,
+        replyToId: reply?.id || undefined,
+        mentions,
+      }),
+    })
+      .then((data) => {
+        if (data?.message) onMessageConfirmed(tempId, data.message)
+        else throw new Error('Message could not be sent.')
       })
-      if (data?.message) onMessageCreated(data.message, true)
-      clearComposer()
-    } catch (err: any) {
-      onToast(err?.message || 'Message could not be sent.', 'err')
-    } finally {
-      setSending(false)
-    }
+      .catch((err: any) => {
+        onMessageFailed(tempId, err?.message || 'Message could not be sent.')
+        // Restore the failed text if the user hasn't started another draft.
+        if (textareaRef.current && !textareaRef.current.value.trim()) {
+          setText(content)
+          setPendingMentions(mentions)
+          requestAnimationFrame(() => {
+            resizeTextarea()
+            textareaRef.current?.focus()
+          })
+        }
+      })
   }
 
   const handleFile = async (file: File, kind: 'image' | 'video' | 'gif' | 'file' | 'audio', durationSec?: number) => {

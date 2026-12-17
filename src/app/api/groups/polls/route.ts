@@ -14,6 +14,7 @@ import {
   groupMessageInclude,
   serializeGroupMessage,
 } from '@/lib/group-serializers'
+import { broadcastGroupPoke } from '@/lib/group-realtime'
 import { sendGroupNotifications } from '@/lib/group-notify'
 
 export const dynamic = 'force-dynamic'
@@ -213,6 +214,7 @@ export async function POST(req: NextRequest) {
         }
       })
 
+      await broadcastGroupPoke(groupId, 'messages')
       if (!poll.messageId) {
         return NextResponse.json({ success: true })
       }
@@ -237,6 +239,7 @@ export async function POST(req: NextRequest) {
       }
       if (isPollClosed(poll)) return NextResponse.json({ success: true, alreadyClosed: true })
       await db.groupPoll.update({ where: { id: poll.id }, data: { closedAt: new Date() } })
+      await broadcastGroupPoke(groupId, 'messages')
       if (poll.messageId) {
         await db.groupMessage.update({ where: { id: poll.messageId }, data: { updatedAt: new Date() } })
         const message = await db.groupMessage.findUnique({

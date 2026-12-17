@@ -37,6 +37,7 @@ import type {
 import GroupConversation from './group-conversation'
 import { CreateGroupModal, InviteJoinModal, JoinLinkPrompt } from './group-modals'
 import { GroupAvatar, apiJson, formatListTime } from './group-chat-ui'
+import { subscribeRealtimePokes, userRealtimeTopic } from '@/lib/group-realtime-client'
 
 interface GroupChatWorkspaceProps {
   user: GroupChatUser
@@ -207,6 +208,16 @@ export default function GroupChatWorkspace({
       document.removeEventListener('visibilitychange', onFocus)
     }
   }, [loadNotifications])
+
+  // Instant realtime refresh for the directory + notification badge.
+  useEffect(() => {
+    if (!user?.id) return
+    return subscribeRealtimePokes([userRealtimeTopic(user.id)], () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      loadGroups(true)
+      loadNotifications(true)
+    })
+  }, [user?.id, loadGroups, loadNotifications])
 
   const markGroupNotificationsRead = useCallback((groupId: string) => {
     const now = Date.now()

@@ -43,6 +43,7 @@ import {
   formatListTime,
   formatDisappearing,
 } from './group-chat-ui'
+import { groupRealtimeTopic, subscribeRealtimePokes } from '@/lib/group-realtime-client'
 
 interface GroupConversationProps {
   user: GroupChatUser
@@ -129,12 +130,14 @@ export default function GroupConversation({
   const detailRef = useRef<GroupDetail | null>(null)
   const lastSyncRef = useRef<string | null>(null)
   const syncingRef = useRef(false)
+  const syncQueuedRef = useRef(false)
+  const [rtConnected, setRtConnected] = useState(false)
   const lastMarkedReadRef = useRef(0)
   const initialScrollRef = useRef(false)
   const forceScrollRef = useRef(false)
   const nearBottomRef = useRef(true)
   const messagesRef = useRef<GroupMessage[]>([])
-  const syncRef = useRef<() => void>(() => {})
+  const syncRef = useRef<(overlapMs?: number) => void>(() => {})
   const detailPollRef = useRef<() => void>(() => {})
   const callPollRef = useRef<() => void>(() => {})
   const markReadRef = useRef<() => void>(() => {})
@@ -238,12 +241,23 @@ export default function GroupConversation({
   // ------------------------------------------------------------------
   // Sync new/updated messages + presence (polling)
   // ------------------------------------------------------------------
-  const syncTick = async () => {
-    if (syncingRef.current || !detailRef.current) return
+  const syncTick = async (overlapMs = 0) => {
+    if (syncingRef.current) {
+      // A realtime poke arrived mid-request; catch it right after this sync.
+      syncQueuedRef.current = true
+      return
+    }
+    if (!detailRef.current) return
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     syncingRef.current = true
     try {
-      const since = lastSyncRef.current
+      let since = lastSyncRef.current
+      if (since && overlapMs > 0) {
+        // Realtime pokes re-check a small overlap window so a message written
+        // just before the previous sync boundary is never skipped.
+        const back = new Date(new Date(since).getTime() - overlapMs)
+        if (!Number.isNaN(back.getTime())) since = back.toISOString()
+      }
       const data = await apiJson(
         `/api/groups/messages?groupId=${encodeURIComponent(groupId)}&limit=40${
           since ? `&since=${encodeURIComponent(since)}` : ''
@@ -268,6 +282,10 @@ export default function GroupConversation({
       }
     } finally {
       syncingRef.current = false
+      if (syncQueuedRef.current) {
+        syncQueuedRef.current = false
+        requestAnimationFrame(() => syncRef.current?.(5000))
+      }
     }
   }
   syncRef.current = syncTick
@@ -297,10 +315,30 @@ export default function GroupConversation({
   }
   callPollRef.current = callTick
 
+  // Instant realtime pokes (with polling fallback). When the realtime socket
+  // is live, polls are only a safety net; otherwise poll more frequently so
+  // messages still arrive quickly.
   useEffect(() => {
-    const msgTimer = setInterval(() => syncRef.current?.(), 2600)
-    const detailTimer = setInterval(() => detailPollRef.current?.(), 5200)
-    const callTimer = setInterval(() => callPollRef.current?.(), 5000)
+    return subscribeRealtimePokes(
+      [groupRealtimeTopic(groupId)],
+      (poke) => {
+        if (poke.kind === 'call') {
+          callPollRef.current?.()
+        } else if (poke.kind === 'detail') {
+          detailPollRef.current?.()
+          syncRef.current?.(5000)
+        } else {
+          syncRef.current?.(5000)
+        }
+      },
+      (connected) => setRtConnected(connected)
+    )
+  }, [groupId])
+
+  useEffect(() => {
+    const msgTimer = setInterval(() => syncRef.current?.(), rtConnected ? 8000 : 1400)
+    const detailTimer = setInterval(() => detailPollRef.current?.(), rtConnected ? 8000 : 2500)
+    const callTimer = setInterval(() => callPollRef.current?.(), rtConnected ? 10000 : 4000)
     const onFocus = () => {
       syncRef.current?.()
       detailPollRef.current?.()
@@ -319,7 +357,7 @@ export default function GroupConversation({
       window.removeEventListener('focus', onFocus)
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [groupId])
+  }, [groupId, rtConnected])
 
   // ------------------------------------------------------------------
   // Scroll handling
@@ -440,6 +478,18 @@ export default function GroupConversation({
   const replaceMessage = useCallback((message: GroupMessage) => {
     setMessages((prev) => mergeMessages(prev, [message]))
   }, [])
+
+  const confirmPendingMessage = useCallback((tempId: string, message: GroupMessage) => {
+    setMessages((prev) => mergeMessages(prev.filter((m) => m.id !== tempId), [message]))
+  }, [])
+
+  const failPendingMessage = useCallback(
+    (tempId: string, errorMessage: string) => {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId))
+      onToast(errorMessage || 'Message could not be sent.', 'err')
+    },
+    [onToast]
+  )
 
   const appendMessage = useCallback(
     (message: GroupMessage, scroll?: boolean) => {
@@ -1089,6 +1139,8 @@ export default function GroupConversation({
           setEditingMessage(null)
         }}
         onMessageCreated={(message, scroll) => appendMessage(message, scroll)}
+        onMessageConfirmed={confirmPendingMessage}
+        onMessageFailed={failPendingMessage}
         onMessageUpdated={(message) => replaceMessage(message)}
         onToast={onToast}
       />

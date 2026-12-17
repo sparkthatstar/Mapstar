@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   BarChart3,
   CalendarDays,
@@ -108,9 +109,17 @@ export default function GroupMessageBubble({
   onStartVideoCall?: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [menuPos, setMenuPos] = useState<{
+    left: number
+    width: number
+    top?: number
+    bottom?: number
+    maxHeight: number
+  } | null>(null)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [showAttendees, setShowAttendees] = useState(false)
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const actionBtnRef = useRef<HTMLButtonElement | null>(null)
 
   // Links & mention names for rich rendering ("Copy link", tappable URLs, @mentions)
   const messageLinks = useMemo(() => extractMessageLinks(message.content), [message.content])
@@ -131,20 +140,56 @@ export default function GroupMessageBubble({
   useEffect(() => {
     if (!menuOpen) return
     const onDown = (e: MouseEvent | TouchEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
+      const target = e.target as Node
+      if (menuRef.current?.contains(target) || actionBtnRef.current?.contains(target)) return
+      setMenuOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMenuOpen(false)
     }
+    const onResize = () => setMenuOpen(false)
+    const onScroll = (e: Event) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) return
+      setMenuOpen(false)
+    }
     document.addEventListener('mousedown', onDown)
-    document.addEventListener('touchstart', onDown)
+    document.addEventListener('touchstart', onDown, { passive: true })
     document.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onResize)
+    window.addEventListener('scroll', onScroll, true)
     return () => {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('touchstart', onDown)
       document.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('scroll', onScroll, true)
     }
   }, [menuOpen])
+
+  // Anchor the actions popup in the viewport (portaled) so it never gets
+  // clipped by the left/right screen edge on phones.
+  const openActionMenu = () => {
+    const btn = actionBtnRef.current
+    if (!btn) return
+    const rect = btn.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const margin = 8
+    const gap = 6
+    const width = Math.min(232, Math.max(180, vw - margin * 2))
+    let left = own ? rect.right - width : rect.left
+    left = Math.max(margin, Math.min(left, Math.max(margin, vw - width - margin)))
+    const spaceBelow = vh - rect.bottom - gap - margin
+    const spaceAbove = rect.top - gap - margin
+    const openUp = spaceBelow < 260 && spaceAbove > spaceBelow
+    const maxHeight = Math.max(150, Math.floor(Math.min(openUp ? spaceAbove : spaceBelow, 460)))
+    setMenuPos(
+      openUp
+        ? { left, width, bottom: vh - rect.top + gap, maxHeight }
+        : { left, width, top: rect.bottom + gap, maxHeight }
+    )
+    setMenuOpen(true)
+  }
 
   const own = message.own || message.senderId === userId
   const senderMember = members.find((m) => m.userId === message.senderId)
@@ -561,145 +606,154 @@ export default function GroupMessageBubble({
           </div>
         )}
 
-        {/* Action menu */}
-        <div
-          ref={menuRef}
-          className={`absolute top-0 ${own ? '-left-8' : '-right-8'} sm:opacity-100 transition`}
-        >
+        {/* Action menu trigger */}
+        <div className={`absolute top-0 ${own ? '-left-8' : '-right-8'} sm:opacity-100 transition`}>
           <button
+            ref={actionBtnRef}
             type="button"
-            onClick={() => setMenuOpen((v) => !v)}
+            onClick={() => (menuOpen ? setMenuOpen(false) : openActionMenu())}
             title="Message actions"
             aria-label="Message actions"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
             className="h-7 w-7 rounded-full bg-white/95 border border-[#DCE7F7] shadow-sm text-[#5F7291] hover:text-[#3B6FE0] hover:bg-[#F6F9FF] flex items-center justify-center transition cursor-pointer sm:opacity-0 sm:group-hover/bubble:opacity-100"
           >
             <MoreHorizontal className="h-3.5 w-3.5" />
           </button>
+        </div>
+      </div>
 
-          {menuOpen && (
-            <div
-              className={`absolute z-40 top-8 w-56 rounded-2xl bg-white border border-[#DCE7F7] shadow-xl p-1.5 text-[#0F1B2D] ${
-                own ? 'left-0' : 'right-0'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-0.5 px-1 pb-1.5 mb-1 border-b border-[#EDF3FD]">
-                {QUICK_REACTIONS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => {
-                      handlers.onReact(message, emoji)
-                      setMenuOpen(false)
-                    }}
-                    className="h-7 w-7 rounded-full hover:bg-[#F6F9FF] text-base leading-none flex items-center justify-center transition cursor-pointer"
-                    title={`React ${emoji}`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
+      {/* Action menu (portaled to body and clamped to the viewport) */}
+      {menuOpen &&
+        menuPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            style={{
+              position: 'fixed',
+              left: menuPos.left,
+              top: menuPos.top,
+              bottom: menuPos.bottom,
+              width: menuPos.width,
+              maxHeight: menuPos.maxHeight,
+            }}
+            className="z-[160] overflow-y-auto overscroll-contain rounded-2xl bg-white border border-[#DCE7F7] shadow-2xl p-1.5 text-[#0F1B2D]"
+          >
+            <div className="flex items-center justify-between gap-0.5 px-1 pb-1.5 mb-1 border-b border-[#EDF3FD]">
+              {QUICK_REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => {
+                    handlers.onReact(message, emoji)
+                    setMenuOpen(false)
+                  }}
+                  className="h-7 w-7 rounded-full hover:bg-[#F6F9FF] text-base leading-none flex items-center justify-center transition cursor-pointer"
+                  title={`React ${emoji}`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            <MenuItem
+              icon={<Reply className="h-3.5 w-3.5" />}
+              label="Reply"
+              onClick={() => {
+                handlers.onReply(message)
+                setMenuOpen(false)
+              }}
+            />
+            {message.content && (
               <MenuItem
-                icon={<Reply className="h-3.5 w-3.5" />}
-                label="Reply"
+                icon={<Copy className="h-3.5 w-3.5" />}
+                label="Copy text"
+                onClick={async () => {
+                  await copyText(message.content)
+                  setMenuOpen(false)
+                  handlers.onCopy?.('Message copied')
+                }}
+              />
+            )}
+            {messageLinks.map((link) => (
+              <MenuItem
+                key={`copy-link-${link}`}
+                icon={<Link2 className="h-3.5 w-3.5" />}
+                label={messageLinks.length === 1 ? 'Copy link' : `Copy link · ${linkHostLabel(link)}`}
+                onClick={async () => {
+                  await copyText(normalizeLink(link))
+                  setMenuOpen(false)
+                  handlers.onCopy?.('Link copied')
+                }}
+              />
+            ))}
+            {message.mediaUrl && message.mediaUrl.startsWith('/api/groups/media') && (
+              <a
+                href={`${message.mediaUrl}&download=1`}
+                target="_blank"
+                rel="noreferrer"
+                download={message.mediaName || undefined}
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold hover:bg-[#F6F9FF] transition"
+              >
+                <Download className="h-3.5 w-3.5 text-[#3B6FE0]" /> Download
+              </a>
+            )}
+            {canEdit && (
+              <MenuItem
+                icon={<Pencil className="h-3.5 w-3.5" />}
+                label="Edit"
                 onClick={() => {
-                  handlers.onReply(message)
+                  handlers.onEdit(message)
                   setMenuOpen(false)
                 }}
               />
-              {message.content && (
-                <MenuItem
-                  icon={<Copy className="h-3.5 w-3.5" />}
-                  label="Copy text"
-                  onClick={async () => {
-                    await copyText(message.content)
-                    setMenuOpen(false)
-                    handlers.onCopy?.('Message copied')
-                  }}
-                />
-              )}
-              {messageLinks.map((link, i) => (
-                <MenuItem
-                  key={`copy-link-${link}`}
-                  icon={<Link2 className="h-3.5 w-3.5" />}
-                  label={
-                    messageLinks.length === 1
-                      ? 'Copy link'
-                      : `Copy link · ${linkHostLabel(link)}`
-                  }
-                  onClick={async () => {
-                    await copyText(normalizeLink(link))
-                    setMenuOpen(false)
-                    handlers.onCopy?.('Link copied')
-                  }}
-                />
-              ))}
-              {message.mediaUrl && message.mediaUrl.startsWith('/api/groups/media') && (
-                <a
-                  href={`${message.mediaUrl}&download=1`}
-                  target="_blank"
-                  rel="noreferrer"
-                  download={message.mediaName || undefined}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-[11.5px] font-semibold hover:bg-[#F6F9FF] transition"
-                >
-                  <Download className="h-3.5 w-3.5 text-[#3B6FE0]" /> Download
-                </a>
-              )}
-              {canEdit && (
-                <MenuItem
-                  icon={<Pencil className="h-3.5 w-3.5" />}
-                  label="Edit"
-                  onClick={() => {
-                    handlers.onEdit(message)
-                    setMenuOpen(false)
-                  }}
-                />
-              )}
-              {canForward && (
-                <MenuItem
-                  icon={<Forward className="h-3.5 w-3.5" />}
-                  label="Forward"
-                  onClick={() => {
-                    handlers.onForward(message)
-                    setMenuOpen(false)
-                  }}
-                />
-              )}
-              {canPin && (
-                <MenuItem
-                  icon={message.pinnedAt ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                  label={message.pinnedAt ? 'Unpin message' : 'Pin message'}
-                  onClick={() => {
-                    handlers.onPin(message, !message.pinnedAt)
-                    setMenuOpen(false)
-                  }}
-                />
-              )}
-              {detail.isAdmin && (
-                <MenuItem
-                  icon={<Megaphone className="h-3.5 w-3.5" />}
-                  label={message.isAnnouncement ? 'Remove announcement' : 'Make announcement'}
-                  onClick={() => {
-                    handlers.onAnnounce(message, !message.isAnnouncement)
-                    setMenuOpen(false)
-                  }}
-                />
-              )}
-              {canDelete && (
-                <MenuItem
-                  icon={<Trash2 className="h-3.5 w-3.5" />}
-                  label="Delete"
-                  danger
-                  onClick={() => {
-                    handlers.onDelete(message)
-                    setMenuOpen(false)
-                  }}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+            )}
+            {canForward && (
+              <MenuItem
+                icon={<Forward className="h-3.5 w-3.5" />}
+                label="Forward"
+                onClick={() => {
+                  handlers.onForward(message)
+                  setMenuOpen(false)
+                }}
+              />
+            )}
+            {canPin && (
+              <MenuItem
+                icon={message.pinnedAt ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                label={message.pinnedAt ? 'Unpin message' : 'Pin message'}
+                onClick={() => {
+                  handlers.onPin(message, !message.pinnedAt)
+                  setMenuOpen(false)
+                }}
+              />
+            )}
+            {detail.isAdmin && (
+              <MenuItem
+                icon={<Megaphone className="h-3.5 w-3.5" />}
+                label={message.isAnnouncement ? 'Remove announcement' : 'Make announcement'}
+                onClick={() => {
+                  handlers.onAnnounce(message, !message.isAnnouncement)
+                  setMenuOpen(false)
+                }}
+              />
+            )}
+            {canDelete && (
+              <MenuItem
+                icon={<Trash2 className="h-3.5 w-3.5" />}
+                label="Delete"
+                danger
+                onClick={() => {
+                  handlers.onDelete(message)
+                  setMenuOpen(false)
+                }}
+              />
+            )}
+          </div>,
+          document.body
+        )}
 
       {/* Image lightbox */}
       {lightboxOpen && message.mediaUrl && (

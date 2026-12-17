@@ -15,6 +15,7 @@ import {
   groupMessageInclude,
   serializeGroupMessage,
 } from '@/lib/group-serializers'
+import { broadcastGroupPoke } from '@/lib/group-realtime'
 import { sendGroupNotifications } from '@/lib/group-notify'
 import { processDueEventReminders } from '@/lib/group-reminders'
 
@@ -240,6 +241,7 @@ export async function POST(req: NextRequest) {
         await db.groupMessage.update({ where: { id: event.messageId }, data: { updatedAt: new Date() } })
       }
       const message = event.messageId ? await serializeEventMessage(event.messageId, groupId, userId) : null
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ success: true, message })
     }
 
@@ -273,6 +275,7 @@ export async function POST(req: NextRequest) {
         await db.groupMessage.update({ where: { id: event.messageId }, data: { updatedAt: new Date() } })
       }
       const message = event.messageId ? await serializeEventMessage(event.messageId, groupId, userId) : null
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ success: true, rsvp: status, message })
     }
 
@@ -320,6 +323,7 @@ export async function POST(req: NextRequest) {
         await db.groupMessage.update({ where: { id: event.messageId }, data: { updatedAt: new Date() } })
       }
       const message = event.messageId ? await serializeEventMessage(event.messageId, groupId, userId) : null
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ success: true, message })
     }
 
@@ -350,6 +354,7 @@ export async function POST(req: NextRequest) {
           await tx.groupChat.update({ where: { id: groupId }, data: { updatedAt: new Date() } })
         }
       })
+      await broadcastGroupPoke(groupId, 'messages')
       return NextResponse.json({ success: true, deleted: true })
     }
 
