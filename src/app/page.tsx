@@ -884,16 +884,9 @@ export default function Home() {
             bottomTab === 'listings' ? 'py-7 sm:py-9' : 'py-3.5'
           }`}
         >
-          {/* Brand Logo + Mapstar PRO */}
-          <button
-            type="button"
-            onClick={() => {
-              setBottomTab('listings')
-              resetFilters()
-            }}
-            className="flex items-center gap-3 cursor-pointer group text-left select-none focus:outline-none"
-          >
-            <Mapstar3DIcon className="h-12 w-12 sm:h-13 sm:w-13 shrink-0 group-hover:scale-105 transition-transform" depth={8} />
+          {/* Brand Logo + Mapstar PRO (decorative — does not navigate on tap) */}
+          <div className="flex items-center gap-3 select-none">
+            <Mapstar3DIcon className="h-12 w-12 sm:h-13 sm:w-13 shrink-0" depth={8} />
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
                 <MapstarWordmark fontSize={29} className="h-9 w-auto sm:h-10 drop-shadow-[0_1px_0_rgba(3,10,26,0.35)]" />
@@ -909,7 +902,7 @@ export default function Home() {
                 <span className="h-[2px] w-5 sm:w-7 rounded-full bg-gradient-to-l from-[#C9A227]/0 to-[#C9A227]" />
               </div>
             </div>
-          </button>
+          </div>
 
         </div>
       </header>

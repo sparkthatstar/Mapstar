@@ -84,6 +84,39 @@ export function safeExtension(nameOrMime: string, fallback = 'bin') {
   return fallback
 }
 
+/**
+ * Makes sure the private group-media bucket exists. The SQL bootstrap creates
+ * it too, but deployments where the DB role cannot touch the storage schema
+ * can still self-heal through the Storage API.
+ */
+async function ensureGroupMediaBucket(url: string, key: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${url}/storage/v1/bucket`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        id: GROUP_MEDIA_BUCKET,
+        name: GROUP_MEDIA_BUCKET,
+        public: false,
+        file_size_limit: 52428800,
+      }),
+    })
+    if (res.ok) return true
+    const text = await res.text().catch(() => '')
+    // Already existing bucket is fine; surface anything else in server logs.
+    if (/already exists|duplicate/i.test(text)) return true
+    console.warn('[group-media] bucket setup failed:', res.status, text.slice(0, 300))
+    return false
+  } catch (err: any) {
+    console.warn('[group-media] bucket setup error:', err?.message || err)
+    return false
+  }
+}
+
 /** Uploads a buffer into the private group-media bucket under the group folder. */
 export async function uploadGroupMedia(params: {
   groupId: string
@@ -95,8 +128,9 @@ export async function uploadGroupMedia(params: {
   const { url, key } = getSupabaseConfig()
   const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${params.ext}`
   const storedPath = `${params.groupId}/${fileName}`
-  try {
-    const res = await fetch(`${url}/storage/v1/object/${GROUP_MEDIA_BUCKET}/${storedPath}`, {
+
+  const putObject = () =>
+    fetch(`${url}/storage/v1/object/${GROUP_MEDIA_BUCKET}/${storedPath}`, {
       method: 'POST',
       headers: {
         apikey: key,
@@ -106,9 +140,19 @@ export async function uploadGroupMedia(params: {
       },
       body: params.buffer as any,
     })
+
+  try {
+    let res = await putObject()
     if (!res.ok) {
       const text = await res.text().catch(() => '')
       console.warn('[group-media] upload failed:', res.status, text.slice(0, 300))
+      if (res.status === 404 || /bucket/i.test(text)) {
+        await ensureGroupMediaBucket(url, key)
+        res = await putObject()
+        if (res.ok) return { url: groupMediaProxyUrl(storedPath), path: storedPath }
+        const retryText = await res.text().catch(() => '')
+        console.warn('[group-media] retry failed:', res.status, retryText.slice(0, 300))
+      }
       return null
     }
     return { url: groupMediaProxyUrl(storedPath), path: storedPath }
