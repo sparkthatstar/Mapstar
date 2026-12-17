@@ -585,6 +585,10 @@ export default function ChatView({
   const knownMessageIdsRef = useRef<Set<string>>(new Set())
   // Guards against a slow fetch for the previous channel overwriting the new one.
   const fetchSeqRef = useRef(0)
+  const currentChannelIdRef = useRef(currentChannelId)
+  useEffect(() => {
+    currentChannelIdRef.current = currentChannelId
+  }, [currentChannelId])
   const isInitialLoadRef = useRef(true)
   const isAtBottomRef = useRef(true)
   const prevMessagesLengthRef = useRef(0)
@@ -1332,10 +1336,14 @@ export default function ChatView({
     const timer = setInterval(() => {
       // Do not burn battery/data while the app is in the background.
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      const tickChannelId = currentChannelId
       const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
-      fetch(`/api/chat?channelId=${encodeURIComponent(currentChannelId)}${userIdParam}`)
+      fetch(`/api/chat?channelId=${encodeURIComponent(tickChannelId)}${userIdParam}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
+          // Switched chats while this poll was in flight: drop the result so
+          // the previous chat never repaints over the newly opened one.
+          if (currentChannelIdRef.current !== tickChannelId) return
           if (data?.messages) {
             const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
 
@@ -1450,7 +1458,9 @@ export default function ChatView({
     setShowScrollBottomBtn(false)
     setUnreadCountBelow(0)
     pendingMessagesRef.current.set(optimisticMsg.id, optimisticMsg)
-    setMessages((prev) => [...prev, optimisticMsg])
+    if (currentChannelIdRef.current === optimisticMsg.channelId) {
+      setMessages((prev) => [...prev, optimisticMsg])
+    }
     setTimeout(() => {
       scrollToBottom('auto')
     }, 10)
