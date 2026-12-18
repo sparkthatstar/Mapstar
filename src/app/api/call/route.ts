@@ -77,6 +77,48 @@ async function getAuthenticatedCallUser() {
   return null
 }
 
+function isCallParticipantOrAdmin(
+  user: { id: string; email?: string | null; phone?: string | null; role?: string },
+  info: { callerId?: string | null; calleeId?: string | null } | null | undefined
+): boolean {
+  if (user.role === 'ADMIN') return true
+  if (!info) return false
+  if (info.callerId && info.callerId === user.id) return true
+  if (info.calleeId) {
+    if (info.calleeId === user.id) return true
+    if (user.email && info.calleeId.toLowerCase() === user.email.toLowerCase()) return true
+    if (user.phone && info.calleeId === user.phone) return true
+  }
+  return false
+}
+
+async function resolveCallParticipants(callId: string): Promise<{ callerId: string; calleeId: string } | null> {
+  const mem = memCalls.get(callId)
+  if (mem) {
+    return { callerId: mem.callerId, calleeId: mem.calleeId }
+  }
+  try {
+    const initMsg = await db.chatMessage.findFirst({
+      where: {
+        channelId: `call-${callId}`,
+        content: { contains: '[CALL_INITIATE:' },
+      },
+      select: { content: true },
+    })
+    if (initMsg) {
+      const match = initMsg.content.match(/\[CALL_INITIATE:(.*?)\]/)
+      if (match?.[1]) {
+        const parsed = JSON.parse(match[1])
+        return {
+          callerId: String(parsed.callerId || ''),
+          calleeId: String(parsed.calleeId || ''),
+        }
+      }
+    }
+  } catch {}
+  return null
+}
+
 /**
  * GET /api/call
  * Query params:
@@ -302,6 +344,13 @@ export async function GET(req: NextRequest) {
         callStatus = 'ENDED'
       }
 
+      if (callInfo && !isCallParticipantOrAdmin(user, callInfo)) {
+        return NextResponse.json({ error: 'Forbidden: You are not a participant in this call.' }, { status: 403 })
+      }
+      if (!callInfo && user.role !== 'ADMIN') {
+        return NextResponse.json({ error: 'Call not found or unauthorized.' }, { status: 404 })
+      }
+
       // Fetch signals since timestamp. Filter by sender in SQL so our own
       // (potentially many) ICE candidates can never crowd out the peer's
       // offer/answer from the result window.
@@ -402,7 +451,7 @@ export async function GET(req: NextRequest) {
 
       // 1. Process active/recent in-memory calls first
       for (const mem of memCalls.values()) {
-        if (!onlyUser || mem.callerId === user.id || mem.calleeId === user.id) {
+        if (isAdmin || mem.callerId === user.id || mem.calleeId === user.id) {
           seenCallIds.add(mem.callId)
           let displayStatus: 'COMPLETED' | 'MISSED' | 'DECLINED' | 'IN_PROGRESS' | 'RINGING' = 'RINGING'
           if (mem.status === 'CONNECTED') displayStatus = 'IN_PROGRESS'
@@ -463,8 +512,8 @@ export async function GET(req: NextRequest) {
           if (!callId || seenCallIds.has(callId)) continue
           seenCallIds.add(callId)
 
-          // If restricted to user calls and user is not admin
-          if (!isAdmin && onlyUser && initData.callerId !== user.id && initData.calleeId !== user.id) {
+          // Non-admins can only ever view their own call history
+          if (!isAdmin && initData.callerId !== user.id && initData.calleeId !== user.id) {
             continue
           }
 
@@ -760,6 +809,14 @@ export async function POST(req: NextRequest) {
 
     if (!callId) {
       return NextResponse.json({ error: 'Call ID required' }, { status: 400 })
+    }
+
+    const participants = await resolveCallParticipants(callId)
+    if (!participants && user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Call not found' }, { status: 404 })
+    }
+    if (!isCallParticipantOrAdmin(user, participants)) {
+      return NextResponse.json({ error: 'Forbidden: You are not a participant in this call.' }, { status: 403 })
     }
 
     // 2. SEND WEBRTC SIGNAL (Offer, Answer, ICE Candidate)
@@ -1102,6 +1159,10 @@ export async function DELETE(req: NextRequest) {
     }
 
     if (callId) {
+      const participants = await resolveCallParticipants(callId)
+      if (!isCallParticipantOrAdmin(user, participants)) {
+        return NextResponse.json({ error: 'Forbidden: Only call participants or admins can delete this call record.' }, { status: 403 })
+      }
       await db.chatMessage.deleteMany({
         where: {
           OR: [

@@ -84,23 +84,42 @@ grant usage on schema public to anon, authenticated, service_role;
 
 alter table "User" enable row level security;
 drop policy if exists "Mapstar full user access" on "User";
+drop policy if exists "User select own" on "User";
+drop policy if exists "User insert own" on "User";
+drop policy if exists "User update own" on "User";
 create policy "User select own" on "User" for select using (auth.uid()::text = id);
-create policy "User insert own" on "User" for insert with check (auth.uid()::text = id);
-create policy "User update own" on "User" for update using (auth.uid()::text = id) with check (auth.uid()::text = id);
 
 alter table "Property" enable row level security;
 drop policy if exists "Mapstar full property access" on "Property";
+drop policy if exists "Property select public" on "Property";
+drop policy if exists "Property insert owner" on "Property";
+drop policy if exists "Property update owner" on "Property";
+drop policy if exists "Property delete owner or admin" on "Property";
 create policy "Property select public" on "Property" for select using (true);
-create policy "Property insert owner" on "Property" for insert with check (auth.uid()::text = "sellerId");
-create policy "Property update owner" on "Property" for update using (auth.uid()::text = "sellerId") with check (auth.uid()::text = "sellerId");
+create policy "Property insert owner" on "Property" for insert with check (
+  exists (select 1 from "Agent" a where a.id = "agentId" and a."userId" = auth.uid()::text and a."approvalStatus" = 'APPROVED')
+);
+create policy "Property update owner" on "Property" for update using (
+  exists (select 1 from "Agent" a where a.id = "agentId" and a."userId" = auth.uid()::text)
+  or exists (select 1 from "Landlord" l where l.id = "landlordId" and l."userId" = auth.uid()::text)
+);
 create policy "Property delete owner or admin" on "Property" for delete using (
-  auth.uid()::text = "sellerId"
+  exists (select 1 from "Agent" a where a.id = "agentId" and a."userId" = auth.uid()::text)
+  or exists (select 1 from "Landlord" l where l.id = "landlordId" and l."userId" = auth.uid()::text)
   or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
 );
 
 alter table "Listing" enable row level security;
 drop policy if exists "Mapstar full listing access" on "Listing";
-create policy "Listing select public" on "Listing" for select using (true);
+drop policy if exists "Listing select public" on "Listing";
+drop policy if exists "Listing insert owner" on "Listing";
+drop policy if exists "Listing update owner" on "Listing";
+drop policy if exists "Listing delete owner or admin" on "Listing";
+create policy "Listing select public" on "Listing" for select using (
+  status != 'DELISTED'
+  or auth.uid()::text = "sellerId"
+  or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
 create policy "Listing insert owner" on "Listing" for insert with check (auth.uid()::text = "sellerId");
 create policy "Listing update owner" on "Listing" for update using (auth.uid()::text = "sellerId") with check (auth.uid()::text = "sellerId");
 create policy "Listing delete owner or admin" on "Listing" for delete using (
@@ -110,6 +129,9 @@ create policy "Listing delete owner or admin" on "Listing" for delete using (
 
 alter table "VerificationApplication" enable row level security;
 drop policy if exists "Mapstar full verification access" on "VerificationApplication";
+drop policy if exists "Verification select own" on "VerificationApplication";
+drop policy if exists "Verification insert own" on "VerificationApplication";
+drop policy if exists "Verification update admin only" on "VerificationApplication";
 create policy "Verification select own" on "VerificationApplication" for select using (auth.uid()::text = "userId");
 create policy "Verification insert own" on "VerificationApplication" for insert with check (auth.uid()::text = "userId");
 create policy "Verification update admin only" on "VerificationApplication" for update using (
@@ -118,6 +140,9 @@ create policy "Verification update admin only" on "VerificationApplication" for 
 
 alter table "FeeConfig" enable row level security;
 drop policy if exists "Mapstar full feeconfig access" on "FeeConfig";
+drop policy if exists "FeeConfig select public" on "FeeConfig";
+drop policy if exists "FeeConfig insert admin only" on "FeeConfig";
+drop policy if exists "FeeConfig update admin only" on "FeeConfig";
 create policy "FeeConfig select public" on "FeeConfig" for select using (true);
 create policy "FeeConfig insert admin only" on "FeeConfig" for insert with check (
   exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
@@ -147,6 +172,65 @@ create policy "Deal select participants" on "Deal" for select using (
 alter table "Review" enable row level security;
 drop policy if exists "Review select public" on "Review";
 create policy "Review select public" on "Review" for select using (true);
+
+-- Private / Backend-Managed Tables: Enable RLS with strict ownership or admin-only access
+alter table "ChatMessage" enable row level security;
+drop policy if exists "ChatMessage admin only" on "ChatMessage";
+create policy "ChatMessage admin only" on "ChatMessage" for all using (
+  exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
+
+alter table "Transaction" enable row level security;
+drop policy if exists "Transaction select own" on "Transaction";
+create policy "Transaction select own" on "Transaction" for select using (
+  auth.uid()::text = "payerId"
+  or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
+
+alter table "Agreement" enable row level security;
+drop policy if exists "Agreement select participants" on "Agreement";
+create policy "Agreement select participants" on "Agreement" for select using (
+  exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
+
+alter table "StampDutyReceipt" enable row level security;
+drop policy if exists "StampDutyReceipt admin only" on "StampDutyReceipt";
+create policy "StampDutyReceipt admin only" on "StampDutyReceipt" for select using (
+  exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
+
+alter table "Report" enable row level security;
+drop policy if exists "Report select own or admin" on "Report";
+create policy "Report select own or admin" on "Report" for select using (
+  auth.uid()::text = "reporterId"
+  or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
+
+alter table "SavedSearch" enable row level security;
+drop policy if exists "SavedSearch manage own" on "SavedSearch";
+create policy "SavedSearch manage own" on "SavedSearch" for all using (
+  auth.uid()::text = "userId"
+) with check (auth.uid()::text = "userId");
+
+alter table "SavedListing" enable row level security;
+drop policy if exists "SavedListing manage own" on "SavedListing";
+create policy "SavedListing manage own" on "SavedListing" for all using (
+  auth.uid()::text = "userId"
+) with check (auth.uid()::text = "userId");
+
+alter table "Referral" enable row level security;
+drop policy if exists "Referral select own" on "Referral";
+create policy "Referral select own" on "Referral" for select using (
+  auth.uid()::text = "referrerId"
+  or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
+
+alter table "Landlord" enable row level security;
+drop policy if exists "Landlord select own or admin" on "Landlord";
+create policy "Landlord select own or admin" on "Landlord" for select using (
+  auth.uid()::text = "userId"
+  or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
+);
 
 -- 10. Spatial Query Helper — listings within radius
 create or replace function listings_within_radius(

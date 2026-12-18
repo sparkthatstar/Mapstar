@@ -18,9 +18,6 @@ export async function GET(req: NextRequest) {
     if (action === 'check-unseen') {
       const sinceParam = searchParams.get('since')
       const sinceDate = sinceParam ? new Date(parseInt(sinceParam, 10)) : new Date(Date.now() - 35000)
-      const joinedParam = searchParams.get('joined') || ''
-      const clientJoinedList = joinedParam.split(',').filter(Boolean)
-
       // 1. Gather all channels that concern this user
       // A. DMs: Find recent DMs involving this user
       const dmRecords = await db.chatMessage.findMany({
@@ -42,33 +39,68 @@ export async function GET(req: NextRequest) {
         },
       }).catch(() => [])
 
-      // B. Joined Groups & Subscribed Channels
-      const targetChannels = Array.from(new Set([
-        ...clientJoinedList,
-      ]))
-
-      // Also find channels/groups created by this user
+      // B. Joined Groups & Subscribed Channels (derived strictly server-side from membership & creator records)
+      const targetChannelSet = new Set<string>()
       try {
-        const myCreated = await db.chatMessage.findMany({
+        const myMembershipRows = await db.chatMessage.findMany({
           where: {
             channelId: 'channels-directory',
             senderId: user.id,
+            OR: [
+              { content: { contains: '[MEMBERSHIP_META:' } },
+              { content: { contains: '[CREATE_CHANNEL:' } },
+              { content: { contains: '[CREATE_GROUP:' } },
+              { content: { contains: '[CHANNEL_META:' } },
+            ],
           },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
           select: { content: true },
-          take: 30,
         })
-        for (const item of myCreated) {
-          if (item.content.includes('[CREATE_CHANNEL:') || item.content.includes('[CREATE_GROUP:')) {
-            const m = item.content.match(/\[(?:CREATE_CHANNEL|CREATE_GROUP):(.*?)(?:\]|$)/)
-            if (m && m[1]) {
+        const decidedMembership = new Set<string>()
+        for (const item of myMembershipRows) {
+          if (item.content.includes('[MEMBERSHIP_META:')) {
+            const m = item.content.match(/\[MEMBERSHIP_META:(.*?)\]/)
+            if (m?.[1]) {
               try {
                 const parsed = JSON.parse(m[1])
-                if (parsed.id) targetChannels.push(parsed.id)
+                if (
+                  parsed.channelId &&
+                  parsed.userId === user.id &&
+                  (parsed.channelId.startsWith('group-') || parsed.channelId.startsWith('channel-')) &&
+                  !decidedMembership.has(parsed.channelId)
+                ) {
+                  decidedMembership.add(parsed.channelId)
+                  if (parsed.action === 'join') {
+                    targetChannelSet.add(parsed.channelId)
+                  }
+                }
+              } catch {}
+            }
+          } else if (item.content.includes('[CHANNEL_META:')) {
+            const m = item.content.match(/\[CHANNEL_META:(.*?)\]/)
+            if (m?.[1]) {
+              try {
+                const parsed = JSON.parse(m[1])
+                if (parsed.channelId && (parsed.channelId.startsWith('group-') || parsed.channelId.startsWith('channel-'))) {
+                  targetChannelSet.add(parsed.channelId)
+                }
+              } catch {}
+            }
+          } else if (item.content.includes('[CREATE_CHANNEL:') || item.content.includes('[CREATE_GROUP:')) {
+            const m = item.content.match(/\[(?:CREATE_CHANNEL|CREATE_GROUP):(.*?)(?:\]|$)/)
+            if (m?.[1]) {
+              try {
+                const parsed = JSON.parse(m[1])
+                if (parsed.id && (parsed.id.startsWith('group-') || parsed.id.startsWith('channel-'))) {
+                  targetChannelSet.add(parsed.id)
+                }
               } catch {}
             }
           }
         }
       } catch {}
+      const targetChannels = Array.from(targetChannelSet)
 
       // Query public/group/channel messages
       const groupRecords = targetChannels.length > 0
