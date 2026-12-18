@@ -130,6 +130,81 @@ async function loadAllAppeals() {
   return Array.from(appealsMap.values())
 }
 
+function parseDmParticipants(channelId: string): string[] {
+  if (!channelId.startsWith('dm-')) return []
+  const clean = channelId.slice(3)
+  if (clean.includes('__')) return clean.split('__').filter(Boolean)
+  return clean.split('-').filter(Boolean)
+}
+
+async function authorizeChannelAccess(params: {
+  channelId: string
+  userId?: string | null
+  isAdmin: boolean
+}): Promise<{ allowed: boolean; status?: number; error?: string }> {
+  const { channelId, userId, isAdmin } = params
+  if (isAdmin) return { allowed: true }
+  if (!userId) {
+    return { allowed: false, status: 401, error: 'Unauthorized: User session required' }
+  }
+
+  // Internal/system channels are strictly admin-only for direct read/post
+  if (
+    channelId === 'channels-directory' ||
+    channelId === 'account-appeals' ||
+    channelId === 'support-tickets-registry' ||
+    channelId === 'system-fcm-tokens' ||
+    channelId.startsWith('call-') ||
+    channelId.startsWith('user-calls-')
+  ) {
+    return { allowed: false, status: 403, error: 'Forbidden: Internal channel access is restricted to administrators.' }
+  }
+
+  // Direct messages: only actual participants
+  if (channelId.startsWith('dm-')) {
+    const participants = parseDmParticipants(channelId)
+    if (!participants.includes(userId)) {
+      return { allowed: false, status: 403, error: 'Forbidden: You are not a participant in this direct message.' }
+    }
+    return { allowed: true }
+  }
+
+  // Agent support channel: only the relevant user
+  if (channelId.startsWith('agent_support_')) {
+    if (channelId !== `agent_support_${userId}`) {
+      return { allowed: false, status: 403, error: 'Forbidden: You can only access your own agent support thread.' }
+    }
+    return { allowed: true }
+  }
+
+  // Support ticket channel: only the ticket owner
+  if (channelId.startsWith('support-ticket-')) {
+    const ticketId = channelId.slice('support-ticket-'.length)
+    try {
+      const ticketMsg = await db.chatMessage.findFirst({
+        where: {
+          channelId: 'support-tickets-registry',
+          content: { contains: `"ticketId":"${ticketId}"` },
+        },
+        select: { senderId: true, content: true },
+      })
+      if (!ticketMsg) {
+        return { allowed: false, status: 404, error: 'Support ticket not found.' }
+      }
+      const parsed = extractBracketJson(ticketMsg.content, 'COMPLAINT_TICKET')
+      const ownerId = parsed?.userId || ticketMsg.senderId
+      if (ownerId !== userId) {
+        return { allowed: false, status: 403, error: 'Forbidden: You can only access your own support ticket.' }
+      }
+      return { allowed: true }
+    } catch {
+      return { allowed: false, status: 403, error: 'Forbidden: Unable to verify support ticket ownership.' }
+    }
+  }
+
+  return { allowed: true }
+}
+
 /**
  * GET /api/chat
  * Query params:
@@ -1129,6 +1204,15 @@ export async function GET(req: NextRequest) {
 
     // 7. Regular channel messages fetch
     const channelId = searchParams.get('channelId') || 'world-square'
+    const accessCheck = await authorizeChannelAccess({
+      channelId,
+      userId: currentUser?.id,
+      isAdmin,
+    })
+    if (!accessCheck.allowed) {
+      return NextResponse.json({ error: accessCheck.error }, { status: accessCheck.status || 403 })
+    }
+
     const limit = parseInt(searchParams.get('limit') || '100', 10)
     const latestOnly = searchParams.get('latest') === '1'
 
@@ -2108,6 +2192,14 @@ export async function POST(req: NextRequest) {
     const { channelId, content, meta, replyTo } = body
     if (!channelId || typeof channelId !== 'string') {
       return NextResponse.json({ error: 'Channel ID is required' }, { status: 400 })
+    }
+    const postAccessCheck = await authorizeChannelAccess({
+      channelId,
+      userId: user.id,
+      isAdmin,
+    })
+    if (!postAccessCheck.allowed) {
+      return NextResponse.json({ error: postAccessCheck.error }, { status: postAccessCheck.status || 403 })
     }
     if (!content || typeof content !== 'string' || !content.trim()) {
       return NextResponse.json({ error: 'Message content cannot be empty' }, { status: 400 })

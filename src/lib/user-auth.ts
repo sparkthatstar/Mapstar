@@ -232,17 +232,18 @@ export async function getUserSession(): Promise<AuthedUser | null> {
   try {
     const adminCookie = cookieStore.get('mapstar_admin_session')?.value
     if (adminCookie) {
-      const parts = adminCookie.split('.')
-      if (parts.length === 3) {
-        const [emailB64, expiryStr] = parts
-        const expiresAt = Number(expiryStr)
-        if (expiresAt && Date.now() <= expiresAt) {
-          const email = Buffer.from(emailB64, 'base64url').toString('utf8').toLowerCase()
-          const adminUser = await findUserByEmail(email)
-          if (adminUser && adminUser.role === 'ADMIN') {
-            const { passwordHash: _, ...authed } = adminUser
-            return authed
-          }
+      const { verifySessionCookie } = await import('./admin-auth')
+      const verifiedAdmin = verifySessionCookie(adminCookie)
+      if (verifiedAdmin?.email) {
+        const adminUser = await findUserByEmail(verifiedAdmin.email)
+        if (
+          adminUser &&
+          adminUser.role === 'ADMIN' &&
+          adminUser.status !== 'BANNED' &&
+          adminUser.status !== 'SUSPENDED'
+        ) {
+          const { passwordHash: _, ...authed } = adminUser
+          return authed
         }
       }
     }
