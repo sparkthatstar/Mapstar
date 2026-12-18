@@ -154,6 +154,8 @@ async function authorizeChannelAccess(params: {
     channelId === 'account-appeals' ||
     channelId === 'support-tickets-registry' ||
     channelId === 'system-fcm-tokens' ||
+    channelId === 'system-session-revocation' ||
+    channelId === 'system-password-resets' ||
     channelId.startsWith('call-') ||
     channelId.startsWith('user-calls-')
   ) {
@@ -233,6 +235,9 @@ export async function GET(req: NextRequest) {
 
     // 1. Stats endpoint for Star Power database space management
     if (searchParams.get('stats') === 'true') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 })
+      }
       const totalCount = await db.chatMessage.count()
       const dmCount = await db.chatMessage.count({
         where: { channelId: { startsWith: 'dm-' } },
@@ -403,7 +408,8 @@ export async function GET(req: NextRequest) {
 
       if (targetChannelId) {
         appealsList = appealsList.filter((a) => a.channelId === targetChannelId)
-      } else if (!isAdmin) {
+      }
+      if (!isAdmin) {
         const appealToken = req.headers.get('x-appeal-token')
         const tokenUser = verifyAppealToken(appealToken)
         const scopedUserId = currentUser?.id || tokenUser?.userId
@@ -859,7 +865,21 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      return NextResponse.json({ users })
+      return NextResponse.json({
+        users: users.map((u: any) =>
+          isAdmin
+            ? u
+            : {
+                id: u.id,
+                fullName: u.fullName,
+                role: u.role,
+                avatarUrl: u.avatarUrl,
+                ninVerified: u.ninVerified,
+                bvnVerified: u.bvnVerified,
+                createdAt: u.createdAt,
+              }
+        ),
+      })
     }
 
     // 5.4. Admin directory: landlords and agents with their listings
@@ -966,11 +986,24 @@ export async function GET(req: NextRequest) {
           },
         }).catch(() => 0)
 
+        const includePrivate = isAdmin || currentUser?.id === targetUserId
         return NextResponse.json({
-          user: {
-            ...targetUser,
-            listingsCount,
-          },
+          user: includePrivate
+            ? {
+                ...targetUser,
+                listingsCount,
+              }
+            : {
+                id: targetUser.id,
+                fullName: targetUser.fullName,
+                role: targetUser.role,
+                status: targetUser.status,
+                avatarUrl: targetUser.avatarUrl,
+                ninVerified: targetUser.ninVerified,
+                bvnVerified: targetUser.bvnVerified,
+                createdAt: targetUser.createdAt,
+                listingsCount,
+              },
         })
       } catch (err: any) {
         // Pre-migration fallback (legacy enum values in DB): read role as text

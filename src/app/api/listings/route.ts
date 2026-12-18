@@ -7,6 +7,7 @@ import {
   USER_COOKIE_NAME,
   USER_COOKIE_OPTIONS,
 } from '@/lib/user-auth'
+import { getAdminSession } from '@/lib/admin-auth'
 import { db } from '@/lib/db'
 import { getStateCenter } from '@/lib/nigeria-states'
 import {
