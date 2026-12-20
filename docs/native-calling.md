@@ -1,6 +1,6 @@
 # Mapstar native calling (Capacitor Android/iOS)
 
-The web app (`mapstar-one.vercel.app`) is the single codebase. The native
+The web app (`mapstar1.vercel.app`) is the single codebase. The native
 shells load it remotely (`server.url` in `capacitor.config.ts`) and add
 platform calling powers the browser can't provide:
 
