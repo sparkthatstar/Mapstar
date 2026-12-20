@@ -183,7 +183,7 @@ create policy "ChatMessage admin only" on "ChatMessage" for all using (
 alter table "Transaction" enable row level security;
 drop policy if exists "Transaction select own" on "Transaction";
 create policy "Transaction select own" on "Transaction" for select using (
-  auth.uid()::text = "payerId"
+  auth.uid()::text = "memberUserId"
   or exists (select 1 from "User" u where u.id = auth.uid()::text and u.role = 'ADMIN')
 );
 
