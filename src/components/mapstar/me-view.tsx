@@ -469,7 +469,7 @@ export default function MeView({
                         onChange={(e) => handleUpdatePhoneVisibility(e.target.value as any)}
                         className="h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1220] text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
                       >
-                        <option value="PRIVATE">Private (Only Me &amp; Admin)</option>
+                        <option value="PRIVATE">Private (Only Me)</option>
                         <option value="CONNECTIONS">Connections / Interactions</option>
                         <option value="REGISTERED">Registered Users</option>
                         <option value="EVERYONE">Everyone</option>

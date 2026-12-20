@@ -429,7 +429,7 @@ export default function SettingsView({
                 </div>
                 <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
                   {phoneVisibility === 'PRIVATE'
-                    ? 'Private: Only you and administrators can view your phone number.'
+                    ? 'Private: Only you can view your phone number.'
                     : phoneVisibility === 'CONNECTIONS'
                     ? 'Connections: Only users you have messaged or transacted with can reveal it.'
                     : phoneVisibility === 'REGISTERED'
@@ -443,7 +443,7 @@ export default function SettingsView({
                 onChange={(e) => handleUpdatePhoneVisibility(e.target.value as any)}
                 className="h-9 px-3 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#101A2B] text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] cursor-pointer shrink-0"
               >
-                <option value="PRIVATE">Private (Only Me &amp; Admin)</option>
+                <option value="PRIVATE">Private (Only Me)</option>
                 <option value="CONNECTIONS">Connections / Interactions</option>
                 <option value="REGISTERED">Registered Users</option>
                 <option value="EVERYONE">Everyone</option>
