@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getUserSession, verifyAppealToken } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
 import { notifyUsersOutsideApp } from '@/lib/push-service'
+import { getUserPhoneVisibility, hasUserInteraction } from '@/lib/phone-privacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -156,6 +157,8 @@ async function authorizeChannelAccess(params: {
     channelId === 'system-fcm-tokens' ||
     channelId === 'system-session-revocation' ||
     channelId === 'system-password-resets' ||
+    channelId === 'system-phone-privacy' ||
+    channelId === 'system-phone-reveal-logs' ||
     channelId.startsWith('call-') ||
     channelId.startsWith('user-calls-')
   ) {
@@ -817,11 +820,15 @@ export async function GET(req: NextRequest) {
         where.role = { not: 'ADMIN' }
       }
       if (q) {
-        where.OR = [
-          { fullName: { contains: q, mode: 'insensitive' } },
-          { email: { contains: q, mode: 'insensitive' } },
-          { phone: { contains: q } },
-        ]
+        where.OR = isAdmin
+          ? [
+              { fullName: { contains: q, mode: 'insensitive' } },
+              { email: { contains: q, mode: 'insensitive' } },
+              { phone: { contains: q } },
+            ]
+          : [
+              { fullName: { contains: q, mode: 'insensitive' } },
+            ]
       }
 
       let users: any[] = []
@@ -987,10 +994,23 @@ export async function GET(req: NextRequest) {
         }).catch(() => 0)
 
         const includePrivate = isAdmin || currentUser?.id === targetUserId
+        const phoneVisibility = await getUserPhoneVisibility(targetUser.id)
+        const hasPhone = Boolean(targetUser.phone)
+        let canRevealPhone = includePrivate
+        if (!canRevealPhone && hasPhone) {
+          if (phoneVisibility === 'EVERYONE') canRevealPhone = true
+          else if (phoneVisibility === 'REGISTERED' && currentUser) canRevealPhone = true
+          else if (phoneVisibility === 'CONNECTIONS' && currentUser) {
+            canRevealPhone = await hasUserInteraction(currentUser.id, targetUser.id)
+          }
+        }
         return NextResponse.json({
           user: includePrivate
             ? {
                 ...targetUser,
+                hasPhone,
+                phoneVisibility,
+                canRevealPhone: hasPhone,
                 listingsCount,
               }
             : {
@@ -1002,6 +1022,9 @@ export async function GET(req: NextRequest) {
                 ninVerified: targetUser.ninVerified,
                 bvnVerified: targetUser.bvnVerified,
                 createdAt: targetUser.createdAt,
+                hasPhone,
+                phoneVisibility,
+                canRevealPhone,
                 listingsCount,
               },
         })
@@ -1018,12 +1041,27 @@ export async function GET(req: NextRequest) {
           `
           const raw = rows?.[0]
           if (raw) {
+            const includePrivate = isAdmin || currentUser?.id === targetUserId
             return NextResponse.json({
-              user: {
-                ...raw,
-                role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
-                listingsCount: 0,
-              },
+              user: includePrivate
+                ? {
+                    ...raw,
+                    role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
+                    hasPhone: Boolean(raw.phone),
+                    listingsCount: 0,
+                  }
+                : {
+                    id: raw.id,
+                    fullName: raw.fullName,
+                    role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
+                    status: raw.status,
+                    avatarUrl: raw.avatarUrl,
+                    ninVerified: raw.ninVerified,
+                    bvnVerified: raw.bvnVerified,
+                    createdAt: raw.createdAt,
+                    hasPhone: Boolean(raw.phone),
+                    listingsCount: 0,
+                  },
             })
           }
         } catch {}
@@ -1217,8 +1255,6 @@ export async function GET(req: NextRequest) {
             channelId: item.channelId,
             otherUserId: item.otherUserId,
             name: u?.fullName || u?.email || (latest.senderId !== currentUser.id ? latest.senderName : 'User'),
-            email: u?.email,
-            phone: u?.phone || undefined,
             role: u?.role || latest.senderRole || 'MEMBER',
             avatarUrl: u?.avatarUrl,
             verified: Boolean(u?.ninVerified || u?.bvnVerified),

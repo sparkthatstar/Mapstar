@@ -87,6 +87,8 @@ export default function MeView({
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
   const [submittingReview, setSubmittingReview] = useState(false)
+  const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
+  const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
 
   const fetchMyAppeals = useCallback(async () => {
     setLoadingAppeals(true)
@@ -138,6 +140,37 @@ export default function MeView({
     } catch {}
   }, [])
 
+  const fetchPhonePrivacy = useCallback(async () => {
+    try {
+      const res = await fetch('/api/privacy/phone')
+      if (res.ok) {
+        const data = await res.json()
+        if (data?.visibility) setPhoneVisibility(data.visibility)
+      }
+    } catch {}
+  }, [])
+
+  async function handleUpdatePhoneVisibility(next: 'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE') {
+    setPhoneVisibility(next)
+    setSavingPhonePrivacy(true)
+    try {
+      const res = await fetch('/api/privacy/phone', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visibility: next }),
+      })
+      if (res.ok) {
+        toast.success('Phone privacy setting updated')
+      } else {
+        toast.error('Failed to update phone privacy setting')
+      }
+    } catch {
+      toast.error('Network error updating phone privacy')
+    } finally {
+      setSavingPhonePrivacy(false)
+    }
+  }
+
   useEffect(() => {
     if (user) {
       fetchMyApplications()
@@ -145,8 +178,9 @@ export default function MeView({
       fetchMyAppeals()
       fetchMyListings()
       fetchMyDeals()
+      fetchPhonePrivacy()
     }
-  }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals])
+  }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals, fetchPhonePrivacy])
 
   async function handleDelist(listingId: string) {
     setDelistingId(listingId)
@@ -420,9 +454,27 @@ export default function MeView({
                   <span>{user.email}</span>
                 </div>
                 {user.phone && (
-                  <div className="flex items-center justify-center sm:justify-start gap-2">
-                    <Phone className="h-3.5 w-3.5 text-slate-400" />
-                    <span>{user.phone}</span>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-center sm:justify-start gap-2">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{user.phone}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Phone Visibility:
+                      </span>
+                      <select
+                        value={phoneVisibility}
+                        disabled={savingPhonePrivacy}
+                        onChange={(e) => handleUpdatePhoneVisibility(e.target.value as any)}
+                        className="h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1220] text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <option value="PRIVATE">Private (Only Me &amp; Admin)</option>
+                        <option value="CONNECTIONS">Connections / Interactions</option>
+                        <option value="REGISTERED">Registered Users</option>
+                        <option value="EVERYONE">Everyone</option>
+                      </select>
+                    </div>
                   </div>
                 )}
               </div>
