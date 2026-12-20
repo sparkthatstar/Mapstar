@@ -879,3 +879,30 @@ model GroupCallParticipant {
   @@index([callId])
   @@index([userId])
 }
+
+model KycSession {
+  id                String    @id @default(cuid())
+  userId            String
+  provider          String    @default("didit")
+  providerSessionId String    @unique
+  workflowId        String?
+  status            String    @default("Not Started")
+  environment       String?
+  url               String?
+  lastEventAt       DateTime?
+  decision          Json?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @default(now()) @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model WebhookEvent {
+  id         String   @id @default(cuid())
+  provider   String
+  eventId    String
+  eventType  String?
+  receivedAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+}
