@@ -36,6 +36,9 @@ export interface UserProfileData {
   fullName: string
   email?: string
   phone?: string
+  hasPhone?: boolean
+  phoneVisibility?: string
+  canRevealPhone?: boolean
   role?: string
   status?: 'ACTIVE' | 'SUSPENDED' | 'BANNED'
   suspensionReason?: string | null
@@ -75,6 +78,42 @@ export default function UserProfileDialog({
   const [reputation, setReputation] = useState<{ REAL_ESTATE?: any; CARS?: any }>({})
   const [reviews, setReviews] = useState<any[]>([])
   const [reviewTab, setReviewTab] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
+  const [revealedPhone, setRevealedPhone] = useState<string | null>(null)
+  const [revealingPhone, setRevealingPhone] = useState(false)
+  const [revealError, setRevealError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setRevealedPhone(null)
+    setRevealError(null)
+  }, [open, profileUser?.id])
+
+  async function handleRevealPhone() {
+    if (!profileUser?.id) return
+    if (!currentUser && profileUser.phoneVisibility !== 'EVERYONE' && onOpenAuth) {
+      onOpenAuth('login')
+      return
+    }
+    setRevealingPhone(true)
+    setRevealError(null)
+    try {
+      const res = await fetch('/api/privacy/phone/reveal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUserId: profileUser.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.ok && data.phone) {
+        setRevealedPhone(data.phone)
+      } else {
+        setRevealError(data.error || 'Unable to reveal phone number.')
+        toast.error(data.error || 'Unable to reveal phone number.')
+      }
+    } catch {
+      setRevealError('Network error while revealing phone number.')
+    } finally {
+      setRevealingPhone(false)
+    }
+  }
 
   useEffect(() => {
     setShowReportForm(false)
@@ -311,9 +350,9 @@ export default function UserProfileDialog({
             <span className="text-[11px] font-bold">Video Call</span>
           </button>
 
-          {profileUser.phone && (
+          {(profileUser.phone || revealedPhone) && (
             <button
-              onClick={() => copyToClipboard(profileUser.phone!, 'Phone number')}
+              onClick={() => copyToClipboard((revealedPhone || profileUser.phone)!, 'Phone number')}
               className="flex flex-col items-center gap-1 text-[#5F7291] dark:text-[#93A7C4] hover:opacity-80 transition cursor-pointer"
             >
               <div className="h-10 w-10 rounded-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center shadow-xs">
@@ -441,20 +480,50 @@ export default function UserProfileDialog({
               Contact & Info
             </span>
 
-            {profileUser.phone && (
+            {(profileUser.phone || revealedPhone) ? (
               <div className="flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <Phone className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-amber-400" />
-                  <span className="font-semibold">{profileUser.phone}</span>
+                  <span className="font-semibold">{revealedPhone || profileUser.phone}</span>
                 </div>
-                <button
-                  onClick={() => copyToClipboard(profileUser.phone!, 'Phone number')}
-                  className="text-[10px] font-bold text-[#3B6FE0] underline hover:text-amber-700 cursor-pointer"
-                >
-                  Copy
-                </button>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={`tel:${revealedPhone || profileUser.phone}`}
+                    className="text-[10px] font-bold text-emerald-600 underline hover:text-emerald-700"
+                  >
+                    Call
+                  </a>
+                  <button
+                    onClick={() => copyToClipboard((revealedPhone || profileUser.phone)!, 'Phone number')}
+                    className="text-[10px] font-bold text-[#3B6FE0] underline hover:text-amber-700 cursor-pointer"
+                  >
+                    Copy
+                  </button>
+                </div>
               </div>
-            )}
+            ) : profileUser.hasPhone && profileUser.canRevealPhone ? (
+              <div className="flex items-center justify-between text-xs gap-2">
+                <div className="flex items-center gap-2 text-[#5F7291]">
+                  <Phone className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-amber-400" />
+                  <span>Phone hidden for privacy</span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={revealingPhone}
+                  onClick={handleRevealPhone}
+                  className="h-7 px-2.5 text-[11px] font-semibold rounded-xl cursor-pointer"
+                >
+                  {revealingPhone ? 'Revealing...' : 'Show Phone Number'}
+                </Button>
+              </div>
+            ) : profileUser.hasPhone ? (
+              <div className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-2">
+                <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>{revealError || 'Phone number is private. Use Message or Voice Call.'}</span>
+              </div>
+            ) : null}
 
             {profileUser.email && (
               <div className="flex items-center justify-between text-xs">

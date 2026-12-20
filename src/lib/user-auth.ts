@@ -55,8 +55,53 @@ interface PasswordResetRecord {
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 const RESET_TOKEN_TTL_MS = 15 * 60 * 1000 // 15 minutes
 
-// In-memory store for pending password reset requests
+// In-memory store for pending password reset requests (fallback) & session revocations
 const resetTokenStore = new Map<string, PasswordResetRecord>()
+const revokedBeforeMap = new Map<string, number>()
+
+function hashResetSecret(val: string): string {
+  return createHash('sha256').update(val).digest('hex')
+}
+
+export async function revokeUserSessions(userId: string, cutoffMs: number = Date.now()): Promise<void> {
+  revokedBeforeMap.set(userId, cutoffMs)
+  try {
+    await db.chatMessage.create({
+      data: {
+        channelId: 'system-session-revocation',
+        senderId: userId,
+        senderName: 'System',
+        senderRole: 'MEMBER' as any,
+        content: `[SESSION_REVOKED_BEFORE:${cutoffMs}]`,
+      },
+    })
+  } catch {}
+}
+
+async function isSessionRevoked(userId: string, issuedAt: number): Promise<boolean> {
+  const cached = revokedBeforeMap.get(userId)
+  if (cached && issuedAt < cached) return true
+  try {
+    const latest = await db.chatMessage.findFirst({
+      where: {
+        channelId: 'system-session-revocation',
+        senderId: userId,
+        content: { startsWith: '[SESSION_REVOKED_BEFORE:' },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { content: true },
+    })
+    if (latest) {
+      const m = latest.content.match(/\[SESSION_REVOKED_BEFORE:(\d+)\]/)
+      if (m?.[1]) {
+        const cutoff = Number(m[1])
+        revokedBeforeMap.set(userId, cutoff)
+        if (issuedAt < cutoff) return true
+      }
+    }
+  } catch {}
+  return false
+}
 
 function cleanExpiredResetTokens(): void {
   const now = Date.now()
@@ -103,7 +148,8 @@ export function verifyPassword(password: string, stored: string): boolean {
 }
 
 export function createUserSessionCookie(user: AuthedUser): string {
-  const expiresAt = Date.now() + SESSION_TTL_MS
+  const now = Date.now()
+  const expiresAt = now + SESSION_TTL_MS
   const payload = {
     u: {
       id: user.id,
@@ -115,6 +161,7 @@ export function createUserSessionCookie(user: AuthedUser): string {
       bvnVerified: !!user.bvnVerified,
       avatarUrl: user.avatarUrl || null,
     },
+    iat: now,
     exp: expiresAt,
   }
   const serialized = Buffer.from(JSON.stringify(payload)).toString('base64url')
@@ -122,7 +169,9 @@ export function createUserSessionCookie(user: AuthedUser): string {
   return `${serialized}.${sig}`
 }
 
-export function verifyUserSessionCookie(cookieValue: string | undefined): AuthedUser | null {
+function verifyUserSessionCookiePayload(
+  cookieValue: string | undefined
+): { user: AuthedUser; iat: number } | null {
   if (!cookieValue) return null
   const parts = cookieValue.split('.')
   if (parts.length !== 2) return null
@@ -140,10 +189,15 @@ export function verifyUserSessionCookie(cookieValue: string | undefined): Authed
     const raw = Buffer.from(serialized, 'base64url').toString('utf8')
     const data = JSON.parse(raw)
     if (!data || !data.exp || Date.now() > data.exp) return null
-    return data.u as AuthedUser
+    const iat = typeof data.iat === 'number' ? data.iat : data.exp - SESSION_TTL_MS
+    return { user: data.u as AuthedUser, iat }
   } catch {
     return null
   }
+}
+
+export function verifyUserSessionCookie(cookieValue: string | undefined): AuthedUser | null {
+  return verifyUserSessionCookiePayload(cookieValue)?.user || null
 }
 
 const APPEAL_TOKEN_TTL_MS = 24 * 60 * 60 * 1000 // 24 hours
@@ -183,8 +237,12 @@ export function verifyAppealToken(token: string | null | undefined): { userId: s
 export async function getUserSession(): Promise<AuthedUser | null> {
   const cookieStore = await cookies()
   const cookie = cookieStore.get(USER_COOKIE_NAME)?.value
-  const user = verifyUserSessionCookie(cookie)
-  if (user) {
+  const verifiedPayload = verifyUserSessionCookiePayload(cookie)
+  const user = verifiedPayload?.user || null
+  if (user && verifiedPayload) {
+    if (await isSessionRevoked(user.id, verifiedPayload.iat)) {
+      return null
+    }
     // Re-verify against database so that verifications or role updates take effect immediately
     try {
       const dbUser = await db.user.findUnique({
@@ -232,17 +290,18 @@ export async function getUserSession(): Promise<AuthedUser | null> {
   try {
     const adminCookie = cookieStore.get('mapstar_admin_session')?.value
     if (adminCookie) {
-      const parts = adminCookie.split('.')
-      if (parts.length === 3) {
-        const [emailB64, expiryStr] = parts
-        const expiresAt = Number(expiryStr)
-        if (expiresAt && Date.now() <= expiresAt) {
-          const email = Buffer.from(emailB64, 'base64url').toString('utf8').toLowerCase()
-          const adminUser = await findUserByEmail(email)
-          if (adminUser && adminUser.role === 'ADMIN') {
-            const { passwordHash: _, ...authed } = adminUser
-            return authed
-          }
+      const { verifySessionCookie } = await import('./admin-auth')
+      const verifiedAdmin = verifySessionCookie(adminCookie)
+      if (verifiedAdmin?.email) {
+        const adminUser = await findUserByEmail(verifiedAdmin.email)
+        if (
+          adminUser &&
+          adminUser.role === 'ADMIN' &&
+          adminUser.status !== 'BANNED' &&
+          adminUser.status !== 'SUSPENDED'
+        ) {
+          const { passwordHash: _, ...authed } = adminUser
+          return authed
         }
       }
     }
@@ -584,6 +643,24 @@ export async function createPasswordResetRequest(email: string): Promise<{
     createdAt: new Date().toISOString(),
   })
 
+  // Persist hashed reset token in PostgreSQL so serverless instances share state
+  try {
+    await db.chatMessage.create({
+      data: {
+        channelId: 'system-password-resets',
+        senderId: user.id,
+        senderName: 'System',
+        senderRole: 'MEMBER' as any,
+        content: `[RESET_TOKEN:${JSON.stringify({
+          email: normalizedEmail,
+          codeHash: hashResetSecret(code),
+          tokenHash: hashResetSecret(token),
+          expiresAt,
+        })}]`,
+      },
+    })
+  } catch {}
+
   const subject = 'Reset Your Mapstar Password'
   const message = `Hello ${user.fullName || 'Mapstar User'},\n\nYour 6-digit password reset code is: ${code}\nAlternatively, use token: ${token}\nThis code expires in 15 minutes.`
 
@@ -603,9 +680,39 @@ export async function verifyResetCode(email: string, codeOrToken: string): Promi
   cleanExpiredResetTokens()
 
   const record = resetTokenStore.get(normalizedEmail)
-  if (!record) return false
+  if (record && (record.code === trimmed || record.token === trimmed)) {
+    return true
+  }
 
-  return record.code === trimmed || record.token === trimmed
+  try {
+    const candidateHash = hashResetSecret(trimmed)
+    const rows = await db.chatMessage.findMany({
+      where: {
+        channelId: 'system-password-resets',
+        content: { contains: `"email":"${normalizedEmail}"` },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: { content: true },
+    })
+    for (const row of rows) {
+      const m = row.content.match(/\[RESET_TOKEN:(.*?)\]/)
+      if (m?.[1]) {
+        try {
+          const parsed = JSON.parse(m[1])
+          if (
+            parsed.email === normalizedEmail &&
+            parsed.expiresAt > Date.now() &&
+            (parsed.codeHash === candidateHash || parsed.tokenHash === candidateHash)
+          ) {
+            return true
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+
+  return false
 }
 
 export async function resetPasswordWithCode(
@@ -633,6 +740,10 @@ export async function resetPasswordWithCode(
     })
 
     resetTokenStore.delete(normalizedEmail)
+    await db.chatMessage.deleteMany({
+      where: { channelId: 'system-password-resets', senderId: updated.id },
+    }).catch(() => {})
+    await revokeUserSessions(updated.id, Date.now() - 1)
 
     return {
       id: updated.id,

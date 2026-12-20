@@ -1385,71 +1385,93 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
       {callState !== 'IDLE' && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-        <div className="w-full max-w-sm rounded-3xl bg-[#0B1322] border border-slate-800 text-white shadow-2xl p-6 flex flex-col items-center justify-between min-h-[460px] relative overflow-hidden">
-          {/* Subtle background glow */}
-          <div className="absolute -top-24 -left-24 w-48 h-48 rounded-full bg-[#3B6FE0]/20 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -right-24 w-48 h-48 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
+      <div className="fixed inset-0 z-50 w-full h-[100dvh] bg-gradient-to-b from-[#0D172A] via-[#0B1322] to-[#070D18] text-white flex flex-col justify-between overflow-hidden animate-in fade-in duration-200">
+        {/* Full-screen remote video background for video calls */}
+        {isVideoCall && (
+          <div className="absolute inset-0 z-0 bg-black">
+            <video
+              ref={remoteVideoRef}
+              autoPlay
+              playsInline
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-black/75 via-black/35 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none" />
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className="absolute bottom-32 right-4 w-28 sm:w-32 aspect-[3/4] object-cover rounded-2xl border-2 border-white/25 bg-black shadow-2xl z-20"
+            />
+          </div>
+        )}
 
-          {/* Top Status & End-to-End Encryption Banner */}
-          <div className="w-full flex flex-col items-center gap-1.5 z-10">
-            <div className="flex items-center gap-1 text-[11px] text-amber-200/70">
-              <Shield className="h-3 w-3 text-amber-400" />
-              <span>{isVideoCall ? 'Mapstar Private Video Call' : 'Mapstar Private Voice Call'}</span>
-            </div>
-            <p className="text-xs font-semibold tracking-wide uppercase text-slate-400">
-              {callState === 'OUTGOING_CALLING' && 'Ringing...'}
-              {callState === 'INCOMING_RINGING' && 'Incoming Call...'}
-              {callState === 'CONNECTING' && 'Connecting audio...'}
-              {callState === 'CONNECTED' && (
-                <span className="text-emerald-400 flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  {formatDuration(duration)}
-                </span>
-              )}
-              {callState === 'BUSY' && <span className="text-amber-400">User is Busy</span>}
-              {callState === 'REJECTED' && <span className="text-rose-400">Call Declined</span>}
-              {callState === 'ENDED' && <span className="text-slate-400">Call Ended</span>}
-            </p>
+        {/* Subtle background glow for voice calls */}
+        {!isVideoCall && (
+          <>
+            <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#3B6FE0]/20 blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
+          </>
+        )}
+
+        {/* Top: Encryption Banner, Caller Name & Status/Timer (WhatsApp-style) */}
+        <div className="relative z-10 w-full flex flex-col items-center text-center pt-[max(env(safe-area-inset-top),2.25rem)] px-6 gap-2">
+          <div className="flex items-center gap-1.5 text-xs text-amber-200/80">
+            <Shield className="h-3.5 w-3.5 text-amber-400" />
+            <span>{isVideoCall ? 'Mapstar Private Video Call' : 'Mapstar Private Voice Call'}</span>
           </div>
 
-          {/* Center: Avatar & Caller Info */}
-          <div className="flex flex-col items-center gap-3 my-6 z-10 w-full">
-            {isVideoCall ? (
-              <div className="relative w-full max-w-[340px]">
-                <video ref={remoteVideoRef} autoPlay playsInline className="w-full aspect-video object-cover rounded-2xl bg-black border border-slate-800" />
-                <video ref={localVideoRef} autoPlay playsInline muted className="absolute bottom-2 right-2 w-24 aspect-video object-cover rounded-xl border border-slate-600 bg-black" />
-              </div>
-            ) : (
+          <h2 className="mt-3 text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            {peerName}
+          </h2>
+
+          <div className="flex items-center justify-center gap-1.5">
+            <Badge
+              variant="outline"
+              className="bg-slate-900/70 border-slate-700 text-amber-200 text-[10px] px-2 py-0.5"
+            >
+              {peerRole}
+            </Badge>
+            <span className="text-xs text-slate-300/80">Direct In-App Call</span>
+          </div>
+
+          <p className="mt-1 text-sm font-semibold tracking-wide text-slate-300">
+            {callState === 'OUTGOING_CALLING' && 'Ringing...'}
+            {callState === 'INCOMING_RINGING' && 'Incoming Call...'}
+            {callState === 'CONNECTING' && 'Connecting audio...'}
+            {callState === 'CONNECTED' && (
+              <span className="text-emerald-400 flex items-center justify-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                {formatDuration(duration)}
+              </span>
+            )}
+            {callState === 'BUSY' && <span className="text-amber-400">User is Busy</span>}
+            {callState === 'REJECTED' && <span className="text-rose-400">Call Declined</span>}
+            {callState === 'ENDED' && <span className="text-slate-400">Call Ended</span>}
+          </p>
+        </div>
+
+        {/* Center: Large Avatar for Voice Calls */}
+        {!isVideoCall && (
+          <div className="relative z-10 flex-1 flex items-center justify-center px-6">
             <div className="relative">
-              {/* Pulsing ring animation while ringing or connected */}
               {(callState === 'OUTGOING_CALLING' ||
                 callState === 'INCOMING_RINGING' ||
                 callState === 'CONNECTED') && (
-                <div className="absolute inset-0 rounded-full bg-[#3B6FE0]/40 animate-ping opacity-60" />
+                <div className="absolute inset-0 rounded-full bg-[#3B6FE0]/35 animate-ping opacity-60" />
               )}
-              <div className="h-24 w-24 rounded-full bg-gradient-to-tr from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border-4 border-slate-800 shadow-xl relative z-10">
-                <User className="h-12 w-12 text-amber-100" />
-              </div>
-            </div>
-            )}
-
-            <div className="text-center">
-              <h2 className="text-xl font-bold text-white tracking-tight">{peerName}</h2>
-              <div className="mt-1 flex items-center justify-center gap-1.5">
-                <Badge
-                  variant="outline"
-                  className="bg-slate-900/80 border-slate-700 text-amber-200 text-[10px] px-2 py-0.5"
-                >
-                  {peerRole}
-                </Badge>
-                <span className="text-[11px] text-slate-400">Direct In-App Call</span>
+              <div className="h-36 w-36 sm:h-40 sm:w-40 rounded-full bg-gradient-to-tr from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border-4 border-slate-700/80 shadow-2xl relative z-10">
+                <User className="h-16 w-16 sm:h-20 sm:w-20 text-amber-100" />
               </div>
             </div>
           </div>
+        )}
+        {isVideoCall && <div className="flex-1" />}
 
-          {/* Bottom Call Controls */}
-          <div className="w-full flex items-center justify-around z-10 pt-4 border-t border-slate-800/80">
+        {/* Bottom Call Controls Dock (WhatsApp-style) */}
+        <div className="relative z-10 w-full px-4 sm:px-6 pb-[max(env(safe-area-inset-bottom),2rem)]">
+          <div className="w-full max-w-md mx-auto rounded-3xl bg-[#162136]/90 backdrop-blur-md border border-white/10 px-4 py-4 shadow-2xl">
             {/* INCOMING CALL ACTIONS */}
             {callState === 'INCOMING_RINGING' && (
               <div className="w-full flex items-center justify-around">

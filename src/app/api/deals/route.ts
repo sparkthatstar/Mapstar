@@ -166,6 +166,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    if (nextStatus === 'DEAL_COMPLETED' && deal.sellerId !== user.id && user.role !== 'ADMIN') {
+      return NextResponse.json(
+        { error: 'Only the seller/agent (or an administrator) can confirm final deal completion.' },
+        { status: 403 }
+      )
+    }
+
     const updated = await db.deal.update({
       where: { id: dealId },
       data: {

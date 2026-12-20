@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getUserSession, verifyAppealToken } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
 import { notifyUsersOutsideApp } from '@/lib/push-service'
+import { getUserPhoneVisibility, hasUserInteraction } from '@/lib/phone-privacy'
 
 export const dynamic = 'force-dynamic'
 
@@ -130,6 +131,85 @@ async function loadAllAppeals() {
   return Array.from(appealsMap.values())
 }
 
+function parseDmParticipants(channelId: string): string[] {
+  if (!channelId.startsWith('dm-')) return []
+  const clean = channelId.slice(3)
+  if (clean.includes('__')) return clean.split('__').filter(Boolean)
+  return clean.split('-').filter(Boolean)
+}
+
+async function authorizeChannelAccess(params: {
+  channelId: string
+  userId?: string | null
+  isAdmin: boolean
+}): Promise<{ allowed: boolean; status?: number; error?: string }> {
+  const { channelId, userId, isAdmin } = params
+  if (isAdmin) return { allowed: true }
+  if (!userId) {
+    return { allowed: false, status: 401, error: 'Unauthorized: User session required' }
+  }
+
+  // Internal/system channels are strictly admin-only for direct read/post
+  if (
+    channelId === 'channels-directory' ||
+    channelId === 'account-appeals' ||
+    channelId === 'support-tickets-registry' ||
+    channelId === 'system-fcm-tokens' ||
+    channelId === 'system-session-revocation' ||
+    channelId === 'system-password-resets' ||
+    channelId === 'system-phone-privacy' ||
+    channelId === 'system-phone-reveal-logs' ||
+    channelId.startsWith('call-') ||
+    channelId.startsWith('user-calls-')
+  ) {
+    return { allowed: false, status: 403, error: 'Forbidden: Internal channel access is restricted to administrators.' }
+  }
+
+  // Direct messages: only actual participants
+  if (channelId.startsWith('dm-')) {
+    const participants = parseDmParticipants(channelId)
+    if (!participants.includes(userId)) {
+      return { allowed: false, status: 403, error: 'Forbidden: You are not a participant in this direct message.' }
+    }
+    return { allowed: true }
+  }
+
+  // Agent support channel: only the relevant user
+  if (channelId.startsWith('agent_support_')) {
+    if (channelId !== `agent_support_${userId}`) {
+      return { allowed: false, status: 403, error: 'Forbidden: You can only access your own agent support thread.' }
+    }
+    return { allowed: true }
+  }
+
+  // Support ticket channel: only the ticket owner
+  if (channelId.startsWith('support-ticket-')) {
+    const ticketId = channelId.slice('support-ticket-'.length)
+    try {
+      const ticketMsg = await db.chatMessage.findFirst({
+        where: {
+          channelId: 'support-tickets-registry',
+          content: { contains: `"ticketId":"${ticketId}"` },
+        },
+        select: { senderId: true, content: true },
+      })
+      if (!ticketMsg) {
+        return { allowed: false, status: 404, error: 'Support ticket not found.' }
+      }
+      const parsed = extractBracketJson(ticketMsg.content, 'COMPLAINT_TICKET')
+      const ownerId = parsed?.userId || ticketMsg.senderId
+      if (ownerId !== userId) {
+        return { allowed: false, status: 403, error: 'Forbidden: You can only access your own support ticket.' }
+      }
+      return { allowed: true }
+    } catch {
+      return { allowed: false, status: 403, error: 'Forbidden: Unable to verify support ticket ownership.' }
+    }
+  }
+
+  return { allowed: true }
+}
+
 /**
  * GET /api/chat
  * Query params:
@@ -158,6 +238,9 @@ export async function GET(req: NextRequest) {
 
     // 1. Stats endpoint for Star Power database space management
     if (searchParams.get('stats') === 'true') {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Unauthorized: Admin privileges required.' }, { status: 403 })
+      }
       const totalCount = await db.chatMessage.count()
       const dmCount = await db.chatMessage.count({
         where: { channelId: { startsWith: 'dm-' } },
@@ -328,7 +411,8 @@ export async function GET(req: NextRequest) {
 
       if (targetChannelId) {
         appealsList = appealsList.filter((a) => a.channelId === targetChannelId)
-      } else if (!isAdmin) {
+      }
+      if (!isAdmin) {
         const appealToken = req.headers.get('x-appeal-token')
         const tokenUser = verifyAppealToken(appealToken)
         const scopedUserId = currentUser?.id || tokenUser?.userId
@@ -736,11 +820,15 @@ export async function GET(req: NextRequest) {
         where.role = { not: 'ADMIN' }
       }
       if (q) {
-        where.OR = [
-          { fullName: { contains: q, mode: 'insensitive' } },
-          { email: { contains: q, mode: 'insensitive' } },
-          { phone: { contains: q } },
-        ]
+        where.OR = isAdmin
+          ? [
+              { fullName: { contains: q, mode: 'insensitive' } },
+              { email: { contains: q, mode: 'insensitive' } },
+              { phone: { contains: q } },
+            ]
+          : [
+              { fullName: { contains: q, mode: 'insensitive' } },
+            ]
       }
 
       let users: any[] = []
@@ -784,7 +872,21 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      return NextResponse.json({ users })
+      return NextResponse.json({
+        users: users.map((u: any) =>
+          isAdmin
+            ? u
+            : {
+                id: u.id,
+                fullName: u.fullName,
+                role: u.role,
+                avatarUrl: u.avatarUrl,
+                ninVerified: u.ninVerified,
+                bvnVerified: u.bvnVerified,
+                createdAt: u.createdAt,
+              }
+        ),
+      })
     }
 
     // 5.4. Admin directory: landlords and agents with their listings
@@ -891,11 +993,40 @@ export async function GET(req: NextRequest) {
           },
         }).catch(() => 0)
 
+        const includePrivate = isAdmin || currentUser?.id === targetUserId
+        const phoneVisibility = await getUserPhoneVisibility(targetUser.id)
+        const hasPhone = Boolean(targetUser.phone)
+        let canRevealPhone = includePrivate
+        if (!canRevealPhone && hasPhone) {
+          if (phoneVisibility === 'EVERYONE') canRevealPhone = true
+          else if (phoneVisibility === 'REGISTERED' && currentUser) canRevealPhone = true
+          else if (phoneVisibility === 'CONNECTIONS' && currentUser) {
+            canRevealPhone = await hasUserInteraction(currentUser.id, targetUser.id)
+          }
+        }
         return NextResponse.json({
-          user: {
-            ...targetUser,
-            listingsCount,
-          },
+          user: includePrivate
+            ? {
+                ...targetUser,
+                hasPhone,
+                phoneVisibility,
+                canRevealPhone: hasPhone,
+                listingsCount,
+              }
+            : {
+                id: targetUser.id,
+                fullName: targetUser.fullName,
+                role: targetUser.role,
+                status: targetUser.status,
+                avatarUrl: targetUser.avatarUrl,
+                ninVerified: targetUser.ninVerified,
+                bvnVerified: targetUser.bvnVerified,
+                createdAt: targetUser.createdAt,
+                hasPhone,
+                phoneVisibility,
+                canRevealPhone,
+                listingsCount,
+              },
         })
       } catch (err: any) {
         // Pre-migration fallback (legacy enum values in DB): read role as text
@@ -910,12 +1041,27 @@ export async function GET(req: NextRequest) {
           `
           const raw = rows?.[0]
           if (raw) {
+            const includePrivate = isAdmin || currentUser?.id === targetUserId
             return NextResponse.json({
-              user: {
-                ...raw,
-                role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
-                listingsCount: 0,
-              },
+              user: includePrivate
+                ? {
+                    ...raw,
+                    role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
+                    hasPhone: Boolean(raw.phone),
+                    listingsCount: 0,
+                  }
+                : {
+                    id: raw.id,
+                    fullName: raw.fullName,
+                    role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
+                    status: raw.status,
+                    avatarUrl: raw.avatarUrl,
+                    ninVerified: raw.ninVerified,
+                    bvnVerified: raw.bvnVerified,
+                    createdAt: raw.createdAt,
+                    hasPhone: Boolean(raw.phone),
+                    listingsCount: 0,
+                  },
             })
           }
         } catch {}
@@ -1109,8 +1255,6 @@ export async function GET(req: NextRequest) {
             channelId: item.channelId,
             otherUserId: item.otherUserId,
             name: u?.fullName || u?.email || (latest.senderId !== currentUser.id ? latest.senderName : 'User'),
-            email: u?.email,
-            phone: u?.phone || undefined,
             role: u?.role || latest.senderRole || 'MEMBER',
             avatarUrl: u?.avatarUrl,
             verified: Boolean(u?.ninVerified || u?.bvnVerified),
@@ -1129,6 +1273,15 @@ export async function GET(req: NextRequest) {
 
     // 7. Regular channel messages fetch
     const channelId = searchParams.get('channelId') || 'world-square'
+    const accessCheck = await authorizeChannelAccess({
+      channelId,
+      userId: currentUser?.id,
+      isAdmin,
+    })
+    if (!accessCheck.allowed) {
+      return NextResponse.json({ error: accessCheck.error }, { status: accessCheck.status || 403 })
+    }
+
     const limit = parseInt(searchParams.get('limit') || '100', 10)
     const latestOnly = searchParams.get('latest') === '1'
 
@@ -2108,6 +2261,14 @@ export async function POST(req: NextRequest) {
     const { channelId, content, meta, replyTo } = body
     if (!channelId || typeof channelId !== 'string') {
       return NextResponse.json({ error: 'Channel ID is required' }, { status: 400 })
+    }
+    const postAccessCheck = await authorizeChannelAccess({
+      channelId,
+      userId: user.id,
+      isAdmin,
+    })
+    if (!postAccessCheck.allowed) {
+      return NextResponse.json({ error: postAccessCheck.error }, { status: postAccessCheck.status || 403 })
     }
     if (!content || typeof content !== 'string' || !content.trim()) {
       return NextResponse.json({ error: 'Message content cannot be empty' }, { status: 400 })

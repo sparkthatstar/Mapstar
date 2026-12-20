@@ -112,6 +112,13 @@ export default function Home() {
   const [activeCity, setActiveCity] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
+  const [smartPreview, setSmartPreview] = useState<any | null>(null)
+  const [smartResults, setSmartResults] = useState<MockListing[] | null>(null)
+  const [smartInterpretation, setSmartInterpretation] = useState<any | null>(null)
+  const [smartLoading, setSmartLoading] = useState(false)
+  const [smartError, setSmartError] = useState<string | null>(null)
+  const [smartEmptyMessage, setSmartEmptyMessage] = useState<string | null>(null)
+  const [smartClarification, setSmartClarification] = useState<any | null>(null)
   const [fees, setFees] = useState<any>(null)
   const [showQuickFilters, setShowQuickFilters] = useState(false)
 
@@ -535,6 +542,9 @@ export default function Home() {
 
   // Filtered listings
   const filtered = useMemo(() => {
+    if (smartResults !== null) {
+      return smartResults
+    }
     let r = listingsData.filter((l) => {
       if (activeCategory !== 'ALL' && normalizeCategory(l.category) !== activeCategory) return false
       if (activeCity && l.city !== activeCity) return false
@@ -597,7 +607,89 @@ export default function Home() {
         break
     }
     return r
-  }, [listingsData, filters, activeCity, searchQuery, activeCategory])
+  }, [listingsData, filters, activeCity, searchQuery, activeCategory, smartResults])
+
+  // Debounced live interpretation preview while typing (does NOT execute search)
+  useEffect(() => {
+    const q = searchQuery.trim()
+    if (q.length < 2) {
+      setSmartPreview(null)
+      return
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/search/interpret', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: q }),
+        })
+        if (res.ok) {
+          const data = await res.json()
+          if (data.ok) setSmartPreview(data.interpretation)
+        }
+      } catch {}
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
+
+  async function executeSmartSearch(overrideInterpretation?: any) {
+    const q = searchQuery.trim()
+    if (q.length < 2 && !overrideInterpretation) {
+      setSmartResults(null)
+      setSmartInterpretation(null)
+      setSmartEmptyMessage(null)
+      setSmartError(null)
+      setSmartClarification(null)
+      return
+    }
+    setSmartLoading(true)
+    setSmartError(null)
+    setSmartEmptyMessage(null)
+    try {
+      const interpToUse = overrideInterpretation || smartPreview
+      if (!overrideInterpretation && interpToUse?.confidenceLevel === 'LOW' && interpToUse?.ambiguities?.length > 0) {
+        setSmartClarification(interpToUse)
+        setSmartLoading(false)
+        return
+      }
+      setSmartClarification(null)
+      const res = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: q,
+          interpretation: overrideInterpretation || undefined,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.ok) {
+        setSmartError(data.error || 'Search failed. Please try again.')
+        return
+      }
+      setSmartInterpretation(data.interpretation)
+      setSmartResults(data.listings || [])
+      if ((data.listings || []).length === 0) {
+        setSmartEmptyMessage(
+          data.emptyMessage ||
+            "Sorry, we couldn't find any listings matching your search right now. Please try again later."
+        )
+      }
+    } catch {
+      setSmartError('Network error while searching. Please check your connection and try again.')
+    } finally {
+      setSmartLoading(false)
+    }
+  }
+
+  function clearSmartSearch() {
+    setSearchQuery('')
+    setSmartPreview(null)
+    setSmartResults(null)
+    setSmartInterpretation(null)
+    setSmartEmptyMessage(null)
+    setSmartError(null)
+    setSmartClarification(null)
+  }
 
   // Condition options derived from loaded listings, adapted to the selected
   // category (All = every non-house condition; a specific category = its own).
@@ -886,16 +978,9 @@ export default function Home() {
             bottomTab === 'listings' ? 'py-7 sm:py-9' : 'py-3.5'
           }`}
         >
-          {/* Brand Logo + Mapstar PRO */}
-          <button
-            type="button"
-            onClick={() => {
-              setBottomTab('listings')
-              resetFilters()
-            }}
-            className="flex items-center gap-3 cursor-pointer group text-left select-none focus:outline-none"
-          >
-            <Mapstar3DIcon className="h-12 w-12 sm:h-13 sm:w-13 shrink-0 group-hover:scale-105 transition-transform" depth={8} />
+          {/* Brand Logo + Mapstar PRO (decorative — does not navigate on tap) */}
+          <div className="flex items-center gap-3 select-none">
+            <Mapstar3DIcon className="h-12 w-12 sm:h-13 sm:w-13 shrink-0" depth={8} />
             <div className="min-w-0">
               <div className="flex items-center gap-2.5">
                 <MapstarWordmark fontSize={29} className="h-9 w-auto sm:h-10 drop-shadow-[0_1px_0_rgba(3,10,26,0.35)]" />
@@ -911,7 +996,7 @@ export default function Home() {
                 <span className="h-[2px] w-5 sm:w-7 rounded-full bg-gradient-to-l from-[#C9A227]/0 to-[#C9A227]" />
               </div>
             </div>
-          </button>
+          </div>
 
         </div>
       </header>
@@ -998,19 +1083,19 @@ export default function Home() {
               <div className="flex flex-col gap-3 max-w-4xl mx-auto">
                 {/* Floating Pill Search & Filters Bar */}
                 <div className="w-full flex items-center">
-                  <div className="relative flex-1 flex items-center h-[52px] rounded-full bg-white dark:bg-[#0E192D] border border-[#3B6FE0]/25 dark:border-[#223250] border-l-[4px] border-l-[#D4AF37] shadow-[0_10px_28px_-10px_rgba(15,27,45,0.22)] focus-within:ring-[3px] focus-within:ring-[#3B6FE0]/25 transition">
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      executeSmartSearch()
+                    }}
+                    className="relative flex-1 flex items-center h-[52px] rounded-full bg-white dark:bg-[#0E192D] border border-[#3B6FE0]/25 dark:border-[#223250] border-l-[4px] border-l-[#D4AF37] shadow-[0_10px_28px_-10px_rgba(15,27,45,0.22)] focus-within:ring-[3px] focus-within:ring-[#3B6FE0]/25 transition"
+                  >
                     <Search className="ml-4 h-5 w-5 text-[#0F1E3D]/70 dark:text-[#93A7C4] shrink-0 pointer-events-none" />
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       onFocus={() => setSearchFocused(true)}
                       onBlur={() => setSearchFocused(false)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          e.currentTarget.blur()
-                        }
-                      }}
                       placeholder={searchFocused ? 'Describe what you want...' : ''}
                       className="h-full min-w-0 flex-1 px-3 text-[14px] bg-transparent border-0 text-[#0F1E3D] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-[#7F9CC4] focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
                     />
@@ -1018,26 +1103,22 @@ export default function Home() {
                     {searchQuery && (
                       <button
                         type="button"
-                        onClick={() => setSearchQuery('')}
+                        onClick={clearSmartSearch}
                         aria-label="Clear search"
                         className="text-slate-400 hover:text-[#0F1E3D] dark:text-slate-500 dark:hover:text-slate-200 p-1.5 mr-1 cursor-pointer"
                       >
                         <X className="h-4 w-4" />
                       </button>
                     )}
-
                     {/* Conditional Search button: only while there's a query */}
                     {searchQuery && (
                       <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault()
-                          ;(document.activeElement as HTMLElement | null)?.blur()
-                        }}
+                        type="submit"
+                        disabled={smartLoading}
                         className="mr-1.5 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#C9A227]/70 bg-[#2A54BF] px-3.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#1E4296] active:scale-95 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-200"
                       >
                         <Search className="h-3.5 w-3.5" />
-                        Search
+                        {smartLoading ? '...' : 'Search'}
                       </button>
                     )}
 
@@ -1062,8 +1143,77 @@ export default function Home() {
                         </span>
                       )}
                     </button>
-                  </div>
+                  </form>
                 </div>
+
+                {/* Smart Search Live Preview / Clarification / Empty / Error States */}
+                {smartPreview && !smartResults && !smartClarification && (
+                  <div className="flex flex-wrap items-center gap-1.5 px-2 text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
+                    <span className="font-semibold">Understood:</span>
+                    {smartPreview.category && (
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] font-medium">
+                        {smartPreview.category.replace('_', ' ')}
+                      </span>
+                    )}
+                    {smartPreview.location?.city && (
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] font-medium">
+                        {smartPreview.location.area ? `${smartPreview.location.area}, ` : ''}{smartPreview.location.city}
+                      </span>
+                    )}
+                    {smartPreview.maxPrice && (
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] font-medium">
+                        Max ₦{Number(smartPreview.maxPrice).toLocaleString()}
+                      </span>
+                    )}
+                    {smartPreview.bedrooms !== null && (
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] font-medium">
+                        {smartPreview.bedrooms} BR
+                      </span>
+                    )}
+                    {smartPreview.brand && (
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] font-medium">
+                        {smartPreview.brand}
+                      </span>
+                    )}
+                    {smartPreview.withoutAgent && (
+                      <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] font-medium">
+                        No Agent
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {smartClarification?.ambiguities?.[0] && (
+                  <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-amber-900 dark:text-amber-200">
+                      {smartClarification.ambiguities[0].message}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {smartClarification.ambiguities[0].options.map((opt: any) => (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => executeSmartSearch({ ...smartClarification, ...opt.patch, confidence: 0.9 })}
+                          className="px-2.5 py-1 rounded-full bg-white dark:bg-[#0B1220] border border-amber-300 dark:border-amber-700 font-semibold text-amber-900 dark:text-amber-100 hover:bg-amber-100 cursor-pointer"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {smartError && (
+                  <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-medium">
+                    {smartError}
+                  </div>
+                )}
+
+                {smartEmptyMessage && (
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#0E192D] border border-[#DCE7F7] dark:border-[#223250] text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
+                    {smartEmptyMessage}
+                  </div>
+                )}
 
                 {/* Scrollable Category Pills (Active: Navy + Gold border) + Compact Map Toggle */}
                 <div className="flex items-center gap-2 w-full">
