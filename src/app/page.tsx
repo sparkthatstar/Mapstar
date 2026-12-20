@@ -49,6 +49,7 @@ import ListingDetail from '@/components/mapstar/listing-detail'
 import SavedListingsSheet from '@/components/mapstar/saved-listings-sheet'
 import type { SavedListingEntry, StoredSavedListing } from '@/components/mapstar/saved-listings-sheet'
 import FilterPanel, { DEFAULT_FILTERS, FilterState } from '@/components/mapstar/filter-panel'
+import SmartSearchPlaceholder from '@/components/mapstar/smart-search-placeholder'
 import LoginSignupDialog, { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
@@ -110,6 +111,7 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [activeCity, setActiveCity] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
   const [smartPreview, setSmartPreview] = useState<any | null>(null)
   const [smartResults, setSmartResults] = useState<MockListing[] | null>(null)
   const [smartInterpretation, setSmartInterpretation] = useState<any | null>(null)
@@ -1086,15 +1088,18 @@ export default function Home() {
                       e.preventDefault()
                       executeSmartSearch()
                     }}
-                    className="relative flex-1 flex items-center h-[52px] rounded-full bg-white dark:bg-[#0E192D] border border-white/90 dark:border-[#223250] border-l-[4px] border-l-[#D4AF37] shadow-[0_10px_28px_-10px_rgba(15,27,45,0.22)] focus-within:ring-2 focus-within:ring-[#D4AF37]/40 transition"
+                    className="relative flex-1 flex items-center h-[52px] rounded-full bg-white dark:bg-[#0E192D] border border-[#3B6FE0]/25 dark:border-[#223250] border-l-[4px] border-l-[#D4AF37] shadow-[0_10px_28px_-10px_rgba(15,27,45,0.22)] focus-within:ring-[3px] focus-within:ring-[#3B6FE0]/25 transition"
                   >
                     <Search className="ml-4 h-5 w-5 text-[#0F1E3D]/70 dark:text-[#93A7C4] shrink-0 pointer-events-none" />
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Describe what you want..."
-                      className="h-full flex-1 px-3 text-[14px] bg-transparent border-0 text-[#0F1E3D] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-[#7F9CC4] focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
+                      onFocus={() => setSearchFocused(true)}
+                      onBlur={() => setSearchFocused(false)}
+                      placeholder={searchFocused ? 'Describe what you want...' : ''}
+                      className="h-full min-w-0 flex-1 px-3 text-[14px] bg-transparent border-0 text-[#0F1E3D] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-[#7F9CC4] focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
                     />
+                    <SmartSearchPlaceholder active={!searchQuery && !searchFocused} />
                     {searchQuery && (
                       <button
                         type="button"
@@ -1105,13 +1110,17 @@ export default function Home() {
                         <X className="h-4 w-4" />
                       </button>
                     )}
-                    <button
-                      type="submit"
-                      disabled={smartLoading}
-                      className="h-8 px-3.5 mr-1.5 rounded-full bg-[#0F1E3D] dark:bg-[#2E5CCB] text-white text-xs font-bold hover:opacity-90 transition cursor-pointer shrink-0"
-                    >
-                      {smartLoading ? '...' : 'Search'}
-                    </button>
+                    {/* Conditional Search button: only while there's a query */}
+                    {searchQuery && (
+                      <button
+                        type="submit"
+                        disabled={smartLoading}
+                        className="mr-1.5 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#C9A227]/70 bg-[#2A54BF] px-3.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#1E4296] active:scale-95 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-200"
+                      >
+                        <Search className="h-3.5 w-3.5" />
+                        {smartLoading ? '...' : 'Search'}
+                      </button>
+                    )}
 
                     <span className="h-6 w-px bg-slate-200 dark:bg-[#223250] shrink-0" />
 

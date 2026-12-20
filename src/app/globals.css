@@ -487,4 +487,26 @@
   }
 }
 
+/* Smart Search rotating placeholder: gentle fade + vertical slide */
+.smart-placeholder-in {
+  animation: smart-placeholder-in 0.45s ease both;
+}
+
+@keyframes smart-placeholder-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smart-placeholder-in {
+    animation: none;
+  }
+}
+
 
