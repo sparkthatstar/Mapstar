@@ -2530,7 +2530,7 @@ export default function ChatView({
                 <p className="text-[11px] text-[#5F7291] truncate mt-0.5">Live for everyone, communicate respectfully</p>
                 <div className="flex items-center gap-1.5 text-[10px] text-[#3B6FE0] mt-1 font-medium min-w-0">
                   <Radio className="h-2.5 w-2.5 text-emerald-600 animate-pulse shrink-0" />
-                  <span className="truncate">{worldPreviewText || 'All Universities & Lodges · Nigeria'}</span>
+                  <span className="truncate">{worldPreviewText}</span>
                 </div>
               </div>
             </div>
