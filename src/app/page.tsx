@@ -49,6 +49,7 @@ import ListingDetail from '@/components/mapstar/listing-detail'
 import SavedListingsSheet from '@/components/mapstar/saved-listings-sheet'
 import type { SavedListingEntry, StoredSavedListing } from '@/components/mapstar/saved-listings-sheet'
 import FilterPanel, { DEFAULT_FILTERS, FilterState } from '@/components/mapstar/filter-panel'
+import SmartSearchPlaceholder from '@/components/mapstar/smart-search-placeholder'
 import LoginSignupDialog, { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
@@ -110,6 +111,7 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [activeCity, setActiveCity] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
   const [fees, setFees] = useState<any>(null)
   const [showQuickFilters, setShowQuickFilters] = useState(false)
 
@@ -996,18 +998,23 @@ export default function Home() {
               <div className="flex flex-col gap-3 max-w-4xl mx-auto">
                 {/* Floating Pill Search & Filters Bar */}
                 <div className="w-full flex items-center">
-                  <div className="relative flex-1 flex items-center h-[52px] rounded-full bg-white dark:bg-[#0E192D] border border-white/90 dark:border-[#223250] border-l-[4px] border-l-[#D4AF37] shadow-[0_10px_28px_-10px_rgba(15,27,45,0.22)] focus-within:ring-2 focus-within:ring-[#D4AF37]/40 transition">
+                  <div className="relative flex-1 flex items-center h-[52px] rounded-full bg-white dark:bg-[#0E192D] border border-[#3B6FE0]/25 dark:border-[#223250] border-l-[4px] border-l-[#D4AF37] shadow-[0_10px_28px_-10px_rgba(15,27,45,0.22)] focus-within:ring-[3px] focus-within:ring-[#3B6FE0]/25 transition">
                     <Search className="ml-4 h-5 w-5 text-[#0F1E3D]/70 dark:text-[#93A7C4] shrink-0 pointer-events-none" />
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder={
-                        activeCategory === 'ALL'
-                          ? 'Search houses, cars, phones & more...'
-                          : `Search ${getCategoryMeta(activeCategory).pluralLabel}, brand or city...`
-                      }
-                      className="h-full flex-1 px-3 text-[14px] bg-transparent border-0 text-[#0F1E3D] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-[#7F9CC4] focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
+                      onFocus={() => setSearchFocused(true)}
+                      onBlur={() => setSearchFocused(false)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          e.currentTarget.blur()
+                        }
+                      }}
+                      placeholder={searchFocused ? 'Describe what you want...' : ''}
+                      className="h-full min-w-0 flex-1 px-3 text-[14px] bg-transparent border-0 text-[#0F1E3D] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-[#7F9CC4] focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none"
                     />
+                    <SmartSearchPlaceholder active={!searchQuery && !searchFocused} />
                     {searchQuery && (
                       <button
                         type="button"
@@ -1016,6 +1023,21 @@ export default function Home() {
                         className="text-slate-400 hover:text-[#0F1E3D] dark:text-slate-500 dark:hover:text-slate-200 p-1.5 mr-1 cursor-pointer"
                       >
                         <X className="h-4 w-4" />
+                      </button>
+                    )}
+
+                    {/* Conditional Search button: only while there's a query */}
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          ;(document.activeElement as HTMLElement | null)?.blur()
+                        }}
+                        className="mr-1.5 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#C9A227]/70 bg-[#2A54BF] px-3.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#1E4296] active:scale-95 cursor-pointer animate-in fade-in slide-in-from-right-2 duration-200"
+                      >
+                        <Search className="h-3.5 w-3.5" />
+                        Search
                       </button>
                     )}
 
