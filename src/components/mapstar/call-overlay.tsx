@@ -21,6 +21,12 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { ringbackPlayer, incomingRingPlayer, primeAudioContext } from '@/lib/notifications'
 import { consumePendingNativeCall, reportOutgoingCallNative, endNativeCall } from '@/lib/native-calls'
+import {
+  broadcastCallEvent,
+  callSignalTopic,
+  subscribeCallTopic,
+  userIncomingCallTopic,
+} from '@/lib/call-realtime'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 
 export interface CallTarget {
@@ -1212,10 +1218,18 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       } catch {}
     }
 
-    // 4s is responsive enough for calls while cutting background traffic in half.
+    // 4s fallback poll + instant Supabase Realtime incoming call wake-up
     incomingPollTimerRef.current = setInterval(pollIncoming, 4000)
+    const unsubscribeIncoming = subscribeCallTopic(
+      userIncomingCallTopic(user.id),
+      'incoming-call',
+      () => {
+        pollIncoming()
+      }
+    )
     pollIncoming()
     return () => {
+      unsubscribeIncoming()
       if (incomingPollTimerRef.current) {
         clearInterval(incomingPollTimerRef.current)
       }

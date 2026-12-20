@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   // inside this WebView via src/lib/native-calls.ts.
   webDir: 'public',
   server: {
-    url: 'https://mapstar-one.vercel.app',
+    url: 'https://mapstar1.vercel.app',
     cleartext: false,
     androidScheme: 'https',
   },
