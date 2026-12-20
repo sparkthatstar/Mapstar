@@ -25,7 +25,10 @@ import {
   MicOff,
   Video,
   PhoneCall,
+  Lock,
+  Phone,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
@@ -84,6 +87,47 @@ export default function SettingsView({
 
   // Expanded FAQ items state
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null)
+
+  // Phone privacy settings state
+  const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
+  const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    fetch('/api/privacy/phone')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.visibility) {
+          setPhoneVisibility(data.visibility)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
+
+  async function handleUpdatePhoneVisibility(next: 'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE') {
+    setPhoneVisibility(next)
+    setSavingPhonePrivacy(true)
+    try {
+      const res = await fetch('/api/privacy/phone', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visibility: next }),
+      })
+      if (res.ok) {
+        toast.success('Phone privacy setting updated')
+      } else {
+        toast.error('Failed to update phone privacy setting')
+      }
+    } catch {
+      toast.error('Network error updating phone privacy')
+    } finally {
+      setSavingPhonePrivacy(false)
+    }
+  }
 
   const checkPermissions = useCallback(async () => {
     // 1. Geolocation check
@@ -362,6 +406,63 @@ export default function SettingsView({
               </div>
             )}
           </div>
+        </div>
+
+        {/* Privacy & Contact Settings Section */}
+        <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div>
+            <h2 className="text-sm sm:text-base font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] flex items-center gap-2">
+              <Lock className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+              Privacy &amp; Contact
+            </h2>
+            <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-0.5">
+              Control who can reveal your phone number on your profile. Anti-scraping protection is always active.
+            </p>
+          </div>
+
+          {user ? (
+            <div className="p-4 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
+                  <Phone className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+                  <span>Phone Number Visibility</span>
+                </div>
+                <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
+                  {phoneVisibility === 'PRIVATE'
+                    ? 'Private: Only you and administrators can view your phone number.'
+                    : phoneVisibility === 'CONNECTIONS'
+                    ? 'Connections: Only users you have messaged or transacted with can reveal it.'
+                    : phoneVisibility === 'REGISTERED'
+                    ? 'Registered Users: Signed-in Mapstar members can request to reveal it.'
+                    : 'Everyone: Visitors can request to reveal it (rate-limited).'}
+                </p>
+              </div>
+              <select
+                value={phoneVisibility}
+                disabled={savingPhonePrivacy}
+                onChange={(e) => handleUpdatePhoneVisibility(e.target.value as any)}
+                className="h-9 px-3 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#101A2B] text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] cursor-pointer shrink-0"
+              >
+                <option value="PRIVATE">Private (Only Me &amp; Admin)</option>
+                <option value="CONNECTIONS">Connections / Interactions</option>
+                <option value="REGISTERED">Registered Users</option>
+                <option value="EVERYONE">Everyone</option>
+              </select>
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex items-center justify-between gap-3">
+              <p className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
+                Sign in to manage your phone number privacy settings.
+              </p>
+              <Button
+                size="sm"
+                onClick={() => onOpenAuth('login')}
+                className="h-8 px-3 text-xs font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl cursor-pointer"
+              >
+                Log In
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* 1. Device Permissions Section */}
