@@ -55,6 +55,21 @@ model User {
   referrals     Referral[]
   chatMessages  ChatMessage[]
 
+  groupChatsCreated        GroupChat[]             @relation("GroupChatCreator")
+  groupMemberships         GroupMember[]           @relation("GroupMemberships")
+  groupInvitesCreated      GroupInvite[]           @relation("GroupInviteCreator")
+  groupJoinRequests        GroupJoinRequest[]      @relation("GroupJoinRequests")
+  groupJoinRequestsReviewed GroupJoinRequest[]     @relation("GroupJoinRequestsReviewed")
+  groupMessages            GroupMessage[]          @relation("GroupMessages")
+  groupReactions           GroupReaction[]         @relation("GroupReactions")
+  groupPolls               GroupPoll[]             @relation("GroupPolls")
+  groupPollVotes           GroupPollVote[]         @relation("GroupPollVotes")
+  groupEvents              GroupEvent[]            @relation("GroupEvents")
+  groupEventRsvps          GroupEventRsvp[]        @relation("GroupEventRsvps")
+  groupNotifications       GroupNotification[]     @relation("GroupNotifications")
+  groupCalls               GroupCall[]             @relation("GroupCalls")
+  groupCallParticipants     GroupCallParticipant[]  @relation("GroupCallParticipants")
+
   @@index([role])
 }
 
@@ -558,4 +573,309 @@ model ChatMessage {
 
   @@index([channelId, createdAt])
   @@index([senderId])
+}
+
+// =====================================================================
+// Mapstar Group Chat (WhatsApp-style private groups)
+// =====================================================================
+
+enum GroupRole {
+  ADMIN
+  MEMBER
+}
+
+enum GroupMessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+  FILE
+  GIF
+  STICKER
+  POLL
+  EVENT
+  SYSTEM
+  CALL
+}
+
+enum GroupJoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum GroupRsvpStatus {
+  GOING
+  MAYBE
+  NOT_GOING
+}
+
+model GroupChat {
+  id                   String   @id @default(cuid())
+  name                 String
+  description          String?
+  avatarUrl            String?
+  createdById          String
+  createdBy            User     @relation("GroupChatCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @default(now()) @updatedAt
+
+  // Membership & permissions
+  maxMembers           Int      @default(256)
+  requireApproval      Boolean  @default(true)
+  isPrivate            Boolean  @default(true)
+  allowMemberInvites   Boolean  @default(true)
+  allowMemberPolls     Boolean  @default(true)
+  allowMemberEvents    Boolean  @default(true)
+  allowMemberMedia     Boolean  @default(true)
+  allowMemberPins      Boolean  @default(false)
+  allowMemberCalls     Boolean  @default(true)
+  disappearingSeconds  Int      @default(0)
+
+  members              GroupMember[]
+  invites              GroupInvite[]
+  joinRequests         GroupJoinRequest[]
+  messages             GroupMessage[]
+  polls                GroupPoll[]
+  events               GroupEvent[]
+  notifications        GroupNotification[]
+  calls                GroupCall[]
+
+  @@index([updatedAt])
+  @@index([createdById])
+}
+
+model GroupMember {
+  id              String    @id @default(cuid())
+  groupId         String
+  group           GroupChat @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User      @relation("GroupMemberships", fields: [userId], references: [id], onDelete: Cascade)
+  role            GroupRole @default(MEMBER)
+  label           String?
+  invitedById     String?
+  joinedAt        DateTime  @default(now())
+  lastReadAt      DateTime?
+  lastDeliveredAt DateTime?
+  lastSeenAt      DateTime?
+  typingUntil     DateTime?
+  notifications   String    @default("ALL")
+  mutedUntil      DateTime?
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@index([groupId, role])
+}
+
+model GroupInvite {
+  id          String    @id @default(cuid())
+  groupId     String
+  group       GroupChat @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  token       String    @unique
+  createdById String
+  createdBy   User      @relation("GroupInviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  maxUses     Int?
+  uses        Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([groupId])
+}
+
+model GroupJoinRequest {
+  id           String                 @id @default(cuid())
+  groupId      String
+  group        GroupChat              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User                   @relation("GroupJoinRequests", fields: [userId], references: [id], onDelete: Cascade)
+  status       GroupJoinRequestStatus @default(PENDING)
+  inviteId     String?
+  message      String?
+  reviewedById String?
+  reviewedBy   User?                  @relation("GroupJoinRequestsReviewed", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  createdAt    DateTime               @default(now())
+
+  @@unique([groupId, userId])
+  @@index([groupId, status])
+  @@index([userId])
+}
+
+model GroupMessage {
+  id             String           @id @default(cuid())
+  groupId        String
+  group          GroupChat        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User             @relation("GroupMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  senderName     String
+  senderRole     UserRole         @default(MEMBER)
+  type           GroupMessageType @default(TEXT)
+  content        String           @default("")
+  mediaUrl       String?
+  mediaMime      String?
+  mediaName      String?
+  mediaSize      Int?
+  durationSec    Float?
+  replyToId      String?
+  replyTo        GroupMessage?    @relation("GroupMessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        GroupMessage[]   @relation("GroupMessageReplies")
+  forwardedFrom  String?
+  mentions       String[]         @default([])
+  isDeleted      Boolean          @default(false)
+  editedAt       DateTime?
+  pinnedAt       DateTime?
+  pinnedById     String?
+  isAnnouncement Boolean          @default(false)
+  metadata       Json?
+  expiresAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
+
+  reactions      GroupReaction[]
+  poll           GroupPoll?
+  event          GroupEvent?
+
+  @@index([groupId, createdAt])
+  @@index([groupId, pinnedAt])
+  @@index([replyToId])
+  @@index([groupId, expiresAt])
+}
+
+model GroupReaction {
+  id        String       @id @default(cuid())
+  messageId String
+  message   GroupMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation("GroupReactions", fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime     @default(now())
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+}
+
+model GroupPoll {
+  id             String       @id @default(cuid())
+  groupId        String
+  group          GroupChat    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  messageId      String?      @unique
+  message        GroupMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  createdById    String
+  createdBy      User         @relation("GroupPolls", fields: [createdById], references: [id], onDelete: Cascade)
+  question       String
+  options        Json
+  allowsMultiple Boolean      @default(false)
+  closesAt       DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime     @default(now())
+  votes          GroupPollVote[]
+
+  @@index([groupId])
+}
+
+model GroupPollVote {
+  id        String    @id @default(cuid())
+  pollId    String
+  poll      GroupPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation("GroupPollVotes", fields: [userId], references: [id], onDelete: Cascade)
+  optionId  String
+  createdAt DateTime  @default(now())
+
+  @@unique([pollId, userId, optionId])
+  @@index([pollId])
+  @@index([userId])
+}
+
+model GroupEvent {
+  id               String       @id @default(cuid())
+  groupId          String
+  group            GroupChat    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  messageId        String?      @unique
+  message          GroupMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  createdById      String
+  createdBy        User         @relation("GroupEvents", fields: [createdById], references: [id], onDelete: Cascade)
+  title            String
+  description      String?
+  location         String?
+  startsAt         DateTime
+  endsAt           DateTime?
+  reminderMinutes  Int          @default(15)
+  reminderSentAt   DateTime?
+  createdAt        DateTime     @default(now())
+  rsvps            GroupEventRsvp[]
+
+  @@index([groupId, startsAt])
+  @@index([reminderSentAt, startsAt])
+}
+
+model GroupEventRsvp {
+  id             String          @id @default(cuid())
+  eventId        String
+  event          GroupEvent      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User            @relation("GroupEventRsvps", fields: [userId], references: [id], onDelete: Cascade)
+  status         GroupRsvpStatus  @default(GOING)
+  checkedInAt    DateTime?
+  checkedInById  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @default(now()) @updatedAt
+
+  @@unique([eventId, userId])
+  @@index([eventId])
+  @@index([userId])
+}
+
+model GroupNotification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation("GroupNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     GroupChat @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actorName String?
+  type      String
+  title     String
+  body      String?
+  data      Json?
+  count     Int       @default(1)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+
+  @@index([userId, readAt, createdAt])
+  @@index([userId, groupId, type])
+}
+
+model GroupCall {
+  id           String                  @id @default(cuid())
+  groupId      String
+  group        GroupChat               @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdById  String
+  createdBy    User                    @relation("GroupCalls", fields: [createdById], references: [id], onDelete: Cascade)
+  kind         String                  @default("VOICE")
+  roomName     String                  @unique
+  status       String                  @default("ACTIVE")
+  createdAt    DateTime                @default(now())
+  endedAt      DateTime?
+  participants GroupCallParticipant[]
+
+  @@index([groupId, status])
+  @@index([createdById])
+}
+
+model GroupCallParticipant {
+  id         String    @id @default(cuid())
+  callId     String
+  call       GroupCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation("GroupCallParticipants", fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt   DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  leftAt     DateTime?
+
+  @@unique([callId, userId])
+  @@index([callId])
+  @@index([userId])
 }

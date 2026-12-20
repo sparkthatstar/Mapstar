@@ -960,7 +960,7 @@ export default function Home() {
       {/* =========================================================================
           TOP NAVY HERO HEADER (Mapstar PRO)
          ========================================================================= */}
-      <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#071636] via-[#0D2352] to-[#16346E] text-white z-20 shadow-md">
+      <header className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#071636] via-[#0D2352] to-[#16346E] text-white z-20 shadow-md [padding-top:env(safe-area-inset-top)]">
         {/* Subtle atmospheric lighting & architectural depth */}
         <div
           aria-hidden="true"
@@ -976,28 +976,25 @@ export default function Home() {
             bottomTab === 'listings' ? 'py-7 sm:py-9' : 'py-3.5'
           }`}
         >
-          {/* Brand Logo + Mapstar PRO */}
-          <button
-            type="button"
-            onClick={() => {
-              setBottomTab('listings')
-              resetFilters()
-            }}
-            className="flex items-center gap-3 cursor-pointer group text-left select-none focus:outline-none"
-          >
-            <Mapstar3DIcon className="h-12 w-12 sm:h-13 sm:w-13 shrink-0 group-hover:scale-105 transition-transform" depth={8} />
+          {/* Brand Logo + Mapstar PRO (decorative — does not navigate on tap) */}
+          <div className="flex items-center gap-3 select-none">
+            <Mapstar3DIcon className="h-12 w-12 sm:h-13 sm:w-13 shrink-0" depth={8} />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <MapstarWordmark className="h-7 w-auto sm:h-8 drop-shadow-[0_1px_0_rgba(3,10,26,0.35)]" />
-                <span className="inline-flex items-center rounded-md bg-gradient-to-b from-[#F5D76E] to-[#D4AF37] px-2 py-0.5 text-[10px] font-black tracking-wider text-[#0F1E3D] shadow-sm">
+              <div className="flex items-center gap-2.5">
+                <MapstarWordmark fontSize={29} className="h-9 w-auto sm:h-10 drop-shadow-[0_1px_0_rgba(3,10,26,0.35)]" />
+                <span className="inline-flex items-center rounded-full bg-gradient-to-b from-[#FFE27A] via-[#FFC93C] to-[#EFA500] px-3 py-1 text-[11px] font-black italic tracking-[0.08em] text-[#0B1A36] shadow-[0_2px_6px_rgba(0,0,0,0.25)]">
                   PRO
                 </span>
               </div>
-              <p className="text-[12px] sm:text-[13px] text-blue-100/90 font-medium mt-1 truncate">
-                Properties, Vehicles &amp; Marketplace
-              </p>
+              <div className="mt-0.5 flex items-center gap-2">
+                <span className="h-[2px] w-5 sm:w-7 rounded-full bg-gradient-to-r from-[#C9A227]/0 to-[#C9A227]" />
+                <p className="text-[11px] sm:text-[12px] text-blue-100/90 font-medium italic truncate">
+                  Properties, Vehicles &amp; Marketplace
+                </p>
+                <span className="h-[2px] w-5 sm:w-7 rounded-full bg-gradient-to-l from-[#C9A227]/0 to-[#C9A227]" />
+              </div>
             </div>
-          </button>
+          </div>
 
         </div>
       </header>
@@ -1759,3 +1756,4 @@ function EmptyState({
     </div>
   )
 }
+

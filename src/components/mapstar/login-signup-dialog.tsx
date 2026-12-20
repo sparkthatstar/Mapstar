@@ -271,7 +271,7 @@ export default function LoginSignupDialog({
         <div className="bg-gradient-to-r from-[#1B2B45] via-[#223250] to-[#14213A] px-6 py-5 text-white border-b border-[#223250]">
           <div className="flex items-center gap-2 mb-1.5">
             <MapstarAppIcon className="h-7 w-7 shadow-sm" />
-            <MapstarWordmark className="h-[22px] w-auto" />
+            <MapstarWordmark className="h-7 w-auto" />
           </div>
 
           <DialogTitle className="text-xl font-semibold text-white">
@@ -668,3 +668,4 @@ export default function LoginSignupDialog({
     </Dialog>
   )
 }
+

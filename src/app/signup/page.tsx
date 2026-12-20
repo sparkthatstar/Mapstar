@@ -65,7 +65,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="mapstar-ambient min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
+    <div className="mapstar-ambient min-h-screen [padding-top:env(safe-area-inset-top)] bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="mb-4">
           <Link
@@ -78,7 +78,7 @@ export default function SignupPage() {
 
         <div className="flex items-center justify-center gap-2 mb-2">
           <Mapstar3DIcon className="h-9 w-9 shrink-0" depth={6} />
-          <MapstarWordmark tone="gold" className="h-8 w-auto" />
+          <MapstarWordmark tone="gold" className="h-10 w-auto" />
         </div>
         <div className="gold-rule mx-auto mt-3 w-28" />
         <h2 className="text-center text-xl font-bold tracking-tight text-[#0F1B2D] dark:text-white">
@@ -208,3 +208,4 @@ export default function SignupPage() {
     </div>
   )
 }
+
