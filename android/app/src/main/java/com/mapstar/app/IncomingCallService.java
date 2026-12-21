@@ -93,7 +93,6 @@ public class IncomingCallService extends Service {
         return START_NOT_STICKY;
     }
 
-    @Override
     public void onTimeout() {
         stopSelf();
     }
