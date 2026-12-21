@@ -176,7 +176,14 @@ function verifyUserSessionCookiePayload(
   const parts = cookieValue.split('.')
   if (parts.length !== 2) return null
   const [serialized, sig] = parts
-  const expectedSig = sign(serialized)
+  let expectedSig: string
+  try {
+    expectedSig = sign(serialized)
+  } catch {
+    // USER_SESSION_SECRET missing/misconfigured: fail closed as "no session"
+    // instead of throwing through every authenticated route.
+    return null
+  }
 
   try {
     const ok = timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))
