@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
 import { db } from '@/lib/db'
-import { getDiditConfig } from '@/lib/kyc/didit'
+import { getDiditConfig, getDiditKeyMode } from '@/lib/kyc/didit'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,6 +25,8 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       configured: Boolean(getDiditConfig()),
+      mode: getDiditKeyMode(),
+      webhookConfigured: Boolean((process.env.DIDIT_WEBHOOK_SECRET || '').trim()),
       verified: Boolean(user.ninVerified || user.bvnVerified),
       session: session
         ? {

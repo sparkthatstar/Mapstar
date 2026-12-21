@@ -31,6 +31,21 @@ export interface DiditConfig {
   workflowId: string
 }
 
+export type DiditKeyMode = 'live' | 'sandbox' | 'unknown'
+
+/**
+ * Which Didit environment the configured API key belongs to, inferred from
+ * the documented key prefixes. Never returns or logs the key itself.
+ * `sk_live_` = live application, `sk_test_` = sandbox application.
+ */
+export function getDiditKeyMode(): DiditKeyMode {
+  const apiKey = (process.env.DIDIT_API_KEY || '').trim()
+  if (!apiKey) return 'unknown'
+  if (apiKey.startsWith('sk_test_')) return 'sandbox'
+  if (apiKey.startsWith('sk_live_')) return 'live'
+  return 'unknown'
+}
+
 /**
  * Returns Didit credentials from env, or null when not configured yet.
  * Required env vars: DIDIT_API_KEY, DIDIT_WORKFLOW_ID
