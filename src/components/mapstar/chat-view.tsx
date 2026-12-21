@@ -2251,13 +2251,13 @@ export default function ChatView({
                     }
                   }}
                   title={dmProfileUserId ? `View ${activeDM?.name}'s profile` : undefined}
-                  className={`text-sm font-bold text-[#0F1B2D] truncate ${dmProfileUserId ? 'cursor-pointer hover:underline' : ''}`}
+                  className={`text-base font-bold text-[#0F1B2D] truncate ${dmProfileUserId ? 'cursor-pointer hover:underline' : ''}`}
                 >
                   {activeChatOpen ? conversationTitle : 'Mapstar Socials'}
                 </h1>
                 <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" title="Live Connection" />
               </div>
-              <p className="text-[10px] text-[#5F7291] truncate">
+              <p className="text-[12px] text-[#5F7291] truncate">
                 {activeChatOpen ? conversationSubtitle : 'Chats, Groups & Communities'}
               </p>
             </div>
@@ -2279,7 +2279,7 @@ export default function ChatView({
                 setIsMuted(next)
                 toast.info(next ? 'Notifications muted for this conversation' : 'Notifications unmuted')
               }}
-              className={`h-7 px-2 text-xs font-semibold rounded-lg transition cursor-pointer border ${
+              className={`h-7 px-2 text-[15px] font-semibold rounded-lg transition cursor-pointer border ${
                 isMuted
                   ? 'bg-amber-100/80 border-amber-200 text-amber-900 hover:bg-amber-100'
                   : 'bg-white border-[#DCE7F7] text-[#5F7291] hover:text-[#0F1B2D]'
@@ -2297,7 +2297,7 @@ export default function ChatView({
               variant="outline"
               size="sm"
               onClick={() => setReportModalOpen(true)}
-              className="h-7 px-2 border-slate-300 bg-white text-[#5F7291] hover:text-rose-600 hover:border-rose-300 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1"
+              className="h-7 px-2 border-slate-300 bg-white text-[#5F7291] hover:text-rose-600 hover:border-rose-300 text-[15px] font-semibold rounded-lg cursor-pointer flex items-center gap-1"
               title="Report this channel to Mapstar Trust & Safety"
             >
               <Flag className="h-3 w-3 text-rose-500" />
@@ -2313,7 +2313,7 @@ export default function ChatView({
                   variant="outline"
                   size="sm"
                   onClick={handleLeaveGroup}
-                  className="h-7 px-2 bg-emerald-50 text-emerald-800 border-emerald-300 text-xs font-bold rounded-lg cursor-pointer hover:bg-emerald-100 flex items-center gap-1"
+                  className="h-7 px-2 bg-emerald-50 text-emerald-800 border-emerald-300 text-[15px] font-bold rounded-lg cursor-pointer hover:bg-emerald-100 flex items-center gap-1"
                   title="You are a member. Click to leave group."
                 >
                   <Check className="h-3 w-3 text-emerald-600" />
@@ -2323,7 +2323,7 @@ export default function ChatView({
                 <Button
                   size="sm"
                   onClick={handleJoinGroup}
-                  className="h-7 px-2.5 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1"
+                  className="h-7 px-2.5 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[15px] font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1"
                 >
                   <Plus className="h-3 w-3" />
                   <span>Join</span>
@@ -2339,7 +2339,7 @@ export default function ChatView({
                 variant={activeBroadcast.hasSubscribed ? 'outline' : 'default'}
                 size="sm"
                 onClick={handleToggleSubscribeChannel}
-                className={`h-7 px-2.5 text-xs font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1 ${
+                className={`h-7 px-2.5 text-[15px] font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1 ${
                   activeBroadcast.hasSubscribed
                     ? 'bg-amber-50 text-[#3B6FE0] border-amber-200 hover:bg-amber-100'
                     : 'bg-[#3B6FE0] hover:bg-[#2A54BF] text-white'
@@ -2371,7 +2371,7 @@ export default function ChatView({
                 setAdminModReason('')
                 setAdminModModalOpen(true)
               }}
-              className="h-7 px-2 border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold rounded-lg cursor-pointer flex items-center gap-1"
+              className="h-7 px-2 border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[15px] font-bold rounded-lg cursor-pointer flex items-center gap-1"
               title="Admin: Ban, Suspend, Reinstate, or Delete group"
             >
               <ShieldAlert className="h-3 w-3 text-rose-600" />
@@ -2408,7 +2408,7 @@ export default function ChatView({
                   setActiveCallTarget(target)
                 }
               }}
-              className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow-xs flex items-center gap-1"
+              className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[15px] font-bold cursor-pointer shadow-xs flex items-center gap-1"
               title="Start private in-app voice call"
             >
               <Phone className="h-3 w-3" />
@@ -2445,7 +2445,7 @@ export default function ChatView({
                   setActiveCallTarget(target)
                 }
               }}
-              className="h-7 px-2.5 rounded-lg bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer shadow-xs flex items-center gap-1"
+              className="h-7 px-2.5 rounded-lg bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[15px] font-bold cursor-pointer shadow-xs flex items-center gap-1"
               title="Start private in-app video call"
             >
               <Video className="h-3 w-3" />
@@ -2459,7 +2459,7 @@ export default function ChatView({
               variant="outline"
               size="sm"
               onClick={() => setStarPowerCleanOpen(true)}
-              className="h-7 px-2 border-amber-200 bg-amber-50 text-[#3B6FE0] hover:bg-amber-100 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1"
+              className="h-7 px-2 border-amber-200 bg-amber-50 text-[#3B6FE0] hover:bg-amber-100 text-[15px] font-semibold rounded-lg cursor-pointer flex items-center gap-1"
               title="Star Power: Manage chat storage & free up space"
             >
               <Database className="h-3 w-3" />
@@ -2474,7 +2474,7 @@ export default function ChatView({
               size="sm"
               onClick={handleClearActiveDMText}
               disabled={purging}
-              className="h-7 px-2 border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold rounded-lg cursor-pointer flex items-center gap-1"
+              className="h-7 px-2 border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 text-[15px] font-semibold rounded-lg cursor-pointer flex items-center gap-1"
               title="Clear all text in this DM to save Supabase storage"
             >
               <Trash2 className="h-3 w-3 text-rose-600" />
@@ -2517,18 +2517,18 @@ export default function ChatView({
               }`}
             >
               <div className="relative shrink-0">
-                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] text-white flex items-center justify-center font-bold text-sm shadow-md shadow-[#3B6FE0]/20 ring-1 ring-[#C9A227]/50 ring-offset-1 ring-offset-white">
+                <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] text-white flex items-center justify-center font-bold text-base shadow-md shadow-[#3B6FE0]/20 ring-1 ring-[#C9A227]/50 ring-offset-1 ring-offset-white">
                   <Globe className="h-5 w-5 text-white/90" />
                 </div>
                 <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-white animate-pulse" title="Live Global Feed" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-extrabold text-[#0F1B2D] truncate">World Square</span>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full shrink-0">Live</span>
+                  <span className="text-[15px] font-extrabold text-[#0F1B2D] truncate">World Square</span>
+                  <span className="text-[12px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-full shrink-0">Live</span>
                 </div>
-                <p className="text-[11px] text-[#5F7291] truncate mt-0.5">Live for everyone, communicate respectfully</p>
-                <div className="flex items-center gap-1.5 text-[10px] text-[#3B6FE0] mt-1 font-medium min-w-0">
+                <p className="text-[13px] text-[#5F7291] truncate mt-0.5">Live for everyone, communicate respectfully</p>
+                <div className="flex items-center gap-1.5 text-[12px] text-[#3B6FE0] mt-1 font-medium min-w-0">
                   <Radio className="h-2.5 w-2.5 text-emerald-600 animate-pulse shrink-0" />
                   <span className="truncate">{worldPreviewText}</span>
                 </div>
@@ -2545,7 +2545,7 @@ export default function ChatView({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search chats, groups, DMs..."
-                  className="pl-8 pr-7 h-8.5 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl focus-visible:ring-1 focus-visible:ring-[#3B6FE0]"
+                  className="pl-8 pr-7 h-8.5 text-[15px] bg-[#F6F9FF] border-[#DCE7F7] rounded-xl focus-visible:ring-1 focus-visible:ring-[#3B6FE0]"
                 />
                 {searchQuery && (
                   <button
@@ -2575,11 +2575,11 @@ export default function ChatView({
             </div>
 
             {/* Filter Pills (All / DMs / Groups / Channels / Admin Vault) */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar text-xs">
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar text-[15px]">
               <button
                 type="button"
                 onClick={() => setChatFilter('all')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap transition cursor-pointer ${
                   chatFilter === 'all'
                     ? 'bg-[#3B6FE0] text-white shadow-xs'
                     : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
@@ -2591,7 +2591,7 @@ export default function ChatView({
               <button
                 type="button"
                 onClick={() => setChatFilter('dms')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
                   chatFilter === 'dms'
                     ? 'bg-[#3B6FE0] text-white shadow-xs'
                     : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
@@ -2600,7 +2600,7 @@ export default function ChatView({
                 <MessageSquare className="h-3 w-3" />
                 <span>DMs</span>
                 {dms.length > 0 && (
-                  <span className={`text-[9px] px-1 rounded-full font-bold ${
+                  <span className={`text-[11px] px-1 rounded-full font-bold ${
                     chatFilter === 'dms' ? 'bg-amber-200 text-amber-950' : 'bg-[#DCE7F7] text-[#3B6FE0]'
                   }`}>
                     {dms.length}
@@ -2611,7 +2611,7 @@ export default function ChatView({
               <button
                 type="button"
                 onClick={() => setChatFilter('groups')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
                   chatFilter === 'groups'
                     ? 'bg-[#3B6FE0] text-white shadow-xs'
                     : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
@@ -2620,7 +2620,7 @@ export default function ChatView({
                 <Users className="h-3 w-3" />
                 <span>Groups</span>
                 {groups.length > 0 && (
-                  <span className={`text-[9px] px-1 rounded-full font-bold ${
+                  <span className={`text-[11px] px-1 rounded-full font-bold ${
                     chatFilter === 'groups' ? 'bg-amber-200 text-amber-950' : 'bg-[#DCE7F7] text-[#3B6FE0]'
                   }`}>
                     {groups.length}
@@ -2631,7 +2631,7 @@ export default function ChatView({
               <button
                 type="button"
                 onClick={() => setChatFilter('channels')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
                   chatFilter === 'channels'
                     ? 'bg-[#3B6FE0] text-white shadow-xs'
                     : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
@@ -2640,7 +2640,7 @@ export default function ChatView({
                 <Radio className="h-3 w-3" />
                 <span>Channels</span>
                 {channels.length > 0 && (
-                  <span className={`text-[9px] px-1 rounded-full font-bold ${
+                  <span className={`text-[11px] px-1 rounded-full font-bold ${
                     chatFilter === 'channels' ? 'bg-amber-200 text-amber-950' : 'bg-[#DCE7F7] text-[#3B6FE0]'
                   }`}>
                     {channels.length}
@@ -2655,7 +2655,7 @@ export default function ChatView({
                     setChatFilter('admin_dms')
                     fetchAdminDMs()
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
                     chatFilter === 'admin_dms'
                       ? 'bg-rose-700 text-white shadow-xs'
                       : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
@@ -2673,7 +2673,7 @@ export default function ChatView({
           <div className="flex-1 overflow-y-auto divide-y divide-[#DCE7F7]/60 pb-24 md:pb-20">
             {/* User-facing End-to-End Encryption Banner (Shown when in DMs filter) */}
             {chatFilter === 'dms' && (
-              <div className="m-2.5 p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-center text-[10px] text-[#3B6FE0] flex items-center justify-center gap-1.5 shadow-2xs">
+              <div className="m-2.5 p-2 bg-amber-50/80 border border-amber-200/80 rounded-xl text-center text-[12px] text-[#3B6FE0] flex items-center justify-center gap-1.5 shadow-2xs">
                 <Lock className="h-3 w-3 text-emerald-600 shrink-0" />
                 <span><strong>End-to-End Encrypted</strong> · Messages in direct chats are private and secure</span>
               </div>
@@ -2681,7 +2681,7 @@ export default function ChatView({
 
             {/* Admin Vault Indicator */}
             {isAdmin && (chatFilter === 'all' || chatFilter === 'admin_dms') && (
-              <div className="mx-2.5 my-2 px-2.5 py-1.5 bg-[#16233A] border border-[#223250] rounded-xl text-[10px] text-amber-300 flex items-center justify-between shadow-xs">
+              <div className="mx-2.5 my-2 px-2.5 py-1.5 bg-[#16233A] border border-[#223250] rounded-xl text-[12px] text-amber-300 flex items-center justify-between shadow-xs">
                 <span className="font-bold flex items-center gap-1.5">
                   <Shield className="h-3.5 w-3.5 text-amber-400" /> Admin Vault Active ({dms.length} DMs)
                 </span>
@@ -2689,7 +2689,7 @@ export default function ChatView({
                   <button
                     type="button"
                     onClick={() => setBroadcastOpen(true)}
-                    className="px-2 py-0.5 rounded-md bg-amber-500 text-[#16233A] hover:bg-amber-400 font-bold cursor-pointer text-[10px] flex items-center gap-1"
+                    className="px-2 py-0.5 rounded-md bg-amber-500 text-[#16233A] hover:bg-amber-400 font-bold cursor-pointer text-[12px] flex items-center gap-1"
                   >
                     <Megaphone className="h-3 w-3" />
                     Broadcast
@@ -2697,7 +2697,7 @@ export default function ChatView({
                   <button
                     type="button"
                     onClick={fetchAdminDMs}
-                    className="underline text-amber-400 hover:text-white cursor-pointer text-[10px]"
+                    className="underline text-amber-400 hover:text-white cursor-pointer text-[12px]"
                   >
                     Sync Platform DMs
                   </button>
@@ -2722,7 +2722,7 @@ export default function ChatView({
                         isSelected ? 'bg-[#F6F9FF] border-l-4 border-l-[#3B6FE0]' : ''
                       }`}
                     >
-                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm">
                         {dm.name.substring(0, 2).toUpperCase()}
                         {dm.verified && (
                           <CheckCircle2 className="h-3.5 w-3.5 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#3B6FE0] rounded-full ring-1 ring-white" />
@@ -2730,17 +2730,17 @@ export default function ChatView({
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold text-[#0F1B2D] truncate">{dm.name}</span>
-                          <span className="text-[10px] text-[#5F7291] shrink-0 font-medium">{dm.lastTime || 'Active'}</span>
+                          <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{dm.name}</span>
+                          <span className="text-[12px] text-[#5F7291] shrink-0 font-medium">{dm.lastTime || 'Active'}</span>
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
                           {dm.listingTitle && (
-                            <span className="text-[9px] text-[#3B6FE0] truncate max-w-[140px] font-medium bg-amber-50 px-1 rounded">
+                            <span className="text-[11px] text-[#3B6FE0] truncate max-w-[140px] font-medium bg-amber-50 px-1 rounded">
                               {dm.listingTitle}
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#5F7291] truncate mt-1">
+                        <p className="text-[13px] text-[#5F7291] truncate mt-1">
                           {dm.lastMessage || 'Direct inquiry'}
                         </p>
                       </div>
@@ -2762,7 +2762,7 @@ export default function ChatView({
                         New
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[10px] text-[#5F7291] leading-relaxed">
+                    <p className="mt-0.5 text-[12px] text-[#5F7291] leading-relaxed">
                       WhatsApp-style invite-only groups with photos, documents, voice notes, polls, events, group calls
                       and admin controls.
                     </p>
@@ -2820,40 +2820,40 @@ export default function ChatView({
                         isSelected ? 'bg-[#F6F9FF] border-l-4 border-l-[#3B6FE0]' : ''
                       }`}
                     >
-                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-800 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-800 text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm">
                         <Users className="h-5 w-5 text-emerald-200" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold text-[#0F1B2D] truncate">{grp.name}</span>
-                          <span className="text-[10px] text-[#5F7291] shrink-0 font-medium">{grp.lastTime || 'Active'}</span>
+                          <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{grp.name}</span>
+                          <span className="text-[12px] text-[#5F7291] shrink-0 font-medium">{grp.lastTime || 'Active'}</span>
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#3B6FE0]">
+                          <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#3B6FE0]">
                             {grp.category}
                           </span>
-                          <span className="text-[9px] text-[#5F7291]">
+                          <span className="text-[11px] text-[#5F7291]">
                             {grp.membersCount} members
                           </span>
                           {grp.status === 'SUSPENDED' ? (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 flex items-center gap-0.5">
+                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 flex items-center gap-0.5">
                               <AlertTriangle className="h-2.5 w-2.5 text-amber-600" /> Suspended
                             </span>
                           ) : grp.status === 'BANNED' ? (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-900 flex items-center gap-0.5">
+                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-900 flex items-center gap-0.5">
                               <ShieldAlert className="h-2.5 w-2.5 text-rose-600" /> Banned
                             </span>
                           ) : grp.hasJoined ? (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 flex items-center gap-0.5">
+                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 flex items-center gap-0.5">
                               <Check className="h-2.5 w-2.5 text-emerald-600" /> Joined
                             </span>
                           ) : (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700">
+                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-slate-100 text-slate-700">
                               Public Group
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#5F7291] truncate mt-1">
+                        <p className="text-[13px] text-[#5F7291] truncate mt-1">
                           {grp.lastMessage || grp.desc}
                         </p>
                       </div>
@@ -2879,35 +2879,35 @@ export default function ChatView({
                         isSelected ? 'bg-[#F6F9FF] border-l-4 border-l-[#3B6FE0]' : ''
                       }`}
                     >
-                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
+                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm">
                         <Radio className="h-5 w-5 text-white/90" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold text-[#0F1B2D] truncate">{chan.name}</span>
-                          <span className="text-[10px] text-[#5F7291] shrink-0 font-medium">{chan.lastTime || 'Active'}</span>
+                          <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{chan.name}</span>
+                          <span className="text-[12px] text-[#5F7291] shrink-0 font-medium">{chan.lastTime || 'Active'}</span>
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#3B6FE0]">
+                          <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#3B6FE0]">
                             {chan.badgeText}
                           </span>
                           {chan.status === 'SUSPENDED' && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900">
+                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900">
                               Suspended
                             </span>
                           )}
                           {chan.status === 'BANNED' && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-900">
+                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-900">
                               Banned
                             </span>
                           )}
                           {chan.hasSubscribed && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
+                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
                               Subscribed ✓
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#5F7291] truncate mt-1">
+                        <p className="text-[13px] text-[#5F7291] truncate mt-1">
                           {chan.lastMessage || chan.desc}
                         </p>
                       </div>
@@ -2918,7 +2918,7 @@ export default function ChatView({
             {/* Admin DM Surveillance List (Shown only in 'admin_dms' filter) */}
             {isAdmin && chatFilter === 'admin_dms' && (
               <div>
-                <div className="m-2.5 p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900/60 rounded-xl text-center text-[10px] text-rose-900 dark:text-rose-200 flex items-center justify-between shadow-2xs">
+                <div className="m-2.5 p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-900/60 rounded-xl text-center text-[12px] text-rose-900 dark:text-rose-200 flex items-center justify-between shadow-2xs">
                   <span className="font-bold flex items-center gap-1.5">
                     <Shield className="h-3.5 w-3.5 text-rose-600 animate-pulse" />
                     <span>Admin Oversight Vault ({adminDMs.length} Active DMs)</span>
@@ -2934,14 +2934,14 @@ export default function ChatView({
                 {/* Admin directory: landlords & agents with their listings */}
                 <div className="border-b border-[#DCE7F7]/60 bg-emerald-50/40 dark:bg-emerald-950/20">
                   <div className="px-3 py-2 flex items-center justify-between">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                    <span className="text-[12px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                       <Briefcase className="h-3.5 w-3.5" />
                       Landlords &amp; Agents
                     </span>
                     <button
                       type="button"
                       onClick={fetchAdminListers}
-                      className="underline text-emerald-700 hover:text-emerald-900 font-semibold cursor-pointer text-[10px]"
+                      className="underline text-emerald-700 hover:text-emerald-900 font-semibold cursor-pointer text-[12px]"
                     >
                       {loadingAdminListers ? 'Loading…' : 'Sync'}
                     </button>
@@ -2951,7 +2951,7 @@ export default function ChatView({
                       value={adminListerQuery}
                       onChange={(e) => setAdminListerQuery(e.target.value)}
                       placeholder="Search landlords or agents by name, email, phone..."
-                      className="h-8 text-[11px] bg-white border-[#DCE7F7] rounded-lg"
+                      className="h-8 text-[13px] bg-white border-[#DCE7F7] rounded-lg"
                     />
                   </div>
                   <div className="max-h-64 overflow-y-auto divide-y divide-[#DCE7F7]/40">
@@ -2970,15 +2970,15 @@ export default function ChatView({
                         <div key={lister.id} className="p-2.5">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
-                              <div className="h-8 w-8 rounded-full bg-emerald-700 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                              <div className="h-8 w-8 rounded-full bg-emerald-700 text-white flex items-center justify-center text-[12px] font-bold shrink-0">
                                 {(lister.fullName || lister.email || 'U').substring(0, 2).toUpperCase()}
                               </div>
                               <div className="min-w-0">
-                                <div className="text-[11px] font-bold text-[#0F1B2D] truncate">
+                                <div className="text-[13px] font-bold text-[#0F1B2D] truncate">
                                   {lister.fullName || lister.email || 'User'}
                                 </div>
                                 <div className="flex items-center gap-1 mt-0.5">
-                                  <span className="text-[9px] text-[#5F7291]">
+                                  <span className="text-[11px] text-[#5F7291]">
                                     {lister.listingsCount || 0} listing{(lister.listingsCount || 0) === 1 ? '' : 's'}
                                   </span>
                                 </div>
@@ -2987,7 +2987,7 @@ export default function ChatView({
                             <Button
                               size="sm"
                               onClick={() => handleSelectUserToDM(lister)}
-                              className="h-6 text-[10px] bg-emerald-700 hover:bg-emerald-600 text-white px-2 shrink-0 cursor-pointer"
+                              className="h-6 text-[12px] bg-emerald-700 hover:bg-emerald-600 text-white px-2 shrink-0 cursor-pointer"
                             >
                               <MessageSquare className="h-3 w-3 mr-1" />
                               Message
@@ -3003,11 +3003,11 @@ export default function ChatView({
                                   className="w-full text-left px-2 py-1 rounded-lg bg-white border border-[#DCE7F7]/70 hover:border-emerald-500 transition flex items-center justify-between gap-2 cursor-pointer"
                                   title="Open a DM with this listing attached"
                                 >
-                                  <span className="text-[10px] text-[#0F1B2D] truncate">
+                                  <span className="text-[12px] text-[#0F1B2D] truncate">
                                     🏠 {li.title || 'Property listing'}
                                     {li.area ? ` · ${li.area}` : ''}
                                   </span>
-                                  <span className="text-[9px] font-bold text-emerald-700 shrink-0">
+                                  <span className="text-[11px] font-bold text-emerald-700 shrink-0">
                                     Discuss
                                   </span>
                                 </button>
@@ -3017,7 +3017,7 @@ export default function ChatView({
                         </div>
                       ))}
                     {!loadingAdminListers && adminListers.length === 0 && (
-                      <div className="p-4 text-center text-[10px] text-[#5F7291]">
+                      <div className="p-4 text-center text-[12px] text-[#5F7291]">
                         No landlords or agents registered yet.
                       </div>
                     )}
@@ -3040,27 +3040,27 @@ export default function ChatView({
                             isSelected ? 'bg-rose-100/70 border-l-4 border-l-rose-700' : ''
                           }`}
                         >
-                          <div className="relative h-10 w-10 rounded-full bg-rose-700 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                          <div className="relative h-10 w-10 rounded-full bg-rose-700 text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-xs">
                             <MessageSquare className="h-4 w-4" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-[#0F1B2D] truncate">
+                              <span className="text-[15px] font-bold text-[#0F1B2D] truncate">
                                 {dm.title}
                               </span>
-                              <span className="text-[10px] text-[#5F7291] shrink-0">
+                              <span className="text-[12px] text-[#5F7291] shrink-0">
                                 {dm.lastTime ? new Date(dm.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Active'}
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800">
+                              <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800">
                                 {dm.messageCount} msgs
                               </span>
-                              <span className="text-[10px] text-[#3B6FE0] truncate">
+                              <span className="text-[12px] text-[#3B6FE0] truncate">
                                 {dm.senderName}
                               </span>
                             </div>
-                            <p className="text-[11px] text-[#5F7291] truncate mt-1">
+                            <p className="text-[13px] text-[#5F7291] truncate mt-1">
                               {dm.lastMessage || 'Direct inquiry'}
                             </p>
                           </div>
@@ -3071,7 +3071,7 @@ export default function ChatView({
                   {adminDMs.length === 0 && (
                     <div className="p-8 text-center text-[#5F7291]">
                       <Shield className="h-8 w-8 mx-auto text-rose-700/40 mb-2" />
-                      <p className="text-xs font-semibold">
+                      <p className="text-[15px] font-semibold">
                         {loadingAdminDMs ? 'Loading platform DMs...' : 'No private direct messages on platform yet'}
                       </p>
                     </div>
@@ -3084,15 +3084,15 @@ export default function ChatView({
             {chatFilter === 'all' && dms.length === 0 && groups.length === 0 && channels.length === 0 && (
               <div className="p-8 text-center text-[#5F7291]">
                 <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
-                <p className="text-xs font-semibold">No private chats yet</p>
-                <p className="text-[11px] text-[#5F7291] mt-1">
+                <p className="text-[15px] font-semibold">No private chats yet</p>
+                <p className="text-[13px] text-[#5F7291] mt-1">
                   World Square is live — jump in, or start a private chat with a landlord or agent.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <Button
                     size="sm"
                     onClick={openWorldChat}
-                    className="h-8 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-semibold cursor-pointer"
+                    className="h-8 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[15px] font-semibold cursor-pointer"
                   >
                     <Globe className="h-3.5 w-3.5 mr-1" /> Open World Square
                   </Button>
@@ -3100,7 +3100,7 @@ export default function ChatView({
                     size="sm"
                     variant="outline"
                     onClick={() => setCreateDMOpen(true)}
-                    className="h-8 text-xs font-semibold cursor-pointer"
+                    className="h-8 text-[15px] font-semibold cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5 mr-1" /> New Direct Message
                   </Button>
@@ -3111,14 +3111,14 @@ export default function ChatView({
             {chatFilter === 'dms' && dms.length === 0 && (
               <div className="p-8 text-center text-[#5F7291]">
                 <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
-                <p className="text-xs font-semibold">No direct messages yet</p>
-                <p className="text-[11px] text-[#5F7291] mt-1">
+                <p className="text-[15px] font-semibold">No direct messages yet</p>
+                <p className="text-[13px] text-[#5F7291] mt-1">
                   Start a direct chat with a landlord, agent, or member.
                 </p>
                 <Button
                   size="sm"
                   onClick={() => setCreateDMOpen(true)}
-                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-xs font-semibold cursor-pointer"
+                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-[15px] font-semibold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Start Direct Message
                 </Button>
@@ -3128,14 +3128,14 @@ export default function ChatView({
             {chatFilter === 'groups' && groups.length === 0 && (
               <div className="p-8 text-center text-[#5F7291]">
                 <Users className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
-                <p className="text-xs font-semibold">No groups yet</p>
-                <p className="text-[11px] text-[#5F7291] mt-1">
+                <p className="text-[15px] font-semibold">No groups yet</p>
+                <p className="text-[13px] text-[#5F7291] mt-1">
                   Create the first campus or lodge community group!
                 </p>
                 <Button
                   size="sm"
                   onClick={() => setCreateGroupOpen(true)}
-                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-xs font-semibold cursor-pointer"
+                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-[15px] font-semibold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Create Group
                 </Button>
@@ -3145,14 +3145,14 @@ export default function ChatView({
             {chatFilter === 'channels' && channels.length === 0 && (
               <div className="p-8 text-center text-[#5F7291]">
                 <Radio className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
-                <p className="text-xs font-semibold">No channels yet</p>
-                <p className="text-[11px] text-[#5F7291] mt-1">
+                <p className="text-[15px] font-semibold">No channels yet</p>
+                <p className="text-[13px] text-[#5F7291] mt-1">
                   Create an official channel to broadcast property vacancies and inspection alerts.
                 </p>
                 <Button
                   size="sm"
                   onClick={() => setCreateChannelOpen(true)}
-                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-xs font-semibold cursor-pointer"
+                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-[15px] font-semibold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Create Channel
                 </Button>
@@ -3172,9 +3172,9 @@ export default function ChatView({
                     setFabOpen(false)
                     setCreateDMOpen(true)
                   }}
-                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-[15px] font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >
-                  <span className="text-[11px] font-bold text-[#3B6FE0]">
+                  <span className="text-[13px] font-bold text-[#3B6FE0]">
                     New Direct Message
                   </span>
                   <div className="h-8 w-8 rounded-xl bg-amber-100 text-[#3B6FE0] flex items-center justify-center shadow-xs">
@@ -3189,9 +3189,9 @@ export default function ChatView({
                     setFabOpen(false)
                     setCreateGroupOpen(true)
                   }}
-                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-[15px] font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >
-                  <span className="text-[11px] font-bold text-[#3B6FE0]">
+                  <span className="text-[13px] font-bold text-[#3B6FE0]">
                     New Community Group
                   </span>
                   <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-xs">
@@ -3206,9 +3206,9 @@ export default function ChatView({
                     setFabOpen(false)
                     setCreateChannelOpen(true)
                   }}
-                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-xs font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-[15px] font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >
-                  <span className="text-[11px] font-bold text-[#3B6FE0]">
+                  <span className="text-[13px] font-bold text-[#3B6FE0]">
                     New Broadcast Channel
                   </span>
                   <div className="h-8 w-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shadow-xs">
@@ -3253,8 +3253,8 @@ export default function ChatView({
               <div className="h-16 w-16 mx-auto rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center mb-3 text-[#3B6FE0] shadow-xs">
                 <MessageSquare className="h-8 w-8" />
               </div>
-              <h3 className="text-sm font-bold text-[#0F1B2D]">Mapstar Socials</h3>
-              <p className="text-xs text-[#5F7291] mt-1">
+              <h3 className="text-base font-bold text-[#0F1B2D]">Mapstar Socials</h3>
+              <p className="text-[15px] text-[#5F7291] mt-1">
                 Select a direct message or group from the list, or tap World Square to start chatting.
               </p>
             </div>
@@ -3262,7 +3262,7 @@ export default function ChatView({
             <>
               {/* Optional Active Lodge Context Header */}
               {activeTab === 'dms' && activeDM?.listingId && (
-                <div className="shrink-0 bg-amber-50/70 border-b border-amber-200/60 px-4 py-2 flex items-center justify-between text-xs">
+                <div className="shrink-0 bg-amber-50/70 border-b border-amber-200/60 px-4 py-2 flex items-center justify-between text-[15px]">
                   <div className="flex items-center gap-1.5 truncate">
                     <Building2 className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0" />
                     <span className="text-[#3B6FE0] truncate font-medium">
@@ -3272,7 +3272,7 @@ export default function ChatView({
                   {onOpenListingDetail && (
                     <button
                       onClick={() => onOpenListingDetail(activeDM.listingId!)}
-                      className="text-[11px] font-bold text-[#3B6FE0] underline hover:text-amber-800 shrink-0 ml-2 cursor-pointer"
+                      className="text-[13px] font-bold text-[#3B6FE0] underline hover:text-amber-800 shrink-0 ml-2 cursor-pointer"
                     >
                       View Lodge
                     </button>
@@ -3282,10 +3282,10 @@ export default function ChatView({
 
               {/* Admin DM Surveillance Context Banner */}
               {activeTab === 'admin_dms' && (
-                <div className="shrink-0 bg-rose-700 text-white px-3.5 py-2 flex items-center justify-between text-xs shadow-xs">
+                <div className="shrink-0 bg-rose-700 text-white px-3.5 py-2 flex items-center justify-between text-[15px] shadow-xs">
                   <div className="flex items-center gap-2 truncate">
                     <Shield className="h-4 w-4 text-amber-300 animate-pulse shrink-0" />
-                    <span className="font-extrabold uppercase tracking-wider text-[10px] bg-rose-900/60 px-1.5 py-0.5 rounded">
+                    <span className="font-extrabold uppercase tracking-wider text-[12px] bg-rose-900/60 px-1.5 py-0.5 rounded">
                       ADMIN OVERSIGHT
                     </span>
                     <span className="font-medium truncate opacity-95">
@@ -3294,7 +3294,7 @@ export default function ChatView({
                   </div>
                   <button
                     onClick={() => handleClearActiveDMText(currentChannelId)}
-                    className="shrink-0 ml-2 px-2.5 py-1 bg-white/20 hover:bg-white/30 rounded-lg text-[11px] font-bold cursor-pointer transition flex items-center gap-1"
+                    className="shrink-0 ml-2 px-2.5 py-1 bg-white/20 hover:bg-white/30 rounded-lg text-[13px] font-bold cursor-pointer transition flex items-center gap-1"
                     title="Purge all messages in this private DM"
                   >
                     <Trash2 className="h-3 w-3" />
@@ -3324,8 +3324,8 @@ export default function ChatView({
                 {/* Active Group / Channel Suspended or Banned Warning & Owner Appeal */}
                 {((activeTab === 'groups' && activeGroup && (activeGroup.status === 'SUSPENDED' || activeGroup.status === 'BANNED')) ||
                   (activeTab === 'channels' && activeBroadcast && (activeBroadcast.status === 'SUSPENDED' || activeBroadcast.status === 'BANNED'))) && (
-                  <div className="mx-auto max-w-md bg-rose-50 border border-rose-300 rounded-2xl p-4 text-center text-xs text-rose-900 shadow-2xs space-y-2 mb-3">
-                    <div className="flex items-center justify-center gap-1.5 font-bold text-sm text-rose-700">
+                  <div className="mx-auto max-w-md bg-rose-50 border border-rose-300 rounded-2xl p-4 text-center text-[15px] text-rose-900 shadow-2xs space-y-2 mb-3">
+                    <div className="flex items-center justify-center gap-1.5 font-bold text-base text-rose-700">
                       <ShieldAlert className="h-4 w-4" />
                       <span>
                         {(activeGroup?.status || activeBroadcast?.status) === 'BANNED'
@@ -3333,7 +3333,7 @@ export default function ChatView({
                           : 'Temporarily Suspended'}
                       </span>
                     </div>
-                    <p className="text-xs text-rose-800 leading-relaxed">
+                    <p className="text-[15px] text-rose-800 leading-relaxed">
                       This {activeGroup ? 'group' : 'channel'} was {(activeGroup?.status || activeBroadcast?.status)?.toLowerCase()} by Mapstar Trust & Safety.
                       {(activeGroup?.moderationReason || activeBroadcast?.moderationReason) && (
                         <span className="block mt-1 font-semibold text-rose-950">
@@ -3363,7 +3363,7 @@ export default function ChatView({
                       if (isCreator) {
                         return (
                           <div className="pt-2.5 mt-1 border-t border-rose-200 space-y-2.5">
-                            <p className="text-[11px] text-rose-700 font-medium">
+                            <p className="text-[13px] text-rose-700 font-medium">
                               You are recognized as the creator of this {activeGroup ? 'group' : 'channel'}. You can submit an official appeal to the Admin Review Board to have this sanction lifted.
                             </p>
 
@@ -3374,7 +3374,7 @@ export default function ChatView({
                                     key={appeal.appealId}
                                     className="rounded-xl bg-white/95 border border-rose-200 p-2.5 space-y-2"
                                   >
-                                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                                    <div className="flex items-center justify-between gap-2 text-[12px]">
                                       <span className="font-mono font-bold text-rose-800">
                                         Appeal #{appeal.appealId}
                                       </span>
@@ -3390,7 +3390,7 @@ export default function ChatView({
                                         {appeal.status || 'PENDING'}
                                       </span>
                                     </div>
-                                    <p className="text-[11px] text-slate-700 italic">
+                                    <p className="text-[13px] text-slate-700 italic">
                                       &ldquo;{appeal.explanation}&rdquo;
                                     </p>
                                     <AppealResponsesList appeal={appeal} />
@@ -3407,7 +3407,7 @@ export default function ChatView({
                                 setAppealEmail(user?.email || '')
                                 setAppealModalOpen(true)
                               }}
-                              className="h-8 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                              className="h-8 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[15px] rounded-xl shadow-xs cursor-pointer inline-flex items-center gap-1.5"
                             >
                               <Scale className="h-3.5 w-3.5" />
                               <span>{activeChannelAppeals.length > 0 ? 'Submit Follow-Up Appeal' : 'Submit Creator Appeal'}</span>
@@ -3418,7 +3418,7 @@ export default function ChatView({
 
                       return (
                         <div className="pt-2.5 mt-1 border-t border-rose-200">
-                          <p className="text-[11px] text-rose-800/80 font-medium">
+                          <p className="text-[13px] text-rose-800/80 font-medium">
                             Only the original creator of this {activeGroup ? 'group' : 'channel'} can submit an appeal to the Admin Review Board.
                           </p>
                         </div>
@@ -3428,8 +3428,8 @@ export default function ChatView({
                 )}
                 {/* User-facing End-to-End Encryption Banner inside DMs */}
                 {activeTab === 'dms' && (
-                  <div className="mx-auto max-w-sm bg-amber-50/90 border border-amber-200/90 rounded-2xl p-3 text-center text-[10px] text-[#3B6FE0] shadow-2xs space-y-1 mb-3">
-                    <div className="flex items-center justify-center gap-1.5 font-bold text-xs text-[#3B6FE0]">
+                  <div className="mx-auto max-w-sm bg-amber-50/90 border border-amber-200/90 rounded-2xl p-3 text-center text-[12px] text-[#3B6FE0] shadow-2xs space-y-1 mb-3">
+                    <div className="flex items-center justify-center gap-1.5 font-bold text-[15px] text-[#3B6FE0]">
                       <Lock className="h-3.5 w-3.5 text-emerald-600" />
                       <span>End-to-End Encrypted</span>
                     </div>
@@ -3437,7 +3437,7 @@ export default function ChatView({
                       Messages and calls are end-to-end encrypted. No one outside of this chat can read them.
                     </p>
                     {isAdmin && (
-                      <div className="pt-1.5 mt-1 border-t border-amber-200/60 text-[9px] font-bold text-amber-800 flex items-center justify-center gap-1.5">
+                      <div className="pt-1.5 mt-1 border-t border-amber-200/60 text-[11px] font-bold text-amber-800 flex items-center justify-center gap-1.5">
                         <Shield className="h-2.5 w-2.5 text-[#3B6FE0]" />
                         <span>Admin Oversight Mode · Viewing Private DM Transcript</span>
                       </div>
@@ -3445,11 +3445,11 @@ export default function ChatView({
                   </div>
                 )}
                 {loading && messages.length === 0 ? (
-                  <div className="text-center py-12 text-xs text-[#5F7291]">
+                  <div className="text-center py-12 text-[15px] text-[#5F7291]">
                     Loading...
                   </div>
                 ) : messages.length === 0 ? (
-                  <div className="text-center py-12 text-xs text-[#5F7291] space-y-1">
+                  <div className="text-center py-12 text-[15px] text-[#5F7291] space-y-1">
                     <p className="font-semibold text-[#0F1B2D]">
                       {activeTab === 'world'
                         ? 'Welcome to World Square!'
@@ -3492,7 +3492,7 @@ export default function ChatView({
                                 e.stopPropagation()
                                 handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
                               }}
-                              className="h-5 w-5 rounded-full bg-amber-200 dark:bg-amber-900/60 text-[#3B6FE0] dark:text-amber-300 flex items-center justify-center font-bold text-[10px] shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-500 transition shadow-2xs"
+                              className="h-5 w-5 rounded-full bg-amber-200 dark:bg-amber-900/60 text-[#3B6FE0] dark:text-amber-300 flex items-center justify-center font-bold text-[12px] shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-500 transition shadow-2xs"
                               title={`View ${msg.senderName}'s Profile`}
                             >
                               {msg.senderName.charAt(0).toUpperCase()}
@@ -3506,13 +3506,13 @@ export default function ChatView({
                                 handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
                               }
                             }}
-                            className={`text-[11px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] ${
+                            className={`text-[13px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] ${
                               !isMe ? 'hover:underline cursor-pointer' : ''
                             }`}
                           >
                             {isMe ? 'You' : msg.senderName}
                           </button>
-                          <span className="text-[9px] text-[#5F7291]">
+                          <span className="text-[11px] text-[#5F7291]">
                             {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
 
@@ -3556,7 +3556,7 @@ export default function ChatView({
 
                         {/* Bubble */}
                         <div
-                          className={`max-w-md sm:max-w-lg rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${
+                          className={`max-w-md sm:max-w-lg rounded-2xl px-3.5 py-2.5 text-[15px] shadow-2xs leading-relaxed ${
                             isMe
                               ? 'bg-[#3B6FE0] text-white rounded-br-xs'
                               : 'bg-white text-[#0F1B2D] border border-[#DCE7F7] rounded-bl-xs'
@@ -3577,12 +3577,12 @@ export default function ChatView({
                                 <Phone className="h-4 w-4" />
                               </div>
                               <div className="min-w-0">
-                                <div className="font-bold text-xs">
+                                <div className="font-bold text-[15px]">
                                   {callLog.status === 'COMPLETED'
                                     ? `Voice call · ${Math.floor((callLog.duration || 0) / 60)}m ${(callLog.duration || 0) % 60}s`
                                     : 'Missed voice call'}
                                 </div>
-                                <div className="text-[10px] opacity-75">End-to-End Encrypted Voice</div>
+                                <div className="text-[12px] opacity-75">End-to-End Encrypted Voice</div>
                               </div>
                             </div>
                           )}
@@ -3598,18 +3598,18 @@ export default function ChatView({
                                   setTimeout(() => targetEl.classList.remove('ring-2', 'ring-amber-500', 'bg-amber-100/60'), 2200)
                                 }
                               }}
-                              className={`mb-2 p-2 rounded-xl text-[11px] border-l-4 cursor-pointer transition select-none ${
+                              className={`mb-2 p-2 rounded-xl text-[13px] border-l-4 cursor-pointer transition select-none ${
                                 isMe
                                   ? 'bg-amber-950/50 border-amber-400 text-amber-100 hover:bg-amber-950/70'
                                   : 'bg-[#F6F9FF] border-[#3B6FE0] text-[#5F7291] hover:bg-[#EAF1FC]'
                               }`}
                               title="Click to jump to quoted message"
                             >
-                              <div className="font-bold flex items-center gap-1 text-[10px] text-amber-500">
+                              <div className="font-bold flex items-center gap-1 text-[12px] text-amber-500">
                                 <MessageCircle className="h-2.5 w-2.5" />
                                 <span>{replyMeta.senderName}</span>
                               </div>
-                              <p className="line-clamp-2 italic text-[10px] opacity-90 mt-0.5">{replyMeta.text}</p>
+                              <p className="line-clamp-2 italic text-[12px] opacity-90 mt-0.5">{replyMeta.text}</p>
                             </div>
                           )}
 
@@ -3631,19 +3631,19 @@ export default function ChatView({
                               }`}
                             >
                               <div className="min-w-0">
-                                <span className="text-[9px] font-bold uppercase text-amber-500 block">
+                                <span className="text-[11px] font-bold uppercase text-amber-500 block">
                                   Lodge Attachment
                                 </span>
-                                <h5 className="font-bold truncate text-xs">
+                                <h5 className="font-bold truncate text-[15px]">
                                   {attachedListing?.title || 'Attached lodge'}
                                 </h5>
-                                <p className="text-[10px] opacity-80">
+                                <p className="text-[12px] opacity-80">
                                   {attachedListing
                                     ? `${formatNaira(attachedListing.annualRent)}/yr · ${attachedListing.area}`
                                     : 'Tap to open this listing'}
                                 </p>
                               </div>
-                              <span className="h-6 text-[10px] bg-amber-600 text-white px-2 rounded-md shrink-0 flex items-center gap-0.5 font-bold">
+                              <span className="h-6 text-[12px] bg-amber-600 text-white px-2 rounded-md shrink-0 flex items-center gap-0.5 font-bold">
                                 View
                                 <ChevronRight className="h-3 w-3" />
                               </span>
@@ -3694,7 +3694,7 @@ export default function ChatView({
                                   <span
                                     key={emoji}
                                     onClick={() => handleReaction(msg.id, emoji)}
-                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] bg-amber-50 text-[#3B6FE0] border border-amber-200 cursor-pointer"
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[12px] bg-amber-50 text-[#3B6FE0] border border-amber-200 cursor-pointer"
                                   >
                                     <span>{emoji}</span>
                                     <span className="font-bold">{count}</span>
@@ -3711,7 +3711,7 @@ export default function ChatView({
                             <button
                               key={emoji}
                               onClick={() => handleReaction(msg.id, emoji)}
-                              className="text-xs hover:scale-125 transition p-0.5 cursor-pointer"
+                              className="text-[15px] hover:scale-125 transition p-0.5 cursor-pointer"
                               title={`React with ${emoji}`}
                             >
                               {emoji}
@@ -3736,7 +3736,7 @@ export default function ChatView({
                 >
                   <ChevronDown className="h-5 w-5 stroke-[2.5]" />
                   {unreadCountBelow > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 bg-[#3B6FE0] text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded-full min-w-4 text-center shadow-xs">
+                    <span className="absolute -top-1.5 -right-1.5 bg-[#3B6FE0] text-white text-[12px] font-extrabold px-1.5 py-0.5 rounded-full min-w-4 text-center shadow-xs">
                       {unreadCountBelow > 99 ? '99+' : unreadCountBelow}
                     </span>
                   )}
@@ -3763,7 +3763,7 @@ export default function ChatView({
                           setInput((prev) => (prev ? `${prev} ${prompt}` : prompt))
                           setShowQuickPrompts(false)
                         }}
-                        className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white border border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-50 shrink-0 transition cursor-pointer"
+                        className="px-2.5 py-1 rounded-full text-[12px] font-semibold bg-white border border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-50 shrink-0 transition cursor-pointer"
                       >
                         {prompt}
                       </button>
@@ -3773,12 +3773,12 @@ export default function ChatView({
 
                 {/* WhatsApp-Style Quoting / Replying Preview Banner (Feature 6) */}
                 {replyingToMessage && (
-                  <div className="mb-2 px-3 py-1.5 bg-amber-50 border-l-4 border-[#3B6FE0] rounded-r-xl flex items-center justify-between text-xs text-[#0F1B2D] shadow-2xs animate-in fade-in">
+                  <div className="mb-2 px-3 py-1.5 bg-amber-50 border-l-4 border-[#3B6FE0] rounded-r-xl flex items-center justify-between text-[15px] text-[#0F1B2D] shadow-2xs animate-in fade-in">
                     <div className="min-w-0 pr-2">
-                      <span className="font-bold text-[10px] text-[#3B6FE0] block">
+                      <span className="font-bold text-[12px] text-[#3B6FE0] block">
                         Replying to {replyingToMessage.senderName}
                       </span>
-                      <p className="text-[11px] text-[#5F7291] truncate max-w-sm sm:max-w-md">{replyingToMessage.text}</p>
+                      <p className="text-[13px] text-[#5F7291] truncate max-w-sm sm:max-w-md">{replyingToMessage.text}</p>
                     </div>
                     <button
                       onClick={() => setReplyingToMessage(null)}
@@ -3792,7 +3792,7 @@ export default function ChatView({
 
                 {/* Selected Lodge Attachment Banner */}
                 {selectedLodgeToAttach && (
-                  <div className="mb-2 p-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs">
+                  <div className="mb-2 p-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-[15px]">
                     <div className="flex items-center gap-2 truncate">
                       <Building2 className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0" />
                       <span className="truncate">
@@ -3811,24 +3811,24 @@ export default function ChatView({
                 {/* Locked composer if channel or group is suspended/banned (Feature 2) */}
                 {((activeTab === 'groups' && activeGroup && (activeGroup.status === 'SUSPENDED' || activeGroup.status === 'BANNED')) ||
                   (activeTab === 'channels' && activeBroadcast && (activeBroadcast.status === 'SUSPENDED' || activeBroadcast.status === 'BANNED'))) ? (
-                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-center text-xs text-rose-800 font-semibold flex items-center justify-center gap-2">
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-center text-[15px] text-rose-800 font-semibold flex items-center justify-center gap-2">
                     <Lock className="h-4 w-4 text-rose-600" />
                     <span>Messaging locked: This channel is currently {(activeGroup?.status || activeBroadcast?.status || 'suspended').toLowerCase()} by Trust & Safety.</span>
                   </div>
                 ) : activeTab === 'groups' && activeGroup && !activeGroup.hasJoined ? (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-3 text-xs text-[#3B6FE0]">
+                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-3 text-[15px] text-[#3B6FE0]">
                     <span className="font-medium truncate">Join this group to send messages and connect with other students and residents.</span>
                     <Button
                       size="sm"
                       onClick={handleJoinGroup}
-                      className="h-8 px-4 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold text-xs rounded-lg cursor-pointer shrink-0"
+                      className="h-8 px-4 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold text-[15px] rounded-lg cursor-pointer shrink-0"
                     >
                       Join Group
                     </Button>
                   </div>
                 ) : user && (user.status === 'BANNED' || user.status === 'SUSPENDED') ? (
                   /* Personal Account Banned or Suspended Notice */
-                  <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-900 font-medium flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                  <div className="p-3 bg-rose-50 border border-rose-300 rounded-xl text-[15px] text-rose-900 font-medium flex flex-col sm:flex-row items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2 text-center sm:text-left">
                       <ShieldAlert className="h-4 w-4 text-rose-700 shrink-0" />
                       <span>Your personal account has been {user.status.toLowerCase()} ({user.suspensionReason || 'Terms of Service violation'}). Chat messaging is disabled.</span>
@@ -3837,7 +3837,7 @@ export default function ChatView({
                       type="button"
                       size="sm"
                       onClick={() => setAccountAppealModalOpen(true)}
-                      className="h-7 px-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] rounded-lg shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+                      className="h-7 px-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[13px] rounded-lg shrink-0 cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <Scale className="h-3 w-3" />
                       <span>Appeal / View Response</span>
@@ -3845,13 +3845,13 @@ export default function ChatView({
                   </div>
                 ) : activeTab === 'channels' && activeBroadcast && (!user || (user.role !== 'ADMIN' && activeBroadcast.creatorId !== user.id && activeBroadcast.createdBy !== user.fullName && activeBroadcast.createdBy !== user.email)) ? (
                   /* Channel messaging permission restriction: Only creator can post (Feature 1) */
-                  <div className="p-3 bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl text-center text-xs text-[#5F7291] font-medium flex items-center justify-center gap-2">
+                  <div className="p-3 bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl text-center text-[15px] text-[#5F7291] font-medium flex items-center justify-center gap-2">
                     <Radio className="h-4 w-4 text-[#3B6FE0]" />
                     <span>Broadcast Channel: Only the channel creator/owner can post announcements. Subscribers receive drops and alerts.</span>
                   </div>
                 ) : isAdminDMBlocked ? (
                   /* Non-admin users can read admin messages but cannot reply or call */
-                  <div className="p-3 bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl text-center text-xs text-[#5F7291] font-medium flex items-center justify-center gap-2">
+                  <div className="p-3 bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl text-center text-[15px] text-[#5F7291] font-medium flex items-center justify-center gap-2">
                     <Lock className="h-4 w-4 text-[#3B6FE0]" />
                     <span>You cannot message Mapstar Admin here. Please use Help &amp; Support for assistance.</span>
                   </div>
@@ -3892,7 +3892,7 @@ export default function ChatView({
                         : 'Sign in to chat with landlords, agents & students…'
                     }
                     disabled={sending}
-                    className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl flex-1 focus:border-[#3B6FE0]"
+                    className="h-9 text-[15px] bg-[#F6F9FF] border-[#DCE7F7] rounded-xl flex-1 focus:border-[#3B6FE0]"
                   />
 
                   {user ? (
@@ -3907,7 +3907,7 @@ export default function ChatView({
                     <Button
                       type="button"
                       onClick={() => onOpenAuth('login')}
-                      className="h-9 px-3 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold rounded-xl shrink-0 cursor-pointer"
+                      className="h-9 px-3 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[15px] font-bold rounded-xl shrink-0 cursor-pointer"
                     >
                       <LogIn className="h-3.5 w-3.5 mr-1" /> Sign In
                     </Button>
@@ -3929,45 +3929,45 @@ export default function ChatView({
             <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#0F1B2D]">
               <Users className="h-5 w-5 text-[#3B6FE0]" />
               Create Public Community Group
-              <Badge className="bg-emerald-100 text-emerald-800 text-[10px] border-emerald-300">
+              <Badge className="bg-emerald-100 text-emerald-800 text-[12px] border-emerald-300">
                 🌐 Public to Everyone
               </Badge>
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#5F7291]">
+            <DialogDescription className="text-[15px] text-[#5F7291]">
               This group will be public and visible to all Mapstar users across campuses and lodges.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateGroup} className="space-y-3 mt-3">
             <div>
-              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Group Name</label>
+              <label className="text-[15px] font-semibold text-[#0F1B2D] block mb-1">Group Name</label>
               <Input
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
                 placeholder="e.g. IMSU Front Gate Hunters"
-                className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
+                className="h-9 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Campus / Category</label>
+              <label className="text-[15px] font-semibold text-[#0F1B2D] block mb-1">Campus / Category</label>
               <Input
                 value={newGroupCategory}
                 onChange={(e) => setNewGroupCategory(e.target.value)}
                 placeholder="e.g. IMSU, FUTO, UNN, Roommate Match"
-                className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
+                className="h-9 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Description</label>
+              <label className="text-[15px] font-semibold text-[#0F1B2D] block mb-1">Description</label>
               <Textarea
                 value={newGroupDesc}
                 onChange={(e) => setNewGroupDesc(e.target.value)}
                 placeholder="Describe what members can discuss, share, or report in this group..."
-                className="text-xs bg-[#F6F9FF] border-[#DCE7F7] resize-none h-20"
+                className="text-[15px] bg-[#F6F9FF] border-[#DCE7F7] resize-none h-20"
               />
             </div>
 
@@ -3977,14 +3977,14 @@ export default function ChatView({
                 variant="outline"
                 size="sm"
                 onClick={() => setCreateGroupOpen(false)}
-                className="h-9 text-xs cursor-pointer"
+                className="h-9 text-[15px] cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 size="sm"
-                className="h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer"
+                className="h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[15px] font-bold cursor-pointer"
               >
                 Create Group
               </Button>
@@ -4002,45 +4002,45 @@ export default function ChatView({
             <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#0F1B2D]">
               <Radio className="h-5 w-5 text-[#3B6FE0]" />
               Create Public Announcement Channel
-              <Badge className="bg-emerald-100 text-emerald-800 text-[10px] border-emerald-300">
+              <Badge className="bg-emerald-100 text-emerald-800 text-[12px] border-emerald-300">
                 📢 Public to Everyone
               </Badge>
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#5F7291]">
+            <DialogDescription className="text-[15px] text-[#5F7291]">
               Broadcast alerts, vacancies, and updates to all Mapstar members platform-wide.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateChannel} className="space-y-3 mt-3">
             <div>
-              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Channel Name</label>
+              <label className="text-[15px] font-semibold text-[#0F1B2D] block mb-1">Channel Name</label>
               <Input
                 value={newChannelName}
                 onChange={(e) => setNewChannelName(e.target.value)}
                 placeholder="e.g. Mapstar Instant 0% Fee Drops"
-                className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
+                className="h-9 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Badge / Tag</label>
+              <label className="text-[15px] font-semibold text-[#0F1B2D] block mb-1">Badge / Tag</label>
               <Input
                 value={newChannelBadge}
                 onChange={(e) => setNewChannelBadge(e.target.value)}
                 placeholder="e.g. 0% Fee, Direct Landlord"
-                className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
+                className="h-9 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#0F1B2D] block mb-1">Description</label>
+              <label className="text-[15px] font-semibold text-[#0F1B2D] block mb-1">Description</label>
               <Textarea
                 value={newChannelDesc}
                 onChange={(e) => setNewChannelDesc(e.target.value)}
                 placeholder="What announcements will subscribers receive in this channel?"
-                className="text-xs bg-[#F6F9FF] border-[#DCE7F7] resize-none h-20"
+                className="text-[15px] bg-[#F6F9FF] border-[#DCE7F7] resize-none h-20"
               />
             </div>
 
@@ -4050,14 +4050,14 @@ export default function ChatView({
                 variant="outline"
                 size="sm"
                 onClick={() => setCreateChannelOpen(false)}
-                className="h-9 text-xs cursor-pointer"
+                className="h-9 text-[15px] cursor-pointer"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 size="sm"
-                className="h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer"
+                className="h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[15px] font-bold cursor-pointer"
               >
                 Create Channel
               </Button>
@@ -4085,7 +4085,7 @@ export default function ChatView({
               <MessageSquare className="h-5 w-5 text-[#3B6FE0]" />
               Start Direct Message
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#5F7291]">
+            <DialogDescription className="text-[15px] text-[#5F7291]">
               Search and direct message real registered accounts on Mapstar.
             </DialogDescription>
           </DialogHeader>
@@ -4100,7 +4100,7 @@ export default function ChatView({
                 fetchUsers(e.target.value)
               }}
               placeholder="Search by name, email, or phone..."
-              className="pl-9 h-10 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl text-[#0F1B2D] placeholder:text-[#5F7291]"
+              className="pl-9 h-10 text-[15px] bg-[#F6F9FF] border-[#DCE7F7] rounded-xl text-[#0F1B2D] placeholder:text-[#5F7291]"
               autoFocus
             />
           </div>
@@ -4108,7 +4108,7 @@ export default function ChatView({
           {/* Registered Users List */}
           <div className="mt-3 flex-1 overflow-y-auto space-y-2 min-h-[200px] max-h-[320px] pr-1">
             {loadingUsers && (
-              <div className="py-8 text-center text-[#5F7291] flex items-center justify-center gap-2 text-xs">
+              <div className="py-8 text-center text-[#5F7291] flex items-center justify-center gap-2 text-[15px]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#3B6FE0]" />
                 Searching registered users...
               </div>
@@ -4117,8 +4117,8 @@ export default function ChatView({
             {!loadingUsers && userSearchResults.length === 0 && (
               <div className="py-8 text-center text-[#5F7291] space-y-1">
                 <User className="h-8 w-8 mx-auto text-[#3B6FE0]/40" />
-                <p className="text-xs font-semibold">No registered users found</p>
-                <p className="text-[11px] text-[#5F7291]">
+                <p className="text-[15px] font-semibold">No registered users found</p>
+                <p className="text-[13px] text-[#5F7291]">
                   {searchUserQuery ? 'Try a different name or email' : 'No other users registered yet'}
                 </p>
               </div>
@@ -4132,7 +4132,7 @@ export default function ChatView({
                   className="p-2.5 rounded-xl border border-[#DCE7F7]/70 bg-[#F6F9FF] hover:bg-[#EAF1FC] hover:border-[#3B6FE0]/40 cursor-pointer transition flex items-center justify-between gap-3 group"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="relative h-9 w-9 rounded-full bg-[#3B6FE0] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                    <div className="relative h-9 w-9 rounded-full bg-[#3B6FE0] text-white flex items-center justify-center font-bold text-[15px] shrink-0">
                       {(u.fullName || u.email || 'U').substring(0, 2).toUpperCase()}
                       {(u.ninVerified || u.bvnVerified) && (
                         <CheckCircle2 className="h-3 w-3 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#3B6FE0] rounded-full" />
@@ -4141,11 +4141,11 @@ export default function ChatView({
 
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-bold text-[#0F1B2D] truncate">
+                        <span className="text-[15px] font-bold text-[#0F1B2D] truncate">
                           {u.fullName || u.email}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#5F7291] truncate mt-0.5">
+                      <p className="text-[13px] text-[#5F7291] truncate mt-0.5">
                         {u.email} {u.phone ? `· ${u.phone}` : ''}
                       </p>
                     </div>
@@ -4155,7 +4155,7 @@ export default function ChatView({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 px-2 border-emerald-600 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1"
+                      className="h-7 px-2 border-emerald-600 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[13px] font-bold rounded-lg cursor-pointer shadow-xs flex items-center gap-1"
                       title="Call this user directly"
                       onClick={async (e) => {
                         e.stopPropagation()
@@ -4185,7 +4185,7 @@ export default function ChatView({
                     </Button>
                     <Button
                       size="sm"
-                      className="h-7 px-2.5 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[11px] font-bold rounded-lg cursor-pointer shadow-xs"
+                      className="h-7 px-2.5 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[13px] font-bold rounded-lg cursor-pointer shadow-xs"
                       onClick={(e) => {
                         e.stopPropagation()
                         handleSelectUserToDM(u)
@@ -4199,7 +4199,7 @@ export default function ChatView({
           </div>
 
           <div className="pt-3 border-t border-[#DCE7F7] flex items-center justify-between shrink-0">
-            <span className="text-[10px] text-[#5F7291] flex items-center gap-1">
+            <span className="text-[12px] text-[#5F7291] flex items-center gap-1">
               <Lock className="h-3 w-3 text-emerald-600" /> Direct encrypted chat with real account
             </span>
             <Button
@@ -4207,7 +4207,7 @@ export default function ChatView({
               variant="outline"
               size="sm"
               onClick={() => setCreateDMOpen(false)}
-              className="h-8 text-xs cursor-pointer"
+              className="h-8 text-[15px] cursor-pointer"
             >
               Close
             </Button>
@@ -4226,15 +4226,15 @@ export default function ChatView({
                 <Trash2 className="h-5 w-5 text-rose-600" />
                 Star Power: Preserve Database Space
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#5F7291]">
+              <DialogDescription className="text-[15px] text-[#5F7291]">
                 Purge messages from Supabase PostgreSQL to free up table storage and maintain high speed.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3 mt-3">
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-1">
-                <h4 className="text-xs font-bold text-rose-900">Purge Active Channel</h4>
-                <p className="text-[11px] text-rose-700">
+                <h4 className="text-[15px] font-bold text-rose-900">Purge Active Channel</h4>
+                <p className="text-[13px] text-rose-700">
                   Permanently deletes all messages in <strong>#{currentChannelId}</strong>.
                 </p>
                 <Button
@@ -4242,15 +4242,15 @@ export default function ChatView({
                   variant="destructive"
                   onClick={handlePurgeCurrentChannel}
                   disabled={purging || messages.length === 0}
-                  className="mt-2 h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                  className="mt-2 h-8 text-[15px] bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
                 >
                   {purging ? 'Purging…' : `Purge #${currentChannelId}`}
                 </Button>
               </div>
 
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-1">
-                <h4 className="text-xs font-bold text-[#3B6FE0]">Clear Historical Messages</h4>
-                <p className="text-[11px] text-[#5F7291]">
+                <h4 className="text-[15px] font-bold text-[#3B6FE0]">Clear Historical Messages</h4>
+                <p className="text-[13px] text-[#5F7291]">
                   Delete old messages across all channels to reclaim storage.
                 </p>
                 <div className="flex items-center gap-2 mt-2">
@@ -4259,7 +4259,7 @@ export default function ChatView({
                     variant="outline"
                     onClick={() => handlePurgeOldMessages(30)}
                     disabled={purging}
-                    className="h-8 text-xs border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-100 cursor-pointer"
+                    className="h-8 text-[15px] border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-100 cursor-pointer"
                   >
                     Delete &gt; 30 Days
                   </Button>
@@ -4268,7 +4268,7 @@ export default function ChatView({
                     variant="outline"
                     onClick={() => handlePurgeOldMessages(7)}
                     disabled={purging}
-                    className="h-8 text-xs border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-100 cursor-pointer"
+                    className="h-8 text-[15px] border-[#DCE7F7] text-[#3B6FE0] hover:bg-amber-100 cursor-pointer"
                   >
                     Delete &gt; 7 Days
                   </Button>
@@ -4278,15 +4278,15 @@ export default function ChatView({
               {/* Direct Messages (DMs) Space Recovery */}
               <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-[#3B6FE0] flex items-center gap-1.5">
+                  <h4 className="text-[15px] font-bold text-[#3B6FE0] flex items-center gap-1.5">
                     <Lock className="h-3.5 w-3.5 text-amber-700" />
                     Direct Messages (DMs) Space Recovery
                   </h4>
-                  <Badge className="bg-amber-100 text-[#3B6FE0] border border-amber-200 text-[9px]">
+                  <Badge className="bg-amber-100 text-[#3B6FE0] border border-amber-200 text-[11px]">
                     Private Chats
                   </Badge>
                 </div>
-                <p className="text-[11px] text-[#5F7291] leading-relaxed">
+                <p className="text-[13px] text-[#5F7291] leading-relaxed">
                   Permanently clear all text and message records in private direct chats across the database to preserve storage space.
                 </p>
                 <div className="pt-1 flex items-center gap-2">
@@ -4295,7 +4295,7 @@ export default function ChatView({
                     variant="destructive"
                     onClick={handleClearAllDMsText}
                     disabled={purging}
-                    className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                    className="h-8 text-[15px] bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
                   >
                     {purging ? 'Clearing…' : 'Clear All DMs Text (Save Storage)'}
                   </Button>
@@ -4313,21 +4313,21 @@ export default function ChatView({
         <Dialog open={broadcastOpen} onOpenChange={setBroadcastOpen}>
           <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-5">
             <DialogHeader>
-              <DialogTitle className="text-sm font-bold flex items-center gap-2 text-[#0F1B2D]">
+              <DialogTitle className="text-base font-bold flex items-center gap-2 text-[#0F1B2D]">
                 <Megaphone className="h-4 w-4 text-[#3B6FE0]" />
                 Broadcast to Users
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#5F7291]">
+              <DialogDescription className="text-[15px] text-[#5F7291]">
                 Send an official announcement into each user&apos;s direct messages and push notification feed.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSendBroadcast} className="space-y-3 mt-2">
               <div>
-                <label className="text-[11px] font-bold text-[#0F1B2D] block mb-1">Audience</label>
+                <label className="text-[13px] font-bold text-[#0F1B2D] block mb-1">Audience</label>
                 <select
                   value={broadcastAudience}
                   onChange={(e) => setBroadcastAudience(e.target.value as any)}
-                  className="w-full h-9 px-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] outline-none"
+                  className="w-full h-9 px-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-[15px] text-[#0F1B2D] outline-none"
                 >
                   <option value="ALL">All users</option>
                   <option value="MEMBER">Members only</option>
@@ -4336,15 +4336,15 @@ export default function ChatView({
                 </select>
               </div>
               <div>
-                <label className="text-[11px] font-bold text-[#0F1B2D] block mb-1">Message</label>
+                <label className="text-[13px] font-bold text-[#0F1B2D] block mb-1">Message</label>
                 <Textarea
                   value={broadcastMessageText}
                   onChange={(e) => setBroadcastMessageText(e.target.value)}
                   placeholder="Type the announcement every selected user should receive..."
-                  className="min-h-24 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
+                  className="min-h-24 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
                   maxLength={2000}
                 />
-                <p className="text-[10px] text-[#5F7291] mt-1">
+                <p className="text-[12px] text-[#5F7291] mt-1">
                   {broadcastMessageText.length}/2000 characters
                 </p>
               </div>
@@ -4353,14 +4353,14 @@ export default function ChatView({
                   type="button"
                   variant="outline"
                   onClick={() => setBroadcastOpen(false)}
-                  className="h-8 text-xs border-[#DCE7F7] text-[#5F7291] cursor-pointer"
+                  className="h-8 text-[15px] border-[#DCE7F7] text-[#5F7291] cursor-pointer"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={broadcasting || !broadcastMessageText.trim()}
-                  className="h-8 text-xs bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold cursor-pointer"
+                  className="h-8 text-[15px] bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold cursor-pointer"
                 >
                   {broadcasting ? (
                     <>
@@ -4384,11 +4384,11 @@ export default function ChatView({
       <Dialog open={attachModalOpen} onOpenChange={setAttachModalOpen}>
         <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-4">
           <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-1.5 text-[#0F1B2D]">
+            <DialogTitle className="text-base font-bold flex items-center gap-1.5 text-[#0F1B2D]">
               <Building2 className="h-4 w-4 text-[#3B6FE0]" />
               Attach Lodge to Message
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#5F7291]">
+            <DialogDescription className="text-[15px] text-[#5F7291]">
               Select a verified lodge to share with live pricing and inspection access.
             </DialogDescription>
           </DialogHeader>
@@ -4399,19 +4399,19 @@ export default function ChatView({
               value={searchLodgeQuery}
               onChange={(e) => setSearchLodgeQuery(e.target.value)}
               placeholder="Search lodge name or campus..."
-              className="pl-8 h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7]"
+              className="pl-8 h-8 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
             />
           </div>
 
           <div className="mt-3 max-h-60 overflow-y-auto space-y-2">
             {loadingLodges && (
-              <div className="py-6 text-center text-xs text-[#5F7291] flex items-center justify-center gap-2">
+              <div className="py-6 text-center text-[15px] text-[#5F7291] flex items-center justify-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin text-[#3B6FE0]" />
                 Loading live lodges...
               </div>
             )}
             {!loadingLodges && filteredLodges.length === 0 && (
-              <div className="py-6 text-center text-xs text-[#5F7291]">
+              <div className="py-6 text-center text-[15px] text-[#5F7291]">
                 No lodges available to attach yet.
               </div>
             )}
@@ -4426,12 +4426,12 @@ export default function ChatView({
                 className="p-2.5 rounded-xl border border-[#DCE7F7] hover:border-[#3B6FE0] hover:bg-amber-50/40 cursor-pointer transition flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <h4 className="text-xs font-bold truncate text-[#0F1B2D]">{lodge.title}</h4>
-                  <p className="text-[10px] text-[#5F7291]">
+                  <h4 className="text-[15px] font-bold truncate text-[#0F1B2D]">{lodge.title}</h4>
+                  <p className="text-[12px] text-[#5F7291]">
                     {formatNaira(lodge.annualRent)}/yr · {lodge.area}
                   </p>
                 </div>
-                <Button size="sm" className="h-6 text-[10px] bg-[#3B6FE0] text-white px-2 cursor-pointer">
+                <Button size="sm" className="h-6 text-[12px] bg-[#3B6FE0] text-white px-2 cursor-pointer">
                   Attach
                 </Button>
               </div>
@@ -4444,11 +4444,11 @@ export default function ChatView({
         <Dialog open={accountAppealModalOpen} onOpenChange={setAccountAppealModalOpen}>
           <DialogContent className="max-w-lg bg-white dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] rounded-2xl p-5 shadow-xl max-h-[85vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
                 <Scale className="h-4 w-4 text-rose-600" />
                 <span>Account Sanction &amp; Appeal Center</span>
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
+              <DialogDescription className="text-[15px] text-[#5F7291] dark:text-[#93A7C4]">
                 Submit an appeal to Mapstar Star Power Admin Review or check responses from the administrator.
               </DialogDescription>
             </DialogHeader>
@@ -4480,27 +4480,27 @@ export default function ChatView({
           <Dialog open={appealModalOpen} onOpenChange={setAppealModalOpen}>
             <DialogContent className="max-w-md bg-white border-[#DCE7F7] text-[#0F1B2D] rounded-2xl p-5 shadow-xl">
               <DialogHeader>
-                <DialogTitle className="text-sm font-bold flex items-center gap-2">
+                <DialogTitle className="text-base font-bold flex items-center gap-2">
                   <Scale className="h-4 w-4 text-[#3B6FE0]" />
                   <span>Appeal Sanction for &apos;{appealTarget.name}&apos;</span>
                 </DialogTitle>
-                <DialogDescription className="text-xs text-[#5F7291]">
+                <DialogDescription className="text-[15px] text-[#5F7291]">
                   Submit your case to the Mapstar Admin Review Board. Reinstatement will be evaluated by Mapstar Trust &amp; Safety.
                 </DialogDescription>
               </DialogHeader>
 
-              <form onSubmit={handleSubmitAppeal} className="space-y-3.5 mt-2 text-xs">
+              <form onSubmit={handleSubmitAppeal} className="space-y-3.5 mt-2 text-[15px]">
                 <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
                   <div className="font-bold text-rose-900">
                     Current Sanction: {appealTarget.status} ({activeGroup ? 'Group' : 'Broadcast Channel'})
                   </div>
-                  <div className="text-[11px] text-rose-700">
+                  <div className="text-[13px] text-rose-700">
                     Reason: {appealTarget.moderationReason || 'Policy compliance investigation'}
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                  <label className="text-[15px] font-bold text-[#0F1B2D] block mb-1">
                     Appeal Explanation &amp; Corrective Actions Taken:
                   </label>
                   <textarea
@@ -4509,28 +4509,28 @@ export default function ChatView({
                     value={appealExplanation}
                     onChange={(e) => setAppealExplanation(e.target.value)}
                     placeholder="Explain why this group or channel should be reinstated, steps taken to resolve violations, or why this sanction was issued in error..."
-                    className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
+                    className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-[15px] text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-[#0F1B2D] block mb-1">WhatsApp / Phone:</label>
+                    <label className="text-[13px] font-bold text-[#0F1B2D] block mb-1">WhatsApp / Phone:</label>
                     <Input
                       value={appealPhone}
                       onChange={(e) => setAppealPhone(e.target.value)}
                       placeholder="+234 803 123 4567"
-                      className="h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
+                      className="h-8 text-[15px] bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-[#0F1B2D] block mb-1">Email Address:</label>
+                    <label className="text-[13px] font-bold text-[#0F1B2D] block mb-1">Email Address:</label>
                     <Input
                       type="email"
                       value={appealEmail}
                       onChange={(e) => setAppealEmail(e.target.value)}
                       placeholder="owner@gmail.com"
-                      className="h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
+                      className="h-8 text-[15px] bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
                     />
                   </div>
                 </div>
@@ -4541,7 +4541,7 @@ export default function ChatView({
                     size="sm"
                     variant="outline"
                     onClick={() => setAppealModalOpen(false)}
-                    className="h-8 text-xs cursor-pointer"
+                    className="h-8 text-[15px] cursor-pointer"
                   >
                     Cancel
                   </Button>
@@ -4549,7 +4549,7 @@ export default function ChatView({
                     type="submit"
                     size="sm"
                     disabled={submittingAppeal}
-                    className="h-8 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
+                    className="h-8 bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold text-[15px] rounded-xl shadow-xs cursor-pointer"
                   >
                     {submittingAppeal ? 'Submitting…' : 'Submit Appeal to Admin'}
                   </Button>
@@ -4567,18 +4567,18 @@ export default function ChatView({
         <Dialog open={adminModModalOpen} onOpenChange={setAdminModModalOpen}>
           <DialogContent className="max-w-md bg-white border-[#DCE7F7] text-[#0F1B2D] rounded-2xl p-5 shadow-xl">
             <DialogHeader>
-              <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
                 <ShieldAlert className="h-4 w-4 text-rose-600" />
                 <span>Admin Moderation: {activeGroup?.name || activeBroadcast?.name}</span>
               </DialogTitle>
-              <DialogDescription className="text-xs text-[#5F7291]">
+              <DialogDescription className="text-[15px] text-[#5F7291]">
                 Enforce platform safety, community guidelines, and tenancy regulations.
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-3.5 mt-2 text-xs">
+            <div className="space-y-3.5 mt-2 text-[15px]">
               <div>
-                <label className="text-xs font-bold text-[#0F1B2D] block mb-1.5">Action to Apply:</label>
+                <label className="text-[15px] font-bold text-[#0F1B2D] block mb-1.5">Action to Apply:</label>
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { id: 'ACTIVE', label: 'Reinstate (Active)', color: 'border-emerald-300 text-emerald-800 bg-emerald-50' },
@@ -4590,7 +4590,7 @@ export default function ChatView({
                       key={act.id}
                       type="button"
                       onClick={() => setAdminModStatus(act.id as any)}
-                      className={`p-2 rounded-xl border text-xs font-bold transition cursor-pointer text-left ${
+                      className={`p-2 rounded-xl border text-[15px] font-bold transition cursor-pointer text-left ${
                         adminModStatus === act.id
                           ? 'ring-2 ring-[#3B6FE0] ' + act.color
                           : 'bg-[#F6F9FF] border-[#DCE7F7] text-[#5F7291]'
@@ -4603,7 +4603,7 @@ export default function ChatView({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
+                <label className="text-[15px] font-bold text-[#0F1B2D] block mb-1">
                   Reason for Action (Visible to Group Members & Owner):
                 </label>
                 <textarea
@@ -4611,7 +4611,7 @@ export default function ChatView({
                   value={adminModReason}
                   onChange={(e) => setAdminModReason(e.target.value)}
                   placeholder="e.g. Tenancy fee violations, unverified lodge listings, hate speech, or scam solicitation."
-                  className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
+                  className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-[15px] text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
                 />
               </div>
 
@@ -4620,7 +4620,7 @@ export default function ChatView({
                   size="sm"
                   variant="outline"
                   onClick={() => setAdminModModalOpen(false)}
-                  className="h-8 text-xs cursor-pointer"
+                  className="h-8 text-[15px] cursor-pointer"
                 >
                   Cancel
                 </Button>
@@ -4628,7 +4628,7 @@ export default function ChatView({
                   size="sm"
                   disabled={adminModerating}
                   onClick={() => handleAdminModerate(adminModStatus)}
-                  className={`h-8 font-bold text-white text-xs rounded-xl shadow-xs cursor-pointer ${
+                  className={`h-8 font-bold text-white text-[15px] rounded-xl shadow-xs cursor-pointer ${
                     adminModStatus === 'ACTIVE'
                       ? 'bg-emerald-600 hover:bg-emerald-700'
                       : 'bg-rose-600 hover:bg-rose-700'
@@ -4650,20 +4650,20 @@ export default function ChatView({
               <Flag className="h-4 w-4 text-rose-600" />
               Report Channel to Trust & Safety
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#5F7291]">
+            <DialogDescription className="text-[15px] text-[#5F7291]">
               Help maintain Mapstar standards. Submissions are reviewed by the Trust & Safety team.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleReportChannel} className="space-y-4 pt-2">
             <div>
-              <label className="text-xs font-bold text-[#3B6FE0] block mb-1">
+              <label className="text-[15px] font-bold text-[#3B6FE0] block mb-1">
                 Reason for Report
               </label>
               <select
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-white px-3 text-xs text-[#0F1B2D] focus:outline-none focus:ring-1 focus:ring-[#3B6FE0]"
+                className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-white px-3 text-[15px] text-[#0F1B2D] focus:outline-none focus:ring-1 focus:ring-[#3B6FE0]"
               >
                 <option value="Spam or unauthorized advertising">Spam or unauthorized advertising</option>
                 <option value="Fraudulent or scam property listing">Fraudulent or scam property listing</option>
@@ -4675,7 +4675,7 @@ export default function ChatView({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-[#3B6FE0] block mb-1">
+              <label className="text-[15px] font-bold text-[#3B6FE0] block mb-1">
                 Additional Details (Optional)
               </label>
               <Textarea
@@ -4683,7 +4683,7 @@ export default function ChatView({
                 onChange={(e) => setReportDetails(e.target.value)}
                 placeholder="Describe what happened or provide context to assist the review team…"
                 rows={3}
-                className="text-xs bg-white border-[#DCE7F7] rounded-xl focus:border-[#3B6FE0]"
+                className="text-[15px] bg-white border-[#DCE7F7] rounded-xl focus:border-[#3B6FE0]"
               />
             </div>
 
@@ -4693,7 +4693,7 @@ export default function ChatView({
                 variant="outline"
                 size="sm"
                 onClick={() => setReportModalOpen(false)}
-                className="h-8 text-xs border-[#DCE7F7] text-[#5F7291]"
+                className="h-8 text-[15px] border-[#DCE7F7] text-[#5F7291]"
               >
                 Cancel
               </Button>
@@ -4701,7 +4701,7 @@ export default function ChatView({
                 type="submit"
                 size="sm"
                 disabled={submittingReport}
-                className="h-8 text-xs bg-rose-600 hover:bg-rose-500 text-white font-bold"
+                className="h-8 text-[15px] bg-rose-600 hover:bg-rose-500 text-white font-bold"
               >
                 {submittingReport ? (
                   <>
@@ -4760,7 +4760,7 @@ export default function ChatView({
           <div className="h-16 w-16 rounded-3xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center shadow-lg">
             <Lock className="h-7 w-7" />
           </div>
-          <div className="text-sm font-extrabold text-[#0F1B2D]">Sign in to open Group Chats</div>
+          <div className="text-base font-extrabold text-[#0F1B2D]">Sign in to open Group Chats</div>
           <p className="text-[11.5px] text-[#5F7291] max-w-xs leading-relaxed">
             Private group conversations, invites, calls, polls and events are available to signed-in Mapstar members.
           </p>
