@@ -1295,6 +1295,9 @@ export default function ChatView({
       // A newer fetch (channel switch) superseded this one — drop the result
       // so the previous chat's messages never repaint over the new chat.
       if (fetchSeq !== fetchSeqRef.current) return
+      if (res.status === 401) {
+        window.dispatchEvent(new CustomEvent('mapstar-session-expired'))
+      }
       if (res.ok) {
         const data = await res.json()
         if (data.messages) {
@@ -1410,7 +1413,13 @@ export default function ChatView({
       const tickChannelId = currentChannelId
       const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
       fetch(`/api/chat?channelId=${encodeURIComponent(tickChannelId)}${userIdParam}`)
-        .then((res) => (res.ok ? res.json() : null))
+        .then((res) => {
+          if (res.status === 401) {
+            window.dispatchEvent(new CustomEvent('mapstar-session-expired'))
+            return null
+          }
+          return res.ok ? res.json() : null
+        })
         .then((data) => {
           // Switched chats while this poll was in flight: drop the result so
           // the previous chat never repaints over the newly opened one.
@@ -1551,8 +1560,14 @@ export default function ChatView({
       })
 
       if (!res.ok) {
-        const errorData = await res.json()
-        throw new Error(errorData.error || 'Failed to post message')
+        const errorData = await res.json().catch(() => ({}))
+        const sendError: any = new Error(errorData.error || 'Failed to post message')
+        sendError.status = res.status
+        if (res.status === 401) {
+          try { localStorage.removeItem('mapstar_user') } catch {}
+          window.dispatchEvent(new CustomEvent('mapstar-session-expired'))
+        }
+        throw sendError
       }
 
       const data = await res.json()
@@ -1562,7 +1577,10 @@ export default function ChatView({
         setMessages((prev) => prev.map((m) => (m.id === optimisticMsg.id ? data.message : m)))
       }
     } catch (err: any) {
-      toast.error(err.message || 'Could not send message')
+      // 401s are handled by the page-level session-expired bounce to login.
+      if (err?.status !== 401) {
+        toast.error(err.message || 'Could not send message')
+      }
       pendingMessagesRef.current.delete(optimisticMsg.id)
       setMessages((prev) => prev.filter((m) => m.id !== optimisticMsg.id))
       setInput(trimmed)

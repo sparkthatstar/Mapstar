@@ -476,6 +476,13 @@ export default function Home() {
           try {
             localStorage.setItem('mapstar_user', JSON.stringify(d.user))
           } catch {}
+        } else {
+          // No valid session server-side (e.g. secret rotated): drop the
+          // cached user so the UI doesn't keep acting logged-in.
+          try {
+            localStorage.removeItem('mapstar_user')
+          } catch {}
+          setUser(null)
         }
       })
       .catch(() => {})
@@ -503,6 +510,25 @@ export default function Home() {
     const goToSettings = () => handleTabChange('settings')
     window.addEventListener('mapstar-open-settings', goToSettings)
     return () => window.removeEventListener('mapstar-open-settings', goToSettings)
+  }, [])
+
+  // Session-expired (401) from chat/polling: clear the stale cached user and
+  // bounce to login once, instead of looping raw 401 toasts on other devices
+  // whose cookies predate a secret rotation.
+  useEffect(() => {
+    const onExpired = () => {
+      let hadSession = false
+      try {
+        hadSession = !!localStorage.getItem('mapstar_user')
+      } catch {}
+      updateUser(null)
+      if (!hadSession) return
+      setAuthMode('login')
+      setAuthOpen(true)
+      toast.info('Your session has expired. Please sign in again.')
+    }
+    window.addEventListener('mapstar-session-expired', onExpired)
+    return () => window.removeEventListener('mapstar-session-expired', onExpired)
   }, [])
 
   function updateUser(newUser: AuthedUser | null) {
