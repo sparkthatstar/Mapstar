@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
-  getVapidPublicKey,
+  getVapidPublicKeyOrNull,
   savePushSubscription,
   removePushSubscription,
   sendPushNotification,
@@ -10,8 +10,9 @@ import { getUserSession } from '@/lib/user-auth'
 import { db } from '@/lib/db'
 
 export async function GET() {
+  // Never 500 on missing env: clients treat null as "push not configured".
   return NextResponse.json({
-    vapidPublicKey: getVapidPublicKey(),
+    vapidPublicKey: getVapidPublicKeyOrNull(),
   })
 }
 

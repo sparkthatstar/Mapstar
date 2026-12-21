@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
@@ -786,18 +786,23 @@ export async function POST(req: NextRequest) {
         } catch {}
       }
 
-      // F. Send Web Push Notification to Callee so their phone rings even when backgrounded / screen locked
-      notifyUsersOutsideApp([resolvedCalleeId, calleeId], {
-        title: `📞 Incoming Call from ${user.fullName || user.email || 'Mapstar User'}`,
-        body: 'Tap Answer to speak or Decline.',
-        url: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(newCallId)}`,
-        channelId: targetChannelId,
-        tab: 'dms',
-        isCall: true,
-        callId: newCallId,
-        callerName: user.fullName || user.email || 'Mapstar User',
-        video: Boolean(video),
-      }).catch(() => {})
+      // F. Send Web Push Notification to Callee so their phone rings even when backgrounded / screen locked.
+      // after(): on serverless the function instance can be frozen as soon as
+      // the response is sent, which silently kills a fire-and-forget promise —
+      // the ringing push must be scheduled work, not a floating promise.
+      after(async () => {
+        await notifyUsersOutsideApp([resolvedCalleeId, calleeId], {
+          title: `📞 Incoming Call from ${user.fullName || user.email || 'Mapstar User'}`,
+          body: 'Tap Answer to speak or Decline.',
+          url: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(newCallId)}`,
+          channelId: targetChannelId,
+          tab: 'dms',
+          isCall: true,
+          callId: newCallId,
+          callerName: user.fullName || user.email || 'Mapstar User',
+          video: Boolean(video),
+        }).catch(() => {})
+      })
 
       return NextResponse.json({
         success: true,
@@ -968,7 +973,9 @@ export async function POST(req: NextRequest) {
       }
 
       // Automatically dismiss ringing banner on receiver and caller devices
-      dismissCallNotificationOnDevices(rejectPartyIds, callId).catch(() => {})
+      after(async () => {
+        await dismissCallNotificationOnDevices(rejectPartyIds, callId).catch(() => {})
+      })
 
       if (logChannelId && !logChannelId.startsWith('call-') && !(await hasCallLog(logChannelId, callId))) {
         try {
@@ -1072,7 +1079,9 @@ export async function POST(req: NextRequest) {
       }
 
       // Automatically dismiss active ringing banner from both phone screens
-      dismissCallNotificationOnDevices(endPartyIds, callId).catch(() => {})
+      after(async () => {
+        await dismissCallNotificationOnDevices(endPartyIds, callId).catch(() => {})
+      })
 
       // Missed-call push: the call was never answered (no duration, never
       // connected) — notify the callee outside the app so it surfaces even
@@ -1082,13 +1091,15 @@ export async function POST(req: NextRequest) {
         memBeforeEnd?.callerName || endCallData?.callerName || user.fullName || user.email || 'Mapstar User'
       const wasConnected = Boolean(memBeforeEnd?.connectedAt)
       if (missedCalleeId && durationSeconds === 0 && !wasConnected && missedCalleeId !== user.id) {
-        notifyUsersOutsideApp([missedCalleeId], {
-          title: `Missed call from ${missedCallerName}`,
-          body: 'You missed a call on Mapstar. Tap to open the chat.',
-          url: `/?tab=chat&channelId=${encodeURIComponent(endCallData?.channelId || endLogChannelId || '')}`,
-          channelId: endCallData?.channelId || endLogChannelId || '',
-          tab: 'dms',
-        }).catch(() => {})
+        after(async () => {
+          await notifyUsersOutsideApp([missedCalleeId], {
+            title: `Missed call from ${missedCallerName}`,
+            body: 'You missed a call on Mapstar. Tap to open the chat.',
+            url: `/?tab=chat&channelId=${encodeURIComponent(endCallData?.channelId || endLogChannelId || '')}`,
+            channelId: endCallData?.channelId || endLogChannelId || '',
+            tab: 'dms',
+          }).catch(() => {})
+        })
       }
 
       if (endLogChannelId && !endLogChannelId.startsWith('call-') && !(await hasCallLog(endLogChannelId, callId))) {

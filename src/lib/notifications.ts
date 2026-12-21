@@ -282,7 +282,15 @@ export async function subscribeUserToPush(userId: string): Promise<boolean> {
   }
 
   try {
-    const reg = await navigator.serviceWorker.ready
+    // Register first (ready() never resolves if no SW was ever registered),
+    // then wait for that registration to become active before subscribing.
+    let reg = await registerServiceWorker().catch(() => null)
+    if (reg) {
+      const readyReg = await navigator.serviceWorker.ready.catch(() => null)
+      if (readyReg) reg = readyReg
+    } else {
+      reg = await navigator.serviceWorker.ready
+    }
     if (!reg || !reg.pushManager) return false
 
     // Fetch VAPID public key
@@ -294,6 +302,22 @@ export async function subscribeUserToPush(userId: string): Promise<boolean> {
     const convertedKey = urlBase64ToUint8Array(vapidPublicKey)
     let subscription = await reg.pushManager.getSubscription()
 
+    // Drop subscriptions minted under a previous VAPID key pair: sends signed
+    // with the current private key are rejected (403) for those endpoints.
+    if (subscription) {
+      const existingKey = subscription.options?.applicationServerKey
+      if (existingKey) {
+        const existingB64 = btoa(String.fromCharCode(...new Uint8Array(existingKey as ArrayBuffer)))
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=+$/, '')
+        if (existingB64 !== String(vapidPublicKey).replace(/=+$/, '')) {
+          await subscription.unsubscribe().catch(() => false)
+          subscription = null
+        }
+      }
+    }
+
     if (!subscription) {
       subscription = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -301,8 +325,8 @@ export async function subscribeUserToPush(userId: string): Promise<boolean> {
       })
     }
 
-    // Save subscription to server
-    await fetch('/api/push-subscription', {
+    // Save subscription to server (an HTTP failure means no delivery later)
+    const saveRes = await fetch('/api/push-subscription', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -310,6 +334,7 @@ export async function subscribeUserToPush(userId: string): Promise<boolean> {
         subscription: subscription.toJSON(),
       }),
     })
+    if (!saveRes.ok) return false
 
     return true
   } catch (err) {

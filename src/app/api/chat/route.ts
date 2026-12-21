@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession, verifyAppealToken } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
@@ -1473,12 +1473,14 @@ export async function POST(req: NextRequest) {
         await db.chatMessage.createMany({ data: data.slice(i, i + 500) })
       }
 
-      notifyUsersOutsideApp(recipients.map((r) => r.id), {
-        title: '📢 Mapstar Announcement',
-        body: message.slice(0, 160),
-        url: '/?tab=chat',
-        tab: 'dms',
-      }).catch(() => {})
+      after(async () => {
+        await notifyUsersOutsideApp(recipients.map((r) => r.id), {
+          title: '📢 Mapstar Announcement',
+          body: message.slice(0, 160),
+          url: '/?tab=chat',
+          tab: 'dms',
+        }).catch(() => {})
+      })
 
       return NextResponse.json({ success: true, count: recipients.length })
     }
@@ -2448,13 +2450,17 @@ export async function POST(req: NextRequest) {
         const dmParts = channelId.replace('dm-', '').split('__')
         const recipientId = dmParts.find((id) => id !== user.id)
         if (recipientId) {
-          notifyUsersOutsideApp([recipientId], {
-            title: `${user.fullName || user.email || 'Someone'} sent you a message`,
-            body: cleanSnippet,
-            channelId,
-            tab: 'dms',
-            url: `/?tab=chat&channelId=${channelId}`,
-          }).catch((err) => console.warn('[Push Dispatch Error]', err))
+          // after(): a floating promise can be frozen/killed on serverless
+          // once the response is sent, silently dropping the outside-app push.
+          after(async () => {
+            await notifyUsersOutsideApp([recipientId], {
+              title: `${user.fullName || user.email || 'Someone'} sent you a message`,
+              body: cleanSnippet,
+              channelId,
+              tab: 'dms',
+              url: `/?tab=chat&channelId=${channelId}`,
+            }).catch((err) => console.warn('[Push Dispatch Error]', err))
+          })
         }
       } else if (channelId.startsWith('group-') || channelId.startsWith('channel-')) {
         // Community Group or Announcement Channel

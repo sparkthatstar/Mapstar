@@ -53,6 +53,7 @@ import {
   dispatchAppNotification,
   registerServiceWorker,
   requestNotificationPermission,
+  subscribeUserToPush,
   playMessageChime,
 } from '@/lib/notifications'
 import { Button } from '@/components/ui/button'
@@ -950,7 +951,15 @@ export default function ChatView({
     fetchPublicChannels()
     registerServiceWorker().catch(() => {})
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-      requestNotificationPermission().catch(() => {})
+      // Permission alone delivers nothing outside the app: once granted, the
+      // device must also create + save a Web Push subscription server-side.
+      requestNotificationPermission()
+        .then((perm) => {
+          if (perm === 'granted' && user) {
+            subscribeUserToPush(user.id).catch(() => {})
+          }
+        })
+        .catch(() => {})
     }
     if (user) {
       fetchMyDMs()

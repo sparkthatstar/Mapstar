@@ -8,6 +8,15 @@ export function getVapidPublicKey(): string {
   return publicKey
 }
 
+/** Non-throwing variant for public endpoints: null when VAPID isn't configured. */
+export function getVapidPublicKeyOrNull(): string | null {
+  try {
+    return getVapidPublicKey()
+  } catch {
+    return null
+  }
+}
+
 function getVapidConfig() {
   const publicKey = getVapidPublicKey()
   const privateKey = process.env.VAPID_PRIVATE_KEY?.trim()
