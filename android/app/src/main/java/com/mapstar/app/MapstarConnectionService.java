@@ -127,15 +127,9 @@ public class MapstarConnectionService extends ConnectionService {
         String video = extras != null ? extras.getString("video", "false") : "false";
         boolean hasVideo = "true".equalsIgnoreCase(video);
         connection.setConnectionCapabilities(
-            Connection.CAPABILITY_SUPPORTS_VIDEOS | Connection.CAPABILITY_HOLD | Connection.CAPABILITY_MERGE_CONFLICT
+            Connection.CAPABILITY_HOLD | Connection.CAPABILITY_MUTE
         );
         connection.setAudioModeIsVoip(true);
-        try {
-            connection.setAudioRouteAvailable(
-                Connection.AUDIO_ROUTE_EARPIECE | Connection.AUDIO_ROUTE_SPEAKER | Connection.AUDIO_ROUTE_WIRED_HEADSET | Connection.AUDIO_ROUTE_BLUETOOTH,
-                true
-            );
-        } catch (Exception ignored) {}
         connection.setVideoState(hasVideo ? VideoProfile.STATE_BIDIRECTIONAL : VideoProfile.STATE_AUDIO_ONLY);
         return connection;
     }
@@ -151,9 +145,8 @@ public class MapstarConnectionService extends ConnectionService {
     }
 
     @Override
-    public Connection onCreateIncomingConnectionFailed(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
+    public void onCreateIncomingConnectionFailed(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
         Log.w(TAG, "onCreateIncomingConnectionFailed");
-        return null;
     }
 
     @Override
@@ -167,8 +160,7 @@ public class MapstarConnectionService extends ConnectionService {
     }
 
     @Override
-    public Connection onCreateOutgoingConnectionFailed(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
+    public void onCreateOutgoingConnectionFailed(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
         Log.w(TAG, "onCreateOutgoingConnectionFailed");
-        return null;
     }
 }
