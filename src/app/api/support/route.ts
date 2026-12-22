@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -126,6 +127,20 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    // Complaints can be filed signed-out with contact details, so throttle
+    // submissions per IP to keep spam / DB-flooding in check.
+    const limit = await checkRateLimit(req, {
+      prefix: 'support-submit',
+      maxAttempts: 8,
+      windowMs: 10 * 60 * 1000,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: `Too many complaints submitted. Please wait ${limit.retryAfterSeconds} seconds and try again.` },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const user = await getUserSession()
     const body = await req.json()
 

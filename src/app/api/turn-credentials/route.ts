@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { getUserSession } from '@/lib/user-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,6 +63,16 @@ async function getCloudflareTurnServers(): Promise<IceServer[]> {
  * bundle.
  */
 export async function GET() {
+  // TURN relay credentials are only handed to signed-in users of the app;
+  // never let anonymous scrapers burn the relay quota.
+  const user = await getUserSession().catch(() => null)
+  if (!user) {
+    return NextResponse.json(
+      { error: 'Please log in to use calling.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
+
   const iceServers: IceServer[] = []
 
   const urls = (process.env.TURN_URLS || process.env.NEXT_PUBLIC_TURN_URLS || '')

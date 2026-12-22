@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "prisma generate && node scripts/apply-group-schema.mjs && node scripts/apply-kyc-schema.mjs && next build",
+    "build": "prisma generate && node scripts/apply-group-schema.mjs && node scripts/apply-kyc-schema.mjs && node scripts/apply-security-lockdown.mjs && next build",
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "eslint .",

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { normalizeCategory } from '@/lib/categories'
 
 export const dynamic = 'force-dynamic'
@@ -19,11 +20,23 @@ function computeTier(overallRating: number | null, dealCount: number, memberSinc
  * Returns evidence-based reviews for a user in a specific marketplace category.
  */
 export async function GET(req: NextRequest) {
+  const limit = await checkRateLimit(req, {
+    prefix: 'reviews',
+    maxAttempts: 120,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   const { searchParams } = new URL(req.url)
   const userId = searchParams.get('userId')?.trim()
   const category = normalizeCategory(searchParams.get('category'))
 
-  if (!userId) {
+  if (!userId || userId.length > 100) {
     return NextResponse.json({ error: 'userId is required' }, { status: 400 })
   }
 
@@ -59,7 +72,7 @@ export async function GET(req: NextRequest) {
     })
   } catch (err: any) {
     console.error('GET /api/reviews error:', err)
-    return NextResponse.json({ error: err?.message || 'Failed to load reviews' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to load reviews' }, { status: 500 })
   }
 }
 

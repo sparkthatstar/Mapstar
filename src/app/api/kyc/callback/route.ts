@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { reconcileDiditSession } from '@/lib/kyc/store'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,7 +13,20 @@ export const dynamic = 'force-dynamic'
  * webhook and the decision API are the source of truth.
  */
 export async function GET(req: NextRequest) {
-  const sessionId = req.nextUrl.searchParams.get('verificationSessionId')
+  const limit = await checkRateLimit(req, {
+    prefix: 'kyc-callback',
+    maxAttempts: 60,
+    windowMs: 60 * 1000,
+  }).catch(() => ({ allowed: true }))
+  if (!limit.allowed) {
+    return NextResponse.json({ error: 'Too many requests.' }, { status: 429 })
+  }
+
+  const rawSessionId = req.nextUrl.searchParams.get('verificationSessionId')
+  // Didit session IDs are UUID-like; ignore junk so the callback cannot be
+  // used to trigger pointless outbound decision lookups.
+  const sessionId =
+    rawSessionId && /^[A-Za-z0-9-]{8,100}$/.test(rawSessionId) ? rawSessionId : null
   if (sessionId) {
     try {
       await reconcileDiditSession(sessionId)
