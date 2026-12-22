@@ -41,10 +41,12 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { email, password } = await req.json()
-    const trimmedEmail = (email || '').trim().toLowerCase()
+    const body = await req.json().catch(() => ({}))
+    const email = body?.email
+    const password = body?.password
+    const trimmedEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
 
-    if (!trimmedEmail || !password) {
+    if (!trimmedEmail || typeof password !== 'string' || !password || trimmedEmail.length > 254 || password.length > 200) {
       return NextResponse.json(
         { error: 'Email and password are required' },
         { status: 400 }
@@ -121,7 +123,7 @@ export async function POST(req: NextRequest) {
     }
     console.error('Login error:', error)
     return NextResponse.json(
-      { error: error.message || 'Login failed' },
+      { error: 'Login failed' },
       { status: 500 }
     )
   }

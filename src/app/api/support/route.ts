@@ -1,10 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { randomInt } from 'crypto'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+const TICKET_ID_RE = /^MAP-\d{6}$/
+const TICKET_STATUSES = new Set(['OPEN', 'INVESTIGATING', 'RESOLVED', 'DISMISSED'])
+const TICKET_URGENCIES = new Set(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+const EMAIL_RE = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/
+
+function cleanField(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : ''
+}
 
 export interface ComplaintTicket {
   ticketId: string
@@ -61,6 +71,18 @@ async function fetchTicketsViaSupabaseRest(): Promise<any[]> {
  */
 export async function GET(req: NextRequest) {
   try {
+    const limit = await checkRateLimit(req, {
+      prefix: 'support-get',
+      maxAttempts: 180,
+      windowMs: 60 * 1000,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     let adminSession = null
     let user = null
     try { adminSession = await getAdminSession() } catch {}
@@ -117,7 +139,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ tickets, isAdmin })
   } catch (error: any) {
     console.error('[API /api/support GET error]', error)
-    return NextResponse.json({ error: error.message || 'Failed to fetch complaints' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch complaints' }, { status: 500 })
   }
 }
 
@@ -142,32 +164,56 @@ export async function POST(req: NextRequest) {
     }
 
     const user = await getUserSession()
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
 
-    const {
-      category,
-      subject,
-      lodgeName,
-      accusedPerson,
-      description,
-      disputedAmount,
-      urgency = 'MEDIUM',
-      contactPhone,
-      contactEmail,
-    } = body
+    const cleanCategory = cleanField(body?.category, 80)
+    const cleanSubject = cleanField(body?.subject, 160)
+    const cleanDescription = cleanField(body?.description, 5000)
+    const cleanLodgeName = cleanField(body?.lodgeName, 160)
+    const cleanAccusedPerson = cleanField(body?.accusedPerson, 160)
+    const cleanContactName = cleanField(body?.contactName, 100)
+    const cleanContactPhone = cleanField(body?.contactPhone, 30)
+    const cleanContactEmail = cleanField(body?.contactEmail, 254).toLowerCase()
 
-    if (!category || !subject || !description) {
+    if (!cleanCategory || !cleanSubject || !cleanDescription) {
       return NextResponse.json(
         { error: 'Category, subject, and description are required to file a complaint.' },
         { status: 400 }
       )
     }
 
-    const ticketId = `MAP-${Math.floor(100000 + Math.random() * 900000)}`
+    const urgencyRaw = body?.urgency === undefined || body?.urgency === null ? 'MEDIUM' : body.urgency
+    if (typeof urgencyRaw !== 'string' || !TICKET_URGENCIES.has(urgencyRaw)) {
+      return NextResponse.json({ error: 'Invalid urgency level.' }, { status: 400 })
+    }
+    const urgency = urgencyRaw as ComplaintTicket['urgency']
+
+    if (cleanContactEmail && !EMAIL_RE.test(cleanContactEmail)) {
+      return NextResponse.json({ error: 'Invalid contact email address.' }, { status: 400 })
+    }
+
+    let disputedAmount: number | undefined
+    if (body?.disputedAmount !== undefined && body?.disputedAmount !== null && body?.disputedAmount !== '') {
+      const parsedAmount = Number(body.disputedAmount)
+      if (!Number.isFinite(parsedAmount) || parsedAmount < 0 || parsedAmount > 1e15) {
+        return NextResponse.json({ error: 'Invalid disputed amount.' }, { status: 400 })
+      }
+      disputedAmount = parsedAmount
+    }
+
+    const ticketId = `MAP-${randomInt(100000, 1000000)}`
+    const fallbackUserId = user?.id ? null : await getFallbackUserId()
+    if (!user && !fallbackUserId) {
+      return NextResponse.json(
+        { error: 'Complaint submissions are temporarily unavailable. Please try again shortly.' },
+        { status: 503 }
+      )
+    }
+    const senderUserId = user?.id || (fallbackUserId as string)
     const userId = user?.id || `anon-${Date.now()}`
-    const userName = user?.fullName || body.contactName || 'Customer / Member'
-    const userEmail = user?.email || contactEmail || 'no-email@mapstar.ng'
-    const userPhone = user?.phone || contactPhone || undefined
+    const userName = user?.fullName || cleanContactName || 'Customer / Member'
+    const userEmail = user?.email || cleanContactEmail || 'no-email@mapstar.ng'
+    const userPhone = user?.phone || cleanContactPhone || undefined
 
     const ticket: ComplaintTicket = {
       ticketId,
@@ -175,12 +221,12 @@ export async function POST(req: NextRequest) {
       userName,
       userEmail,
       userPhone,
-      category,
-      subject: subject.trim(),
-      lodgeName: lodgeName ? lodgeName.trim() : undefined,
-      accusedPerson: accusedPerson ? accusedPerson.trim() : undefined,
-      description: description.trim(),
-      disputedAmount: disputedAmount ? Number(disputedAmount) : undefined,
+      category: cleanCategory,
+      subject: cleanSubject,
+      lodgeName: cleanLodgeName || undefined,
+      accusedPerson: cleanAccusedPerson || undefined,
+      description: cleanDescription,
+      disputedAmount,
       urgency,
       status: 'OPEN',
       createdAt: new Date().toISOString(),
@@ -190,7 +236,7 @@ export async function POST(req: NextRequest) {
     await db.chatMessage.create({
       data: {
         channelId: SUPPORT_INDEX_CHANNEL,
-        senderId: user?.id || (await getFallbackUserId()),
+        senderId: senderUserId,
         senderName: userName,
         senderRole: (user?.role as any) || 'MEMBER',
         content: `[COMPLAINT_TICKET:${JSON.stringify(ticket)}] Ticket #${ticketId}: ${ticket.subject}`,
@@ -201,7 +247,7 @@ export async function POST(req: NextRequest) {
     await db.chatMessage.create({
       data: {
         channelId: `support-ticket-${ticketId}`,
-        senderId: user?.id || (await getFallbackUserId()),
+        senderId: senderUserId,
         senderName: 'Mapstar Support Bot',
         senderRole: 'ADMIN',
         content: `Complaint Ticket #${ticketId} created. A Mapstar Dispute Resolution Officer will investigate within 24 hours.`,
@@ -215,7 +261,7 @@ export async function POST(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('[API /api/support POST error]', error)
-    return NextResponse.json({ error: error.message || 'Failed to submit complaint' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to submit complaint' }, { status: 500 })
   }
 }
 
@@ -235,11 +281,25 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Admin privileges required to update tickets.' }, { status: 403 })
     }
 
-    const body = await req.json()
-    const { ticketId, status, resolutionNotes } = body
+    const limit = await checkRateLimit(req, {
+      prefix: 'support-patch',
+      maxAttempts: 120,
+      windowMs: 60 * 1000,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
 
-    if (!ticketId || !status) {
-      return NextResponse.json({ error: 'ticketId and status are required.' }, { status: 400 })
+    const body = await req.json().catch(() => ({}))
+    const ticketId = typeof body?.ticketId === 'string' ? body.ticketId.trim() : ''
+    const status = typeof body?.status === 'string' ? body.status : ''
+    const resolutionNotes = cleanField(body?.resolutionNotes, 2000)
+
+    if (!TICKET_ID_RE.test(ticketId) || !TICKET_STATUSES.has(status)) {
+      return NextResponse.json({ error: 'Valid ticketId and status are required.' }, { status: 400 })
     }
 
     // Find the message in the registry channel
@@ -273,7 +333,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const currentTicket: ComplaintTicket = JSON.parse(match[1])
-    currentTicket.status = status
+    currentTicket.status = status as ComplaintTicket['status']
     if (resolutionNotes) currentTicket.resolutionNotes = resolutionNotes
     currentTicket.updatedAt = new Date().toISOString()
 
@@ -320,16 +380,17 @@ export async function PATCH(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('[API /api/support PATCH error]', error)
-    return NextResponse.json({ error: error.message || 'Failed to update ticket' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to update ticket' }, { status: 500 })
   }
 }
 
 /**
- * Helper to get or fallback to a valid user ID for system messages
+ * Helper to get a valid existing user ID for system messages. Never creates an
+ * administrator (or any other) account implicitly.
  */
-async function getFallbackUserId(): Promise<string> {
+async function getFallbackUserId(): Promise<string | null> {
   const admin = await db.user.findFirst({
-    where: { role: 'ADMIN' },
+    where: { role: 'ADMIN', status: { not: 'BANNED' } },
     select: { id: true },
   })
   if (admin) return admin.id
@@ -337,16 +398,5 @@ async function getFallbackUserId(): Promise<string> {
   const anyUser = await db.user.findFirst({
     select: { id: true },
   })
-  if (anyUser) return anyUser.id
-
-  // Create system support user if none exists
-  const created = await db.user.create({
-    data: {
-      email: 'support@mapstar.ng',
-      fullName: 'Mapstar Support Desk',
-      role: 'ADMIN',
-    },
-    select: { id: true },
-  })
-  return created.id
+  return anyUser?.id || null
 }

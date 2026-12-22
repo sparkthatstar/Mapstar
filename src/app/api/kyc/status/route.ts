@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
 import { db } from '@/lib/db'
 import { getDiditConfig, getDiditKeyMode } from '@/lib/kyc/didit'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,10 +10,23 @@ export const dynamic = 'force-dynamic'
  * GET /api/kyc/status
  * Returns the signed-in user's latest Didit verification status.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await getUserSession()
   if (!user) {
     return NextResponse.json({ error: 'Please log in to view verification status' }, { status: 401 })
+  }
+
+  const limit = await checkRateLimit(req, {
+    prefix: 'kyc-status',
+    maxAttempts: 120,
+    windowMs: 60 * 1000,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
   }
 
   try {
@@ -37,7 +51,7 @@ export async function GET() {
         : null,
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to fetch verification status'
-    return NextResponse.json({ error: message }, { status: 500 })
+    console.error('[API /api/kyc/status] Failed to fetch status:', err)
+    return NextResponse.json({ error: 'Failed to fetch verification status' }, { status: 500 })
   }
 }

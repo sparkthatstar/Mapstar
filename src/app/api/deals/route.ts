@@ -1,17 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+const DEAL_NEXT_STATUSES = new Set(['INSPECTION_SCHEDULED', 'INSPECTION_COMPLETED', 'DEAL_COMPLETED'])
 
 /**
  * GET /api/deals
  * Returns deals where the signed-in user is buyer or seller.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await getUserSession().catch(() => null)
   if (!user) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
+  }
+
+  const limit = await checkRateLimit(req, {
+    prefix: 'deals-get',
+    maxAttempts: 120,
+    windowMs: 60 * 1000,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
   }
 
   try {
@@ -39,7 +55,7 @@ export async function GET() {
     return NextResponse.json({ ok: true, deals })
   } catch (err: any) {
     console.error('GET /api/deals error:', err)
-    return NextResponse.json({ error: err?.message || 'Failed to load deals' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to load deals' }, { status: 500 })
   }
 }
 
@@ -56,14 +72,38 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
   }
 
+  const limit = await checkRateLimit(req, {
+    prefix: 'deals-post',
+    maxAttempts: 60,
+    windowMs: 60 * 1000,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   try {
-    const body = await req.json()
-    const action = body.action || 'CREATE'
+    const body = await req.json().catch(() => ({}))
+    const action = typeof body?.action === 'string' ? body.action : 'CREATE'
+    if (!['CREATE', 'ADVANCE', 'CANCEL'].includes(action)) {
+      return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
+    }
 
     if (action === 'CREATE') {
-      const listingId = String(body.listingId || '').trim()
+      const listingId = typeof body.listingId === 'string' ? body.listingId.trim().slice(0, 100) : ''
       if (!listingId) {
         return NextResponse.json({ error: 'listingId is required' }, { status: 400 })
+      }
+
+      let requestedPrice: number | null = null
+      if (body.agreedPrice !== undefined && body.agreedPrice !== null && body.agreedPrice !== '') {
+        requestedPrice = Number(body.agreedPrice)
+        if (!Number.isFinite(requestedPrice) || requestedPrice <= 0 || requestedPrice > 1e15) {
+          return NextResponse.json({ error: 'agreedPrice must be a positive number' }, { status: 400 })
+        }
       }
 
       const listing = await db.listing.findUnique({
@@ -107,13 +147,18 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, deal: existingActive, existing: true })
       }
 
+      const agreedPrice = requestedPrice !== null ? requestedPrice : Number(listing.annualRent)
+      if (!Number.isFinite(agreedPrice) || agreedPrice <= 0) {
+        return NextResponse.json({ error: 'Listing does not have a valid price' }, { status: 400 })
+      }
+
       const deal = await db.deal.create({
         data: {
           listingId,
           category: listing.category,
           buyerId: user.id,
           sellerId,
-          agreedPrice: Number(body.agreedPrice) || listing.annualRent,
+          agreedPrice,
           status: 'INITIATED',
         },
       })
@@ -122,7 +167,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ADVANCE or CANCEL an existing deal
-    const dealId = String(body.dealId || '').trim()
+    const dealId = typeof body.dealId === 'string' ? body.dealId.trim().slice(0, 100) : ''
     if (!dealId) {
       return NextResponse.json({ error: 'dealId is required' }, { status: 400 })
     }
@@ -148,10 +193,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, deal: updated })
     }
 
-    const nextStatus = body.nextStatus as
-      | 'INSPECTION_SCHEDULED'
-      | 'INSPECTION_COMPLETED'
-      | 'DEAL_COMPLETED'
+    const nextStatus = typeof body.nextStatus === 'string' ? body.nextStatus : ''
+    if (!DEAL_NEXT_STATUSES.has(nextStatus)) {
+      return NextResponse.json({ error: 'Invalid nextStatus' }, { status: 400 })
+    }
 
     const allowedTransitions: Record<string, string[]> = {
       INITIATED: ['INSPECTION_SCHEDULED', 'INSPECTION_COMPLETED', 'DEAL_COMPLETED'],
@@ -197,6 +242,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, deal: updated })
   } catch (err: any) {
     console.error('POST /api/deals error:', err)
-    return NextResponse.json({ error: err?.message || 'Failed to process deal' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to process deal' }, { status: 500 })
   }
 }

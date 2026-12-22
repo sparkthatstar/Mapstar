@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { createHmac, createHash, scryptSync, randomBytes, timingSafeEqual } from 'crypto'
+import { createHmac, createHash, scryptSync, randomBytes, randomInt, timingSafeEqual } from 'crypto'
 import { db } from './db'
 import { sendEmail } from './email'
 
@@ -57,10 +57,24 @@ const RESET_TOKEN_TTL_MS = 15 * 60 * 1000 // 15 minutes
 
 // In-memory store for pending password reset requests (fallback) & session revocations
 const resetTokenStore = new Map<string, PasswordResetRecord>()
+const resetAttemptStore = new Map<string, { count: number; resetAt: number }>()
 const revokedBeforeMap = new Map<string, number>()
+
+const MAX_RESET_ATTEMPTS = 10
+const RESET_ATTEMPT_WINDOW_MS = 15 * 60 * 1000
 
 function hashResetSecret(val: string): string {
   return createHash('sha256').update(val).digest('hex')
+}
+
+function safeHashEquals(aHex: string, bHex: string): boolean {
+  try {
+    const a = Buffer.from(aHex, 'hex')
+    const b = Buffer.from(bHex, 'hex')
+    return a.length === b.length && timingSafeEqual(a, b)
+  } catch {
+    return false
+  }
 }
 
 export async function revokeUserSessions(userId: string, cutoffMs: number = Date.now()): Promise<void> {
@@ -628,17 +642,18 @@ export async function createPasswordResetRequest(email: string): Promise<{
   code: string
   token: string
   expiresAt: number
-}> {
+} | null> {
   const normalizedEmail = email.trim().toLowerCase()
   const user = await findUserByEmail(normalizedEmail)
 
+  // Never reveal whether an account exists for this email address.
   if (!user) {
-    throw new Error('No account found with this email address')
+    return null
   }
 
   cleanExpiredResetTokens()
 
-  const code = Math.floor(100000 + Math.random() * 900000).toString()
+  const code = randomInt(100000, 1000000).toString()
   const token = randomBytes(24).toString('hex')
   const expiresAt = Date.now() + RESET_TOKEN_TTL_MS
 
@@ -649,6 +664,7 @@ export async function createPasswordResetRequest(email: string): Promise<{
     expiresAt,
     createdAt: new Date().toISOString(),
   })
+  resetAttemptStore.delete(normalizedEmail)
 
   // Persist hashed reset token in PostgreSQL so serverless instances share state
   try {
@@ -671,13 +687,41 @@ export async function createPasswordResetRequest(email: string): Promise<{
   const subject = 'Reset Your Mapstar Password'
   const message = `Hello ${user.fullName || 'Mapstar User'},\n\nYour 6-digit password reset code is: ${code}\nAlternatively, use token: ${token}\nThis code expires in 15 minutes.`
 
-  await sendEmail({
-    to: normalizedEmail,
-    subject,
-    body: message,
-  })
+  try {
+    await sendEmail({
+      to: normalizedEmail,
+      subject,
+      body: message,
+    })
+  } catch (err) {
+    // Log server-side only; the API response stays uniform for all emails.
+    console.error('Password reset email delivery failed:', err)
+  }
 
   return { code, token, expiresAt }
+}
+
+function isResetAttemptLimited(normalizedEmail: string): boolean {
+  const rec = resetAttemptStore.get(normalizedEmail)
+  if (!rec) return false
+  if (rec.resetAt <= Date.now()) {
+    resetAttemptStore.delete(normalizedEmail)
+    return false
+  }
+  return rec.count >= MAX_RESET_ATTEMPTS
+}
+
+function recordResetAttemptFailure(normalizedEmail: string): void {
+  const now = Date.now()
+  const rec = resetAttemptStore.get(normalizedEmail)
+  if (!rec || rec.resetAt <= now) {
+    resetAttemptStore.set(normalizedEmail, {
+      count: 1,
+      resetAt: now + RESET_ATTEMPT_WINDOW_MS,
+    })
+  } else {
+    rec.count += 1
+  }
 }
 
 export async function verifyResetCode(email: string, codeOrToken: string): Promise<boolean> {
@@ -686,40 +730,62 @@ export async function verifyResetCode(email: string, codeOrToken: string): Promi
 
   cleanExpiredResetTokens()
 
-  const record = resetTokenStore.get(normalizedEmail)
-  if (record && (record.code === trimmed || record.token === trimmed)) {
-    return true
+  if (!normalizedEmail || !trimmed || isResetAttemptLimited(normalizedEmail)) {
+    return false
   }
 
-  try {
-    const candidateHash = hashResetSecret(trimmed)
-    const rows = await db.chatMessage.findMany({
-      where: {
-        channelId: 'system-password-resets',
-        content: { contains: `"email":"${normalizedEmail}"` },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 5,
-      select: { content: true },
-    })
-    for (const row of rows) {
-      const m = row.content.match(/\[RESET_TOKEN:(.*?)\]/)
-      if (m?.[1]) {
-        try {
-          const parsed = JSON.parse(m[1])
-          if (
-            parsed.email === normalizedEmail &&
-            parsed.expiresAt > Date.now() &&
-            (parsed.codeHash === candidateHash || parsed.tokenHash === candidateHash)
-          ) {
-            return true
-          }
-        } catch {}
-      }
-    }
-  } catch {}
+  let matched = false
 
-  return false
+  const record = resetTokenStore.get(normalizedEmail)
+  if (record && record.expiresAt > Date.now()) {
+    const candidateHash = hashResetSecret(trimmed)
+    if (
+      safeHashEquals(hashResetSecret(record.code), candidateHash) ||
+      safeHashEquals(hashResetSecret(record.token), candidateHash)
+    ) {
+      matched = true
+    }
+  }
+
+  if (!matched) {
+    try {
+      const candidateHash = hashResetSecret(trimmed)
+      const rows = await db.chatMessage.findMany({
+        where: {
+          channelId: 'system-password-resets',
+          content: { contains: `"email":"${normalizedEmail}"` },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        select: { content: true },
+      })
+      for (const row of rows) {
+        const m = row.content.match(/\[RESET_TOKEN:(.*?)\]/)
+        if (m?.[1]) {
+          try {
+            const parsed = JSON.parse(m[1])
+            if (
+              parsed.email === normalizedEmail &&
+              parsed.expiresAt > Date.now() &&
+              (safeHashEquals(String(parsed.codeHash || ''), candidateHash) ||
+                safeHashEquals(String(parsed.tokenHash || ''), candidateHash))
+            ) {
+              matched = true
+              break
+            }
+          } catch {}
+        }
+      }
+    } catch {}
+  }
+
+  if (!matched) {
+    recordResetAttemptFailure(normalizedEmail)
+    return false
+  }
+
+  resetAttemptStore.delete(normalizedEmail)
+  return true
 }
 
 export async function resetPasswordWithCode(
@@ -734,8 +800,8 @@ export async function resetPasswordWithCode(
     throw new Error('Invalid or expired reset code. Please request a new one.')
   }
 
-  if (newPassword.length < 6) {
-    throw new Error('New password must be at least 6 characters.')
+  if (newPassword.length < 8) {
+    throw new Error('New password must be at least 8 characters.')
   }
 
   const newHash = hashPassword(newPassword)
@@ -747,6 +813,7 @@ export async function resetPasswordWithCode(
     })
 
     resetTokenStore.delete(normalizedEmail)
+    resetAttemptStore.delete(normalizedEmail)
     await db.chatMessage.deleteMany({
       where: { channelId: 'system-password-resets', senderId: updated.id },
     }).catch(() => {})

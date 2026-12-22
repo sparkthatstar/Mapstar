@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
 import { db } from '@/lib/db'
 import { createDiditSession, getDiditConfig } from '@/lib/kyc/didit'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,6 +15,19 @@ export async function POST(req: NextRequest) {
   const user = await getUserSession()
   if (!user) {
     return NextResponse.json({ error: 'Please log in to verify your identity' }, { status: 401 })
+  }
+
+  const limit = await checkRateLimit(req, {
+    prefix: 'kyc-start',
+    maxAttempts: 10,
+    windowMs: 15 * 60 * 1000,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many verification attempts. Please wait before trying again.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
   }
 
   const config = getDiditConfig()
@@ -71,7 +85,7 @@ export async function POST(req: NextRequest) {
       url: created.url,
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Could not start identity verification'
-    return NextResponse.json({ error: message }, { status: 502 })
+    console.error('[API /api/kyc/start] Failed to start verification:', err)
+    return NextResponse.json({ error: 'Could not start identity verification' }, { status: 502 })
   }
 }

@@ -20,6 +20,13 @@ export interface VerificationApplication {
   updatedAt: string
 }
 
+function maskIdNumber(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined
+  const trimmed = value.trim()
+  if (trimmed.length <= 4) return '••••••••'
+  return `${'•'.repeat(Math.max(4, trimmed.length - 4))}${trimmed.slice(-4)}`
+}
+
 function formatApplication(record: any): VerificationApplication {
   return {
     id: record.id,
@@ -28,8 +35,8 @@ function formatApplication(record: any): VerificationApplication {
     fullName: record.fullName,
     phone: record.phone || undefined,
     type: record.type as any,
-    nin: record.nin || undefined,
-    bvn: record.bvn || undefined,
+    nin: maskIdNumber(record.nin),
+    bvn: maskIdNumber(record.bvn),
     businessName: record.businessName || undefined,
     propertyOrOfficeAddress: record.propertyOrOfficeAddress || undefined,
     notes: record.notes || undefined,
@@ -113,9 +120,7 @@ export async function getAllVerificationApplications(): Promise<VerificationAppl
 export async function getUserVerificationApplications(userId: string): Promise<VerificationApplication[]> {
   try {
     const list = await db.verificationApplication.findMany({
-      where: {
-        OR: [{ userId }, { userEmail: userId }],
-      },
+      where: { userId },
       orderBy: { createdAt: 'desc' },
     })
 
@@ -150,8 +155,33 @@ export async function processVerificationApplication(params: {
       return { success: false, message: 'Verification application not found.' }
     }
 
+    const actionNames = new Set([
+      'APPROVE_NIN',
+      'APPROVE_BVN',
+      'APPROVE_ALL',
+      'APPROVE_LANDLORD',
+      'APPROVE_AGENT',
+      'REJECT',
+      'REVOKE',
+    ])
+    if (!actionNames.has(action)) {
+      return { success: false, message: 'Unsupported verification action.' }
+    }
+
     const userId = app.userId
     const now = new Date()
+
+    // Never allow verification processing to alter administrator accounts.
+    const targetUser = await db.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    })
+    if (!targetUser) {
+      return { success: false, message: 'Target user account not found.' }
+    }
+    if (targetUser.role === 'ADMIN') {
+      return { success: false, message: 'Administrator accounts cannot be modified through verification processing.' }
+    }
 
     let userUpdate: { ninVerified?: boolean; bvnVerified?: boolean; role?: 'LANDLORD' | 'AGENT' | 'MEMBER' } = {}
     let newAppStatus = 'APPROVED'

@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto'
 import { GroupApiError } from '@/lib/group-auth'
 
 export const GROUP_MEDIA_BUCKET = 'group-media'
@@ -126,7 +127,7 @@ export async function uploadGroupMedia(params: {
 }): Promise<{ url: string; path: string } | null> {
   if (!supabaseStorageReady()) return null
   const { url, key } = getSupabaseConfig()
-  const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${params.ext}`
+  const fileName = `${Date.now()}_${randomBytes(8).toString('hex')}.${params.ext}`
   const storedPath = `${params.groupId}/${fileName}`
 
   const putObject = () =>

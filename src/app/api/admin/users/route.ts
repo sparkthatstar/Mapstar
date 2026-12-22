@@ -39,7 +39,7 @@ export async function GET() {
     })
   } catch (err: any) {
     console.error('Failed to fetch users:', err)
-    return NextResponse.json({ error: err.message || 'Failed to fetch users' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 })
   }
 }
 
@@ -55,10 +55,15 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json()
-    const { id, ninVerified, bvnVerified, role, status, suspensionReason } = body
+    const { id, ninVerified, bvnVerified, role, status, suspensionReason } = body || {}
 
     if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: 'Valid user ID is required' }, { status: 400 })
+    }
+
+    const targetUser = await db.user.findUnique({ where: { id } })
+    if (!targetUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
     const data: Record<string, any> = {}
@@ -68,6 +73,20 @@ export async function PATCH(req: NextRequest) {
       if (typeof role !== 'string' || !ALLOWED_ROLES.includes(role as any)) {
         return NextResponse.json(
           { error: `Invalid role. Allowed roles: ${ALLOWED_ROLES.join(', ')}` },
+          { status: 400 }
+        )
+      }
+      if (targetUser.role === 'ADMIN' && role !== 'ADMIN') {
+        return NextResponse.json(
+          { error: 'Cannot change the role of an administrator account.' },
+          { status: 400 }
+        )
+      }
+      if (role === 'ADMIN' && targetUser.role !== 'ADMIN') {
+        // Promoting an existing account to admin is a sensitive action; keep
+        // it explicit and prevent self-promotion edge cases.
+        return NextResponse.json(
+          { error: 'Use the administrator onboarding flow to grant admin access.' },
           { status: 400 }
         )
       }
@@ -81,36 +100,36 @@ export async function PATCH(req: NextRequest) {
           { status: 400 }
         )
       }
-
-      // Check target user to protect administrators from being banned or suspended
-      const targetUser = await db.user.findUnique({ where: { id } })
-      if (!targetUser) {
-        return NextResponse.json({ error: 'User not found' }, { status: 404 })
-      }
       if (targetUser.role === 'ADMIN' && status !== 'ACTIVE') {
         return NextResponse.json(
           { error: 'Cannot ban or suspend an administrator account.' },
           { status: 400 }
         )
       }
-
+      const reason =
+        typeof suspensionReason === 'string' ? suspensionReason.trim().slice(0, 300) : ''
       data.status = status
-      data.suspensionReason = status === 'ACTIVE' ? null : (suspensionReason || 'Account sanctioned by Mapstar Trust & Safety')
+      data.suspensionReason = status === 'ACTIVE' ? null : reason || 'Account sanctioned by Mapstar Trust & Safety'
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json({ error: 'No valid changes were provided' }, { status: 400 })
     }
 
     const updated = await db.user.update({
       where: { id },
       data: data as any,
     })
+    const { passwordHash: _passwordHash, ...safeUser } = updated as any
     return NextResponse.json({
       success: true,
-      user: updated,
+      user: safeUser,
       message: status ? `Account status updated to ${status}.` : 'User updated successfully.',
     })
   } catch (err: any) {
     console.error('Failed to update user:', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to update user' },
+      { error: 'Failed to update user' },
       { status: 500 }
     )
   }
@@ -130,31 +149,37 @@ export async function DELETE(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const urlId = searchParams.get('id')
     const body = await req.json().catch(() => ({}))
-    const id = urlId || body.id
+    const id = urlId || body?.id
 
     if (!id || typeof id !== 'string') {
       return NextResponse.json({ error: 'Valid user ID is required' }, { status: 400 })
     }
 
-    // Safety: prevent deleting administrator accounts
     const target = await db.user.findFirst({
       where: {
         OR: [{ id }, { email: id.toLowerCase() }],
       },
+      select: { id: true, email: true, role: true },
     })
-    if (target?.role === 'ADMIN' || id === auth.email) {
+    if (!target) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    }
+
+    // Safety: prevent deleting administrator accounts or the current admin.
+    const authEmail = (auth.email || '').toLowerCase()
+    if (target.role === 'ADMIN' || (authEmail && target.email.toLowerCase() === authEmail) || id === auth.email) {
       return NextResponse.json(
         { error: 'Cannot delete an administrator account.' },
         { status: 400 }
       )
     }
 
-    const result = await deleteUserAccount(id)
+    const result = await deleteUserAccount(target.id)
     return NextResponse.json(result)
   } catch (err: any) {
     console.error('Failed to delete user account:', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to delete user account' },
+      { error: 'Failed to delete user account' },
       { status: 500 }
     )
   }
