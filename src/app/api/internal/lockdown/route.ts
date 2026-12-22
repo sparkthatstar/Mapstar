@@ -18,7 +18,11 @@ declare r record;
 begin
   for r in select tablename from pg_tables where schemaname = 'public' and tablename not like '\\_prisma%'
   loop
-    execute format('alter table public.%I enable row level security', r.tablename);
+    begin
+      execute format('alter table public.%I enable row level security', r.tablename);
+    exception when others then
+      raise warning 'Could not enable RLS on public.%: %', r.tablename, sqlerrm;
+    end;
   end loop;
 end $$`,
   },

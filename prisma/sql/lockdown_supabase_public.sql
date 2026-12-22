@@ -29,7 +29,14 @@ begin
     where schemaname = 'public'
       and tablename not like '\_prisma%'
   loop
-    execute format('alter table public.%I enable row level security', r.tablename);
+    begin
+      execute format('alter table public.%I enable row level security', r.tablename);
+    exception when others then
+      -- Extension-owned tables (e.g. PostGIS spatial_ref_sys) belong to
+      -- another role; they are still blocked because anon/authenticated no
+      -- longer have schema usage or table privileges.
+      raise warning 'Could not enable RLS on public.%: %', r.tablename, sqlerrm;
+    end;
   end loop;
 end
 $$;
