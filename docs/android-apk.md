@@ -102,31 +102,86 @@ live site. Native changes are built automatically:
 
 ### One-time setup (required before the first automated build)
 
-The workflow needs a signing keystore, stored as GitHub secrets. Do this once:
+The workflow needs a signing keystore, stored as GitHub secrets. Everything
+below is done **once**. `keytool` is a small program that comes with
+Android Studio / Java — nothing extra to install. `*.jks` files are
+git-ignored as a safety net; never commit one.
 
-1. **Create the keystore** (terminal anywhere, e.g. your home folder — *not*
-   inside the repo; `*.jks` is git-ignored as a safety net):
+#### Part A — Create the key in PowerShell (Windows)
+
+1. Press the **Windows key + R** together, type `powershell`, press **Enter**.
+   A dark/blue window opens — that is PowerShell. Leave it open.
+2. Move to your home folder (the key file will be created there):
+   ```
+   cd $HOME
+   ```
+3. Paste this command and press Enter (in PowerShell, **right-click** pastes):
    ```
    keytool -genkeypair -v -keystore mapstar-upload.jks -alias mapstar -keyalg RSA -keysize 2048 -validity 10000
    ```
-   Answer the prompts (name/org can be anything; **remember both passwords**).
-   Android Studio ships `keytool` (in its `jre/bin`), or use any JDK keytool.
-2. **Encode it as base64** (PowerShell):
+   *If you get “keytool is not recognized…”, Android Studio's copy is used
+   instead — paste this full-path version:*
    ```
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\mapstar-upload.jks")) | Set-Clipboard
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore mapstar-upload.jks -alias mapstar -keyalg RSA -keysize 2048 -validity 10000
    ```
-   (now on your clipboard)
-3. **Add 4 repository secrets** — GitHub repo page → **Settings → Secrets and
-   variables → Actions → New repository secret** (repeat 4×):
-   | Name | Value |
+4. It now asks questions — type an answer and press Enter each time:
+   - `What is your first and last name?` → type `Mapstar`
+   - `What is the name of your organizational unit?` → type `Mapstar`
+   - `What is the name of your organization?` → type `Mapstar`
+   - `What is the name of your City or Locality?` → type your city, e.g. `Lagos`
+   - `What is the name of your State or Province?` → type your state, e.g. `Lagos`
+   - `What is the two-letter country code…?` → type `NG`
+   - `Is CN=…, OU=…, O=…, L=…, ST=…, C=NG correct?` → type `yes`
+   - `Enter keystore password:` → **invent a password, type it, Enter.**
+     (Typing looks invisible — no dots appear. That's normal.)
+   - `Re-enter new password:` → type the same password again.
+   - `Enter key password for <mapstar>:` → just press **Enter** (same
+     password is reused), or type a second password if you prefer.
+   - **Write both passwords down somewhere safe.** You will need them in
+     Part C, and losing the file/passwords means existing installs can
+     never be updated again.
+5. Success looks like: `Generating 2,048 bit RSA key pair and self-signed
+   certificate…` then `Storing mapstar-upload.jks`. The file now exists in
+   your home folder (`C:\Users\<you>\mapstar-upload.jks`).
+
+#### Part B — Copy the key into your clipboard (same PowerShell window)
+
+Paste this one line and press Enter. No output is normal — it silently
+copies the encoded key to your clipboard:
+```
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\mapstar-upload.jks")) | Set-Clipboard
+```
+
+#### Part C — Paste everything into GitHub (web browser)
+
+1. Open your browser → go to **github.com** → sign in → open the
+   **`sparkthatstar/Mapstar`** repository.
+2. Click the **Settings** tab near the top-right of the repo page
+   (the one with the gear icon — it is the repo's Settings, not GitHub's).
+3. In the left sidebar, click **Secrets and variables → Actions**.
+4. Click the green **New repository secret** button.
+5. Fill in the form and click **Add secret**:
+   | Name (type exactly) | Secret (paste/type this value) |
    |---|---|
-   | `MAPSTAR_KEYSTORE_BASE64` | the base64 string from step 2 |
-   | `MAPSTAR_KEYSTORE_PASSWORD` | the keystore password you set |
+   | `MAPSTAR_KEYSTORE_BASE64` | **Paste** (Ctrl+V) from Part B |
+   | `MAPSTAR_KEYSTORE_PASSWORD` | the password from Part A step 4 |
    | `MAPSTAR_KEY_ALIAS` | `mapstar` |
-   | `MAPSTAR_KEY_PASSWORD` | the key password you set |
-4. **Back up `mapstar-upload.jks` somewhere safe** (password manager / USB).
-   Losing it means future updates can't be signed for existing installs.
-5. Optional first run: **Actions tab → Android APK → Run workflow**.
+   | `MAPSTAR_KEY_PASSWORD` | the key password (same as above if you pressed Enter) |
+6. Repeat steps 4–5 three more times until all 4 secrets are listed.
+   (Values show as ••• afterwards — normal.)
+
+#### Part D — Back up + first run
+
+1. **Back up `mapstar-upload.jks`** (copy it to a USB stick / password
+   manager vault / safe folder). Losing it means future updates can't be
+   signed for existing installs.
+2. First automated build: on the repo page, click the **Actions** tab →
+   in the left list click **Android APK (automated build + publish)** →
+   **Run workflow** (right side) → green **Run workflow** button.
+   First run takes ~10–20 minutes (downloading Android SDK). A green ✓
+   means success; the APK appears under the repo's **Releases** (right
+   sidebar) as release `android-latest`, and Settings in the app then
+   offers it as an update.
 
 > ⚠️ The current downloadable APK (v1.0 in `public/downloads/`) was signed
 > with your PC's debug key. The first CI build uses the new upload key, so

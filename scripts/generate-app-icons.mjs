@@ -21,12 +21,12 @@ const markSvg = iconSvg
   .replace(/<rect x="0\.75"[^>]*\/>/g, '')
   .replace(/<rect x="2\.6"[^>]*\/>/g, '')
 
-// Full-bleed blue→gold gradient square (for maskable / Apple icons). Stops
+// Full-bleed gold gradient square (for maskable / Apple icons). Stops
 // mirror public/icon.svg's tile gradient.
 const gradientSvg = (size) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">
   <defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-    <stop offset="0%" stop-color="#1E40AF"/><stop offset="38%" stop-color="#2563EB"/>
-    <stop offset="68%" stop-color="#E9C55F"/><stop offset="100%" stop-color="#C9A227"/>
+    <stop offset="0%" stop-color="#FFF9E4"/><stop offset="30%" stop-color="#F8E49B"/>
+    <stop offset="62%" stop-color="#E9C55F"/><stop offset="100%" stop-color="#C9A227"/>
   </linearGradient></defs>
   <rect width="100" height="100" fill="url(#g)"/></svg>`
 

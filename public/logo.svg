@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
   <defs>
-    <!-- Blue & Gold Tile: deep blue blending into Mapstar gold -->
+    <!-- Metallic Gold Tile -->
     <linearGradient id="mapstar-gold-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1E40AF" />
-      <stop offset="38%" stop-color="#2563EB" />
-      <stop offset="68%" stop-color="#E9C55F" />
+      <stop offset="0%" stop-color="#FFF9E4" />
+      <stop offset="30%" stop-color="#F8E49B" />
+      <stop offset="62%" stop-color="#E9C55F" />
       <stop offset="100%" stop-color="#C9A227" />
     </linearGradient>
 
@@ -39,14 +39,14 @@
     </filter>
   </defs>
 
-  <!-- 1. Blue & Gold Squircle -->
+  <!-- 1. Metallic Gold Squircle -->
   <rect width="64" height="64" rx="15" fill="url(#mapstar-gold-bg)" />
   <rect width="64" height="64" rx="15" fill="url(#mapstar-gold-sheen)" />
   <!-- Engraved bronze rim + inner light catch -->
   <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="#A9821A" stroke-opacity="0.45" stroke-width="1.25" fill="none" />
   <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="12.4" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="0.75" fill="none" />
 
-  <!-- 2. Pure White Star -->
+  <!-- 2. Mapstar Blue Star -->
   <g filter="url(#star-soft-shadow)">
     <path
       d="M 32 11.75
@@ -59,8 +59,8 @@
          L 23.0 36.5
          L 11.48 27.05
          L 26.42 26.15 Z"
-      fill="#FFFFFF"
-      stroke="#FFF9E6"
+      fill="#2563EB"
+      stroke="#DBEAFE"
       stroke-width="0.5"
       stroke-linejoin="round"
     />
