@@ -4,6 +4,7 @@ import {
   GroupApiError,
   cleanText,
   displayName,
+  enforceGroupRateLimit,
   handleGroupError,
   requireGroup,
   requireGroupUser,
@@ -77,6 +78,7 @@ async function serializeFor(message: GroupMessageWithRelations, groupId: string,
 export async function GET(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-messages-get', 240)
     const userId = user.id
     const { searchParams } = new URL(req.url)
     const action = searchParams.get('action') || 'list'
@@ -272,6 +274,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-messages-post', 120)
     const userId = user.id
     const userName = displayName(user)
     const body = await req.json().catch(() => ({}))

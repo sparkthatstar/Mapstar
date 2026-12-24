@@ -14,7 +14,7 @@ import {
   Flag, BarChart3, LayoutDashboard, Loader2, ExternalLink, Star,
   Database, CheckCircle2, AlertTriangle, Settings, Key, Link2, Sparkles,
   LifeBuoy, Phone, Mail, MessageSquare, AlertCircle, Clock, Check, X, Search,
-  Scale, ShieldAlert, Radio, Globe, Trash2, Eye, Send,
+  Scale, ShieldAlert, Radio, Globe, Trash2, Eye, Send, CreditCard,
 } from 'lucide-react'
 import {
   Dialog,
@@ -30,7 +30,7 @@ import { DEFAULT_FEES, FeeConfig } from '@/lib/fees'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 import { MOCK_LISTINGS } from '@/lib/mock-data'
 
-type Tab = 'overview' | 'fees' | 'listings' | 'users' | 'listing_applications' | 'agent_chats' | 'reports' | 'analytics' | 'appeals' | 'chats'
+type Tab = 'overview' | 'fees' | 'payments' | 'listings' | 'users' | 'listing_applications' | 'agent_chats' | 'reports' | 'analytics' | 'appeals' | 'chats'
 
 interface AdminDashboardProps {
   adminEmail: string
@@ -164,6 +164,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
             {[
               { id: 'overview', label: 'Overview', icon: LayoutDashboard },
               { id: 'fees', label: 'Fee Configuration', icon: DollarSign },
+              { id: 'payments', label: 'Payments & Escrow', icon: CreditCard },
               { id: 'listings', label: 'Listings', icon: Building },
               { id: 'users', label: 'Users', icon: Users },
               {
@@ -229,6 +230,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
           {[
             { id: 'overview', label: 'Overview' },
             { id: 'fees', label: 'Fees' },
+            { id: 'payments', label: 'Payments' },
             { id: 'listings', label: 'Listings' },
             { id: 'users', label: 'Users' },
             {
@@ -265,6 +267,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
             <OverviewTab onNavigate={setTab} openComplaintsCount={openComplaintsCount} />
           )}
           {tab === 'fees' && <FeesTab />}
+          {tab === 'payments' && <PaymentsTab />}
           {tab === 'listings' && <ListingsTab />}
           {tab === 'users' && <UsersTab />}
           {tab === 'listing_applications' && (
@@ -2945,6 +2948,269 @@ interface ThreadItem {
   lastMessage: string
   lastSenderName: string
   lastTime: string
+}
+
+function formatPaymentWhen(value: unknown): string {
+  if (!value) return '—'
+  const date = new Date(String(value))
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+}
+
+function PaymentsTab() {
+  const [payments, setPayments] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [actionId, setActionId] = useState<string | null>(null)
+  const [configured, setConfigured] = useState<{ secretKey: boolean; webhookSecret: boolean } | null>(null)
+
+  const loadPayments = useCallback(() => {
+    setLoading(true)
+    fetch('/api/admin/payments', { cache: 'no-store' })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Failed to load payments')
+        setPayments(Array.isArray(data.payments) ? data.payments : [])
+        setConfigured(data.configured || null)
+      })
+      .catch((err) => toast.error(err instanceof Error ? err.message : 'Failed to load payments'))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    loadPayments()
+  }, [loadPayments])
+
+  async function runAction(payment: any, action: 'RELEASE' | 'REFUND' | 'VERIFY') {
+    if (actionId) return
+    const amount = formatNaira(Number(payment.amountNaira) || 0)
+    const title = payment.deal?.listing?.property?.title || 'this tenancy'
+    if (action === 'RELEASE') {
+      if (
+        !window.confirm(
+          `Release ${amount} to the landlord/agent for ${title}? This marks the deal completed.`
+        )
+      ) {
+        return
+      }
+    } else if (action === 'REFUND') {
+      if (!window.confirm(`Refund ${amount} to the buyer through Flutterwave? The deal will be cancelled.`)) {
+        return
+      }
+    }
+    setActionId(payment.id + ':' + action)
+    try {
+      const res = await fetch('/api/admin/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, paymentId: payment.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'Payment action failed')
+        return
+      }
+      toast.success(
+        data.message ||
+          (action === 'RELEASE'
+            ? 'Escrow funds released.'
+            : action === 'REFUND'
+              ? 'Refund processed.'
+              : 'Payment re-verified.')
+      )
+      loadPayments()
+    } catch {
+      toast.error('Network error while updating payment')
+    } finally {
+      setActionId(null)
+    }
+  }
+
+  const totals = useMemo(() => {
+    let held = 0
+    let released = 0
+    let refunded = 0
+    for (const p of payments) {
+      const amount = Number(p.amountNaira) || 0
+      if (p.status === 'HELD') held += amount
+      else if (p.status === 'RELEASED') released += amount
+      else if (p.status === 'REFUNDED') refunded += amount
+    }
+    return { held, released, refunded }
+  }, [payments])
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-full py-24 text-sm text-slate-500">
+        <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Loading escrow payments...
+      </div>
+    )
+  }
+
+  return (
+    <ScrollArea className="h-full">
+      <div className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-lg font-bold text-white">Payments &amp; Escrow</h2>
+            <p className="text-xs text-slate-400 mt-1">
+              Flutterwave tenancy escrow: verify payments, release funds after inspection/handover, or refund held funds.
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadPayments}
+            className="h-8 border-slate-700 bg-[#070A12] text-slate-200 hover:bg-slate-800 hover:text-white"
+          >
+            <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Refresh
+          </Button>
+        </div>
+
+        {configured && (!configured.secretKey || !configured.webhookSecret) && (
+          <div className="mb-4 rounded-xl border border-amber-800/60 bg-amber-950/30 p-3 text-xs text-amber-200 flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+            <div>
+              Online payments are not fully configured.
+              {!configured.secretKey && <div>• FLUTTERWAVE_SECRET_KEY is missing.</div>}
+              {!configured.webhookSecret && <div>• FLUTTERWAVE_WEBHOOK_SECRET is missing.</div>}
+              <div className="text-amber-300/80 mt-1">
+                Add them in Vercel Environment Variables and redeploy. Never paste live keys into chats or commits.
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+          <StatCard label="Held in escrow" value={formatNaira(totals.held)} icon={<Shield className="h-4 w-4" />} accent="bg-emerald-950/60 border border-emerald-800/40 text-emerald-400" />
+          <StatCard label="Released payouts" value={formatNaira(totals.released)} icon={<CheckCircle2 className="h-4 w-4" />} accent="bg-[#2A1810] border border-[#523018] text-amber-400" />
+          <StatCard label="Refunded" value={formatNaira(totals.refunded)} icon={<RefreshCw className="h-4 w-4" />} accent="bg-slate-800 border border-slate-700 text-slate-300" />
+        </div>
+
+        {payments.length === 0 ? (
+          <div className="rounded-xl border border-slate-800 bg-[#070A12] p-8 text-center text-sm text-slate-400">
+            No tenancy payments yet. Real-estate “Start Deal” checkouts will appear here.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {payments.map((payment) => {
+              const pStatus = String(payment.status || 'PENDING')
+              const breakdown = (payment.breakdown || {}) as Record<string, any>
+              const listing = payment.deal?.listing
+              const title = listing?.property?.title || 'Tenancy listing'
+              const busy = Boolean(actionId && actionId.startsWith(payment.id + ':'))
+              const statusCls =
+                pStatus === 'HELD'
+                  ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
+                  : pStatus === 'RELEASED'
+                    ? 'bg-blue-950/60 text-blue-300 border-blue-800/50'
+                    : pStatus === 'REFUNDED'
+                      ? 'bg-slate-800 text-slate-300 border-slate-700'
+                      : pStatus === 'FAILED'
+                        ? 'bg-rose-950/60 text-rose-300 border-rose-800/50'
+                        : 'bg-amber-950/60 text-amber-300 border-amber-800/50'
+              return (
+                <div key={payment.id} className="rounded-xl border border-slate-800 bg-[#070A12] p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-white">{title}</span>
+                        <Badge variant="outline" className={statusCls}>{pStatus}</Badge>
+                        <span className="text-sm font-extrabold text-amber-400">
+                          {formatNaira(Number(payment.amountNaira) || 0)}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-1">
+                        {listing?.property?.city
+                          ? `${listing.property.area ? listing.property.area + ', ' : ''}${listing.property.city} · `
+                          : ''}
+                        Deal: {payment.deal?.status || '—'} · Ref:{' '}
+                        <span className="font-mono text-slate-300 break-all">{payment.reference}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-1">
+                        Buyer: {payment.deal?.buyer?.fullName || payment.deal?.buyer?.email || '—'} (
+                        {payment.deal?.buyer?.email || '—'}) · Landlord/Agent:{' '}
+                        {payment.deal?.seller?.fullName || payment.deal?.seller?.email || '—'} (
+                        {payment.deal?.seller?.email || '—'})
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                      {pStatus === 'PENDING' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => runAction(payment, 'VERIFY')}
+                          className="h-8 border-slate-700 bg-[#0E1526] text-slate-200 hover:bg-slate-800 text-xs"
+                        >
+                          {busy ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1" />} Verify
+                        </Button>
+                      )}
+                      {pStatus === 'HELD' && (
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => runAction(payment, 'RELEASE')}
+                            className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                          >
+                            {busy ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />} Release funds
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => runAction(payment, 'REFUND')}
+                            className="h-8 border-rose-800/60 bg-rose-950/30 text-rose-300 hover:bg-rose-950/60 text-xs"
+                          >
+                            {busy ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <X className="h-3.5 w-3.5 mr-1" />} Refund
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Annual rent</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.annualRent) || 0)}</div></div>
+                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Caution fee</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.cautionFee) || 0)}</div></div>
+                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Stamp duty</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.stampDuty) || 0)}</div></div>
+                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Service fee</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.memberServiceFee) || 0)}</div></div>
+                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Agreement fee</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.agreementFee) || 0)}</div></div>
+                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Success fee</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.successFee) || 0)}</div></div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-slate-400">
+                    <span>Created: {formatPaymentWhen(payment.createdAt)}</span>
+                    {payment.paidAt && <span>Paid: {formatPaymentWhen(payment.paidAt)}</span>}
+                    {payment.providerTransactionId && (
+                      <span>
+                        Flutterwave tx: <span className="font-mono text-slate-300">{payment.providerTransactionId}</span>
+                      </span>
+                    )}
+                    {payment.releasedAt && (
+                      <span>
+                        Released: {formatPaymentWhen(payment.releasedAt)}
+                        {payment.releasedBy ? ` by ${payment.releasedBy}` : ''}
+                      </span>
+                    )}
+                    {payment.refundedAt && (
+                      <span>
+                        Refunded: {formatPaymentWhen(payment.refundedAt)}
+                        {payment.refundedBy ? ` by ${payment.refundedBy}` : ''}
+                      </span>
+                    )}
+                  </div>
+                  {payment.failureReason && (
+                    <div className="rounded-lg border border-amber-800/50 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200">
+                      {payment.failureReason}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </ScrollArea>
+  )
 }
 
 function OmniChatVaultTab() {

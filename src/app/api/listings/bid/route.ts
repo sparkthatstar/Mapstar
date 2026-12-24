@@ -60,7 +60,11 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const result = await db.$transaction(async (tx) => {
+    const placeBid = async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await db.$transaction(
+            async (tx) => {
       const listing = await tx.listing.findUnique({
         where: { id: listingId },
         select: {
@@ -142,7 +146,20 @@ export async function POST(req: NextRequest) {
       })
 
       return { ok: true as const, listing: updated, bid: newBid }
-    })
+            },
+            { isolationLevel: 'Serializable' }
+          )
+        } catch (err: any) {
+          // Serialization conflict from concurrent bids: re-read and retry so
+          // a lower/stale bid can never overwrite the current highest bid.
+          if (err?.code === 'P2034' && attempt < 2) continue
+          throw err
+        }
+      }
+      throw new Error('Bid could not be placed because of concurrent activity.')
+    }
+
+    const result = await placeBid()
 
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status })

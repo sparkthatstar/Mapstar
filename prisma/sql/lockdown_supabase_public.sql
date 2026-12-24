@@ -14,7 +14,10 @@
 -- - Table, sequence, function and schema privileges are revoked from anon,
 --   authenticated and PUBLIC, including default privileges for objects
 --   created later.
--- - Supabase Storage buckets and Realtime broadcast are untouched.
+-- - Supabase Storage buckets are not granted client-side write access:
+--   the public listings bucket is configured with a safe MIME allowlist and
+--   any client policies referencing it are dropped (server uploads use
+--   service_role; public read URLs keep working).
 --
 -- Every revocation step is individually guarded so a single extension-owned
 -- object cannot abort the rest of the lockdown.
@@ -155,5 +158,73 @@ begin
   alter default privileges in schema public revoke all on functions from anon, authenticated, public;
 exception when others then
   raise warning 'Could not adjust default privileges: %', sqlerrm;
+end
+$$;
+
+-- Harden the public listings media bucket: keep marketplace media publicly
+-- readable, restrict accepted MIME types/size, and remove any storage.objects
+-- policies that would let the public anon/authenticated roles upload, update
+-- or delete files directly. Server upload routes use service_role (which
+-- bypasses RLS) and validate magic bytes before storing.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'storage' and table_name = 'buckets'
+  ) then
+    begin
+      insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+      values (
+        'listings',
+        'listings',
+        true,
+        52428800,
+        array[
+          'image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif',
+          'video/mp4', 'video/webm', 'video/quicktime'
+        ]
+      )
+      on conflict (id) do update set
+        public = true,
+        file_size_limit = 52428800,
+        allowed_mime_types = excluded.allowed_mime_types;
+    exception when others then
+      raise warning 'Could not configure listings bucket: %', sqlerrm;
+    end;
+  end if;
+end
+$$;
+
+do $$
+declare
+  pol record;
+begin
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'storage' and table_name = 'objects'
+  ) then
+    for pol in
+      select policyname
+      from pg_policies
+      where schemaname = 'storage'
+        and tablename = 'objects'
+        and (
+          coalesce(qual, '') ilike '%listings%'
+          or coalesce(with_check, '') ilike '%listings%'
+        )
+    loop
+      begin
+        execute format('drop policy if exists %I on storage.objects', pol.policyname);
+      exception when others then
+        raise warning 'Could not drop storage policy % on storage.objects: %', pol.policyname, sqlerrm;
+      end;
+    end loop;
+
+    begin
+      alter table storage.objects enable row level security;
+    exception when others then
+      raise warning 'Could not enable RLS on storage.objects: %', sqlerrm;
+    end;
+  end if;
 end
 $$;

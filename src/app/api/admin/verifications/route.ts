@@ -6,8 +6,24 @@ import {
   processVerificationApplication,
 } from '@/lib/verification'
 import { db } from '@/lib/db'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+async function limitAdminReq(req: NextRequest, prefix: string, max = 120): Promise<NextResponse | null> {
+  const limit = await checkRateLimit(req, {
+    prefix,
+    maxAttempts: max,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+  return null
+}
 
 const PROCESS_ACTIONS = new Set([
   'APPROVE_NIN',
@@ -34,7 +50,9 @@ async function verifyIsAdmin(): Promise<{ isAuthorized: boolean; email?: string 
  * Returns Applications to List Properties and Verified Agents & Landlords.
  * (Identity verification applications are reviewed by admins here).
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const limited = await limitAdminReq(req, 'admin-verifications-get')
+  if (limited) return limited
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })
@@ -123,6 +141,8 @@ export async function GET() {
  * Body: { applicationId, action, userId }
  */
 export async function POST(req: NextRequest) {
+  const limited = await limitAdminReq(req, 'admin-verifications-post', 60)
+  if (limited) return limited
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })

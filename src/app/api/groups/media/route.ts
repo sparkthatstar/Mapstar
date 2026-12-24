@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { GroupApiError, handleGroupError, requireGroupUser, requireMembership } from '@/lib/group-auth'
+import { GroupApiError, enforceGroupRateLimit, handleGroupError, requireGroupUser, requireMembership } from '@/lib/group-auth'
 import { downloadGroupMedia, parseGroupMediaUrl } from '@/lib/group-media'
 
 export const dynamic = 'force-dynamic'
@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-media-get', 240)
     const { searchParams } = new URL(req.url)
     const path = (searchParams.get('path') || '').trim()
     const parsed = parseGroupMediaUrl(`/api/groups/media?path=${encodeURIComponent(path)}`)

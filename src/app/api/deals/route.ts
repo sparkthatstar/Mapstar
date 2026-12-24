@@ -41,6 +41,7 @@ export async function GET(req: NextRequest) {
             id: true,
             category: true,
             annualRent: true,
+            cautionFee: true,
             details: true,
             property: { select: { title: true, city: true, area: true } },
           },
@@ -48,6 +49,25 @@ export async function GET(req: NextRequest) {
         buyer: { select: { id: true, fullName: true, email: true } },
         seller: { select: { id: true, fullName: true, email: true } },
         reviews: { select: { id: true, authorId: true, revieweeId: true, rating: true } },
+        payments: {
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            reference: true,
+            provider: true,
+            amountNaira: true,
+            currency: true,
+            status: true,
+            breakdown: true,
+            providerRef: true,
+            paidAt: true,
+            releasedAt: true,
+            refundedAt: true,
+            failureReason: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
       },
       orderBy: { updatedAt: 'desc' },
     })
@@ -120,6 +140,10 @@ export async function POST(req: NextRequest) {
 
       if (!listing) {
         return NextResponse.json({ error: 'Listing not found' }, { status: 404 })
+      }
+
+      if (listing.status === 'DELISTED') {
+        return NextResponse.json({ error: 'This listing is no longer available.' }, { status: 400 })
       }
 
       const sellerId =

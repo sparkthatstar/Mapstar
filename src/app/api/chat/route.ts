@@ -199,6 +199,7 @@ async function authorizeChannelAccess(params: {
     channelId === 'system-password-resets' ||
     channelId === 'system-phone-privacy' ||
     channelId === 'system-phone-reveal-logs' ||
+    channelId.startsWith('system-') ||
     channelId.startsWith('call-') ||
     channelId.startsWith('user-calls-')
   ) {
@@ -909,9 +910,14 @@ export async function GET(req: NextRequest) {
         const apiKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
         if (supabaseUrl && apiKey) {
           // Strip PostgREST filter-syntax characters so spaces/commas/parens
-          // in a name or email can't break the or() filter.
-          const safeQ = q.replace(/[*%,()]/g, '').trim()
-          const filter = safeQ ? `&or=(fullName.ilike.*${encodeURIComponent(safeQ)}*,email.ilike.*${encodeURIComponent(safeQ)}*,phone.ilike.*${encodeURIComponent(safeQ)}*)` : ''
+          // in a name or email can't break the or() filter. Non-admins may
+          // only search by display name, matching the Prisma path.
+          const safeQ = q.replace(/[*%,()'\"\\]/g, '').trim()
+          const filter = !safeQ
+            ? ''
+            : isAdmin
+              ? `&or=(fullName.ilike.*${encodeURIComponent(safeQ)}*,email.ilike.*${encodeURIComponent(safeQ)}*,phone.ilike.*${encodeURIComponent(safeQ)}*)`
+              : `&fullName=ilike.*${encodeURIComponent(safeQ)}*`
           const res = await fetch(`${supabaseUrl}/rest/v1/User?select=id,fullName,email,phone,role,avatarUrl,ninVerified,bvnVerified,createdAt${filter}&order=createdAt.desc&limit=30`, {
             headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` },
           })
@@ -925,19 +931,20 @@ export async function GET(req: NextRequest) {
       }
 
       return NextResponse.json({
-        users: users.map((u: any) =>
-          isAdmin
-            ? u
-            : {
-                id: u.id,
-                fullName: u.fullName,
-                role: u.role,
-                avatarUrl: u.avatarUrl,
-                ninVerified: u.ninVerified,
-                bvnVerified: u.bvnVerified,
-                createdAt: u.createdAt,
-              }
-        ),
+        users: users.map((u: any) => {
+          const identityVerified = Boolean(u.ninVerified || u.bvnVerified)
+          if (isAdmin) {
+            return { ...u, identityVerified }
+          }
+          return {
+            id: u.id,
+            fullName: u.fullName,
+            role: u.role,
+            avatarUrl: u.avatarUrl,
+            identityVerified,
+            createdAt: u.createdAt,
+          }
+        }),
       })
     }
 
@@ -1060,6 +1067,7 @@ export async function GET(req: NextRequest) {
           user: includePrivate
             ? {
                 ...targetUser,
+                identityVerified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
                 hasPhone,
                 phoneVisibility,
                 canRevealPhone: hasPhone,
@@ -1071,8 +1079,7 @@ export async function GET(req: NextRequest) {
                 role: targetUser.role,
                 status: targetUser.status,
                 avatarUrl: targetUser.avatarUrl,
-                ninVerified: targetUser.ninVerified,
-                bvnVerified: targetUser.bvnVerified,
+                identityVerified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
                 createdAt: targetUser.createdAt,
                 hasPhone,
                 phoneVisibility,
@@ -1099,6 +1106,7 @@ export async function GET(req: NextRequest) {
                 ? {
                     ...raw,
                     role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
+                    identityVerified: Boolean(raw.ninVerified || raw.bvnVerified),
                     hasPhone: Boolean(raw.phone),
                     listingsCount: 0,
                   }
@@ -1108,8 +1116,7 @@ export async function GET(req: NextRequest) {
                     role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
                     status: raw.status,
                     avatarUrl: raw.avatarUrl,
-                    ninVerified: raw.ninVerified,
-                    bvnVerified: raw.bvnVerified,
+                    identityVerified: Boolean(raw.ninVerified || raw.bvnVerified),
                     createdAt: raw.createdAt,
                     hasPhone: Boolean(raw.phone),
                     listingsCount: 0,

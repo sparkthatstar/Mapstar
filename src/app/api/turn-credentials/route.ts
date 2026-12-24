@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -62,7 +63,7 @@ async function getCloudflareTurnServers(): Promise<IceServer[]> {
  * Credentials are read on the server so they are never committed to the client
  * bundle.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   // TURN relay credentials are only handed to signed-in users of the app;
   // never let anonymous scrapers burn the relay quota.
   const user = await getUserSession().catch(() => null)
@@ -70,6 +71,25 @@ export async function GET() {
     return NextResponse.json(
       { error: 'Please log in to use calling.' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
+
+  const limit = await checkRateLimit(req, {
+    prefix: 'turn-credentials',
+    maxAttempts: 60,
+    windowMs: 60 * 1000,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(limit.retryAfterSeconds),
+          'Cache-Control': 'no-store',
+        },
+      }
     )
   }
 

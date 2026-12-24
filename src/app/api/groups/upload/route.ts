@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { GroupApiError, handleGroupError, requireGroupUser, requireMembership } from '@/lib/group-auth'
 import { safeExtension, uploadGroupMedia } from '@/lib/group-media'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { matchesMediaSignature } from '@/lib/media-signature'
 
 export const dynamic = 'force-dynamic'
 
@@ -138,6 +139,9 @@ export async function POST(req: NextRequest) {
     if (file.size === 0) throw new GroupApiError('That file is empty.', 400)
 
     const buffer = Buffer.from(await file.arrayBuffer())
+    if (!matchesMediaSignature(buffer, contentType)) {
+      throw new GroupApiError('File contents do not match the declared media type.', 415)
+    }
     const safeFileName =
       typeof file.name === 'string' && file.name.trim()
         ? file.name.trim().replace(/[<>"'/\\\r\n\0]/g, '_').slice(0, 150)
