@@ -47,8 +47,6 @@ function normalizePushSubscription(subscription: any): {
 }
 
 // Always read the VAPID key at request time, never a build-time cached GET.
-export const dynamic = 'force-dynamic'
-
 export async function GET() {
   // Never 500 on missing env: clients treat null as "push not configured".
   return NextResponse.json({
