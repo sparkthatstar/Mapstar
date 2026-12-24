@@ -5,6 +5,12 @@ apply plugin: 'com.android.application'
 // local builds stay unsigned/debug as before. Never commit a keystore.
 def releaseKeystoreFile = System.getenv('MAPSTAR_KEYSTORE_FILE')?.trim()
 
+// CI overrides per build: -PappVersionCode / -PappVersionName
+def appVersionCodeValue = project.findProperty('appVersionCode')
+def appVersionNameValue = project.findProperty('appVersionName')
+def resolvedVersionCode = appVersionCodeValue != null ? appVersionCodeValue.toString().toInteger() : 1
+def resolvedVersionName = appVersionNameValue != null ? appVersionNameValue.toString() : '1.0'
+
 android {
     namespace "com.mapstar.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -12,9 +18,8 @@ android {
         applicationId "com.mapstar.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI overrides per build: -PappVersionCode / -PappVersionName
-        versionCode (project.findProperty('appVersionCode') ?: 1).toString().toInteger()
-        versionName (project.findProperty('appVersionName') ?: '1.0').toString()
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
