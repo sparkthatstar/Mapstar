@@ -1,6 +1,58 @@
 
 import type { NextConfig } from "next";
 
+/**
+ * Static CSP for the client app. Next.js App Router hydration scripts are
+ * inline, so script-src/style-src keep 'unsafe-inline' until pages are
+ * switched to nonce-based dynamic rendering. Everything else is allowlisted
+ * to the origins the app actually uses: Supabase storage, Mapbox GL, Giphy
+ * search, the Jitsi call iframe and the Google Maps embed iframe.
+ */
+function buildContentSecurityPolicy(): string {
+  const isDev = process.env.NODE_ENV !== "production";
+
+  let supabaseOrigin: string | null = null;
+  let supabaseWsOrigin: string | null = null;
+  try {
+    const raw = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
+    if (raw) {
+      const parsed = new URL(raw);
+      if (parsed.protocol === "https:") {
+        supabaseOrigin = parsed.origin;
+        supabaseWsOrigin = `wss://${parsed.host}`;
+      }
+    }
+  } catch {
+    // Ignore placeholder/invalid build-time URLs.
+  }
+
+  const supabaseSources = supabaseOrigin ? ` ${supabaseOrigin}` : "";
+  const supabaseWsSource = supabaseWsOrigin ? ` ${supabaseWsOrigin}` : "";
+
+  const directives = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: https://*.mapbox.com https://*.giphy.com${supabaseSources}`,
+    `media-src 'self' data: blob:${supabaseSources}`,
+    "font-src 'self' data:",
+    `connect-src 'self' https://api.mapbox.com https://events.mapbox.com https://*.mapbox.com https://api.giphy.com https://*.giphy.com${supabaseSources}${supabaseWsSource}${isDev ? " ws:" : ""}`,
+    "frame-src 'self' https://meet.jit.si https://maps.google.com https://www.google.com",
+    "worker-src 'self' blob:",
+    "child-src 'self' blob:",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+    ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  ];
+
+  return directives.join("; ");
+}
+
+const contentSecurityPolicy = buildContentSecurityPolicy();
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   typescript: {
@@ -30,6 +82,7 @@ const nextConfig: NextConfig = {
           },
           { key: "X-DNS-Prefetch-Control", value: "off" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Content-Security-Policy", value: contentSecurityPolicy },
         ],
       },
     ];

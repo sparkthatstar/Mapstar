@@ -939,3 +939,11 @@ model WebhookEvent {
 
   @@unique([provider, eventId])
 }
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}

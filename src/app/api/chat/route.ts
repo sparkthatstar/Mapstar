@@ -931,19 +931,20 @@ export async function GET(req: NextRequest) {
       }
 
       return NextResponse.json({
-        users: users.map((u: any) =>
-          isAdmin
-            ? u
-            : {
-                id: u.id,
-                fullName: u.fullName,
-                role: u.role,
-                avatarUrl: u.avatarUrl,
-                ninVerified: u.ninVerified,
-                bvnVerified: u.bvnVerified,
-                createdAt: u.createdAt,
-              }
-        ),
+        users: users.map((u: any) => {
+          const identityVerified = Boolean(u.ninVerified || u.bvnVerified)
+          if (isAdmin) {
+            return { ...u, identityVerified }
+          }
+          return {
+            id: u.id,
+            fullName: u.fullName,
+            role: u.role,
+            avatarUrl: u.avatarUrl,
+            identityVerified,
+            createdAt: u.createdAt,
+          }
+        }),
       })
     }
 
@@ -1066,6 +1067,7 @@ export async function GET(req: NextRequest) {
           user: includePrivate
             ? {
                 ...targetUser,
+                identityVerified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
                 hasPhone,
                 phoneVisibility,
                 canRevealPhone: hasPhone,
@@ -1077,8 +1079,7 @@ export async function GET(req: NextRequest) {
                 role: targetUser.role,
                 status: targetUser.status,
                 avatarUrl: targetUser.avatarUrl,
-                ninVerified: targetUser.ninVerified,
-                bvnVerified: targetUser.bvnVerified,
+                identityVerified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
                 createdAt: targetUser.createdAt,
                 hasPhone,
                 phoneVisibility,
@@ -1105,6 +1106,7 @@ export async function GET(req: NextRequest) {
                 ? {
                     ...raw,
                     role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
+                    identityVerified: Boolean(raw.ninVerified || raw.bvnVerified),
                     hasPhone: Boolean(raw.phone),
                     listingsCount: 0,
                   }
@@ -1114,8 +1116,7 @@ export async function GET(req: NextRequest) {
                     role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
                     status: raw.status,
                     avatarUrl: raw.avatarUrl,
-                    ninVerified: raw.ninVerified,
-                    bvnVerified: raw.bvnVerified,
+                    identityVerified: Boolean(raw.ninVerified || raw.bvnVerified),
                     createdAt: raw.createdAt,
                     hasPhone: Boolean(raw.phone),
                     listingsCount: 0,

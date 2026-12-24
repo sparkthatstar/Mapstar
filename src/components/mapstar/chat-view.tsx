@@ -1909,7 +1909,9 @@ export default function ChatView({
       channelId: dmChannelId,
       otherUserId: targetUser.id,
       phone: targetUser.phone,
-      verified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
+      verified: Boolean(
+        targetUser.identityVerified ?? (targetUser.ninVerified || targetUser.bvnVerified)
+      ),
       lastMessage: 'Tap to send a direct message',
       lastTime: 'Active now',
     }
@@ -2071,8 +2073,7 @@ export default function ChatView({
       role: (targetUser.role as any) || 'MEMBER',
       email: targetUser.email || '',
       phone: targetUser.phone,
-      ninVerified: targetUser.ninVerified,
-      bvnVerified: targetUser.bvnVerified,
+      identityVerified: targetUser.identityVerified,
     })
   }, [user, onOpenAuth])
 
@@ -4161,7 +4162,7 @@ export default function ChatView({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="relative h-9 w-9 rounded-full bg-[#3B6FE0] text-white flex items-center justify-center font-bold text-[15px] shrink-0">
                       {(u.fullName || u.email || 'U').substring(0, 2).toUpperCase()}
-                      {(u.ninVerified || u.bvnVerified) && (
+                      {(u.identityVerified ?? Boolean(u.ninVerified || u.bvnVerified)) && (
                         <CheckCircle2 className="h-3 w-3 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#3B6FE0] rounded-full" />
                       )}
                     </div>

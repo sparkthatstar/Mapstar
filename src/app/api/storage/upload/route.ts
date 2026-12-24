@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
             apikey: supabaseKey,
             Authorization: `Bearer ${supabaseKey}`,
             'Content-Type': contentType,
-            'x-upsert': 'true',
+            'x-upsert': 'false',
           },
           body: buffer,
         })
