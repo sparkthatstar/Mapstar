@@ -1701,6 +1701,37 @@ export default function Home() {
               toast.error(data.error || 'Could not start deal')
               return
             }
+            if (data.deal?.category === 'REAL_ESTATE') {
+              // Tenancy deals use Flutterwave escrow checkout: rent, caution,
+              // stamp duty and Mapstar fees are computed server-side.
+              const checkoutRes = await fetch('/api/payments/checkout', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ dealId: data.deal.id }),
+              })
+              const checkoutData = await checkoutRes.json().catch(() => ({}))
+              if (checkoutRes.ok && typeof checkoutData.checkoutUrl === 'string') {
+                try {
+                  const checkoutUrl = new URL(checkoutData.checkoutUrl)
+                  if (checkoutUrl.protocol !== 'https:') {
+                    throw new Error('Invalid checkout protocol')
+                  }
+                  setDetailOpen(false)
+                  window.location.assign(checkoutUrl.toString())
+                  return
+                } catch {
+                  toast.error('Received an invalid checkout link. Please retry payment from My Deals.')
+                }
+              } else {
+                toast.error(
+                  checkoutData.error ||
+                    'Deal created, but online payment could not start. You can retry from My Deals.'
+                )
+              }
+              setDetailOpen(false)
+              setBottomTab('me')
+              return
+            }
             toast.success(
               data.existing
                 ? 'You already have an active deal for this listing. View it in Me Ã¢â€ â€™ My Deals.'

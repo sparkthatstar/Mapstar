@@ -407,10 +407,43 @@ model Deal {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @default(now()) @updatedAt
   reviews     Review[]
+  payments    Payment[]
 
   @@index([buyerId, status])
   @@index([sellerId, status])
   @@index([listingId])
+}
+
+// ---------------------------------------------------------------------
+// Payments (Flutterwave tenancy escrow checkout)
+// ---------------------------------------------------------------------
+
+model Payment {
+  id                    String    @id @default(cuid())
+  reference             String    @unique
+  dealId                String
+  deal                  Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  provider              String    @default("flutterwave")
+  amountNaira           Int
+  currency              String    @default("NGN")
+  status                String    @default("PENDING")
+  breakdown             Json
+  checkoutUrl           String?
+  providerTransactionId String?   @unique
+  providerRef           String?
+  paidAt                DateTime?
+  releasedAt            DateTime?
+  releasedBy            String?
+  refundedAt            DateTime?
+  refundedBy            String?
+  providerRefundId      String?
+  failureReason         String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @default(now()) @updatedAt
+
+  @@index([dealId])
+  @@index([status])
+  @@index([createdAt])
 }
 
 // ---------------------------------------------------------------------
