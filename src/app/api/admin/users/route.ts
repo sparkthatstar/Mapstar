@@ -3,11 +3,27 @@ import { getAdminSession } from '@/lib/admin-auth'
 import { listAllUsers, getUserSession, deleteUserAccount } from '@/lib/user-auth'
 import { getRecentLoginActivity } from '@/lib/activity-log'
 import { db } from '@/lib/db'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
 const ALLOWED_ROLES = ['MEMBER', 'LANDLORD', 'AGENT', 'ADMIN'] as const
 const ALLOWED_STATUSES = ['ACTIVE', 'SUSPENDED', 'BANNED'] as const
+
+async function limitAdminReq(req: NextRequest, prefix: string, max = 120): Promise<NextResponse | null> {
+  const limit = await checkRateLimit(req, {
+    prefix,
+    maxAttempts: max,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+  return null
+}
 
 async function verifyIsAdmin(): Promise<{ isAuthorized: boolean; email?: string }> {
   const session = await getAdminSession()
@@ -23,7 +39,9 @@ async function verifyIsAdmin(): Promise<{ isAuthorized: boolean; email?: string 
  * GET /api/admin/users
  * Lists registered users from Supabase PostgreSQL with their roles, verification status, and login activity.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const limited = await limitAdminReq(req, 'admin-users-get')
+  if (limited) return limited
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })
@@ -48,6 +66,8 @@ export async function GET() {
  * Update user verification (NIN / BVN), role, or details directly in PostgreSQL via Prisma.
  */
 export async function PATCH(req: NextRequest) {
+  const limited = await limitAdminReq(req, 'admin-users-patch', 60)
+  if (limited) return limited
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })
@@ -140,6 +160,8 @@ export async function PATCH(req: NextRequest) {
  * Delete user account and associated records directly from database.
  */
 export async function DELETE(req: NextRequest) {
+  const limited = await limitAdminReq(req, 'admin-users-delete', 30)
+  if (limited) return limited
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })

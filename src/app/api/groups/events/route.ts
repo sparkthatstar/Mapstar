@@ -4,6 +4,7 @@ import {
   GroupApiError,
   cleanText,
   displayName,
+  enforceGroupRateLimit,
   handleGroupError,
   optionalDate,
   requireGroup,
@@ -55,6 +56,7 @@ async function serializeEventMessage(messageId: string, groupId: string, userId:
 export async function GET(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-events-get', 240)
     const { searchParams } = new URL(req.url)
     const groupId = searchParams.get('groupId') || ''
     await requireMembership(groupId, user.id)
@@ -117,6 +119,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-events-post', 60)
     const userId = user.id
     const userName = displayName(user)
     const body = await req.json().catch(() => ({}))

@@ -5,6 +5,7 @@ import {
   GroupApiError,
   cleanText,
   displayName,
+  enforceGroupRateLimit,
   getMembership,
   handleGroupError,
   optionalDate,
@@ -45,6 +46,7 @@ function systemMessageData(groupId: string, userId: string, userName: string, co
 export async function GET(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'groups-get', 240)
     const { searchParams } = new URL(req.url)
     const action = searchParams.get('action') || 'list'
     const userId = user.id
@@ -252,6 +254,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'groups-post', 120)
     const userId = user.id
     const userName = displayName(user)
     const body = await req.json().catch(() => ({}))

@@ -142,6 +142,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Listing not found' }, { status: 404 })
       }
 
+      if (listing.status === 'DELISTED') {
+        return NextResponse.json({ error: 'This listing is no longer available.' }, { status: 400 })
+      }
+
       const sellerId =
         listing.sellerId ||
         listing.property?.agent?.userId ||

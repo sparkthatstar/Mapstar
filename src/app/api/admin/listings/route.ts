@@ -120,8 +120,12 @@ export async function GET(req: NextRequest) {
       include: {
         property: {
           include: {
-            landlord: { include: { user: true } },
-            agent: { include: { user: true } },
+            landlord: {
+              select: { user: { select: { ninVerified: true, bvnVerified: true } } },
+            },
+            agent: {
+              select: { user: { select: { ninVerified: true, bvnVerified: true } } },
+            },
           },
         },
       },

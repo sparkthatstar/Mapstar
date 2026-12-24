@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 import { getUserSession } from '@/lib/user-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { matchesMediaSignature } from '@/lib/media-signature'
 
 export const dynamic = 'force-dynamic'
 
@@ -104,6 +105,13 @@ export async function POST(req: NextRequest) {
 
     if (buffer.length === 0) {
       return NextResponse.json({ error: 'The uploaded file is empty.' }, { status: 400 })
+    }
+
+    if (!matchesMediaSignature(buffer, contentType)) {
+      return NextResponse.json(
+        { error: 'File contents do not match the declared media type.' },
+        { status: 415 }
+      )
     }
 
     const fileExt = EXTENSION_BY_TYPE[contentType] || (type === 'video' ? 'mp4' : 'jpg')

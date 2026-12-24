@@ -63,22 +63,85 @@ export async function POST(req: NextRequest) {
 
     const dbListings = await db.listing.findMany({
       where,
-      include: {
+      select: {
+        id: true,
+        category: true,
+        status: true,
+        annualRent: true,
+        cautionFee: true,
+        legalFee: true,
+        agentFee: true,
+        availableFrom: true,
+        comingSoon: true,
+        featured: true,
+        physicallyVerified: true,
+        photoCount: true,
+        has360Tour: true,
+        videoUrl: true,
+        hasVideoWalkthrough: true,
+        fairPriceBadge: true,
+        inspectionCount: true,
+        photoUrlsJson: true,
+        details: true,
+        propertyId: true,
+        sellerId: true,
         seller: {
           select: {
             id: true,
             fullName: true,
             role: true,
-            ninVerified: true,
-            bvnVerified: true,
             agent: { select: { id: true, approvalStatus: true, agencyName: true } },
-            reputations: true,
+            reputations: { select: { category: true, overallRating: true, reviewCount: true } },
           },
         },
         property: {
-          include: {
-            agent: { include: { user: { include: { reputations: true } } } },
-            landlord: { include: { user: { include: { reputations: true } } } },
+          select: {
+            title: true,
+            description: true,
+            propertyType: true,
+            city: true,
+            state: true,
+            area: true,
+            address: true,
+            latitude: true,
+            longitude: true,
+            bedrooms: true,
+            bathrooms: true,
+            toilets: true,
+            parkingSpaces: true,
+            furnished: true,
+            hasBorehole: true,
+            hasPrepaidMeter: true,
+            hasInsideToilet: true,
+            hasCCTV: true,
+            hasGenerator: true,
+            hasWiFi: true,
+            agent: {
+              select: {
+                user: {
+                  select: {
+                    id: true,
+                    fullName: true,
+                    role: true,
+                    agent: { select: { id: true, approvalStatus: true, agencyName: true } },
+                    reputations: { select: { category: true, overallRating: true, reviewCount: true } },
+                  },
+                },
+              },
+            },
+            landlord: {
+              select: {
+                user: {
+                  select: {
+                    id: true,
+                    fullName: true,
+                    role: true,
+                    agent: { select: { id: true, approvalStatus: true, agencyName: true } },
+                    reputations: { select: { category: true, overallRating: true, reviewCount: true } },
+                  },
+                },
+              },
+            },
           },
         },
       },

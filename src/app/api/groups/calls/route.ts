@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import {
   GroupApiError,
   displayName,
+  enforceGroupRateLimit,
   handleGroupError,
   requireGroup,
   requireGroupUser,
@@ -100,6 +101,7 @@ function buildRoomName(groupId: string) {
 export async function GET(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-calls-get', 240)
     const { searchParams } = new URL(req.url)
     const action = searchParams.get('action') || 'active'
     const groupId = searchParams.get('groupId') || ''
@@ -146,6 +148,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-calls-post', 60)
     const userId = user.id
     const userName = displayName(user)
     const body = await req.json().catch(() => ({}))

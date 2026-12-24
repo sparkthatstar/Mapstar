@@ -283,28 +283,33 @@ export async function getUserSession(): Promise<AuthedUser | null> {
           updatedAt: true,
         },
       })
-      if (dbUser) {
-        return {
-          id: dbUser.id,
-          email: dbUser.email,
-          fullName: dbUser.fullName,
-          phone: dbUser.phone,
-          role: dbUser.role as any,
-          status: ((dbUser as any).status as any) || 'ACTIVE',
-          suspensionReason: (dbUser as any).suspensionReason || null,
-          ninVerified: !!dbUser.ninVerified,
-          bvnVerified: !!dbUser.bvnVerified,
-          avatarUrl: dbUser.avatarUrl,
-          createdAt: dbUser.createdAt.toISOString(),
-          updatedAt: dbUser.updatedAt.toISOString(),
-        }
+      if (!dbUser) {
+        // Account no longer exists: never trust stale cookie claims.
+        return null
       }
-    } catch {}
-    // Normalize legacy cookie roles (pre-MEMBER-rename sessions).
-    if ((user.role as string) === 'TENANT') {
-      return { ...user, role: 'MEMBER' as const }
+      const status = ((dbUser as any).status as string) || 'ACTIVE'
+      if (status === 'BANNED' || status === 'SUSPENDED') {
+        // Sanctioned accounts must not keep using an existing session.
+        return null
+      }
+      return {
+        id: dbUser.id,
+        email: dbUser.email,
+        fullName: dbUser.fullName,
+        phone: dbUser.phone,
+        role: ((dbUser.role as string) === 'TENANT' ? 'MEMBER' : dbUser.role) as any,
+        status: status as any,
+        suspensionReason: (dbUser as any).suspensionReason || null,
+        ninVerified: !!dbUser.ninVerified,
+        bvnVerified: !!dbUser.bvnVerified,
+        avatarUrl: dbUser.avatarUrl,
+        createdAt: dbUser.createdAt.toISOString(),
+        updatedAt: dbUser.updatedAt.toISOString(),
+      }
+    } catch {
+      // Fail closed if session revalidation against the database fails.
+      return null
     }
-    return user
   }
 
   // Admin session fallback: allow seamless admin access on main app
