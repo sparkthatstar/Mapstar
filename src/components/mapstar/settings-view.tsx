@@ -36,6 +36,7 @@ import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { subscribeUserToPush } from '@/lib/notifications'
+import { getNativeAppVersion } from '@/lib/native-calls'
 
 // Direct APK download for the native Android app. Defaults to the APK served
 // from this site at /downloads/mapstar.apk (built via Android Studio — see
@@ -100,6 +101,33 @@ export default function SettingsView({
   // Phone privacy settings state
   const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
   const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
+
+  // Android APK update check: /downloads/version.json is published by the CI
+  // pipeline (.github/workflows/android-apk.yml) with each automated build.
+  // Inside the native app we compare it with the installed version (bridge)
+  // and surface an "Update" state on the download button.
+  const [apkUrl, setApkUrl] = useState(ANDROID_APK_URL)
+  const [apkVersion, setApkVersion] = useState<{ versionName: string; versionCode: number } | null>(null)
+  const [nativeAppVersion] = useState(() => getNativeAppVersion())
+  useEffect(() => {
+    let cancelled = false
+    fetch('/downloads/version.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return
+        if (typeof d.url === 'string' && d.url) setApkUrl(d.url)
+        if (typeof d.versionName === 'string') {
+          setApkVersion({ versionName: d.versionName, versionCode: Number(d.versionCode) || 0 })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  const apkUpdateAvailable = Boolean(
+    nativeAppVersion && apkVersion && apkVersion.versionCode > nativeAppVersion.versionCode
+  )
 
   useEffect(() => {
     if (!user) return
@@ -892,9 +920,18 @@ export default function SettingsView({
               <Smartphone className="h-5 w-5" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">Android</p>
+              <p className="text-sm font-bold text-[#0F1B2D] dark:text-[#EAF2FF] flex items-center gap-2">
+                Android
+                {apkUpdateAvailable && (
+                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px]">
+                    Update available
+                  </Badge>
+                )}
+              </p>
               <p className="text-[11px] text-[#5F7291] dark:text-slate-400 leading-tight">
-                Direct APK download — installs on your phone in under a minute.
+                {apkVersion
+                  ? `Version ${apkVersion.versionName} (build ${apkVersion.versionCode}) — installs directly on your phone.`
+                  : 'Direct APK download — installs on your phone in under a minute.'}
               </p>
             </div>
             <Button
@@ -902,9 +939,9 @@ export default function SettingsView({
               size="sm"
               className="shrink-0 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-amber-600 dark:hover:bg-amber-500 text-white font-bold text-xs rounded-xl shadow-md"
             >
-              <a href={ANDROID_APK_URL} download="mapstar.apk">
+              <a href={apkUrl} download="mapstar.apk">
                 <Download className="h-3.5 w-3.5 mr-1.5" />
-                Download APK
+                {apkUpdateAvailable ? 'Update Now' : 'Download APK'}
               </a>
             </Button>
           </div>

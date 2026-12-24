@@ -40,6 +40,27 @@ public class MainActivity extends BridgeActivity {
 
     /** JS -> native bridge (window.MapstarNative). */
     private class NativeBridge {
+        /** Installed APK build number — web compares it with
+         *  /downloads/version.json to offer an update. 0 when unavailable. */
+        @JavascriptInterface
+        public int getVersionCode() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            } catch (Exception e) {
+                return 0;
+            }
+        }
+
+        @JavascriptInterface
+        public String getVersionName() {
+            try {
+                String v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                return v != null ? v : "";
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
         @JavascriptInterface
         public void openPermissionSettings(String kind) {
             runOnUiThread(() -> {

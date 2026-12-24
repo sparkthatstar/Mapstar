@@ -31,6 +31,23 @@ export function isNativePlatform(): boolean {
   return Boolean(cap?.isNativePlatform?.())
 }
 
+/** Installed native APK version via the Android bridge (MainActivity),
+ *  compared against /downloads/version.json to offer APK updates in
+ *  Settings. Null on web / older builds without the bridge methods. */
+export function getNativeAppVersion(): { versionCode: number; versionName: string } | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const bridge = (window as any).MapstarNative
+    if (!bridge?.getVersionCode) return null
+    return {
+      versionCode: Number(bridge.getVersionCode()) || 0,
+      versionName: String(bridge.getVersionName?.() || ''),
+    }
+  } catch {
+    return null
+  }
+}
+
 function toIncomingCall(data: any, autoAnswer = false): NativeIncomingCall | null {
   // Dismiss pushes carry a callId too — they end a call, never start one.
   if (data?.type === 'DISMISS_CALL' || data?.type === 'CALL_ENDED') return null

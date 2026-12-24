@@ -102,3 +102,6 @@ app/src/main/res/xml/config.xml
 
 # Android Studio IDE files
 .idea/
+
+# Local build outputs
+app/release/

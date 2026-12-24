@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// Release signing from environment (CI: .github/workflows/android-apk.yml
+// sets MAPSTAR_KEYSTORE_FILE + passwords from GitHub secrets). Without them
+// local builds stay unsigned/debug as before. Never commit a keystore.
+def releaseKeystoreFile = System.getenv('MAPSTAR_KEYSTORE_FILE')?.trim()
+
 android {
     namespace "com.mapstar.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +12,9 @@ android {
         applicationId "com.mapstar.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI overrides per build: -PappVersionCode / -PappVersionName
+        versionCode (project.findProperty('appVersionCode') ?: 1).toString().toInteger()
+        versionName (project.findProperty('appVersionName') ?: '1.0').toString()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +22,23 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseKeystoreFile) {
+                storeFile file(releaseKeystoreFile)
+                storePassword System.getenv('MAPSTAR_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MAPSTAR_KEY_ALIAS')
+                keyPassword System.getenv('MAPSTAR_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (releaseKeystoreFile) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

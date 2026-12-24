@@ -28,3 +28,8 @@
 .DS_Store
 *.pem
 Thumbs.db
+
+# Android signing keys — NEVER commit (see docs/android-apk.md)
+*.jks
+*.keystore
+keystore.properties

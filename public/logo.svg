@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
   <defs>
-    <!-- Metallic Gold Tile -->
+    <!-- Blue & Gold Tile: deep blue blending into Mapstar gold -->
     <linearGradient id="mapstar-gold-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFF9E4" />
-      <stop offset="30%" stop-color="#F8E49B" />
-      <stop offset="62%" stop-color="#E9C55F" />
+      <stop offset="0%" stop-color="#1E40AF" />
+      <stop offset="38%" stop-color="#2563EB" />
+      <stop offset="68%" stop-color="#E9C55F" />
       <stop offset="100%" stop-color="#C9A227" />
     </linearGradient>
 
@@ -39,7 +39,7 @@
     </filter>
   </defs>
 
-  <!-- 1. Metallic Gold Squircle -->
+  <!-- 1. Blue & Gold Squircle -->
   <rect width="64" height="64" rx="15" fill="url(#mapstar-gold-bg)" />
   <rect width="64" height="64" rx="15" fill="url(#mapstar-gold-sheen)" />
   <!-- Engraved bronze rim + inner light catch -->

@@ -85,9 +85,62 @@ back for a fix — first-build errors are normal.)
    ring full-screen with sound + vibration (system call UI).
 6. Answer/decline from that screen and from the notification actions.
 
-## Updating the app later
+## Updating the app later — AUTOMATED (GitHub Actions)
 
 Web changes (99% of updates) need **no** rebuild — the native shell loads the
-live site. Rebuild + replace `public/downloads/mapstar.apk` only when native
-code, permissions, icons, or the Capacitor version change. Users just
-re-download and install over the old one.
+live site. Native changes are built automatically:
+
+- Push to `main` touching `android/**`, `capacitor.config.ts`, or
+  `package.json` (or run **Actions → Android APK → Run workflow** manually)
+  → the workflow in `.github/workflows/android-apk.yml` builds a signed
+  release APK, publishes it to the rolling GitHub Release **`android-latest`**,
+  and commits an updated `public/downloads/version.json`.
+- The in-app **Settings → Download the Mapstar App** section reads
+  `version.json`: the download button then points at the new release APK, and
+  the installed app (via the `MapstarNative.getVersionCode()` bridge) sees
+  “Update available / Update Now” when a newer build exists.
+
+### One-time setup (required before the first automated build)
+
+The workflow needs a signing keystore, stored as GitHub secrets. Do this once:
+
+1. **Create the keystore** (terminal anywhere, e.g. your home folder — *not*
+   inside the repo; `*.jks` is git-ignored as a safety net):
+   ```
+   keytool -genkeypair -v -keystore mapstar-upload.jks -alias mapstar -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   Answer the prompts (name/org can be anything; **remember both passwords**).
+   Android Studio ships `keytool` (in its `jre/bin`), or use any JDK keytool.
+2. **Encode it as base64** (PowerShell):
+   ```
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\mapstar-upload.jks")) | Set-Clipboard
+   ```
+   (now on your clipboard)
+3. **Add 4 repository secrets** — GitHub repo page → **Settings → Secrets and
+   variables → Actions → New repository secret** (repeat 4×):
+   | Name | Value |
+   |---|---|
+   | `MAPSTAR_KEYSTORE_BASE64` | the base64 string from step 2 |
+   | `MAPSTAR_KEYSTORE_PASSWORD` | the keystore password you set |
+   | `MAPSTAR_KEY_ALIAS` | `mapstar` |
+   | `MAPSTAR_KEY_PASSWORD` | the key password you set |
+4. **Back up `mapstar-upload.jks` somewhere safe** (password manager / USB).
+   Losing it means future updates can't be signed for existing installs.
+5. Optional first run: **Actions tab → Android APK → Run workflow**.
+
+> ⚠️ The current downloadable APK (v1.0 in `public/downloads/`) was signed
+> with your PC's debug key. The first CI build uses the new upload key, so
+> phones with v1.0 installed must **uninstall once** before installing a CI
+> build (Android refuses cross-signature updates). After that, updates
+> install straight over. (Alternative: base64 your existing
+> `%USERPROFILE%\.android\debug.keystore` instead — alias `AndroidDebugKey`,
+> passwords `android` — for seamless updates from day one, at the cost of
+> using a debug key long-term. Not recommended once you have real users.)
+
+Manual fallback (no CI): build in Android Studio as in Part 1, copy the APK to
+`public/downloads/mapstar.apk`, commit + push, and bump `versionCode`/
+`versionName` in `public/downloads/version.json` to match.
+
+Icons: after any logo change, run `node scripts/generate-app-icons.mjs`
+(regenerates PWA + Android icons from `public/icon.svg`), then
+`npx cap sync android` and rebuild/push.
