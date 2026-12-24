@@ -97,7 +97,7 @@ export function MapstarAppIcon({
         fill="none"
       />
 
-      {/* 2. Pure White Star */}
+      {/* 2. Mapstar Blue Star */}
       <g filter={`url(#${starShadowId})`}>
         <path
           d="M 32 11.75
@@ -110,8 +110,8 @@ export function MapstarAppIcon({
              L 23.0 36.5
              L 11.48 27.05
              L 26.42 26.15 Z"
-          fill="#FFFFFF"
-          stroke="#FFF9E6"
+          fill="#2563EB"
+          stroke="#DBEAFE"
           strokeWidth="0.5"
           strokeLinejoin="round"
         />

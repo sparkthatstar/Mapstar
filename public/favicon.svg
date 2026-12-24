@@ -46,7 +46,7 @@
   <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="#A9821A" stroke-opacity="0.45" stroke-width="1.25" fill="none" />
   <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="12.4" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="0.75" fill="none" />
 
-  <!-- 2. Pure White Star -->
+  <!-- 2. Mapstar Blue Star -->
   <g filter="url(#star-soft-shadow)">
     <path
       d="M 32 11.75
@@ -59,8 +59,8 @@
          L 23.0 36.5
          L 11.48 27.05
          L 26.42 26.15 Z"
-      fill="#FFFFFF"
-      stroke="#FFF9E6"
+      fill="#2563EB"
+      stroke="#DBEAFE"
       stroke-width="0.5"
       stroke-linejoin="round"
     />

@@ -35,11 +35,19 @@ jobs:
       - name: Verify signing secrets are configured
         env:
           MAPSTAR_KEYSTORE_BASE64: ${{ secrets.MAPSTAR_KEYSTORE_BASE64 }}
+          MAPSTAR_KEYSTORE_PASSWORD: ${{ secrets.MAPSTAR_KEYSTORE_PASSWORD }}
+          MAPSTAR_KEY_ALIAS: ${{ secrets.MAPSTAR_KEY_ALIAS }}
+          MAPSTAR_KEY_PASSWORD: ${{ secrets.MAPSTAR_KEY_PASSWORD }}
         run: |
-          if [ -z "$MAPSTAR_KEYSTORE_BASE64" ]; then
-            echo "::error::MAPSTAR_KEYSTORE_BASE64 secret is missing. See docs/android-apk.md (one-time setup) and add the 4 MAPSTAR_* secrets under Settings → Secrets and variables → Actions."
+          missing=""
+          for name in MAPSTAR_KEYSTORE_BASE64 MAPSTAR_KEYSTORE_PASSWORD MAPSTAR_KEY_ALIAS MAPSTAR_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub secret(s):$missing — add them under repo Settings → Secrets and variables → Actions (exact names, see docs/android-apk.md)."
             exit 1
           fi
+          echo "All 4 signing secrets present."
 
       - name: Set up Node
         uses: actions/setup-node@v4

@@ -6,7 +6,7 @@
 //             background lives in res/drawable/ic_launcher_background.xml)
 // Run: node scripts/generate-app-icons.mjs
 import sharp from 'sharp'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -65,6 +65,38 @@ for (const [density, legacy, foreground] of densities) {
   add(`${dir}/ic_launcher.png`, renderSquircle(legacy))
   add(`${dir}/ic_launcher_round.png`, renderSquircle(legacy))
   add(`${dir}/ic_launcher_foreground.png`, renderMark(foreground))
+}
+
+// Android splash screens: deep-navy gradient with the app icon centred.
+// (The previous splash was one-off wordmark artwork with no source file in
+// the repo, so it cannot be faithfully re-rendered — icon-only splash keeps
+// the branding correct after logo changes.)
+async function renderSplash(w, h) {
+  const bg = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <defs><linearGradient id="n" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B3A75"/><stop offset="100%" stop-color="#0A1836"/>
+    </linearGradient></defs><rect width="100" height="100" fill="url(#n)"/></svg>`))
+    .resize(w, h)
+    .png()
+    .toBuffer()
+  const iconSize = Math.round(Math.min(w, h) * 0.38)
+  const fg = await renderSquircle(iconSize)
+  return sharp(bg)
+    .composite([{ input: fg, left: Math.round((w - iconSize) / 2), top: Math.round((h - iconSize) / 2) }])
+    .png()
+    .toBuffer()
+}
+const resDir = join(root, 'android/app/src/main/res')
+if (existsSync(resDir)) {
+  for (const entry of readdirSync(resDir)) {
+    if (!/^drawable-(port|land)-/.test(entry)) continue
+    const splashPath = join(resDir, entry, 'splash.png')
+    if (!existsSync(splashPath)) continue
+    const meta = await sharp(splashPath).metadata()
+    if (meta.width && meta.height) {
+      add(`android/app/src/main/res/${entry}/splash.png`, renderSplash(meta.width, meta.height))
+    }
+  }
 }
 
 for (const { relPath, promise } of jobs) {
