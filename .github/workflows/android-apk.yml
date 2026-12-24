@@ -110,10 +110,8 @@ jobs:
           ec=${PIPESTATUS[0]}
           set -e
           if [ "$ec" -ne 0 ]; then
-            echo "Gradle failed (exit $ec). Error-matching log lines as annotations:"
-            grep -inE "failure|error:|exception|caused by|what went wrong|failed|denied|invalid|tampered|password|sdk|license|daemon|download|proxy|connect" "$RUNNER_TEMP/build.log" | tail -n 100 | while IFS= read -r line; do echo "::error::$line"; done
-            echo "--- last 25 lines ---"
-            tail -n 25 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do echo "::error::$line"; done
+            echo "Gradle failed (exit $ec). What-went-wrong section + key error lines:"
+            { sed -n '/What went wrong:/,/^\* Try/p' "$RUNNER_TEMP/build.log" | head -n 40; grep -iE "caused by|execution failed|task .*failed|package path|sdk location|license|keystore|password|tampered|invalid|not found|cannot|unable" "$RUNNER_TEMP/build.log" | head -n 40; } | while IFS= read -r line; do echo "::error::W $line"; done
             exit "$ec"
           fi
           cp app/build/outputs/apk/release/app-release.apk ../mapstar.apk
