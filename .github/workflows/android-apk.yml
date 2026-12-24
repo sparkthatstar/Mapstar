@@ -103,6 +103,8 @@ jobs:
           MAPSTAR_KEY_PASSWORD: ${{ secrets.MAPSTAR_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
+          printf 'sdk.dir=%s\n' "$HOME/android-sdk" > local.properties
+          cat local.properties
           set +e
           ./gradlew :app:assembleRelease --no-daemon \
             -PappVersionCode="$VERSION_CODE" \
@@ -112,6 +114,7 @@ jobs:
           if [ "$ec" -ne 0 ]; then
             echo "Gradle failed (exit $ec). What-went-wrong section + key error lines:"
             { sed -n '/What went wrong:/,/^\* Try/p' "$RUNNER_TEMP/build.log" | head -n 40; grep -iE "caused by|execution failed|task .*failed|package path|sdk location|license|keystore|password|tampered|invalid|not found|cannot|unable" "$RUNNER_TEMP/build.log" | head -n 40; } | while IFS= read -r line; do echo "::error::W $line"; done
+            { echo "## Gradle build failed (exit $ec)"; echo '```'; sed -n '/What went wrong:/,/^\* Try/p' "$RUNNER_TEMP/build.log" | head -n 60; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             exit "$ec"
           fi
           cp app/build/outputs/apk/release/app-release.apk ../mapstar.apk
