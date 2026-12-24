@@ -96,6 +96,7 @@ jobs:
           echo "MAPSTAR_KEYSTORE_FILE=$RUNNER_TEMP/mapstar-upload.jks" >> "$GITHUB_ENV"
 
       - name: Build signed release APK
+        id: build
         working-directory: android
         env:
           MAPSTAR_KEYSTORE_PASSWORD: ${{ secrets.MAPSTAR_KEYSTORE_PASSWORD }}
@@ -119,6 +120,15 @@ jobs:
           fi
           cp app/build/outputs/apk/release/app-release.apk ../mapstar.apk
           sha256sum ../mapstar.apk
+
+      - name: Upload Gradle build log (on failure)
+        if: failure() && steps.build.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: ${{ runner.temp }}/build.log
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Publish to rolling GitHub Release (android-latest)
         uses: softprops/action-gh-release@v2
