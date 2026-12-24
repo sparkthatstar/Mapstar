@@ -48,6 +48,33 @@ class AppDelegate: UIResponder, UIApplicationDelegate, PKPushRegistryDelegate, C
         let videoValue: Any? = data["video"]
         let hasVideo = (videoValue as? Bool) ?? ((videoValue as? String) == "true")
 
+        // Remote dismiss (caller hung up / rejected elsewhere): tear the
+        // CallKit call down instead of reporting a new incoming call. PushKit
+        // still requires us to report *something* promptly — ending the
+        // existing call (or reporting one already ended) satisfies that.
+        let pushType = (data["type"] as? String) ?? ""
+        if pushType == "DISMISS_CALL" || pushType == "CALL_ENDED" {
+            var uuidMap = UserDefaults.standard.dictionary(forKey: "mapstar_call_uuids") as? [String: String] ?? [:]
+            if callId.isEmpty {
+                for (_, uuidString) in uuidMap {
+                    if let uuid = UUID(uuidString: uuidString) {
+                        provider.reportCall(with: uuid, endedAt: Date(), reason: .remoteEnded)
+                    }
+                }
+                uuidMap.removeAll()
+            } else if let uuidString = uuidMap[callId], let uuid = UUID(uuidString: uuidString) {
+                provider.reportCall(with: uuid, endedAt: Date(), reason: .remoteEnded)
+                uuidMap.removeValue(forKey: callId)
+            }
+            UserDefaults.standard.set(uuidMap, forKey: "mapstar_call_uuids")
+            if let pending = UserDefaults.standard.dictionary(forKey: "mapstar_pending_call"),
+               callId.isEmpty || (pending["callId"] as? String) == callId {
+                UserDefaults.standard.removeObject(forKey: "mapstar_pending_call")
+            }
+            completion()
+            return
+        }
+
         guard !callId.isEmpty else {
             completion()
             return

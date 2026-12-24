@@ -137,7 +137,7 @@ public class MainActivity extends BridgeActivity {
             }
             String url = intent.getStringExtra("url");
             if (url != null && !url.isEmpty() && sWebView != null) {
-                String target = url.startsWith("http") ? url : "https://mapstar-one.vercel.app" + url;
+                String target = url.startsWith("http") ? url : "https://mapstar1.vercel.app" + url;
                 sWebView.post(() -> sWebView.loadUrl(target));
             }
         } catch (Exception ignored) {}

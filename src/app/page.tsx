@@ -495,13 +495,45 @@ export default function Home() {
     }
   }, [user?.id])
 
-  // Web push: if notifications were already granted, (re)subscribe this
-  // browser so calls/messages ring even with the app closed. Native shells
-  // register FCM tokens instead (handled by initNativeCalling above).
+  // Web push: if notifications are granted, (re)subscribe this browser so
+  // calls/messages ring even with the app closed. Native shells register FCM
+  // tokens instead (handled by initNativeCalling above). Re-checked when the
+  // app regains focus/visibility and when the notifications permission flips
+  // (user grants it in a banner/dialog after login) — subscribing is
+  // idempotent server-side, so an occasional extra pass is harmless.
   useEffect(() => {
     if (!user?.id || isNativePlatform()) return
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      subscribeUserToPush(user.id).catch(() => {})
+    const uid = user.id
+    let lastAttempt = 0
+    const attempt = (force = false) => {
+      const now = Date.now()
+      if (!force && now - lastAttempt < 60000) return
+      lastAttempt = now
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        subscribeUserToPush(uid).catch(() => {})
+      }
+    }
+    attempt(true)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') attempt()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    let notifPermStatus: PermissionStatus | null = null
+    const onPermChange = () => attempt()
+    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'notifications' as PermissionName })
+        .then((status) => {
+          notifPermStatus = status
+          status.addEventListener('change', onPermChange)
+        })
+        .catch(() => {})
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+      notifPermStatus?.removeEventListener('change', onPermChange)
     }
   }, [user?.id])
 

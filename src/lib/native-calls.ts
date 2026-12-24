@@ -32,6 +32,8 @@ export function isNativePlatform(): boolean {
 }
 
 function toIncomingCall(data: any, autoAnswer = false): NativeIncomingCall | null {
+  // Dismiss pushes carry a callId too — they end a call, never start one.
+  if (data?.type === 'DISMISS_CALL' || data?.type === 'CALL_ENDED') return null
   const callId = data?.callId ? String(data.callId) : ''
   if (!callId) return null
   return {
@@ -81,8 +83,23 @@ async function rejectCall(callId: string) {
  * Initialize native push + call bridges for a signed-in user.
  * Safe to call on web (returns false immediately) and safe to call repeatedly.
  */
+let nativeListenersReady = false
+let nativePluginListenersReady = false
+let nativeCurrentUserId: string | undefined
+
+async function postNativeTokens(body: Record<string, string>) {
+  try {
+    await fetch('/api/push-subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch {}
+}
+
 export async function initNativeCalling(userId?: string): Promise<boolean> {
   if (!isNativePlatform()) return false
+  nativeCurrentUserId = userId
 
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications')
@@ -93,44 +110,76 @@ export async function initNativeCalling(userId?: string): Promise<boolean> {
     }
     if (permStatus?.receive !== 'granted') return false
 
+    if (!nativeListenersReady) {
+      nativeListenersReady = true
+      // Listeners BEFORE register(): the 'registration' token event can fire
+      // during register() and would be missed if attached afterwards.
+      await PushNotifications.addListener('registration', async (token: any) => {
+        const value = token?.value
+        if (!value) return
+        try {
+          localStorage.setItem('mapstar_fcm_token', String(value))
+        } catch {}
+        if (nativeCurrentUserId) {
+          await postNativeTokens({ userId: nativeCurrentUserId, fcmToken: String(value) })
+        }
+      })
+
+      await PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
+        const data = notification?.data || {}
+        if (data?.type === 'DISMISS_CALL' || data?.type === 'CALL_ENDED') {
+          window.dispatchEvent(
+            new CustomEvent('mapstar-call-control', {
+              detail: { action: 'end', callId: data?.callId ? String(data.callId) : '' },
+            }),
+          )
+          return
+        }
+        const incoming = toIncomingCall(data)
+        if (incoming) dispatchIncomingCall(incoming)
+      })
+
+      await PushNotifications.addListener('pushNotificationActionPerformed', (action: any) => {
+        const data = action?.notification?.data || {}
+        const actionId = String(action?.actionId || '')
+        if (actionId === 'decline' && data?.callId) {
+          void rejectCall(String(data.callId))
+          return
+        }
+        const incoming = toIncomingCall(data, actionId === 'answer')
+        if (incoming) dispatchIncomingCall(incoming)
+      })
+    } else if (nativeCurrentUserId) {
+      // Re-init (e.g. account switch): make sure the device token is also
+      // registered under the current user, not only the previous one.
+      try {
+        const cached = localStorage.getItem('mapstar_fcm_token')
+        if (cached) {
+          await postNativeTokens({ userId: nativeCurrentUserId, fcmToken: cached })
+        }
+      } catch {}
+    }
+
     await PushNotifications.register().catch(() => {})
 
-    await PushNotifications.addListener('registration', async (token: any) => {
-      const value = token?.value
-      if (!value) return
-      try {
-        localStorage.setItem('mapstar_fcm_token', String(value))
-      } catch {}
-      if (userId) {
-        await fetch('/api/push-subscription', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, fcmToken: String(value) }),
-        }).catch(() => {})
+    // iOS: upload the PushKit VoIP token so the server can target VoIP pushes.
+    try {
+      const plugin = (window as any).Capacitor?.Plugins?.NativeCall
+      if (plugin?.getVoipToken && nativeCurrentUserId) {
+        const res = await plugin.getVoipToken({}).catch(() => null)
+        const voipToken = res?.token ? String(res.token) : ''
+        if (voipToken) {
+          await postNativeTokens({ userId: nativeCurrentUserId, voipToken })
+        }
       }
-    })
-
-    await PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
-      const incoming = toIncomingCall(notification?.data)
-      if (incoming) dispatchIncomingCall(incoming)
-    })
-
-    await PushNotifications.addListener('pushNotificationActionPerformed', (action: any) => {
-      const data = action?.notification?.data || {}
-      const actionId = String(action?.actionId || '')
-      if (actionId === 'decline' && data?.callId) {
-        void rejectCall(String(data.callId))
-        return
-      }
-      const incoming = toIncomingCall(data, actionId === 'answer')
-      if (incoming) dispatchIncomingCall(incoming)
-    })
+    } catch {}
 
     // Custom NativeCall plugin (CallKit on iOS / telecom on Android), if present.
     try {
       const plugin = (window as any).Capacitor?.Plugins?.NativeCall
       if (plugin) {
-        if (typeof plugin.addListener === 'function') {
+        if (typeof plugin.addListener === 'function' && !nativePluginListenersReady) {
+          nativePluginListenersReady = true
           plugin.addListener('callAnswer', (data: any) => {
             const incoming = toIncomingCall(data, true)
             if (incoming) dispatchIncomingCall(incoming)

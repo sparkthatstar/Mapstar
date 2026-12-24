@@ -31,6 +31,20 @@ public class MapstarConnectionService extends ConnectionService {
     private static final String TAG = "MapstarConnectionService";
     private static final String ACCOUNT_ID = "mapstar";
 
+    // The currently ringing/connected self-managed connection, so a remote
+    // dismiss push (caller hung up before answer) can tear it down.
+    private static volatile MapstarConnection activeConnection;
+
+    public static void dismissActiveCall(String callId) {
+        MapstarConnection conn = activeConnection;
+        if (conn == null) return;
+        if (callId != null && !callId.isEmpty() && conn.callId != null && !callId.equals(conn.callId)) return;
+        activeConnection = null;
+        conn.notifyControl("end");
+        conn.setDisconnected(new DisconnectCause(DisconnectCause.REMOTE));
+        conn.destroy();
+    }
+
     public static PhoneAccountHandle getPhoneAccountHandle(Context context) {
         return new PhoneAccountHandle(
             new ComponentName(context, MapstarConnectionService.class),
@@ -70,6 +84,12 @@ public class MapstarConnectionService extends ConnectionService {
                 if (controlAction != null) intent.putExtra("callControl", controlAction);
                 MainActivity.getInstance().startActivity(intent);
             } catch (Exception ignored) {}
+        }
+
+        @Override
+        public void onDestroy() {
+            if (activeConnection == this) activeConnection = null;
+            super.onDestroy();
         }
 
         private void notifyControl(String action) {
@@ -139,6 +159,7 @@ public class MapstarConnectionService extends ConnectionService {
         Bundle extras = request != null ? request.getExtras() : null;
         String callId = extras != null ? extras.getString("callId", "") : "";
         MapstarConnection connection = new MapstarConnection(callId);
+        activeConnection = connection;
         configureConnection(connection, request);
         connection.setRinging();
         return connection;
@@ -154,6 +175,7 @@ public class MapstarConnectionService extends ConnectionService {
         Bundle extras = request != null ? request.getExtras() : null;
         String callId = extras != null ? extras.getString("callId", "") : "";
         MapstarConnection connection = new MapstarConnection(callId);
+        activeConnection = connection;
         configureConnection(connection, request);
         connection.setDialing();
         return connection;

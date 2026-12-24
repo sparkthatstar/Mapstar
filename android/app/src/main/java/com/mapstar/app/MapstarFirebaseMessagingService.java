@@ -45,6 +45,25 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
         String title = message.getNotification() != null ? message.getNotification().getTitle() : data.get("title");
         String body = message.getNotification() != null ? message.getNotification().getBody() : data.get("body");
 
+        // Call-dismiss pushes carry the same callId field — they must END the
+        // ringing UI, never start a new incoming call.
+        String pushType = data.get("type");
+        if ("DISMISS_CALL".equals(pushType) || "CALL_ENDED".equals(pushType)) {
+            try {
+                stopService(new Intent(this, IncomingCallService.class));
+            } catch (Exception ignored) {}
+            MapstarConnectionService.dismissActiveCall(callId);
+            if (MainActivity.isResumed()) {
+                try {
+                    JSONObject detail = new JSONObject();
+                    detail.put("action", "end");
+                    detail.put("callId", callId == null ? "" : callId);
+                    MainActivity.dispatchCallEvent("mapstar-call-control", detail);
+                } catch (JSONException ignored) {}
+            }
+            return;
+        }
+
         if (callId != null && !callId.isEmpty()) {
             handleCallPush(data, title, body);
             return;

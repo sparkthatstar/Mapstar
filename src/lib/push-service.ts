@@ -1,9 +1,13 @@
 // @ts-ignore
 import webpush from 'web-push'
+import { after } from 'next/server'
 import { db } from '@/lib/db'
 
 export function getVapidPublicKey(): string {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()
+  // VAPID_PUBLIC_KEY (server-only) is read at runtime; NEXT_PUBLIC_* is baked
+  // at build time — accept either so a missing rebuild doesn't strand push.
+  const publicKey =
+    process.env.VAPID_PUBLIC_KEY?.trim() || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()
   if (!publicKey) throw new Error('NEXT_PUBLIC_VAPID_PUBLIC_KEY environment variable is required')
   return publicKey
 }
@@ -310,6 +314,23 @@ export async function notifyUsersOutsideApp(userIds: string[], payload: PushPayl
 
   // 3. Native devices (Capacitor/FCM) receive the same payload natively.
   await sendFcmToUsers(distinctIds, payload).catch(() => {})
+}
+
+/**
+ * Schedule an outside-app push to run after the response is sent. Floating
+ * promises can be frozen/killed by serverless once the response ends, which
+ * silently drops ringing/message pushes. Falls back to a plain dispatch when
+ * called outside a request context (after() unavailable).
+ */
+export function scheduleNotifyUsersOutsideApp(userIds: string[], payload: PushPayload) {
+  const run = async () => {
+    await notifyUsersOutsideApp(userIds, payload).catch(() => {})
+  }
+  try {
+    after(run)
+  } catch {
+    void run()
+  }
 }
 
 /**

@@ -9,6 +9,9 @@ import {
 import { getUserSession } from '@/lib/user-auth'
 import { db } from '@/lib/db'
 
+// Always read the VAPID key at request time, never a build-time cached GET.
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   // Never 500 on missing env: clients treat null as "push not configured".
   return NextResponse.json({
@@ -53,6 +56,25 @@ export async function POST(req: NextRequest) {
         })
         return NextResponse.json({ success: true, message: 'Dispatched test push' })
       }
+    }
+
+    // iOS PushKit VoIP token registration (uploaded via NativeCall.getVoipToken).
+    if (body.voipToken && typeof body.voipToken === 'string') {
+      try {
+        await db.chatMessage.deleteMany({
+          where: { channelId: 'system-voip-tokens', senderId: targetUserId, content: body.voipToken },
+        }).catch(() => {})
+        await db.chatMessage.create({
+          data: {
+            channelId: 'system-voip-tokens',
+            senderId: targetUserId,
+            senderName: 'VoIP',
+            senderRole: 'MEMBER' as any,
+            content: body.voipToken,
+          },
+        })
+      } catch {}
+      return NextResponse.json({ success: true, voip: true })
     }
 
     // Native (Capacitor/FCM) device token registration. Stored alongside web
