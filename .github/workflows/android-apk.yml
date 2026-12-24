@@ -103,9 +103,17 @@ jobs:
           MAPSTAR_KEY_PASSWORD: ${{ secrets.MAPSTAR_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
+          set +e
           ./gradlew :app:assembleRelease --no-daemon \
             -PappVersionCode="$VERSION_CODE" \
-            -PappVersionName="$VERSION_NAME"
+            -PappVersionName="$VERSION_NAME" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ec=${PIPESTATUS[0]}
+          set -e
+          if [ "$ec" -ne 0 ]; then
+            echo "Gradle failed (exit $ec). Last 80 log lines as annotations:"
+            tail -n 80 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$ec"
+          fi
           cp app/build/outputs/apk/release/app-release.apk ../mapstar.apk
           sha256sum ../mapstar.apk
 
