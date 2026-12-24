@@ -824,72 +824,11 @@ export async function POST(req: NextRequest) {
         console.warn('[Call Initiate stream write warning]', err)
       }
 
-      // B. Write notification alert to callee's personal call channel (by resolved ID)
-      try {
-        await db.chatMessage.create({
-          data: {
-            channelId: `user-calls-${resolvedCalleeId}`,
-            senderId: user.id,
-            senderName: user.fullName || user.email,
-            senderRole: safeSenderRole,
-            content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
-          },
-        })
-      } catch (err) {
-        console.warn('[Call Initiate user-channel write warning]', err)
-      }
-
-      // C. Also write to callee's email and phone channels for guaranteed multi-device delivery
-      if (calleeUser?.email) {
-        try {
-          await db.chatMessage.create({
-            data: {
-              channelId: `user-calls-${calleeUser.email.toLowerCase()}`,
-              senderId: user.id,
-              senderName: user.fullName || user.email,
-              senderRole: safeSenderRole,
-              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
-            },
-          })
-        } catch {}
-      }
-      if (calleeUser?.phone) {
-        try {
-          await db.chatMessage.create({
-            data: {
-              channelId: `user-calls-${calleeUser.phone}`,
-              senderId: user.id,
-              senderName: user.fullName || user.email,
-              senderRole: safeSenderRole,
-              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
-            },
-          })
-        } catch {}
-      }
-
-      // D. Deliver via the resolved user's account id only (the raw calleeId
-      // may be an email/phone supplied by the caller; never write to arbitrary
-      // channel names derived from unvalidated input).
-
-      // E. Write alert directly to DM channel so recipient's DM stream catches it
-      if (targetChannelId.startsWith('dm-')) {
-        try {
-          await db.chatMessage.create({
-            data: {
-              channelId: targetChannelId,
-              senderId: user.id,
-              senderName: user.fullName || user.email,
-              senderRole: safeSenderRole,
-              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
-            },
-          })
-        } catch {}
-      }
-
-      // F. Send Web Push Notification to Callee so their phone rings even when backgrounded / screen locked.
-      // after(): on serverless the function instance can be frozen as soon as
-      // the response is sent, which silently kills a fire-and-forget promise —
-      // the ringing push must be scheduled work, not a floating promise.
+      // F (scheduled early). Ringing push goes out as soon as the initiate
+      // record exists — before the secondary channel writes below — so the
+      // callee's phone starts ringing seconds sooner. after(): on serverless
+      // the instance can be frozen once the response is sent, which silently
+      // kills a fire-and-forget promise.
       after(async () => {
         await notifyUsersOutsideApp([resolvedCalleeId], {
           title: `📞 Incoming Call from ${user.fullName || user.email || 'Mapstar User'}`,
@@ -903,6 +842,64 @@ export async function POST(req: NextRequest) {
           video: Boolean(video),
         }).catch(() => {})
       })
+
+      // B+C+E. Secondary delivery channels (resolved-id stream, email/phone
+      // streams, DM thread) written in parallel — sequential awaits here used
+      // to delay the response (and thus the after() ringing push) by seconds.
+      // D note: deliver via the resolved user's account id only (the raw
+      // calleeId may be an email/phone supplied by the caller; never write to
+      // arbitrary channel names derived from unvalidated input).
+      const secondaryWrites: Promise<unknown>[] = [
+        db.chatMessage.create({
+          data: {
+            channelId: `user-calls-${resolvedCalleeId}`,
+            senderId: user.id,
+            senderName: user.fullName || user.email,
+            senderRole: safeSenderRole,
+            content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+          },
+        }).catch((err) => console.warn('[Call Initiate user-channel write warning]', err)),
+      ]
+      if (calleeUser?.email) {
+        secondaryWrites.push(
+          db.chatMessage.create({
+            data: {
+              channelId: `user-calls-${calleeUser.email.toLowerCase()}`,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: safeSenderRole,
+              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+            },
+          }).catch(() => {})
+        )
+      }
+      if (calleeUser?.phone) {
+        secondaryWrites.push(
+          db.chatMessage.create({
+            data: {
+              channelId: `user-calls-${calleeUser.phone}`,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: safeSenderRole,
+              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+            },
+          }).catch(() => {})
+        )
+      }
+      if (targetChannelId.startsWith('dm-')) {
+        secondaryWrites.push(
+          db.chatMessage.create({
+            data: {
+              channelId: targetChannelId,
+              senderId: user.id,
+              senderName: user.fullName || user.email,
+              senderRole: safeSenderRole,
+              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
+            },
+          }).catch(() => {})
+        )
+      }
+      await Promise.allSettled(secondaryWrites)
 
       return NextResponse.json({
         success: true,

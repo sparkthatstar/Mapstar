@@ -1,8 +1,11 @@
 package com.mapstar.app;
 
 import android.Manifest;
+import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.PowerManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -70,6 +73,7 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {}
         MapstarConnectionService.registerPhoneAccount(this);
         requestCallRuntimePermissions();
+        requestCallReliabilityPrompts();
         handleCallIntent(getIntent());
     }
 
@@ -109,6 +113,41 @@ public class MainActivity extends BridgeActivity {
         if (!needed.isEmpty()) {
             requestPermissions(needed.toArray(new String[0]), 4210);
         }
+    }
+
+    /**
+     * One-time prompts so closed/locked-phone ringing actually surfaces:
+     * 1) Battery-optimization exemption — without it, Doze/OEM killers can
+     *    delay or drop the FCM wake-up for an incoming call.
+     * 2) Full-screen intent access (Android 14+) — sideloaded call apps no
+     *    longer get USE_FULL_SCREEN_INTENT automatically; without the grant
+     *    the incoming-call UI cannot open over the lock screen.
+     * Each is asked once (flag persisted before launching); battery first.
+     */
+    private void requestCallReliabilityPrompts() {
+        try {
+            SharedPreferences prefs = getSharedPreferences("mapstar_call_setup", MODE_PRIVATE);
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                if (!prefs.getBoolean("batteryAsked", false)) {
+                    prefs.edit().putBoolean("batteryAsked", true).apply();
+                    Intent battery = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    battery.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(battery);
+                    return;
+                }
+                // Asked before and still restricted: respect that, fall through.
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null && !nm.canUseFullScreenIntent() && !prefs.getBoolean("fsiAsked", false)) {
+                    prefs.edit().putBoolean("fsiAsked", true).apply();
+                    Intent fsi = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
+                    fsi.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(fsi);
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     private void handleCallIntent(Intent intent) {

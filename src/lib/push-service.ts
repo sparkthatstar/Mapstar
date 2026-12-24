@@ -153,8 +153,10 @@ export async function sendPushNotification(
       url: payload.url || `/?tab=chat&channelId=${payload.channelId || ''}`,
       channelId: payload.channelId,
       tab: payload.tab || 'dms',
-      icon: payload.icon || '/icon.svg',
-      badge: payload.badge || '/icon.svg',
+      // PNG only: Android notification icons must be raster images — an SVG
+      // icon can make Chrome drop the sound/vibration treatment for the alert.
+      icon: payload.icon || '/icon-192.png',
+      badge: payload.badge || '/icon-192.png',
       type: payload.type || (payload.isCall ? 'INCOMING_CALL' : 'NOTIFICATION'),
       isCall: Boolean(payload.isCall),
       callId: payload.callId,

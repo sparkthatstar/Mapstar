@@ -359,7 +359,7 @@ export async function dispatchAppNotification({
   body,
   channelId,
   tab,
-  icon = '/icon.svg',
+  icon = '/icon-192.png',
 }: NotificationPayload) {
   if (typeof window === 'undefined') return
 

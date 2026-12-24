@@ -455,7 +455,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       try {
         stream = await ensureLocalStream(wantVideo)
       } catch (err) {
-        handleEndCall(true)
+        // Do NOT end the call here: on a notification-tap auto-answer the mic
+        // prompt may be unavailable (no gesture), and ending server-side made
+        // answering look like declining to the caller. The caller decides:
+        // accept-path falls back to ringing, outgoing path ends explicitly.
         throw err
       }
       if (wantVideo && localVideoRef.current) {
@@ -742,6 +745,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         })
       } catch (err: any) {
         ringbackPlayer.stop()
+        // The call was already initiated server-side before setup: tell the
+        // callee it ended now instead of leaving them ringing to timeout.
+        const cid = callIdRef.current
+        if (cid) {
+          fetch('/api/call', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'end', callId: cid, duration: 0 }),
+          }).catch(() => {})
+        }
         cleanupCall()
         setCallState('ENDED')
         if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
@@ -951,6 +964,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         remoteAudioRef.current.play().catch(() => {})
       }
 
+      let acceptSent = false
       try {
         // 1. Create the peer connection (and request local media) before any
         //    network await so the user gesture is still valid on Safari.
@@ -972,6 +986,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             userId: activeUserIdRef.current || user?.id,
           }),
         })
+        acceptSent = true
 
         // 3. Fetch the caller's offer immediately (since=0), then let the
         //    polling loop keep retrying until the connect timeout fires.
@@ -988,6 +1003,22 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         setTimeout(retryPoll, 600)
         setTimeout(retryPoll, 1800)
       } catch (err: any) {
+        if (!acceptSent) {
+          // Answering failed BEFORE the server was told (typically mic
+          // permission unavailable on a notification-tap cold start). Never
+          // end the call — that reads as "declined" to the caller. Drop back
+          // to the ringing UI so the in-app Answer tap (a real gesture, mic
+          // prompt works) can complete the answer.
+          if (connectTimeoutRef.current) {
+            clearTimeout(connectTimeoutRef.current)
+            connectTimeoutRef.current = null
+          }
+          isEndingRef.current = false
+          setCallState('INCOMING_RINGING')
+          incomingRingPlayer.start()
+          toast.info('Microphone access is needed to answer — allow it, then tap Answer.')
+          return
+        }
         toast.error('Failed to answer call: ' + (err.message || 'Error'))
         handleEndCall(true)
       }
