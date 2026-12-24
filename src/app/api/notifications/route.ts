@@ -1,8 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+const CHANNEL_ID_RE = /^[A-Za-z0-9._-]{1,160}$/
+
+function isValidChannelId(value: unknown): value is string {
+  return typeof value === 'string' && CHANNEL_ID_RE.test(value)
+}
+
+function isValidPushSubscription(subscription: any): boolean {
+  if (!subscription || typeof subscription !== 'object' || Array.isArray(subscription)) return false
+  if (typeof subscription.endpoint !== 'string' || !subscription.endpoint.trim()) return false
+  if (subscription.endpoint.length > 600) return false
+  try {
+    const parsed = new URL(subscription.endpoint.trim())
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false
+    if (parsed.port && parsed.port !== '443') return false
+    const host = parsed.hostname.toLowerCase()
+    const allowed =
+      host === 'fcm.googleapis.com' ||
+      host === 'updates.push.services.mozilla.com' ||
+      host === 'web.push.apple.com' ||
+      host.endsWith('.notify.windows.com') ||
+      host.endsWith('.push.services.mozilla.com')
+    if (!allowed) return false
+  } catch {
+    return false
+  }
+  if (!subscription.keys || typeof subscription.keys !== 'object') return false
+  const { p256dh, auth } = subscription.keys
+  if (typeof p256dh !== 'string' || !p256dh || p256dh.length > 300) return false
+  if (typeof auth !== 'string' || !auth || auth.length > 200) return false
+  return true
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -11,13 +44,35 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
     }
 
+    const limit = await checkRateLimit(req, {
+      prefix: 'notifications-get',
+      maxAttempts: 240,
+      windowMs: 60 * 1000,
+      identifier: user.id,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const { searchParams } = new URL(req.url)
     const action = searchParams.get('action') || 'prefs'
+
+    if (action !== 'prefs' && action !== 'check-unseen') {
+      return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
+    }
 
     // Real-time check for unseen messages across DMs, joined groups, and subscribed channels
     if (action === 'check-unseen') {
       const sinceParam = searchParams.get('since')
-      const sinceDate = sinceParam ? new Date(parseInt(sinceParam, 10)) : new Date(Date.now() - 35000)
+      const parsedSince = sinceParam ? Number.parseInt(sinceParam, 10) : NaN
+      const sinceDate = new Date(
+        Number.isFinite(parsedSince) && parsedSince > 0 && parsedSince <= Date.now() + 60_000
+          ? parsedSince
+          : Date.now() - 35000
+      )
       // 1. Gather all channels that concern this user
       // A. DMs: Find recent DMs involving this user
       const dmRecords = await db.chatMessage.findMany({
@@ -247,17 +302,30 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
     const user = await getUserSession().catch(() => null)
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    const limit = await checkRateLimit(req, {
+      prefix: 'notifications-post',
+      maxAttempts: 120,
+      windowMs: 60 * 1000,
+      identifier: user.id,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const { action, channelId, subscription } = body
 
     if (action === 'mute' || action === 'unmute') {
-      if (!channelId) {
-        return NextResponse.json({ error: 'Channel ID required' }, { status: 400 })
+      if (!isValidChannelId(channelId)) {
+        return NextResponse.json({ error: 'Valid Channel ID required' }, { status: 400 })
       }
 
       // Fetch existing preferences
@@ -277,13 +345,16 @@ export async function POST(req: NextRequest) {
         if (match && match[1]) {
           try {
             const parsed = JSON.parse(match[1])
-            mutedList = parsed.mutedChannels || []
+            mutedList = Array.isArray(parsed.mutedChannels)
+              ? parsed.mutedChannels.filter(isValidChannelId).slice(0, 200)
+              : []
           } catch {}
         }
       }
 
       if (action === 'mute') {
         if (!mutedList.includes(channelId)) mutedList.push(channelId)
+        mutedList = mutedList.slice(-200)
       } else {
         mutedList = mutedList.filter((id) => id !== channelId)
       }
@@ -311,7 +382,17 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    if (action === 'subscribe-push' && subscription) {
+    if (action === 'subscribe-push') {
+      if (!isValidPushSubscription(subscription)) {
+        return NextResponse.json({ error: 'Invalid push subscription object' }, { status: 400 })
+      }
+      const normalizedSubscription = {
+        endpoint: subscription.endpoint.trim().slice(0, 600),
+        keys: {
+          p256dh: subscription.keys.p256dh,
+          auth: subscription.keys.auth,
+        },
+      }
       // Store web push subscription
       await db.chatMessage.create({
         data: {
@@ -321,7 +402,7 @@ export async function POST(req: NextRequest) {
           senderRole: user.role,
           content: `[PUSH_SUBSCRIPTION:${JSON.stringify({
             userId: user.id,
-            subscription,
+            subscription: normalizedSubscription,
             createdAt: new Date().toISOString(),
           })}]`,
         },
@@ -333,6 +414,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error: any) {
     console.error('[API /api/notifications POST error]', error)
-    return NextResponse.json({ error: error.message || 'Notification update failed' }, { status: 500 })
+    return NextResponse.json({ error: 'Notification update failed' }, { status: 500 })
   }
 }

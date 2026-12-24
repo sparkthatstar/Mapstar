@@ -17,11 +17,21 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST(req: NextRequest) {
   try {
-    // 1. Rate limiting: 5 attempts per 15 minutes per IP
+    const body = await req.json().catch(() => ({}))
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+    const code = typeof body?.code === 'string' ? body.code.trim() : ''
+    const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : ''
+
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json({ error: 'A valid email address is required' }, { status: 400 })
+    }
+
+    // Rate limiting: 5 attempts per 15 minutes per IP + email
     const limit = await checkRateLimit(req, {
       prefix: 'reset-password',
       maxAttempts: 5,
       windowMs: 15 * 60 * 1000,
+      identifier: email,
     })
 
     if (!limit.allowed) {
@@ -36,13 +46,15 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { email, code, newPassword } = await req.json()
-
     if (!email || !code || !newPassword) {
       return NextResponse.json(
         { error: 'Email, verification code, and new password are required' },
         { status: 400 }
       )
+    }
+
+    if (code.length > 128) {
+      return NextResponse.json({ error: 'Invalid or expired reset code' }, { status: 400 })
     }
 
     if (typeof newPassword !== 'string' || newPassword.length < 8) {
@@ -52,7 +64,22 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const user = await resetPasswordWithCode(email, code, newPassword)
+    if (newPassword.length > 256) {
+      return NextResponse.json(
+        { error: 'New password is too long' },
+        { status: 400 }
+      )
+    }
+
+    let user
+    try {
+      user = await resetPasswordWithCode(email, code, newPassword)
+    } catch (err: any) {
+      if (err?.message === 'Invalid or expired reset code. Please request a new one.') {
+        return NextResponse.json({ error: 'Invalid or expired reset code' }, { status: 400 })
+      }
+      throw err
+    }
 
     // Automatically establish a fresh session for the user upon successful reset
     const sessionCookie = createUserSessionCookie(user)
@@ -65,11 +92,8 @@ export async function POST(req: NextRequest) {
     response.cookies.set(USER_COOKIE_NAME, sessionCookie, USER_COOKIE_OPTIONS)
 
     return response
-  } catch (error: any) {
+  } catch (error) {
     console.error('Reset password error:', error)
-    return NextResponse.json(
-      { error: error.message || 'Password reset failed' },
-      { status: 400 }
-    )
+    return NextResponse.json({ error: 'Password reset failed' }, { status: 500 })
   }
 }

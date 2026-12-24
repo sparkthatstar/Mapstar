@@ -6,6 +6,8 @@ export interface RateLimitOptions {
   maxAttempts?: number
   windowMs?: number
   prefix?: string
+  /** Optional extra key component (e.g. a user id or email) to scope the limit. */
+  identifier?: string
 }
 
 export interface RateLimitResult {
@@ -113,17 +115,47 @@ export const redis = redisConfig
   : null
 
 /**
- * Extracts client IP safely from NextRequest headers.
+ * Extracts client IP from trusted platform proxy headers.
+ *
+ * Never trust the first `x-forwarded-for` entry: clients can send that header
+ * themselves. Prefer the platform-provided `x-real-ip`, then the right-most
+ * `x-forwarded-for` entry (appended by the nearest trusted proxy), then
+ * `x-vercel-forwarded-for`.
  */
 export function getClientIp(req: NextRequest): string {
+  const sanitize = (value: string | null | undefined) => {
+    const trimmed = (value || '').trim()
+    if (!trimmed) return ''
+    // Handle bracketed IPv6 and strip port if present.
+    const noBracket = trimmed.replace(/^\[|\]$/g, '')
+    const noPort = /^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(noBracket)
+      ? noBracket.split(':')[0]
+      : noBracket
+    if (noPort.length > 64 || /[\s,;]/.test(noPort)) return ''
+    return noPort
+  }
+
+  const realIp = sanitize(req.headers.get('x-real-ip'))
+  if (realIp) return realIp
+
   const forwarded = req.headers.get('x-forwarded-for')
   if (forwarded) {
-    return forwarded.split(',')[0].trim()
+    const entries = forwarded
+      .split(',')
+      .map((part) => sanitize(part))
+      .filter(Boolean)
+    if (entries.length > 0) return entries[entries.length - 1]
   }
-  const realIp = req.headers.get('x-real-ip')
-  if (realIp) {
-    return realIp.trim()
+
+  const vercelForwarded = req.headers.get('x-vercel-forwarded-for')
+  if (vercelForwarded) {
+    const entries = vercelForwarded
+      .split(',')
+      .map((part) => sanitize(part))
+      .filter(Boolean)
+    if (entries.length > 0) return entries[entries.length - 1]
   }
+
   return '127.0.0.1'
 }
 
@@ -140,9 +172,11 @@ export async function checkRateLimit(
     maxAttempts = 5,
     windowMs = 15 * 60 * 1000,
     prefix = 'global',
+    identifier,
   } = options
 
   const ip = getClientIp(req)
+  const limitKey = identifier ? `${ip}:${String(identifier).slice(0, 200)}` : ip
   const currentConfig = getRedisConfig()
 
   if (currentConfig && redis) {
@@ -154,7 +188,7 @@ export async function checkRateLimit(
         prefix: `@upstash/ratelimit:${prefix}`,
       })
 
-      const res = await limiter.limit(ip)
+      const res = await limiter.limit(limitKey)
       const now = Date.now()
       const retryAfterSeconds = res.success ? 0 : Math.max(1, Math.ceil((res.reset - now) / 1000))
 
@@ -169,5 +203,5 @@ export async function checkRateLimit(
     }
   }
 
-  return checkInMemoryRateLimit(ip, prefix, maxAttempts, windowMs)
+  return checkInMemoryRateLimit(limitKey, prefix, maxAttempts, windowMs)
 }

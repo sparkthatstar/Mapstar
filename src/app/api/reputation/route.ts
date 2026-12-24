@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { LISTING_CATEGORIES, type ListingCategoryType } from '@/lib/categories'
 
 export const dynamic = 'force-dynamic'
@@ -10,10 +11,22 @@ export const dynamic = 'force-dynamic'
  * and Agent profile status. Never fabricates ratings or deal counts.
  */
 export async function GET(req: NextRequest) {
+  const limit = await checkRateLimit(req, {
+    prefix: 'reputation',
+    maxAttempts: 120,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   const { searchParams } = new URL(req.url)
   const userId = searchParams.get('userId')?.trim()
 
-  if (!userId) {
+  if (!userId || userId.length > 100) {
     return NextResponse.json({ error: 'userId is required' }, { status: 400 })
   }
 
@@ -121,9 +134,6 @@ export async function GET(req: NextRequest) {
     })
   } catch (err: any) {
     console.error('GET /api/reputation error:', err)
-    return NextResponse.json(
-      { error: err?.message || 'Failed to load reputation profile' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to load reputation profile' }, { status: 500 })
   }
 }

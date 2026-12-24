@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getAdminSession } from '@/lib/admin-auth'
 import { getUserSession } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+const TICKET_ID_RE = /^MAP-\d{6}$/
+const TICKET_STATUSES = new Set(['OPEN', 'INVESTIGATING', 'RESOLVED', 'DISMISSED'])
 
 export interface ComplaintTicket {
   ticketId: string
@@ -80,6 +84,17 @@ async function fetchTicketsViaSupabaseRest(): Promise<any[]> {
  * Returns all complaints submitted to customer service.
  */
 export async function GET(req: NextRequest) {
+  const limit = await checkRateLimit(req, {
+    prefix: 'admin-complaints-get',
+    maxAttempts: 120,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized: Administrator privileges required.' }, { status: 401 })
@@ -155,7 +170,7 @@ export async function GET(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('[API /api/admin/complaints GET error]', error)
-    return NextResponse.json({ error: error.message || 'Failed to fetch complaints' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch complaints' }, { status: 500 })
   }
 }
 
@@ -164,17 +179,31 @@ export async function GET(req: NextRequest) {
  * Updates complaint status, appends resolution notes, and writes to customer dispute thread.
  */
 export async function PATCH(req: NextRequest) {
+  const limit = await checkRateLimit(req, {
+    prefix: 'admin-complaints-patch',
+    maxAttempts: 120,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized: Administrator privileges required.' }, { status: 401 })
   }
 
   try {
-    const body = await req.json()
-    const { ticketId, status, resolutionNotes } = body
+    const body = await req.json().catch(() => ({}))
+    const ticketId = typeof body?.ticketId === 'string' ? body.ticketId.trim() : ''
+    const status = typeof body?.status === 'string' ? body.status : ''
+    const resolutionNotes =
+      typeof body?.resolutionNotes === 'string' ? body.resolutionNotes.trim().slice(0, 2000) : ''
 
-    if (!ticketId || !status) {
-      return NextResponse.json({ error: 'ticketId and status are required.' }, { status: 400 })
+    if (!TICKET_ID_RE.test(ticketId) || !TICKET_STATUSES.has(status)) {
+      return NextResponse.json({ error: 'Valid ticketId and status are required.' }, { status: 400 })
     }
 
     // Locate the ticket message in the registry channel
@@ -209,7 +238,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const ticket: ComplaintTicket = JSON.parse(match[1])
-    ticket.status = status
+    ticket.status = status as ComplaintTicket['status']
     if (resolutionNotes) ticket.resolutionNotes = resolutionNotes
     ticket.updatedAt = new Date().toISOString()
 
@@ -261,6 +290,6 @@ export async function PATCH(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('[API /api/admin/complaints PATCH error]', error)
-    return NextResponse.json({ error: error.message || 'Failed to update complaint' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to update complaint' }, { status: 500 })
   }
 }

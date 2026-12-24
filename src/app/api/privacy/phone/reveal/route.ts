@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
-import { checkRateLimit } from '@/lib/rate-limit'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import {
   checkAntiScrapingLimits,
   getUserPhoneVisibility,
@@ -12,14 +12,6 @@ import {
 } from '@/lib/phone-privacy'
 
 export const dynamic = 'force-dynamic'
-
-function getClientIp(req: NextRequest): string {
-  return (
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip') ||
-    'unknown'
-  )
-}
 
 /**
  * POST /api/privacy/phone/reveal
@@ -52,7 +44,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}))
   const targetUserId = typeof body.targetUserId === 'string' ? body.targetUserId.trim() : ''
 
-  if (!targetUserId) {
+  if (!targetUserId || targetUserId.length > 100) {
     return NextResponse.json({ ok: false, error: 'targetUserId is required.' }, { status: 400 })
   }
 

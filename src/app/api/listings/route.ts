@@ -8,6 +8,7 @@ import {
   USER_COOKIE_OPTIONS,
 } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { db } from '@/lib/db'
 import { getStateCenter } from '@/lib/nigeria-states'
 import {
@@ -18,6 +19,29 @@ import {
 } from '@/lib/categories'
 
 export const dynamic = 'force-dynamic'
+
+const LISTING_ID_RE = /^[A-Za-z0-9_-]{1,100}$/
+
+async function limitListings(
+  req: NextRequest,
+  prefix: string,
+  maxAttempts: number,
+  identifier?: string
+): Promise<NextResponse | null> {
+  const limit = await checkRateLimit(req, {
+    prefix,
+    maxAttempts,
+    windowMs: 60 * 1000,
+    ...(identifier ? { identifier } : {}),
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+  return null
+}
 
 // Coordinates map for center of cities/areas
 const AREA_COORDINATES: Record<string, [number, number]> = {
@@ -41,6 +65,8 @@ const AREA_COORDINATES: Record<string, [number, number]> = {
  * Query params: city, area, type, minRent, maxRent, verified, featured, status, sort, userLat, userLng
  */
 export async function GET(req: NextRequest) {
+  const limited = await limitListings(req, 'listings-get', 300)
+  if (limited) return limited
   const { searchParams } = new URL(req.url)
   const categoryParam = searchParams.get('category')
   const city = searchParams.get('city')
@@ -277,7 +303,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error('GET /api/listings database error:', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to fetch listings from database' },
+      { error: 'Failed to fetch listings from database' },
       { status: 500 }
     )
   }
@@ -339,10 +365,16 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    const limited = await limitListings(req, 'listings-post', 30, user.id)
+    if (limited) return limited
+
     // Enforce listing permission by category:
     // - REAL_ESTATE: Only Admin or Agent with approvalStatus === 'APPROVED'
     // - CARS & Marketplace items: Any active registered user with selling privileges
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+    }
     const category: ListingCategoryType = normalizeCategory(body.category)
 
     const dbUser = await db.user.findUnique({
@@ -734,7 +766,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('POST /api/listings database error:', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to create listing in database' },
+      { error: 'Failed to create listing in database' },
       { status: 500 }
     )
   }
@@ -756,11 +788,15 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Administrator privileges required.' }, { status: 403 })
     }
 
-    const body = await req.json()
-    const { listingId, action } = body
+    const limited = await limitListings(req, 'listings-patch', 60, user?.id)
+    if (limited) return limited
 
-    if (!listingId) {
-      return NextResponse.json({ error: 'listingId is required' }, { status: 400 })
+    const body = await req.json().catch(() => ({}))
+    const listingId = typeof body?.listingId === 'string' ? body.listingId.trim() : ''
+    const action = typeof body?.action === 'string' ? body.action : ''
+
+    if (!listingId || !LISTING_ID_RE.test(listingId)) {
+      return NextResponse.json({ error: 'Valid listingId is required' }, { status: 400 })
     }
 
     if (action === 'UPGRADE_GRADE_III' || action === 'PHYSICALLY_CONFIRM') {
@@ -787,7 +823,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Unrecognized action' }, { status: 400 })
   } catch (err: any) {
     console.error('PATCH /api/listings error:', err)
-    return NextResponse.json({ error: err.message || 'Failed to update listing' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to update listing' }, { status: 500 })
   }
 }
 
@@ -807,10 +843,13 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
     }
 
+    const limited = await limitListings(req, 'listings-delete', 60, user?.id)
+    if (limited) return limited
+
     const { searchParams } = new URL(req.url)
     const listingId = searchParams.get('listingId')?.trim()
-    if (!listingId) {
-      return NextResponse.json({ error: 'listingId is required' }, { status: 400 })
+    if (!listingId || !LISTING_ID_RE.test(listingId)) {
+      return NextResponse.json({ error: 'Valid listingId is required' }, { status: 400 })
     }
 
     const existing = await db.listing.findUnique({
@@ -853,7 +892,7 @@ export async function DELETE(req: NextRequest) {
     })
   } catch (err: any) {
     console.error('DELETE /api/listings error:', err)
-    return NextResponse.json({ error: err.message || 'Failed to delete listing' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to delete listing' }, { status: 500 })
   }
 }
 

@@ -8,6 +8,43 @@ import {
 } from '@/lib/push-service'
 import { getUserSession } from '@/lib/user-auth'
 import { db } from '@/lib/db'
+import { checkRateLimit } from '@/lib/rate-limit'
+
+export const dynamic = 'force-dynamic'
+
+function isAllowedPushEndpoint(endpoint: string): boolean {
+  try {
+    const parsed = new URL(endpoint)
+    if (parsed.protocol !== 'https:') return false
+    if (parsed.username || parsed.password) return false
+    if (parsed.port && parsed.port !== '443') return false
+    const host = parsed.hostname.toLowerCase()
+    return (
+      host === 'fcm.googleapis.com' ||
+      host === 'updates.push.services.mozilla.com' ||
+      host === 'web.push.apple.com' ||
+      host.endsWith('.notify.windows.com') ||
+      host.endsWith('.push.services.mozilla.com')
+    )
+  } catch {
+    return false
+  }
+}
+
+function normalizePushSubscription(subscription: any): {
+  endpoint: string
+  keys: { p256dh: string; auth: string }
+} | null {
+  if (!subscription || typeof subscription !== 'object' || Array.isArray(subscription)) return null
+  if (typeof subscription.endpoint !== 'string' || !subscription.endpoint.trim()) return null
+  const endpoint = subscription.endpoint.trim()
+  if (endpoint.length > 600 || !isAllowedPushEndpoint(endpoint)) return null
+  if (!subscription.keys || typeof subscription.keys !== 'object') return null
+  const { p256dh, auth } = subscription.keys
+  if (typeof p256dh !== 'string' || !p256dh || p256dh.length > 400) return null
+  if (typeof auth !== 'string' || !auth || auth.length > 200) return null
+  return { endpoint, keys: { p256dh, auth } }
+}
 
 // Always read the VAPID key at request time, never a build-time cached GET.
 export const dynamic = 'force-dynamic'
@@ -26,20 +63,49 @@ export async function POST(req: NextRequest) {
       user = await getUserSession()
     } catch {}
 
-    const body = await req.json()
-    const targetUserId = user?.id
-
-    if (!targetUserId) {
+    if (!user?.id) {
       return NextResponse.json(
         { error: 'Unauthorized: User session required' },
         { status: 401 }
       )
     }
+    const targetUserId = user.id
+
+    const body = await req.json().catch(() => ({}))
+
+    const limit = await checkRateLimit(req, {
+      prefix: 'push-subscription',
+      maxAttempts: 60,
+      windowMs: 10 * 60 * 1000,
+      identifier: targetUserId,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many push requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
 
     // Action: Test push notification
     if (body.action === 'test-push') {
-      const { subscription } = body
-      if (subscription && subscription.endpoint) {
+      const testLimit = await checkRateLimit(req, {
+        prefix: 'push-test',
+        maxAttempts: 10,
+        windowMs: 10 * 60 * 1000,
+        identifier: targetUserId,
+      })
+      if (!testLimit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many test notifications. Please wait a moment.' },
+          { status: 429, headers: { 'Retry-After': String(testLimit.retryAfterSeconds) } }
+        )
+      }
+
+      const subscription = normalizePushSubscription(body.subscription)
+      if (body.subscription) {
+        if (!subscription) {
+          return NextResponse.json({ error: 'Invalid push subscription object' }, { status: 400 })
+        }
         const res = await sendPushNotification(subscription, {
           title: 'Mapstar Alerts Active 🔔',
           body: 'Success! You will receive phone notifications even when the app is closed.',
@@ -79,10 +145,17 @@ export async function POST(req: NextRequest) {
 
     // Native (Capacitor/FCM) device token registration. Stored alongside web
     // subscriptions; a future FCM sender reads tokens from this channel.
-    if (body.fcmToken && typeof body.fcmToken === 'string') {
+    if (body.fcmToken !== undefined && body.fcmToken !== null) {
+      if (typeof body.fcmToken !== 'string') {
+        return NextResponse.json({ error: 'Invalid FCM token' }, { status: 400 })
+      }
+      const fcmToken = body.fcmToken.trim()
+      if (!fcmToken || fcmToken.length > 4096) {
+        return NextResponse.json({ error: 'Invalid FCM token' }, { status: 400 })
+      }
       try {
         await db.chatMessage.deleteMany({
-          where: { channelId: 'system-fcm-tokens', senderId: targetUserId, content: body.fcmToken },
+          where: { channelId: 'system-fcm-tokens', senderId: targetUserId, content: fcmToken },
         }).catch(() => {})
         await db.chatMessage.create({
           data: {
@@ -90,27 +163,27 @@ export async function POST(req: NextRequest) {
             senderId: targetUserId,
             senderName: 'FCM',
             senderRole: 'MEMBER' as any,
-            content: body.fcmToken,
+            content: fcmToken,
           },
         })
       } catch {}
       return NextResponse.json({ success: true, fcm: true })
     }
 
-    const { subscription } = body
-    if (!subscription || !subscription.endpoint || !subscription.keys) {
+    const subscription = normalizePushSubscription(body.subscription)
+    if (!subscription) {
       return NextResponse.json(
         { error: 'Invalid push subscription object' },
         { status: 400 }
       )
     }
 
-    const result = await savePushSubscription(targetUserId, subscription)
+    const result = await savePushSubscription(targetUserId, subscription as any)
     return NextResponse.json({ success: true, ...result })
   } catch (err: any) {
     console.error('[API /api/push-subscription POST] Error:', err)
     return NextResponse.json(
-      { error: err?.message || 'Failed to register push subscription' },
+      { error: 'Failed to register push subscription' },
       { status: 500 }
     )
   }
@@ -123,19 +196,36 @@ export async function DELETE(req: NextRequest) {
       user = await getUserSession()
     } catch {}
 
-    const body = await req.json().catch(() => ({}))
-    const targetUserId = user?.id
-    const endpoint = body.endpoint
-
-    if (!targetUserId) {
+    if (!user?.id) {
       return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
+    }
+    const targetUserId = user.id
+
+    const limit = await checkRateLimit(req, {
+      prefix: 'push-subscription-delete',
+      maxAttempts: 60,
+      windowMs: 10 * 60 * 1000,
+      identifier: targetUserId,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
+    const body = await req.json().catch(() => ({}))
+    const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : ''
+    if (!endpoint || endpoint.length > 600) {
+      return NextResponse.json({ error: 'Valid endpoint is required' }, { status: 400 })
     }
 
     await removePushSubscription(targetUserId, endpoint)
     return NextResponse.json({ success: true, message: 'Unsubscribed from push' })
   } catch (err: any) {
+    console.error('[API /api/push-subscription DELETE] Error:', err)
     return NextResponse.json(
-      { error: err?.message || 'Failed to remove push subscription' },
+      { error: 'Failed to remove push subscription' },
       { status: 500 }
     )
   }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getAuctionMinimumBid, isAuctionEnded, isVehicleAuction, type VehicleBid } from '@/lib/auction'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +20,19 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    const limit = await checkRateLimit(req, {
+      prefix: 'listing-bid',
+      maxAttempts: 30,
+      windowMs: 60 * 1000,
+      identifier: user.id,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many bid attempts. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const dbUser = await db.user.findUnique({
       where: { id: user.id },
       select: { id: true, status: true, fullName: true, email: true },
@@ -28,11 +42,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Your account is not active.' }, { status: 403 })
     }
 
-    const body = await req.json()
-    const listingId = String(body.listingId || '').trim()
-    const amount = Math.round(Number(body.amount))
+    const body = await req.json().catch(() => ({}))
+    const listingId = typeof body?.listingId === 'string' ? body.listingId.trim() : ''
+    const amount = Math.round(Number(body?.amount))
 
-    if (!listingId || !Number.isFinite(amount) || amount <= 0) {
+    if (
+      !listingId ||
+      listingId.length > 100 ||
+      !/^[A-Za-z0-9_-]+$/.test(listingId) ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      amount > 1e15
+    ) {
       return NextResponse.json(
         { error: 'Valid listingId and bid amount are required.' },
         { status: 400 }
@@ -138,7 +159,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('POST /api/listings/bid error:', err)
     return NextResponse.json(
-      { error: err?.message || 'Failed to place bid.' },
+      { error: 'Failed to place bid.' },
       { status: 500 }
     )
   }

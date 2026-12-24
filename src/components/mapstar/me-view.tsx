@@ -89,6 +89,12 @@ export default function MeView({
   const [submittingReview, setSubmittingReview] = useState(false)
   const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
   const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
+  const [kycStatus, setKycStatus] = useState<{
+    configured: boolean
+    verified: boolean
+    status: string | null
+  } | null>(null)
+  const [startingKyc, setStartingKyc] = useState(false)
 
   const fetchMyAppeals = useCallback(async () => {
     setLoadingAppeals(true)
@@ -171,6 +177,22 @@ export default function MeView({
     }
   }
 
+  const fetchKycStatus = useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/kyc/status', { cache: 'no-store' })
+      if (!res.ok) return false
+      const data = await res.json()
+      setKycStatus({
+        configured: Boolean(data.configured),
+        verified: Boolean(data.verified),
+        status: data.session?.status || null,
+      })
+      return Boolean(data.verified)
+    } catch {
+      return false
+    }
+  }, [])
+
   useEffect(() => {
     if (user) {
       fetchMyApplications()
@@ -179,8 +201,64 @@ export default function MeView({
       fetchMyListings()
       fetchMyDeals()
       fetchPhonePrivacy()
+      fetchKycStatus()
     }
-  }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals, fetchPhonePrivacy])
+  }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals, fetchPhonePrivacy, fetchKycStatus])
+
+  // Keep the local user object in sync once Didit confirms the identity.
+  useEffect(() => {
+    if (
+      kycStatus?.verified &&
+      user &&
+      !user.ninVerified &&
+      !user.bvnVerified &&
+      onUserUpdated
+    ) {
+      onUserUpdated({ ...user, ninVerified: true })
+    }
+  }, [kycStatus?.verified, user, onUserUpdated])
+
+  // After returning from the Didit hosted flow, poll briefly while the webhook
+  // / reconciliation settles, then strip the one-shot query param.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('verification') !== 'return') return
+    url.searchParams.delete('verification')
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash)
+    if (!user) return
+
+    let cancelled = false
+    let attempts = 0
+    const poll = async () => {
+      attempts += 1
+      const verified = await fetchKycStatus()
+      if (cancelled || verified || attempts >= 5) return
+      window.setTimeout(poll, 2500)
+    }
+    poll()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, fetchKycStatus])
+
+  async function handleStartKyc() {
+    if (startingKyc) return
+    setStartingKyc(true)
+    try {
+      const res = await fetch('/api/kyc/start', { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.url) {
+        window.location.href = data.url as string
+        return
+      }
+      toast.error(data.error || 'Could not start identity verification.')
+    } catch {
+      toast.error('Network error starting identity verification.')
+    } finally {
+      setStartingKyc(false)
+    }
+  }
 
   async function handleDelist(listingId: string) {
     setDelistingId(listingId)
@@ -396,6 +474,10 @@ export default function MeView({
     (!user.status || user.status === 'ACTIVE') &&
     (user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED')
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
+  const kycInProgress = Boolean(
+    kycStatus?.status &&
+      !['Approved', 'Declined', 'Expired', 'Kyc Expired'].includes(kycStatus.status)
+  )
 
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#F8FAFC] dark:bg-[#080F1C]">
@@ -504,6 +586,57 @@ export default function MeView({
             </Button>
           </div>
         </div>
+
+        {/* Identity Verification (Didit KYC) */}
+        {!isIdentityVerified && (
+          <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-[#EEF4FF] dark:bg-[#16233A] flex items-center justify-center shrink-0">
+                <ShieldCheck className="h-5 w-5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Verify your identity
+                </h2>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Complete a quick ID and selfie check powered by Didit to earn your
+                  Verified badge and unlock verified member privileges.
+                </p>
+                {kycInProgress && (
+                  <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                    {kycStatus?.status === 'In Review'
+                      ? 'Your verification is in review. This page updates once a decision is made.'
+                      : 'Your verification is started but not finished. Continue to complete it.'}
+                  </p>
+                )}
+                {kycStatus?.status === 'Declined' && (
+                  <p className="mt-2 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    Your previous verification attempt was declined. You can try again.
+                  </p>
+                )}
+                {kycStatus && !kycStatus.configured ? (
+                  <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    Identity verification is not configured on this server yet.
+                  </p>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={handleStartKyc}
+                    disabled={startingKyc || !kycStatus?.configured}
+                    className="mt-3 h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {startingKyc ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <ShieldCheck className="h-4 w-4 mr-2" />
+                    )}
+                    {kycInProgress ? 'Continue verification' : 'Verify with Didit'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* My Sanction Appeals & Admin Responses (for any past/active Account or Group/Channel appeals) */}
         {myAppeals.length > 0 && user.status !== 'BANNED' && user.status !== 'SUSPENDED' && (

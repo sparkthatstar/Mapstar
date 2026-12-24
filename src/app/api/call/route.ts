@@ -1,10 +1,75 @@
 import { NextRequest, NextResponse, after } from 'next/server'
+import { randomBytes } from 'crypto'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
 import { notifyUsersOutsideApp, dismissCallNotificationOnDevices } from '@/lib/push-service'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+const CALL_ID_RE = /^[A-Za-z0-9_-]{5,120}$/
+const SIGNAL_TYPES = new Set(['offer', 'answer', 'candidate'])
+const MAX_PAYLOAD_BYTES = 100 * 1024 // 100 KB cap per signaling payload
+
+function safeCallId(value: unknown): string {
+  return typeof value === 'string' && CALL_ID_RE.test(value) ? value : ''
+}
+
+function parseDmParticipants(channelId: string): string[] {
+  if (!channelId.startsWith('dm-')) return []
+  const clean = channelId.slice(3)
+  if (clean.includes('__')) return clean.split('__').filter(Boolean)
+  return clean.split('-').filter(Boolean)
+}
+
+function isSafeDmForCall(channelId: string, callerId: string, calleeId: string): boolean {
+  if (!channelId.startsWith('dm-') || channelId.length > 160) return false
+  const participants = parseDmParticipants(channelId)
+  return participants.includes(callerId) && participants.includes(calleeId) && participants.length === 2
+}
+
+async function getAuthenticatedCallUser() {
+  try {
+    const sessionUser = await getUserSession()
+    if (sessionUser) return sessionUser
+  } catch {}
+
+  try {
+    const admin = await getAdminSession()
+    if (admin?.email) {
+      // Resolve the admin cookie to a real, active User row. Never fabricate a
+      // synthetic sender id (e.g. "admin") because ChatMessage.senderId is a
+      // foreign key and would break call-log ownership.
+      const dbUser = await db.user.findUnique({
+        where: { email: admin.email.trim().toLowerCase() },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          phone: true,
+          role: true,
+          status: true,
+          ninVerified: true,
+          bvnVerified: true,
+        },
+      })
+      if (
+        dbUser &&
+        dbUser.role === 'ADMIN' &&
+        dbUser.status !== 'BANNED' &&
+        dbUser.status !== 'SUSPENDED'
+      ) {
+        return {
+          ...dbUser,
+          fullName: dbUser.fullName || 'Administrator',
+        }
+      }
+    }
+  } catch {}
+
+  return null
+}
 
 interface CallSignal {
   id?: string
@@ -55,28 +120,7 @@ async function hasCallLog(channelId: string, callId: string): Promise<boolean> {
   }
 }
 
-async function getAuthenticatedCallUser() {
-  try {
-    const sessionUser = await getUserSession()
-    if (sessionUser) return sessionUser
-  } catch {}
-
-  try {
-    const admin = await getAdminSession()
-    if (admin) {
-      return {
-        id: 'admin',
-        email: admin.email,
-        fullName: 'Administrator',
-        role: 'ADMIN' as const,
-        phone: null,
-      }
-    }
-  } catch {}
-
-  return null
-}
-
+// Synthetic GET calls are rejected unless the signer maps to a real admin row.
 function isCallParticipantOrAdmin(
   user: { id: string; email?: string | null; phone?: string | null; role?: string },
   info: { callerId?: string | null; calleeId?: string | null } | null | undefined
@@ -127,10 +171,31 @@ async function resolveCallParticipants(callId: string): Promise<{ callerId: stri
  */
 export async function GET(req: NextRequest) {
   try {
+    const limit = await checkRateLimit(req, {
+      prefix: 'call-get',
+      maxAttempts: 300,
+      windowMs: 60 * 1000,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many call requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const { searchParams } = new URL(req.url)
     const action = searchParams.get('action') || 'incoming'
-    const callId = searchParams.get('callId')
-    const since = parseInt(searchParams.get('since') || '0', 10)
+    const rawCallId = searchParams.get('callId')
+    const callId = rawCallId ? safeCallId(rawCallId) : null
+    const parsedSince = parseInt(searchParams.get('since') || '0', 10)
+    const since = Number.isFinite(parsedSince) && parsedSince > 0 ? parsedSince : 0
+
+    if (rawCallId && !callId) {
+      return NextResponse.json({ error: 'Invalid Call ID' }, { status: 400 })
+    }
+    if (!['incoming', 'poll', 'history', 'all'].includes(action)) {
+      return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
+    }
 
     const user = await getAuthenticatedCallUser()
 
@@ -463,11 +528,11 @@ export async function GET(req: NextRequest) {
             callId: mem.callId,
             callerId: mem.callerId,
             callerName: mem.callerName || 'Caller',
-            callerEmail: (mem as any).callerEmail,
+            ...(isAdmin ? { callerEmail: (mem as any).callerEmail } : {}),
             callerRole: (mem as any).callerRole || 'MEMBER',
             calleeId: mem.calleeId,
             calleeName: mem.calleeName || 'User',
-            calleeEmail: (mem as any).calleeEmail,
+            ...(isAdmin ? { calleeEmail: (mem as any).calleeEmail } : {}),
             calleeRole: (mem as any).calleeRole || 'MEMBER',
             channelId: mem.channelId,
             status: displayStatus,
@@ -546,11 +611,11 @@ export async function GET(req: NextRequest) {
             callId,
             callerId: initData.callerId,
             callerName: initData.callerName || 'Caller',
-            callerEmail: initData.callerEmail,
+            ...(isAdmin ? { callerEmail: initData.callerEmail } : {}),
             callerRole: initData.callerRole || 'MEMBER',
             calleeId: initData.calleeId,
             calleeName: initData.calleeName || 'User',
-            calleeEmail: initData.calleeEmail,
+            ...(isAdmin ? { calleeEmail: initData.calleeEmail } : {}),
             calleeRole: initData.calleeRole || 'MEMBER',
             channelId: initData.channelId,
             status: displayStatus,
@@ -592,7 +657,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error: any) {
     console.error('[API /api/call GET error]', error)
-    return NextResponse.json({ error: error.message || 'Call query failed' }, { status: 500 })
+    return NextResponse.json({ error: 'Call query failed' }, { status: 500 })
   }
 }
 
@@ -603,43 +668,67 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
+    const limit = await checkRateLimit(req, {
+      prefix: 'call-post',
+      maxAttempts: 300,
+      windowMs: 60 * 1000,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many call requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
+    const body = await req.json().catch(() => ({}))
     const user = await getAuthenticatedCallUser()
 
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
     }
 
-    const { action, callId, calleeId, calleeName, channelId, type, payload, duration, video } = body
+    const { action, callId: rawCallId, calleeId, calleeName, channelId, type, payload, duration, video } = body
+
+    if (!['initiate', 'signal', 'accept', 'reject', 'end'].includes(action)) {
+      return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
+    }
 
     // 1. INITIATE CALL
     if (action === 'initiate') {
-      if (!calleeId) {
+      if (typeof calleeId !== 'string' || !calleeId.trim() || calleeId.length > 200) {
         return NextResponse.json({ error: 'Callee ID is required to start a call.' }, { status: 400 })
       }
+      if (channelId !== undefined && channelId !== null && (typeof channelId !== 'string' || channelId.length > 160)) {
+        return NextResponse.json({ error: 'Invalid channel ID.' }, { status: 400 })
+      }
 
+      const normalizedCalleeId = calleeId.trim()
       // Resolve calleeId to real User id if provided as email, phone, or raw ID
-      let resolvedCalleeId = calleeId
-      let resolvedCalleeName = calleeName || 'User'
+      let resolvedCalleeId: string = normalizedCalleeId
+      let resolvedCalleeName = typeof calleeName === 'string' ? calleeName.trim().slice(0, 100) || 'User' : 'User'
 
       // If calleeId was inadvertently passed as a dm- channel ID (e.g. dm-userA__userB), parse out the target user ID!
-      if (typeof resolvedCalleeId === 'string' && resolvedCalleeId.startsWith('dm-')) {
+      if (resolvedCalleeId.startsWith('dm-')) {
         const clean = resolvedCalleeId.replace('dm-', '')
         const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
-        const other = parts.find((p) => p !== user.id) || (parts[0] === user.id ? parts[1] : parts[0])
+        const other = parts.find((p) => p && p !== user.id) || (parts[0] === user.id ? parts[1] : parts[0])
         if (other) {
           resolvedCalleeId = other
         }
       }
 
       // If resolvedCalleeId is the current user or still invalid, try resolving from channelId
-      if ((!resolvedCalleeId || resolvedCalleeId === user.id) && channelId && channelId.startsWith('dm-')) {
+      if ((!resolvedCalleeId || resolvedCalleeId === user.id) && typeof channelId === 'string' && channelId.startsWith('dm-')) {
         const clean = channelId.replace('dm-', '')
         const parts = clean.includes('__') ? clean.split('__') : clean.split('-')
-        const other = parts.find((p) => p !== user.id)
+        const other = parts.find((p) => p && p !== user.id)
         if (other) {
           resolvedCalleeId = other
         }
+      }
+
+      if (!resolvedCalleeId || resolvedCalleeId.length > 200) {
+        return NextResponse.json({ error: 'A valid callee is required to start a call.' }, { status: 400 })
       }
 
       let calleeUser: any = null
@@ -648,11 +737,11 @@ export async function POST(req: NextRequest) {
           where: {
             OR: [
               { id: resolvedCalleeId },
-              { email: resolvedCalleeId },
+              { email: resolvedCalleeId.toLowerCase() },
               { phone: resolvedCalleeId },
             ],
           },
-          select: { id: true, fullName: true, email: true, phone: true, role: true },
+          select: { id: true, fullName: true, email: true, phone: true, role: true, status: true },
         })
         if (calleeUser) {
           resolvedCalleeId = calleeUser.id
@@ -660,29 +749,51 @@ export async function POST(req: NextRequest) {
         }
       } catch {}
 
+      // Recipient must exist as a real account so we never write call records to
+      // attacker-controlled channel names or non-existent user streams.
+      if (!calleeUser) {
+        return NextResponse.json({ error: 'Recipient not found.' }, { status: 404 })
+      }
+      if (calleeUser.id === user.id) {
+        return NextResponse.json({ error: 'You cannot call yourself.' }, { status: 400 })
+      }
+      if (calleeUser.status === 'BANNED' || calleeUser.status === 'SUSPENDED') {
+        return NextResponse.json({ error: 'This account is not available to call.' }, { status: 403 })
+      }
+
       // Only Admins can call other Admins. Non-admin users cannot call Mapstar
       // Admin at all; they should use Help & Support instead.
-      if (calleeUser?.role === 'ADMIN' && user.role !== 'ADMIN') {
+      if (calleeUser.role === 'ADMIN' && user.role !== 'ADMIN') {
         return NextResponse.json(
           { error: 'You cannot call Mapstar Admin. Please use Help & Support.' },
           { status: 403 }
         )
       }
 
-      const newCallId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
+      let targetChannelId = ''
+      if (typeof channelId === 'string' && channelId.trim()) {
+        const requestedChannel = channelId.trim()
+        if (!isSafeDmForCall(requestedChannel, user.id, resolvedCalleeId)) {
+          return NextResponse.json(
+            { error: 'Invalid DM channel for this call.' },
+            { status: 400 }
+          )
+        }
+        targetChannelId = requestedChannel
+      }
+
+      const newCallId = `call_${Date.now()}_${randomBytes(4).toString('hex')}`
+      if (!targetChannelId) targetChannelId = `call-${newCallId}`
       const now = Date.now()
-      const targetChannelId = channelId || `call-${newCallId}`
 
       const callData = {
         callId: newCallId,
         callerId: user.id,
         callerName: user.fullName || (user.email || '').split('@')[0] || 'Mapstar User',
-        callerEmail: user.email,
         callerRole: user.role || 'MEMBER',
         calleeId: resolvedCalleeId,
         calleeName: resolvedCalleeName,
-        calleeEmail: calleeUser?.email || '',
-        calleeRole: calleeUser?.role || 'MEMBER',
+        calleeRole: calleeUser.role || 'MEMBER',
         channelId: targetChannelId,
         status: 'RINGING' as const,
         video: Boolean(video),
@@ -756,20 +867,9 @@ export async function POST(req: NextRequest) {
         } catch {}
       }
 
-      // D. Also write to original calleeId if different
-      if (calleeId !== resolvedCalleeId) {
-        try {
-          await db.chatMessage.create({
-            data: {
-              channelId: `user-calls-${calleeId}`,
-              senderId: user.id,
-              senderName: user.fullName || user.email,
-              senderRole: safeSenderRole,
-              content: `[INCOMING_CALL:${JSON.stringify(callData)}]`,
-            },
-          })
-        } catch {}
-      }
+      // D. Deliver via the resolved user's account id only (the raw calleeId
+      // may be an email/phone supplied by the caller; never write to arbitrary
+      // channel names derived from unvalidated input).
 
       // E. Write alert directly to DM channel so recipient's DM stream catches it
       if (targetChannelId.startsWith('dm-')) {
@@ -791,7 +891,7 @@ export async function POST(req: NextRequest) {
       // the response is sent, which silently kills a fire-and-forget promise —
       // the ringing push must be scheduled work, not a floating promise.
       after(async () => {
-        await notifyUsersOutsideApp([resolvedCalleeId, calleeId], {
+        await notifyUsersOutsideApp([resolvedCalleeId], {
           title: `📞 Incoming Call from ${user.fullName || user.email || 'Mapstar User'}`,
           body: 'Tap Answer to speak or Decline.',
           url: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(newCallId)}`,
@@ -812,8 +912,9 @@ export async function POST(req: NextRequest) {
       })
     }
 
+    const callId = safeCallId(rawCallId)
     if (!callId) {
-      return NextResponse.json({ error: 'Call ID required' }, { status: 400 })
+      return NextResponse.json({ error: 'Valid Call ID required' }, { status: 400 })
     }
 
     const participants = await resolveCallParticipants(callId)
@@ -826,16 +927,28 @@ export async function POST(req: NextRequest) {
 
     // 2. SEND WEBRTC SIGNAL (Offer, Answer, ICE Candidate)
     if (action === 'signal') {
-      if (!type || !payload) {
+      if (typeof type !== 'string' || !SIGNAL_TYPES.has(type)) {
+        return NextResponse.json({ error: 'Invalid signal type' }, { status: 400 })
+      }
+      if (payload === undefined || payload === null) {
         return NextResponse.json({ error: 'Signal type and payload required' }, { status: 400 })
+      }
+      let serializedPayload = ''
+      try {
+        serializedPayload = JSON.stringify(payload)
+      } catch {
+        return NextResponse.json({ error: 'Invalid signal payload' }, { status: 400 })
+      }
+      if (!serializedPayload || serializedPayload.length > MAX_PAYLOAD_BYTES) {
+        return NextResponse.json({ error: 'Signal payload is too large or invalid' }, { status: 400 })
       }
 
       const signalNow = Date.now()
       const signalData = {
-        id: `sig_${signalNow}_${Math.random().toString(36).slice(2, 8)}`,
+        id: `sig_${signalNow}_${randomBytes(4).toString('hex')}`,
         callId,
         senderId: user.id,
-        type,
+        type: type as 'offer' | 'answer' | 'candidate',
         payload,
         timestamp: signalNow,
       }
@@ -945,13 +1058,17 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      // Record call log in chat thread
-      let logChannelId = channelId
+      // Record call log in chat thread. Never trust a client-supplied
+      // channelId for log writes; resolve it from the persisted call record.
+      let logChannelId = mem?.channelId || ''
+      let rejectInitData: any = mem
+        ? { callerId: mem.callerId, calleeId: mem.calleeId, channelId: mem.channelId }
+        : null
       let rejectPartyIds: string[] = [user.id]
       if (mem?.callerId) rejectPartyIds.push(mem.callerId)
       if (mem?.calleeId) rejectPartyIds.push(mem.calleeId)
 
-      if (!logChannelId || logChannelId.startsWith('call-')) {
+      if (!logChannelId || logChannelId.startsWith('call-') || !rejectInitData) {
         try {
           const initMsg = await db.chatMessage.findFirst({
             where: {
@@ -964,6 +1081,7 @@ export async function POST(req: NextRequest) {
             const match = initMsg.content.match(/\[CALL_INITIATE:(.*?)\]/)
             if (match && match[1]) {
               const initData = JSON.parse(match[1])
+              rejectInitData = initData
               logChannelId = initData.channelId
               if (initData.callerId) rejectPartyIds.push(initData.callerId)
               if (initData.calleeId) rejectPartyIds.push(initData.calleeId)
@@ -977,7 +1095,13 @@ export async function POST(req: NextRequest) {
         await dismissCallNotificationOnDevices(rejectPartyIds, callId).catch(() => {})
       })
 
-      if (logChannelId && !logChannelId.startsWith('call-') && !(await hasCallLog(logChannelId, callId))) {
+      if (
+        logChannelId &&
+        rejectInitData &&
+        !logChannelId.startsWith('call-') &&
+        isSafeDmForCall(logChannelId, rejectInitData.callerId || '', rejectInitData.calleeId || '') &&
+        !(await hasCallLog(logChannelId, callId))
+      ) {
         try {
           await db.chatMessage.create({
             data: {
@@ -1002,7 +1126,11 @@ export async function POST(req: NextRequest) {
     // 5. END CALL (Hangs up for both parties automatically)
     if (action === 'end') {
       const now = Date.now()
-      const durationSeconds = duration || 0
+      const parsedDuration = Number(duration)
+      const durationSeconds =
+        Number.isFinite(parsedDuration) && parsedDuration > 0
+          ? Math.min(86400, Math.round(parsedDuration))
+          : 0
       const memBeforeEnd = memCalls.get(callId)
 
       // A. Write call status to DB
@@ -1049,14 +1177,17 @@ export async function POST(req: NextRequest) {
         mem.signals.push(endSignal as any)
       }
 
-      // Record call log in chat thread
-      let endLogChannelId = channelId
-      let endCallData: any = null
+      // Record call log in chat thread. Only use the validated channel stored
+      // with the persisted call initiation record.
+      let endLogChannelId = mem?.channelId || ''
+      let endCallData: any = mem
+        ? { callerId: mem.callerId, calleeId: mem.calleeId, channelId: mem.channelId }
+        : null
       let endPartyIds: string[] = [user.id]
       if (mem?.callerId) endPartyIds.push(mem.callerId)
       if (mem?.calleeId) endPartyIds.push(mem.calleeId)
 
-      if (!endLogChannelId || endLogChannelId.startsWith('call-')) {
+      if (!endLogChannelId || endLogChannelId.startsWith('call-') || !endCallData) {
         try {
           const initMsg = await db.chatMessage.findFirst({
             where: {
@@ -1102,7 +1233,13 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      if (endLogChannelId && !endLogChannelId.startsWith('call-') && !(await hasCallLog(endLogChannelId, callId))) {
+      if (
+        endLogChannelId &&
+        endCallData &&
+        !endLogChannelId.startsWith('call-') &&
+        isSafeDmForCall(endLogChannelId, endCallData.callerId || '', endCallData.calleeId || '') &&
+        !(await hasCallLog(endLogChannelId, callId))
+      ) {
         try {
           await db.chatMessage.create({
             data: {
@@ -1131,7 +1268,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (error: any) {
     console.error('[API /api/call POST error]', error)
-    return NextResponse.json({ error: error.message || 'Call operation failed' }, { status: 500 })
+    return NextResponse.json({ error: 'Call operation failed' }, { status: 500 })
   }
 }
 
@@ -1141,14 +1278,30 @@ export async function POST(req: NextRequest) {
  */
 export async function DELETE(req: NextRequest) {
   try {
+    const limit = await checkRateLimit(req, {
+      prefix: 'call-delete',
+      maxAttempts: 30,
+      windowMs: 60 * 1000,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many delete requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const user = await getAuthenticatedCallUser()
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const { searchParams } = new URL(req.url)
-    const callId = searchParams.get('callId')
+    const rawCallId = searchParams.get('callId')
+    const callId = rawCallId ? safeCallId(rawCallId) : ''
     const all = searchParams.get('all') === 'true'
+    if (rawCallId && !callId) {
+      return NextResponse.json({ error: 'Invalid Call ID' }, { status: 400 })
+    }
 
     if (all) {
       if (user.role !== 'ADMIN') {
@@ -1190,6 +1343,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Call ID or all=true required' }, { status: 400 })
   } catch (error: any) {
     console.error('[API /api/call DELETE error]', error)
-    return NextResponse.json({ error: error.message || 'Delete operation failed' }, { status: 500 })
+    return NextResponse.json({ error: 'Delete operation failed' }, { status: 500 })
   }
 }

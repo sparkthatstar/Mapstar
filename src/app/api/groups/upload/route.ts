@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { GroupApiError, handleGroupError, requireGroupUser, requireMembership } from '@/lib/group-auth'
 import { safeExtension, uploadGroupMedia } from '@/lib/group-media'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -57,17 +58,34 @@ const LIMITS: Record<string, number> = {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    const limit = await checkRateLimit(req, {
+      prefix: 'group-upload',
+      maxAttempts: 80,
+      windowMs: 10 * 60 * 1000,
+      identifier: user.id,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many uploads. Please wait a moment and try again.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
     const formData = await req.formData()
-    const groupId = String(formData.get('groupId') || '')
+    const groupId = String(formData.get('groupId') || '').trim()
     const file = formData.get('file') as File | null
     if (!groupId) throw new GroupApiError('Group ID is required.', 400)
-    if (!file) throw new GroupApiError('Choose a file to upload.', 400)
+    if (groupId.length > 100 || !/^[A-Za-z0-9_-]+$/.test(groupId)) {
+      throw new GroupApiError('Invalid Group ID.', 400)
+    }
+    if (!file || typeof file === 'string') throw new GroupApiError('Choose a file to upload.', 400)
 
     const membership = await requireMembership(groupId, user.id)
     const group = await db.groupChat.findUnique({ where: { id: groupId }, select: { allowMemberMedia: true } })
     if (!group) throw new GroupApiError('This group no longer exists.', 404)
 
-    const declaredKind = String(formData.get('kind') || '').toLowerCase()
+    const declaredKind = String(formData.get('kind') || '').toLowerCase().trim()
+    if (declaredKind.length > 20) throw new GroupApiError('Invalid media kind.', 400)
     const contentType = (file.type || 'application/octet-stream').toLowerCase().split(';')[0].trim()
     const ext = safeExtension(contentType, safeExtension(file.name || '', 'bin'))
 
@@ -120,6 +138,10 @@ export async function POST(req: NextRequest) {
     if (file.size === 0) throw new GroupApiError('That file is empty.', 400)
 
     const buffer = Buffer.from(await file.arrayBuffer())
+    const safeFileName =
+      typeof file.name === 'string' && file.name.trim()
+        ? file.name.trim().replace(/[<>"'/\\\r\n\0]/g, '_').slice(0, 150)
+        : `file.${ext}`
     const uploaded = await uploadGroupMedia({
       groupId,
       buffer,
@@ -131,7 +153,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         url: uploaded.url,
-        name: file.name || `file.${ext}`,
+        name: safeFileName,
         mime: contentType,
         size: buffer.length,
         kind,
@@ -148,7 +170,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       url: `data:${contentType || 'application/octet-stream'};base64,${buffer.toString('base64')}`,
-      name: file.name || `file.${ext}`,
+      name: safeFileName,
       mime: contentType,
       size: buffer.length,
       kind,

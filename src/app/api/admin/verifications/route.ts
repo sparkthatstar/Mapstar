@@ -9,6 +9,16 @@ import { db } from '@/lib/db'
 
 export const dynamic = 'force-dynamic'
 
+const PROCESS_ACTIONS = new Set([
+  'APPROVE_NIN',
+  'APPROVE_BVN',
+  'APPROVE_ALL',
+  'APPROVE_LANDLORD',
+  'APPROVE_AGENT',
+  'REJECT',
+  'REVOKE',
+])
+
 async function verifyIsAdmin(): Promise<{ isAuthorized: boolean; email?: string }> {
   const session = await getAdminSession()
   if (session) return { isAuthorized: true, email: session.email }
@@ -44,14 +54,22 @@ export async function GET() {
           { role: { in: ['LANDLORD', 'AGENT'] } },
         ],
       },
-      include: {
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        role: true,
+        ninVerified: true,
+        bvnVerified: true,
+        updatedAt: true,
         landlord: {
-          include: {
+          select: {
             properties: { select: { id: true } },
           },
         },
         agent: {
-          include: {
+          select: {
             properties: { select: { id: true } },
           },
         },
@@ -95,7 +113,8 @@ export async function GET() {
       pendingCount: listingApplications.filter((a) => a.status === 'PENDING').length,
     })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to fetch listing applications' }, { status: 500 })
+    console.error('Failed to fetch verification applications:', err)
+    return NextResponse.json({ error: 'Failed to fetch listing applications' }, { status: 500 })
   }
 }
 
@@ -110,8 +129,40 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json()
-    const { applicationId, action, userId } = body
+    const body = await req.json().catch(() => ({}))
+    const { applicationId, action, userId } = body || {}
+
+    if (typeof action !== 'string' || !action.trim()) {
+      return NextResponse.json({ error: 'Action is required' }, { status: 400 })
+    }
+
+    const validTargetActions = new Set(['GRANT_USER', 'REVOKE_USER', ...PROCESS_ACTIONS])
+    if (!validTargetActions.has(action)) {
+      return NextResponse.json({ error: 'Unsupported verification action' }, { status: 400 })
+    }
+
+    if (action === 'REVOKE_USER' || action === 'GRANT_USER') {
+      if (typeof userId !== 'string' || !userId.trim()) {
+        return NextResponse.json({ error: 'Valid userId is required' }, { status: 400 })
+      }
+      const targetUser = await db.user.findUnique({
+        where: { id: userId },
+        select: { id: true, role: true },
+      })
+      if (!targetUser) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 })
+      }
+      if (targetUser.role === 'ADMIN') {
+        return NextResponse.json(
+          { error: 'Administrator accounts cannot be modified through verification actions.' },
+          { status: 400 }
+        )
+      }
+    }
+
+    if (applicationId !== undefined && (typeof applicationId !== 'string' || applicationId.length > 100)) {
+      return NextResponse.json({ error: 'Invalid applicationId' }, { status: 400 })
+    }
 
     if (action === 'REVOKE_USER' && userId) {
       await db.user.update({
@@ -167,9 +218,13 @@ export async function POST(req: NextRequest) {
 
     const result = await processVerificationApplication({
       applicationId,
-      action,
+      action: action as any,
       adminEmail: auth.email || process.env.ADMIN_EMAIL || 'admin@mapstar.ng',
     })
+
+    if (!result.success) {
+      return NextResponse.json({ error: result.message || 'Verification action failed' }, { status: 400 })
+    }
 
     // Sync Agent.approvalStatus when an AGENT/LANDLORD listing application is approved or rejected
     const app = await db.verificationApplication.findUnique({
@@ -181,20 +236,24 @@ export async function POST(req: NextRequest) {
       const isApprove = normalizedAction.startsWith('APPROVE')
       const isReject = normalizedAction.startsWith('REJECT')
       if (isApprove || isReject) {
+        const rejectionReason =
+          typeof body.rejectionReason === 'string'
+            ? body.rejectionReason.trim().slice(0, 500)
+            : null
         await db.agent.upsert({
           where: { userId: app.userId },
           update: {
             approvalStatus: isApprove ? 'APPROVED' : 'REJECTED',
             approvedAt: isApprove ? new Date() : null,
             approvedBy: isApprove ? (auth.email || 'admin') : null,
-            rejectionReason: isReject ? (body.rejectionReason || 'Application rejected by administrator') : null,
+            rejectionReason: isReject ? (rejectionReason || 'Application rejected by administrator') : null,
           },
           create: {
             userId: app.userId,
             approvalStatus: isApprove ? 'APPROVED' : 'REJECTED',
             approvedAt: isApprove ? new Date() : null,
             approvedBy: isApprove ? (auth.email || 'admin') : null,
-            rejectionReason: isReject ? (body.rejectionReason || 'Application rejected by administrator') : null,
+            rejectionReason: isReject ? (rejectionReason || 'Application rejected by administrator') : null,
             agencyName: app.businessName || null,
           },
         })
@@ -203,6 +262,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result)
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to process application' }, { status: 500 })
+    console.error('Failed to process application:', err)
+    return NextResponse.json({ error: 'Failed to process application' }, { status: 500 })
   }
 }

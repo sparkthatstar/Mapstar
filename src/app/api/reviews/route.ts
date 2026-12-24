@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { normalizeCategory } from '@/lib/categories'
 
 export const dynamic = 'force-dynamic'
@@ -19,11 +20,23 @@ function computeTier(overallRating: number | null, dealCount: number, memberSinc
  * Returns evidence-based reviews for a user in a specific marketplace category.
  */
 export async function GET(req: NextRequest) {
+  const limit = await checkRateLimit(req, {
+    prefix: 'reviews',
+    maxAttempts: 120,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   const { searchParams } = new URL(req.url)
   const userId = searchParams.get('userId')?.trim()
   const category = normalizeCategory(searchParams.get('category'))
 
-  if (!userId) {
+  if (!userId || userId.length > 100) {
     return NextResponse.json({ error: 'userId is required' }, { status: 400 })
   }
 
@@ -59,7 +72,7 @@ export async function GET(req: NextRequest) {
     })
   } catch (err: any) {
     console.error('GET /api/reviews error:', err)
-    return NextResponse.json({ error: err?.message || 'Failed to load reviews' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to load reviews' }, { status: 500 })
   }
 }
 
@@ -78,8 +91,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 })
   }
 
+  const limit = await checkRateLimit(req, {
+    prefix: 'reviews-post',
+    maxAttempts: 20,
+    windowMs: 60 * 60 * 1000,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many review submissions. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   try {
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
     const {
       dealId,
       rating,
@@ -91,20 +117,27 @@ export async function POST(req: NextRequest) {
       isAnonymous = false,
     } = body
 
-    if (!dealId || !comment || typeof comment !== 'string' || comment.trim().length < 5) {
+    if (
+      typeof dealId !== 'string' ||
+      !dealId.trim() ||
+      dealId.length > 100 ||
+      typeof comment !== 'string' ||
+      comment.trim().length < 5 ||
+      comment.length > 2000
+    ) {
       return NextResponse.json(
-        { error: 'dealId and a written review comment (min 5 characters) are required' },
+        { error: 'dealId and a written review comment (5–2000 characters) are required' },
         { status: 400 }
       )
     }
 
     const numericRatings = [rating, professionalism, responsiveness, accuracy, value].map(Number)
-    if (numericRatings.some((n) => isNaN(n) || n < 1 || n > 5)) {
+    if (numericRatings.some((n) => !Number.isFinite(n) || n < 1 || n > 5)) {
       return NextResponse.json({ error: 'All ratings must be between 1 and 5' }, { status: 400 })
     }
 
     const deal = await db.deal.findUnique({
-      where: { id: String(dealId) },
+      where: { id: dealId.trim() },
       include: { listing: { select: { id: true, propertyId: true } } },
     })
 
@@ -161,7 +194,7 @@ export async function POST(req: NextRequest) {
         accuracy: Math.round(Number(accuracy)),
         value: Math.round(Number(value)),
         comment: comment.trim(),
-        isAnonymous: Boolean(isAnonymous),
+        isAnonymous: isAnonymous === true,
       },
     })
 
@@ -219,6 +252,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, review }, { status: 201 })
   } catch (err: any) {
     console.error('POST /api/reviews error:', err)
-    return NextResponse.json({ error: err?.message || 'Failed to submit review' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to submit review' }, { status: 500 })
   }
 }
