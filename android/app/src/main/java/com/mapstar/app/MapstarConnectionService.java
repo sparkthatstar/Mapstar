@@ -86,15 +86,13 @@ public class MapstarConnectionService extends ConnectionService {
             } catch (Exception ignored) {}
         }
 
-        @Override
-        public void onDestroy() {
-            if (activeConnection == this) activeConnection = null;
-            super.onDestroy();
-        }
-
+        // NOTE: android.telecom.Connection has no onDestroy() lifecycle.
+        // The active-connection slot is cleared in notifyControl(), which
+        // every teardown path (reject/disconnect/abort/remote dismiss) hits.
         private void notifyControl(String action) {
             if (ended) return;
             ended = true;
+            if (activeConnection == this) activeConnection = null;
             try {
                 JSONObject detail = new JSONObject();
                 detail.put("action", action);
