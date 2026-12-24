@@ -102,6 +102,7 @@ jobs:
           MAPSTAR_KEY_ALIAS: ${{ secrets.MAPSTAR_KEY_ALIAS }}
           MAPSTAR_KEY_PASSWORD: ${{ secrets.MAPSTAR_KEY_PASSWORD }}
         run: |
+          chmod +x ./gradlew
           ./gradlew :app:assembleRelease --no-daemon \
             -PappVersionCode="$VERSION_CODE" \
             -PappVersionName="$VERSION_NAME"
