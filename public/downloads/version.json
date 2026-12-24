@@ -1,6 +1,7 @@
 {
-  "versionName": "1.0",
-  "versionCode": 1,
-  "url": "/downloads/mapstar.apk",
-  "notes": "Initial Android release"
+  "versionName": "1.0.13",
+  "versionCode": 1013,
+  "url": "https://github.com/sparkthatstar/Mapstar/releases/download/android-latest/mapstar.apk",
+  "notes": "Automated Android build 13",
+  "sha256": "cd80f3d469e1a8464ee415330d5df40721c05cd266c4df6756fedeec01e7beee"
 }
