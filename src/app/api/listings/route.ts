@@ -22,6 +22,16 @@ export const dynamic = 'force-dynamic'
 
 const LISTING_ID_RE = /^[A-Za-z0-9_-]{1,100}$/
 
+// Least-privilege seller fields for the public catalog. Never select emails,
+// password hashes, phone numbers, or KYC flags for publicly returned listings.
+const PUBLIC_USER_SELECT = {
+  id: true,
+  fullName: true,
+  role: true,
+  agent: { select: { id: true, approvalStatus: true, agencyName: true } },
+  reputations: { select: { category: true, overallRating: true, reviewCount: true } },
+} as const
+
 async function limitListings(
   req: NextRequest,
   prefix: string,
@@ -65,7 +75,7 @@ const AREA_COORDINATES: Record<string, [number, number]> = {
  * Query params: city, area, type, minRent, maxRent, verified, featured, status, sort, userLat, userLng
  */
 export async function GET(req: NextRequest) {
-  const limited = await limitListings(req, 'listings-get', 300)
+  const limited = await limitListings(req, 'listings-get', 180)
   if (limited) return limited
   const { searchParams } = new URL(req.url)
   const categoryParam = searchParams.get('category')
@@ -127,26 +137,65 @@ export async function GET(req: NextRequest) {
 
     const dbListings = await db.listing.findMany({
       where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
-      include: {
-        seller: {
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            role: true,
-            ninVerified: true,
-            bvnVerified: true,
-            agent: { select: { id: true, approvalStatus: true, agencyName: true } },
-            reputations: true,
-          },
-        },
+      select: {
+        id: true,
+        category: true,
+        propertyId: true,
+        sellerId: true,
+        details: true,
+        status: true,
+        annualRent: true,
+        cautionFee: true,
+        legalFee: true,
+        agentFee: true,
+        availableFrom: true,
+        vacatingDate: true,
+        comingSoon: true,
+        featured: true,
+        physicallyVerified: true,
+        lastVerifiedAt: true,
+        photoCount: true,
+        has360Tour: true,
+        hasVideoWalkthrough: true,
+        videoUrl: true,
+        fairPriceBadge: true,
+        inspectionCount: true,
+        photoUrlsJson: true,
+        seller: { select: PUBLIC_USER_SELECT },
         property: {
-          include: {
+          select: {
+            title: true,
+            description: true,
+            propertyType: true,
+            city: true,
+            state: true,
+            area: true,
+            address: true,
+            latitude: true,
+            longitude: true,
+            bedrooms: true,
+            bathrooms: true,
+            toilets: true,
+            parkingSpaces: true,
+            furnished: true,
+            hasBorehole: true,
+            hasPrepaidMeter: true,
+            hasInsideToilet: true,
+            hasCCTV: true,
+            hasGenerator: true,
+            hasWiFi: true,
             landlord: {
-              include: { user: { include: { reputations: true } } },
+              select: {
+                verifiedAt: true,
+                user: { select: PUBLIC_USER_SELECT },
+              },
             },
             agent: {
-              include: { user: { include: { reputations: true } } },
+              select: {
+                approvalStatus: true,
+                verifiedAt: true,
+                user: { select: PUBLIC_USER_SELECT },
+              },
             },
           },
         },
@@ -177,14 +226,6 @@ export async function GET(req: NextRequest) {
         ? ownerUser.reputations.find((r: any) => r.category === category)
         : null
 
-      const isOwnerVerified = Boolean(
-        ownerUser?.ninVerified ||
-        ownerUser?.bvnVerified ||
-        l.property?.landlord?.verifiedAt ||
-        l.property?.agent?.verifiedAt ||
-        ownerUser?.role === 'ADMIN'
-      )
-
       if (category !== 'REAL_ESTATE' || !l.property) {
         const itemCity = details.city || 'Lagos'
         const coords = AREA_COORDINATES[details.area || itemCity] || AREA_COORDINATES[itemCity] || getStateCenter(details.state || itemCity)
@@ -202,7 +243,7 @@ export async function GET(req: NextRequest) {
           category,
           propertyId: null,
           sellerId: ownerUser?.id || l.sellerId || null,
-          sellerName: ownerUser?.fullName || ownerUser?.email || 'Mapstar Seller',
+          sellerName: ownerUser?.fullName || 'Mapstar Seller',
           sellerRole: ownerUser?.role || 'MEMBER',
           sellerApprovalStatus: null,
           details,
@@ -254,7 +295,7 @@ export async function GET(req: NextRequest) {
         category: 'REAL_ESTATE',
         propertyId: l.propertyId,
         sellerId: ownerUser?.id || l.sellerId || null,
-        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || ownerUser?.email || 'Mapstar Agent',
+        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || 'Mapstar Agent',
         sellerRole: ownerUser?.role || 'AGENT',
         sellerApprovalStatus: ownerUser?.agent?.approvalStatus || l.property?.agent?.approvalStatus || null,
         details,
@@ -343,11 +384,22 @@ export async function GET(req: NextRequest) {
       break
   }
 
-  return NextResponse.json({
-    listings: results,
-    count: results.length,
-    fromDatabase: true,
-  })
+  const isPrivateCatalogRequest =
+    mineOnly ||
+    (statusParam ? statusParam.split(',').some((s) => s.trim() === 'DELISTED') : false)
+
+  return NextResponse.json(
+    {
+      listings: results,
+      count: results.length,
+      fromDatabase: true,
+    },
+    {
+      headers: isPrivateCatalogRequest
+        ? { 'Cache-Control': 'private, no-store' }
+        : { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+    }
+  )
 }
 
 /**
