@@ -6,16 +6,12 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   reactStrictMode: false,
-  experimental: {
-    allowedDevOrigins: [
-      "*.space-z.ai",
-      "*.chatglm.cn",
-    ],
-  },
+  // Next 16: eslint build config removed (lint runs separately); allowedDevOrigins is top-level.
+  allowedDevOrigins: [
+    "*.space-z.ai",
+    "*.chatglm.cn",
+  ],
   async headers() {
     return [
       {
