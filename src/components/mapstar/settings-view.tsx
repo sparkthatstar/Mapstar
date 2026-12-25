@@ -36,7 +36,7 @@ import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { subscribeUserToPush } from '@/lib/notifications'
-import { getNativeAppVersion, openNativeBatterySettings, testNativeRing } from '@/lib/native-calls'
+import { getNativeAppVersion, openNativeBatterySettings, testNativeRing, openNativeFullScreenSettings } from '@/lib/native-calls'
 
 // Direct APK download for the native Android app. Defaults to the APK served
 // from this site at /downloads/mapstar.apk (built via Android Studio — see
@@ -988,6 +988,13 @@ export default function SettingsView({
                 className="text-[11px] font-semibold text-[#5F7291] dark:text-slate-400 hover:underline cursor-pointer"
               >
                 Test incoming ring — tap, then lock your phone
+              </button>
+              <button
+                type="button"
+                onClick={() => openNativeFullScreenSettings()}
+                className="text-[11px] font-semibold text-[#5F7291] dark:text-slate-400 hover:underline cursor-pointer"
+              >
+                Allow full-screen calls on the lock screen
               </button>
             </div>
           )}

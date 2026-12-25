@@ -800,6 +800,66 @@ export async function POST(req: NextRequest) {
         createdAt: now,
       }
 
+      // Busy management: one ringing/active call per user at a time. If the
+      // callee (or the caller themselves) already has a live call, reject
+      // fast with BUSY instead of creating a second ringing call that
+      // neither side can handle cleanly.
+      let busyReason: string | null = null
+      for (const existing of memCalls.values()) {
+        const involvesCallee = existing.calleeId === resolvedCalleeId
+        const involvesCaller = existing.callerId === user.id || existing.calleeId === user.id
+        if (!involvesCallee && !involvesCaller) continue
+        if (existing.status === 'CONNECTED') {
+          busyReason = involvesCallee && existing.callerId !== user.id
+            ? 'User is busy on another call.'
+            : 'You are already in a call.'
+          break
+        }
+        if (existing.status === 'RINGING' && now - existing.createdAt < 45000) {
+          busyReason = involvesCallee && existing.callerId !== user.id
+            ? 'User is busy on another call.'
+            : 'You are already in a call.'
+          break
+        }
+      }
+      if (!busyReason) {
+        // Cross-instance check via the callee's durable call stream.
+        const recent = await db.chatMessage.findMany({
+          where: {
+            channelId: `user-calls-${resolvedCalleeId}`,
+            content: { contains: '[INCOMING_CALL:' },
+            createdAt: { gte: new Date(now - 45000) },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 3,
+          select: { content: true },
+        }).catch(() => [] as Array<{ content: string }>)
+        for (const row of recent) {
+          const m = row.content.match(/\[INCOMING_CALL:(\{.*\})\]/s)
+          if (!m) continue
+          let prev: any
+          try { prev = JSON.parse(m[1]) } catch { continue }
+          if (!prev?.callId || prev.callId === newCallId) continue
+          const st = await db.chatMessage.findFirst({
+            where: { channelId: `call-${prev.callId}`, content: { contains: '[CALL_STATUS:' } },
+            orderBy: { createdAt: 'desc' },
+            select: { content: true },
+          }).catch(() => null)
+          let prevStatus = 'RINGING'
+          if (st) {
+            const sm = st.content.match(/\[CALL_STATUS:(\{.*\})\]/s)
+            if (sm) { try { prevStatus = JSON.parse(sm[1]).status || prevStatus } catch {} }
+          }
+          if (prevStatus === 'RINGING' || prevStatus === 'CONNECTED') {
+            busyReason = 'User is busy on another call.'
+            break
+          }
+        }
+      }
+      if (busyReason) {
+        return NextResponse.json({ success: false, status: 'BUSY', error: busyReason }, { status: 409 })
+      }
+
       // Memory cache immediately for instantaneous same-container lookups
       memCalls.set(newCallId, {
         ...callData,

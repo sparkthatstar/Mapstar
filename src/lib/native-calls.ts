@@ -147,6 +147,14 @@ export function testNativeRing() {
   } catch {}
 }
 
+/** Open the system full-screen-intent permission page (Android 14+) so
+ *  incoming calls can take over the lock screen. */
+export function openNativeFullScreenSettings() {
+  try {
+    ;(window as any).MapstarNative?.openFullScreenIntentSettings?.()
+  } catch {}
+}
+
 /** Mint a fresh per-device watcher token (replaces the previous one) and
  *  hand it to the native PersistentCallService, which polls
  *  /api/native/incoming so calls ring even when FCM delivery is blocked. */

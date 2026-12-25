@@ -85,6 +85,7 @@ public class IncomingCallService extends Service {
             .setContentText(video ? "Incoming video call" : "Incoming voice call")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(contentIntent)

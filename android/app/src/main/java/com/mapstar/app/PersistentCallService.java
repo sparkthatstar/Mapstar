@@ -43,11 +43,16 @@ import java.nio.charset.StandardCharsets;
  */
 public class PersistentCallService extends Service {
 
-    private static final String CHANNEL_ID = "call_presence";
+    // Hidden channel: IMPORTANCE_NONE + secret visibility, so the mandatory
+    // foreground-service notification is totally suppressed — no shade
+    // entry, no lock-screen entry, no badge. This is invisible backend
+    // plumbing, not a user alert. (Channel settings are immutable once
+    // created, hence a fresh id whenever the visibility policy changes.)
+    private static final String CHANNEL_ID = "call_presence_hidden";
     private static final int NOTIFICATION_ID = 9701;
     private static final String PREFS = "mapstar_call_service";
     private static final String ENDPOINT = "https://mapstar1.vercel.app/api/native/incoming";
-    private static final long POLL_MS = 8000L;
+    private static final long POLL_MS = 2000L;
     private static final long MAX_BACKOFF_MS = 60000L;
 
     /** Start the watcher if a login credential is stored. Safe to call from
@@ -72,6 +77,7 @@ public class PersistentCallService extends Service {
     private Runnable pollTask;
     private String lastRingingCallId;
     private int consecutiveErrors = 0;
+    private int consecutiveNulls = 0;
 
     @Override
     public void onCreate() {
@@ -86,12 +92,13 @@ public class PersistentCallService extends Service {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager == null) return;
         NotificationChannel channel = new NotificationChannel(
-            CHANNEL_ID, "Call alerts", NotificationManager.IMPORTANCE_LOW
+            CHANNEL_ID, "Mapstar", NotificationManager.IMPORTANCE_NONE
         );
-        channel.setDescription("Keeps Mapstar listening for incoming calls");
+        channel.setDescription("Background call alerts for Mapstar");
         channel.setSound(null, null);
         channel.enableVibration(false);
         channel.setShowBadge(false);
+        channel.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
         manager.createNotificationChannel(channel);
     }
 
@@ -124,8 +131,10 @@ public class PersistentCallService extends Service {
         );
         return new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Mapstar calls are on")
-            .setContentText("Listening for incoming calls — tap to open Mapstar")
+            .setContentTitle("Mapstar")
+            .setContentText("Running in the background")
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .setSilent(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -165,19 +174,33 @@ public class PersistentCallService extends Service {
                 JSONObject json = new JSONObject(body);
                 JSONObject call = json.optJSONObject("incomingCall");
                 if (call != null) {
+                    consecutiveNulls = 0;
                     String callId = call.optString("callId", "");
                     if (!callId.isEmpty() && !callId.equals(lastRingingCallId)) {
-                        lastRingingCallId = callId;
-                        MapstarFirebaseMessagingService.startRingingFromPush(
-                            this,
-                            callId,
-                            call.optString("callerName", "Mapstar User"),
-                            call.optString("channelId", ""),
-                            call.optBoolean("video", false) ? "true" : "false"
-                        );
+                        if (lastRingingCallId == null) {
+                            lastRingingCallId = callId;
+                            MapstarFirebaseMessagingService.startRingingFromPush(
+                                this,
+                                callId,
+                                call.optString("callerName", "Mapstar User"),
+                                call.optString("channelId", ""),
+                                call.optBoolean("video", false) ? "true" : "false"
+                            );
+                        }
+                        // else: already ringing another call — the server
+                        // busy-rejects second callers; keep the first ring.
                     }
                 } else {
-                    lastRingingCallId = null;
+                    // Call disappeared server-side (caller hung up or ring
+                    // timed out): stop the ringing surfaces promptly instead
+                    // of letting them ring on. Two consecutive null checks
+                    // (~4s at 2s polling) tolerates a transient hiccup.
+                    consecutiveNulls++;
+                    if (lastRingingCallId != null && consecutiveNulls >= 2) {
+                        MapstarFirebaseMessagingService.stopRingingFromPush(this, lastRingingCallId);
+                        lastRingingCallId = null;
+                        consecutiveNulls = 0;
+                    }
                 }
             } else {
                 consecutiveErrors++;

@@ -109,6 +109,26 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception ignored) {}
         }
 
+        /** System page where the user grants full-screen intent access —
+         *  required on Android 14+ for incoming calls to take over the
+         *  lock screen instead of arriving as a quiet notification. */
+        @JavascriptInterface
+        public void openFullScreenIntentSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        intent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
+                    } else {
+                        intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                    }
+                    intent.setData(Uri.parse("package:" + getPackageName()));
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception ignored) {}
+            });
+        }
+
         @JavascriptInterface
         public void testIncomingRing() {
             runOnUiThread(() -> {

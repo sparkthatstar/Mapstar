@@ -4,6 +4,8 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Icon;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.telecom.Connection;
 import android.telecom.ConnectionRequest;
@@ -18,6 +20,9 @@ import android.util.Log;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
  * Self-managed Telecom ConnectionService for Mapstar calls.
  * Incoming calls reach here via TelecomManager.addNewIncomingCall from the
@@ -31,24 +36,32 @@ public class MapstarConnectionService extends ConnectionService {
     private static final String TAG = "MapstarConnectionService";
     private static final String ACCOUNT_ID = "mapstar";
 
-    // The currently ringing/connected self-managed connection, so a remote
-    // dismiss push (caller hung up before answer) can tear it down.
-    private static volatile MapstarConnection activeConnection;
+    // Live self-managed connections by callId (usually zero or one; a map so
+    // a second incoming call can never silently displace the first, and a
+    // remote dismiss can tear down exactly the right connection).
+    private static final Map<String, MapstarConnection> activeConnections = new ConcurrentHashMap<>();
 
     public static boolean hasActiveConnection(String callId) {
-        MapstarConnection conn = activeConnection;
-        if (conn == null) return false;
-        return callId == null || callId.isEmpty() || callId.equals(conn.callId);
+        if (callId == null || callId.isEmpty()) return !activeConnections.isEmpty();
+        return activeConnections.containsKey(callId);
     }
 
     public static void dismissActiveCall(String callId) {
-        MapstarConnection conn = activeConnection;
-        if (conn == null) return;
-        if (callId != null && !callId.isEmpty() && conn.callId != null && !callId.equals(conn.callId)) return;
-        activeConnection = null;
-        conn.notifyControl("end");
-        conn.setDisconnected(new DisconnectCause(DisconnectCause.REMOTE));
-        conn.destroy();
+        if (callId != null && !callId.isEmpty()) {
+            MapstarConnection conn = activeConnections.remove(callId);
+            if (conn != null) {
+                conn.notifyControl("end");
+                conn.setDisconnected(new DisconnectCause(DisconnectCause.REMOTE));
+                conn.destroy();
+            }
+            return;
+        }
+        for (MapstarConnection conn : activeConnections.values()) {
+            conn.notifyControl("end");
+            conn.setDisconnected(new DisconnectCause(DisconnectCause.REMOTE));
+            conn.destroy();
+        }
+        activeConnections.clear();
     }
 
     public static PhoneAccountHandle getPhoneAccountHandle(Context context) {
@@ -99,7 +112,7 @@ public class MapstarConnectionService extends ConnectionService {
             if (ended) return;
             ended = true;
             RingingAlert.stop();
-            if (activeConnection == this) activeConnection = null;
+            if (callId != null) activeConnections.remove(callId, this);
             try {
                 JSONObject detail = new JSONObject();
                 detail.put("action", action);
@@ -165,8 +178,27 @@ public class MapstarConnectionService extends ConnectionService {
         Bundle extras = request != null ? request.getExtras() : null;
         String callId = extras != null ? extras.getString("callId", "") : "";
         MapstarConnection connection = new MapstarConnection(callId);
-        activeConnection = connection;
+        activeConnections.put(callId != null ? callId : "", connection);
         configureConnection(connection, request);
+        // Caller identity for the system incoming-call UI (name + address),
+        // so the lock-screen screen shows who is calling and wakes properly.
+        String callerName = extras != null ? extras.getString("callerName", "") : "";
+        if (callerName != null && !callerName.isEmpty()) {
+            connection.setCallerDisplayName(callerName, TelecomManager.PRESENTATION_ALLOWED);
+        }
+        try {
+            Uri address = null;
+            if (request != null && request.getExtras() != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    address = request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, Uri.class);
+                } else {
+                    address = request.getExtras().getParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS);
+                }
+            }
+            if (address != null) {
+                connection.setAddress(address, TelecomManager.PRESENTATION_ALLOWED);
+            }
+        } catch (Exception ignored) {}
         connection.setRinging();
         // Self-managed Telecom shows the system call UI but plays no sound —
         // ring audibly/haptically from the native side until answered/ended.
@@ -184,7 +216,7 @@ public class MapstarConnectionService extends ConnectionService {
         Bundle extras = request != null ? request.getExtras() : null;
         String callId = extras != null ? extras.getString("callId", "") : "";
         MapstarConnection connection = new MapstarConnection(callId);
-        activeConnection = connection;
+        activeConnections.put(callId != null ? callId : "", connection);
         configureConnection(connection, request);
         connection.setDialing();
         return connection;

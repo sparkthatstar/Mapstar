@@ -1085,6 +1085,19 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       if (event.data.type === 'INCOMING_CALL_ALERT') {
         const { callId: alertId, callerName: alertName, channelId: alertChannel, autoAnswer, video } = event.data
         if (alertId && (callStateRef.current === 'IDLE' || callStateRef.current === 'INCOMING_RINGING')) {
+          if (
+            callStateRef.current === 'INCOMING_RINGING' &&
+            callIdRef.current &&
+            alertId !== callIdRef.current
+          ) {
+            // Second caller while ringing: busy-reject it, keep current call.
+            fetch('/api/call', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'reject', callId: alertId }),
+            }).catch(() => {})
+            return
+          }
           callIdRef.current = alertId
           setCallId(alertId)
           setPeerName(alertName || 'Caller')
@@ -1139,6 +1152,19 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       const alertId = detail?.callId
       if (!alertId) return
       if (!(callStateRef.current === 'IDLE' || callStateRef.current === 'INCOMING_RINGING')) return
+      if (
+        callStateRef.current === 'INCOMING_RINGING' &&
+        callIdRef.current &&
+        alertId !== callIdRef.current
+      ) {
+        // Second caller while ringing: busy-reject it, keep current call.
+        fetch('/api/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'reject', callId: alertId }),
+        }).catch(() => {})
+        return
+      }
       callIdRef.current = alertId
       setCallId(alertId)
       setPeerName(detail.callerName || 'Caller')
@@ -1230,6 +1256,15 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             incomingRingPlayer.start()
           } else if (data.incomingCall && callState === 'INCOMING_RINGING') {
             emptyIncomingCountRef.current = 0
+            if (data.incomingCall.callId !== callIdRef.current) {
+              // A second caller raced in while this call rings: busy-reject
+              // it and keep the current ring (server also busy-checks).
+              fetch('/api/call', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'reject', callId: data.incomingCall.callId }),
+              }).catch(() => {})
+            }
           } else if (!data.incomingCall && callState === 'INCOMING_RINGING') {
             emptyIncomingCountRef.current += 1
             // Tolerate transient network or query drops: end if 2 consecutive checks confirm no active call
@@ -1249,8 +1284,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       } catch {}
     }
 
-    // 4s fallback poll + instant Supabase Realtime incoming call wake-up
-    incomingPollTimerRef.current = setInterval(pollIncoming, 4000)
+    // 2s fallback poll + instant Supabase Realtime incoming call wake-up
+    incomingPollTimerRef.current = setInterval(pollIncoming, 2000)
     const unsubscribeIncoming = subscribeCallTopic(
       userIncomingCallTopic(user.id),
       'incoming-call',

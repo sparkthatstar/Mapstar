@@ -61,15 +61,7 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
         // ringing UI, never start a new incoming call.
         String pushType = data.get("type");
         if ("DISMISS_CALL".equals(pushType) || "CALL_ENDED".equals(pushType)) {
-            RingingAlert.stop();
-            try {
-                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                if (nm != null) nm.cancel(CALL_NOTIF_ID);
-            } catch (Exception ignored) {}
-            try {
-                stopService(new Intent(this, IncomingCallService.class));
-            } catch (Exception ignored) {}
-            MapstarConnectionService.dismissActiveCall(callId);
+            stopRingingFromPush(this, callId);
             if (MainActivity.isResumed()) {
                 try {
                     JSONObject detail = new JSONObject();
@@ -127,6 +119,22 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
         // Background/killed: native ringing surfaces (shared entry point
         // with the persistent watcher service).
         startRingingFromPush(this, callId, callerName, channelId, video);
+    }
+
+    /** Stop every ringing surface for a call (caller hung up / rejected
+     *  elsewhere): sound/vibration, foreground service, Telecom connection,
+     *  and the fallback notification. Shared by FCM dismiss pushes and the
+     *  persistent watcher's disappearance detection. */
+    static void stopRingingFromPush(Context context, String callId) {
+        RingingAlert.stop();
+        try {
+            context.stopService(new Intent(context, IncomingCallService.class));
+        } catch (Exception ignored) {}
+        MapstarConnectionService.dismissActiveCall(callId);
+        try {
+            NotificationManager nm = (NotificationManager) context.getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(CALL_NOTIF_ID);
+        } catch (Exception ignored) {}
     }
 
     /**
@@ -243,6 +251,7 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
                 .setContentTitle(callerName != null && !callerName.isEmpty() ? callerName : "Mapstar call")
                 .setContentText(isVideo ? "Incoming video call" : "Incoming voice call")
                 .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setOngoing(true)
