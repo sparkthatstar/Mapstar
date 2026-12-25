@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   BarChart3,
   CalendarDays,
@@ -1212,7 +1213,9 @@ export default function GroupComposer({
       </div>
 
       {/* ============================ POLL MODAL ============================ */}
-      {pollModal && (
+      {pollModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div className="fixed inset-0 z-[120] bg-[#0F1B2D]/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-[#DCE7F7] shadow-2xl p-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -1330,11 +1333,14 @@ export default function GroupComposer({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* ============================ EVENT MODAL ============================ */}
-      {eventModal && (
+      {eventModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div className="fixed inset-0 z-[120] bg-[#0F1B2D]/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-[#DCE7F7] shadow-2xl p-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -1452,7 +1458,8 @@ export default function GroupComposer({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

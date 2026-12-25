@@ -756,7 +756,10 @@ export default function GroupMessageBubble({
         )}
 
       {/* Image lightbox */}
-      {lightboxOpen && message.mediaUrl && (
+      {lightboxOpen &&
+        message.mediaUrl &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div
           className="fixed inset-0 z-[140] bg-black/85 flex items-center justify-center p-4"
           onClick={() => setLightboxOpen(false)}
@@ -774,8 +777,9 @@ export default function GroupMessageBubble({
             className="max-h-[90vh] max-w-[94vw] object-contain rounded-xl"
             onClick={(e) => e.stopPropagation()}
           />
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   ArrowDownCircle,
@@ -1494,7 +1495,9 @@ export default function GroupInfoPanel({
       </aside>
 
       {/* Media preview */}
-      {previewMedia && (
+      {previewMedia &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div
           className="fixed inset-0 z-[140] bg-black/85 flex items-center justify-center p-4"
           onClick={() => setPreviewMedia(null)}
@@ -1523,8 +1526,9 @@ export default function GroupInfoPanel({
               onClick={(e) => e.stopPropagation()}
             />
           )}
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   )
 }

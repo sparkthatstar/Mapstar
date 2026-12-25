@@ -3333,7 +3333,7 @@ export default function ChatView({
           {active && fabOpen && (
             <div
               onClick={() => setFabOpen(false)}
-              className="fixed inset-0 z-30 bg-black/20 backdrop-blur-2xs cursor-pointer"
+              className="absolute inset-0 z-30 bg-black/20 backdrop-blur-2xs cursor-pointer"
             />
           )}
         </div>

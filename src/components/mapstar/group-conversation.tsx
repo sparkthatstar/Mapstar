@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   ArrowDown,
@@ -1265,7 +1266,9 @@ export default function GroupConversation({
       )}
 
       {/* Lightbox */}
-      {lightbox && (
+      {lightbox &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div
           className="fixed inset-0 z-[140] bg-black/85 flex items-center justify-center p-4"
           onClick={() => setLightbox(null)}
@@ -1283,8 +1286,9 @@ export default function GroupConversation({
             className="max-h-[90vh] max-w-[94vw] object-contain rounded-xl"
             onClick={(e) => e.stopPropagation()}
           />
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   )
 }
