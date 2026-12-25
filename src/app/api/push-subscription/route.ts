@@ -47,7 +47,32 @@ function normalizePushSubscription(subscription: any): {
 }
 
 // Always read the VAPID key at request time, never a build-time cached GET.
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // Diagnostic (signed-in users only, own data only): ?status=1 reports
+  // whether server push is configured and how many devices this account has
+  // registered — used to debug closed-app call ringing. Never returns secrets.
+  if (new URL(req.url).searchParams.get('status') === '1') {
+    let user = null
+    try {
+      user = await getUserSession()
+    } catch {}
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
+    }
+    const [fcmTokens, webSubscriptions, voipTokens] = await Promise.all([
+      db.chatMessage.count({ where: { channelId: 'system-fcm-tokens', senderId: user.id } }).catch(() => 0),
+      db.chatMessage.count({ where: { channelId: 'system-push-subscriptions', senderId: user.id } }).catch(() => 0),
+      db.chatMessage.count({ where: { channelId: 'system-voip-tokens', senderId: user.id } }).catch(() => 0),
+    ])
+    return NextResponse.json({
+      ok: true,
+      firebaseConfigured: Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()),
+      vapidConfigured: getVapidPublicKeyOrNull() !== null,
+      fcmTokens,
+      webSubscriptions,
+      voipTokens,
+    })
+  }
   // Never 500 on missing env: clients treat null as "push not configured".
   return NextResponse.json({
     vapidPublicKey: getVapidPublicKeyOrNull(),

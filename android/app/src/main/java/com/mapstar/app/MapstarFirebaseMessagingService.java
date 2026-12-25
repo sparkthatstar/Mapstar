@@ -40,6 +40,8 @@ import java.util.Map;
 public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
 
     private static final String MESSAGES_CHANNEL = "mapstar_messages";
+    private static final String CALLS_CHANNEL = "incoming_calls_v2";
+    private static final int CALL_NOTIF_ID = 9272;
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
@@ -52,6 +54,11 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
         // ringing UI, never start a new incoming call.
         String pushType = data.get("type");
         if ("DISMISS_CALL".equals(pushType) || "CALL_ENDED".equals(pushType)) {
+            RingingAlert.stop();
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) nm.cancel(CALL_NOTIF_ID);
+            } catch (Exception ignored) {}
             try {
                 stopService(new Intent(this, IncomingCallService.class));
             } catch (Exception ignored) {}
@@ -116,6 +123,10 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
         // fall through to the foreground-service path below, instead of
         // skipping Telecom entirely on a permission check that may never be
         // grantable via runtime request on some Android versions.
+        // Safety net: ringing sound/vibration starts now regardless of which
+        // surface wins below (idempotent — ConnectionService/FGS also start
+        // it, and every teardown path stops it).
+        RingingAlert.start(this);
         MapstarConnectionService.registerPhoneAccount(this);
         try {
             TelecomManager telecomManager = (TelecomManager) getSystemService(TELECOM_SERVICE);
@@ -146,11 +157,75 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
         service.putExtra("callerName", callerName);
         service.putExtra("channelId", channelId);
         service.putExtra("video", video);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(service);
-        } else {
-            startService(service);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(service);
+            } else {
+                startService(service);
+            }
+        } catch (Exception e) {
+            // Background FGS starts can be denied (Android 12+ restrictions /
+            // aggressive OEM battery savers). A high-importance full-screen
+            // notification still rings and opens the call UI on tap.
+            showCallFallbackNotification(callId, callerName, channelId, video);
         }
+    }
+
+    private void showCallFallbackNotification(String callId, String callerName, String channelId, String video) {
+        try {
+            NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (manager == null) return;
+            NotificationChannel channel = new NotificationChannel(
+                CALLS_CHANNEL, "Incoming calls", NotificationManager.IMPORTANCE_HIGH
+            );
+            channel.setDescription("Incoming Mapstar voice and video calls");
+            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            channel.setSound(null, null);
+            channel.enableVibration(false);
+            manager.createNotificationChannel(channel);
+
+            boolean isVideo = "true".equalsIgnoreCase(video);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+
+            Intent launch = new Intent(this, MainActivity.class);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            launch.putExtra("callId", callId);
+            launch.putExtra("callerName", callerName);
+            launch.putExtra("channelId", channelId);
+            launch.putExtra("video", video);
+            PendingIntent contentPI = PendingIntent.getActivity(this, 200, launch, piFlags);
+
+            Intent answerIntent = new Intent(this, MainActivity.class);
+            answerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            answerIntent.putExtra("callId", callId);
+            answerIntent.putExtra("callerName", callerName);
+            answerIntent.putExtra("channelId", channelId);
+            answerIntent.putExtra("video", video);
+            answerIntent.putExtra("autoAnswer", true);
+            PendingIntent answerPI = PendingIntent.getActivity(this, 201, answerIntent, piFlags);
+
+            Intent declineIntent = new Intent(this, MainActivity.class);
+            declineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            declineIntent.putExtra("callId", callId);
+            declineIntent.putExtra("callControl", "reject");
+            PendingIntent declinePI = PendingIntent.getActivity(this, 202, declineIntent, piFlags);
+
+            Notification notification = new NotificationCompat.Builder(this, CALLS_CHANNEL)
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(callerName != null && !callerName.isEmpty() ? callerName : "Mapstar call")
+                .setContentText(isVideo ? "Incoming video call" : "Incoming voice call")
+                .setCategory(NotificationCompat.CATEGORY_CALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setContentIntent(contentPI)
+                .setFullScreenIntent(contentPI, true)
+                .addAction(0, "Answer", answerPI)
+                .addAction(0, "Decline", declinePI)
+                .build();
+            manager.notify(CALL_NOTIF_ID, notification);
+        } catch (Exception ignored) {}
     }
 
     private void showMessageNotification(Map<String, String> data, String title, String body) {

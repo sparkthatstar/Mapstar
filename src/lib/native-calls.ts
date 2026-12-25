@@ -105,12 +105,37 @@ let nativePluginListenersReady = false
 let nativeCurrentUserId: string | undefined
 
 async function postNativeTokens(body: Record<string, string>) {
+  // One retry: a registration POST that fails (e.g. session still restoring
+  // on cold start) otherwise silently leaves the server with no device
+  // token and closed-app pushes go nowhere.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch('/api/push-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (res.ok) return
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 1500))
+        continue
+      }
+      console.warn('[native-calls] push token registration failed:', res.status)
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 1500))
+        continue
+      }
+      console.warn('[native-calls] push token registration error:', err)
+    }
+  }
+}
+
+/** Ask Android to exempt Mapstar from battery optimization so closed-app
+ *  call pushes are delivered promptly (native bridge; no-op on web). */
+export function openNativeBatterySettings() {
   try {
-    await fetch('/api/push-subscription', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+    ;(window as any).MapstarNative?.openBatteryOptimizationSettings?.()
   } catch {}
 }
 
