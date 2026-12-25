@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Metallic gold gradient matching the tile in public/icon.svg
-     (regenerate foreground icons with: node scripts/generate-app-icons.mjs) -->
+<!-- Deep navy gradient matching the logo artwork's squircle field
+     (regenerate icons with: node scripts/generate-app-icons.mjs) -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient
         android:angle="135"
-        android:startColor="#F8E49B"
-        android:centerColor="#E9C55F"
-        android:endColor="#C9A227"
+        android:startColor="#1D3A8F"
+        android:centerColor="#0E2560"
+        android:endColor="#081840"
         android:type="linear" />
 </shape>
