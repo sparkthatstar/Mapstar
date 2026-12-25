@@ -186,9 +186,36 @@ let firebaseMessagingInstance: any = null
 let firebaseInitAttempted = false
 
 /**
+ * Parse FIREBASE_SERVICE_ACCOUNT_JSON tolerantly: strips optional wrapping
+ * quotes and un-escapes literal "\\n" sequences in the private key (a common
+ * paste artifact from .env files). Returns null when unparseable.
+ */
+function parseServiceAccount(raw: string): any | null {
+  try {
+    let text = raw.trim()
+    if (
+      (text.startsWith('"') && text.endsWith('"')) ||
+      (text.startsWith("'") && text.endsWith("'"))
+    ) {
+      text = text.slice(1, -1)
+    }
+    const parsed = JSON.parse(text)
+    if (parsed && typeof parsed.private_key === 'string' && parsed.private_key.includes('\\n')) {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n')
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+/**
  * Lazily initialize Firebase Admin messaging from FIREBASE_SERVICE_ACCOUNT_JSON
  * (full service-account JSON as a single env var). Returns null when not
  * configured — native FCM delivery is then skipped and Web Push still works.
+ * A failed init does NOT latch: the next send retries initialization, so a
+ * corrected env var (or transient import failure) recovers without waiting
+ * for the instance to recycle.
  */
 async function getFirebaseMessaging() {
   if (firebaseMessagingInstance) return firebaseMessagingInstance
@@ -196,15 +223,22 @@ async function getFirebaseMessaging() {
   firebaseInitAttempted = true
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
   if (!raw) return null
+  const serviceAccount = parseServiceAccount(raw)
+  if (!serviceAccount) {
+    console.warn('[FCM] FIREBASE_SERVICE_ACCOUNT_JSON could not be parsed as JSON service-account data')
+    firebaseInitAttempted = false
+    return null
+  }
   try {
     const admin = await import('firebase-admin/app')
     const { getMessaging } = await import('firebase-admin/messaging')
     const existing = admin.getApps()[0]
-    const app = existing ?? admin.initializeApp({ credential: admin.cert(JSON.parse(raw)) })
+    const app = existing ?? admin.initializeApp({ credential: admin.cert(serviceAccount) })
     firebaseMessagingInstance = getMessaging(app)
     return firebaseMessagingInstance
   } catch (err) {
     console.warn('[FCM] initialization failed:', err)
+    firebaseInitAttempted = false
     return null
   }
 }
@@ -258,7 +292,27 @@ async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
     message.notification = { title: payload.title, body: payload.body }
   }
 
-  const res = await messaging.sendEachForMulticast(message).catch(() => null)
+  let res = await messaging.sendEachForMulticast(message).catch(() => null)
+
+  // One retry for transient per-token failures (Google-side hiccups),
+  // which otherwise silently drop a ringing push.
+  if (res) {
+    const transientIdx = res.responses
+      .map((r, i) => ({ r, i }))
+      .filter(({ r }) => !r.success && ['messaging/internal-error', 'messaging/server-unavailable'].includes(r.error?.code || ''))
+      .map(({ i }) => i)
+    if (transientIdx.length > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const retryRes = await messaging
+        .sendEachForMulticast({ ...message, tokens: transientIdx.map((i) => tokens[i]) })
+        .catch(() => null)
+      if (retryRes) {
+        transientIdx.forEach((origIdx, j) => {
+          res!.responses[origIdx] = retryRes.responses[j]
+        })
+      }
+    }
+  }
 
   // Record a compact delivery diagnostic per recipient (result codes only,
   // no token values) so closed-app ringing can be debugged from the
@@ -309,7 +363,7 @@ export function getFirebaseProjectId(): string | null {
   try {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
     if (!raw) return null
-    const parsed = JSON.parse(raw)
+    const parsed = parseServiceAccount(raw)
     return typeof parsed?.project_id === 'string' ? parsed.project_id : null
   } catch {
     return null

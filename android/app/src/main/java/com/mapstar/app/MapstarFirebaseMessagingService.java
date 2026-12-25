@@ -211,14 +211,16 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
         try {
             NotificationManager manager = (NotificationManager) context.getSystemService(NOTIFICATION_SERVICE);
             if (manager == null) return;
-            NotificationChannel channel = new NotificationChannel(
-                CALLS_CHANNEL, "Incoming calls", NotificationManager.IMPORTANCE_HIGH
-            );
-            channel.setDescription("Incoming Mapstar voice and video calls");
-            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-            channel.setSound(null, null);
-            channel.enableVibration(false);
-            manager.createNotificationChannel(channel);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(
+                    CALLS_CHANNEL, "Incoming calls", NotificationManager.IMPORTANCE_HIGH
+                );
+                channel.setDescription("Incoming Mapstar voice and video calls");
+                channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                channel.setSound(null, null);
+                channel.enableVibration(false);
+                manager.createNotificationChannel(channel);
+            }
 
             boolean isVideo = "true".equalsIgnoreCase(video);
             int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
@@ -268,11 +270,13 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
     private void showMessageNotification(Map<String, String> data, String title, String body) {
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager == null) return;
-        NotificationChannel channel = new NotificationChannel(
-            MESSAGES_CHANNEL, "Messages", NotificationManager.IMPORTANCE_HIGH
-        );
-        channel.setDescription("Mapstar messages and calls");
-        manager.createNotificationChannel(channel);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                MESSAGES_CHANNEL, "Messages", NotificationManager.IMPORTANCE_HIGH
+            );
+            channel.setDescription("Mapstar messages and calls");
+            manager.createNotificationChannel(channel);
+        }
 
         String url = data.get("url");
         if (url == null || url.isEmpty()) {

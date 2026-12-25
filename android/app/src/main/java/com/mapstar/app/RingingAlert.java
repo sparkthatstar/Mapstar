@@ -62,6 +62,7 @@ public final class RingingAlert {
             if (ringerMode == AudioManager.RINGER_MODE_NORMAL) {
                 Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
                 if (uri == null) uri = Settings.System.DEFAULT_RINGTONE_URI;
+                if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
                 ringtone = uri != null ? RingtoneManager.getRingtone(context, uri) : null;
                 if (ringtone != null) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
