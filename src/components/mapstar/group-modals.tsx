@@ -6,6 +6,7 @@ import {
   Camera,
   Check,
   Clock,
+  Globe,
   Link2,
   Loader2,
   Lock,
@@ -45,6 +46,7 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
   const [description, setDescription] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
   const [maxMembers, setMaxMembers] = useState('256')
+  const [isPrivate, setIsPrivate] = useState(true)
   const [requireApproval, setRequireApproval] = useState(true)
   const [disappearingSeconds, setDisappearingSeconds] = useState('0')
   const [perms, setPerms] = useState({ ...DEFAULT_PERMISSIONS })
@@ -147,6 +149,7 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
           description: description.trim(),
           avatarUrl: avatarUrl || undefined,
           maxMembers: Number(maxMembers) || 256,
+          isPrivate,
           requireApproval,
           disappearingSeconds: Number(disappearingSeconds) || 0,
           memberIds: selectedMembers.map((m) => m.id),
@@ -181,7 +184,11 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
             </span>
             <div className="min-w-0">
               <div className="text-[13px] font-extrabold text-[#0F1B2D]">New group chat</div>
-              <div className="text-[10px] text-[#5F7291]">Private space for your people · invite only</div>
+              <div className="text-[10px] text-[#5F7291]">
+                {isPrivate
+                  ? 'Private space for your people · invite only'
+                  : 'Public community group · open for anyone on Mapstar to join'}
+              </div>
             </div>
           </div>
           <button
@@ -197,6 +204,64 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
 
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 space-y-3.5">
+          {/* Group Privacy Selector (Private vs Public) */}
+          <div>
+            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#5F7291] mb-1.5">
+              Group Privacy
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPrivate(true)
+                  setRequireApproval(true)
+                }}
+                className={`flex items-start gap-2 rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                  isPrivate
+                    ? 'border-[#3B6FE0] bg-[#EDF3FD]/80 ring-1 ring-[#3B6FE0]/30'
+                    : 'border-[#DCE7F7] bg-white hover:bg-[#F6F9FF]'
+                }`}
+              >
+                <span
+                  className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    isPrivate ? 'bg-[#3B6FE0] text-white' : 'bg-[#F6F9FF] text-[#5F7291]'
+                  }`}
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[11.5px] font-extrabold text-[#0F1B2D]">Private Group</div>
+                  <div className="text-[9.5px] text-[#5F7291] leading-snug">Invite link or admin approval</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPrivate(false)
+                  setRequireApproval(false)
+                }}
+                className={`flex items-start gap-2 rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                  !isPrivate
+                    ? 'border-[#3B6FE0] bg-[#EDF3FD]/80 ring-1 ring-[#3B6FE0]/30'
+                    : 'border-[#DCE7F7] bg-white hover:bg-[#F6F9FF]'
+                }`}
+              >
+                <span
+                  className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${
+                    !isPrivate ? 'bg-emerald-600 text-white' : 'bg-[#F6F9FF] text-[#5F7291]'
+                  }`}
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[11.5px] font-extrabold text-[#0F1B2D]">Public Group</div>
+                  <div className="text-[9.5px] text-[#5F7291] leading-snug">Visible to everyone · all features</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
           {/* Avatar + name */}
           <div className="flex items-start gap-3">
             <div className="relative shrink-0">

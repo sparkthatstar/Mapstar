@@ -97,6 +97,66 @@ function cleanChatPreview(content: string): string {
     .trim()
 }
 
+async function upsertDmReceipt(
+  channelId: string,
+  userId: string,
+  mode: 'delivered' | 'read'
+): Promise<void> {
+  if (!channelId.startsWith('dm-') || !userId) return
+  const receiptChannelId = `dmr-${channelId}`
+  const receiptId = `${receiptChannelId}-${userId}`
+  const nowIso = new Date().toISOString()
+  const serializeReceipt = (deliveredAt: string, readAt: string | null) =>
+    `[DM_RECEIPT:${JSON.stringify({ deliveredAt, readAt })}]`
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await db.$transaction(
+          async (tx) => {
+            let row = await tx.chatMessage.findFirst({
+              where: { channelId: receiptChannelId, senderId: userId },
+              select: { id: true, content: true },
+            })
+            if (!row) {
+              // Deterministic id makes concurrent first receipts collapse into a
+              // single row via the primary key instead of creating duplicates.
+              await tx.chatMessage.upsert({
+                where: { id: receiptId },
+                create: {
+                  id: receiptId,
+                  channelId: receiptChannelId,
+                  senderId: userId,
+                  senderName: 'Receipt',
+                  content: serializeReceipt(nowIso, mode === 'read' ? nowIso : null),
+                },
+                update: {},
+              })
+              row = await tx.chatMessage.findUnique({
+                where: { id: receiptId },
+                select: { id: true, content: true },
+              })
+            }
+            if (!row) return
+            const parsed = extractBracketJson(row.content, 'DM_RECEIPT')
+            const readAt = mode === 'read' ? nowIso : parsed?.readAt || null
+            await tx.chatMessage.update({
+              where: { id: row.id },
+              data: { content: serializeReceipt(nowIso, readAt) },
+            })
+          },
+          { isolationLevel: 'Serializable' }
+        )
+        return
+      } catch (err: any) {
+        if ((err?.code === 'P2034' || err?.code === 'P2002') && attempt < 2) continue
+        break
+      }
+    }
+  } catch {
+    // Non-fatal: receipt tracking should never break chat loading
+  }
+}
+
 async function resolveValidAdminSenderId(user: any): Promise<string> {
   if (user?.id) return user.id
   const admin = await db.user.findFirst({
@@ -1306,9 +1366,59 @@ export async function GET(req: NextRequest) {
 
         const userMap = new Map(otherUsers.map((u) => [u.id, u]))
 
-        const myDms = Array.from(channelMap.values()).map((item) => {
+        // Mark DMs with incoming messages as delivered for the current user, and
+        // load receipt rows so we can show WhatsApp-style ticks in the DM list.
+        const dmItems = Array.from(channelMap.values())
+        await Promise.allSettled(
+          dmItems
+            .filter((item) => item.latestMessage.senderId !== currentUser.id)
+            .map((item) => upsertDmReceipt(item.channelId, currentUser.id, 'delivered'))
+        )
+
+        const receiptRows =
+          dmItems.length > 0
+            ? await db.chatMessage
+                .findMany({
+                  where: {
+                    channelId: { in: dmItems.map((i) => `dmr-${i.channelId}`) },
+                  },
+                  select: { channelId: true, senderId: true, content: true },
+                })
+                .catch(() => [])
+            : []
+
+        const receiptMap = new Map<string, { deliveredAt?: string | null; readAt?: string | null }>()
+        for (const row of receiptRows) {
+          const parsed = extractBracketJson(row.content, 'DM_RECEIPT')
+          if (parsed) {
+            receiptMap.set(`${row.channelId}:${row.senderId}`, parsed)
+          }
+        }
+
+        const myDms = dmItems.map((item) => {
           const u = item.otherUserId ? userMap.get(item.otherUserId) : null
           const latest = item.latestMessage
+          const fromMe = latest.senderId === currentUser.id
+          const peerReceipt = item.otherUserId
+            ? receiptMap.get(`dmr-${item.channelId}:${item.otherUserId}`)
+            : undefined
+          const myReceipt = receiptMap.get(`dmr-${item.channelId}:${currentUser.id}`)
+          const latestTime = new Date(latest.createdAt).getTime()
+
+          let lastMessageStatus: 'read' | 'delivered' | 'sent' | undefined
+          if (fromMe) {
+            const peerReadMs = peerReceipt?.readAt ? new Date(peerReceipt.readAt).getTime() : 0
+            const peerDeliveredMs = peerReceipt?.deliveredAt
+              ? new Date(peerReceipt.deliveredAt).getTime()
+              : 0
+            if (peerReadMs >= latestTime) lastMessageStatus = 'read'
+            else if (peerDeliveredMs >= latestTime) lastMessageStatus = 'delivered'
+            else lastMessageStatus = 'sent'
+          }
+
+          const myReadMs = myReceipt?.readAt ? new Date(myReceipt.readAt).getTime() : 0
+          const isUnread = !fromMe && myReadMs < latestTime
+
           return {
             id: item.channelId,
             channelId: item.channelId,
@@ -1319,7 +1429,9 @@ export async function GET(req: NextRequest) {
             verified: Boolean(u?.ninVerified || u?.bvnVerified),
             lastMessage: cleanChatPreview(latest.content),
             lastTime: latest.createdAt,
-            unread: latest.senderId !== currentUser.id,
+            unread: isUnread,
+            lastMessageFromMe: fromMe,
+            lastMessageStatus,
           }
         })
 
@@ -1423,7 +1535,30 @@ export async function GET(req: NextRequest) {
       channelMeta = { status, reason, suspendedUntil, creatorId, channelType }
     }
 
-    return NextResponse.json({ messages, channelMeta })
+    let dmReceipt: { peerDeliveredAt: string | null; peerReadAt: string | null } | null = null
+    if (channelId.startsWith('dm-') && currentUser && !latestOnly) {
+      await upsertDmReceipt(channelId, currentUser.id, 'read')
+      const peerRow = await db.chatMessage
+        .findFirst({
+          where: {
+            channelId: `dmr-${channelId}`,
+            senderId: { not: currentUser.id },
+          },
+          select: { content: true },
+        })
+        .catch(() => null)
+      if (peerRow) {
+        const parsed = extractBracketJson(peerRow.content, 'DM_RECEIPT')
+        if (parsed) {
+          dmReceipt = {
+            peerDeliveredAt: parsed.deliveredAt || null,
+            peerReadAt: parsed.readAt || null,
+          }
+        }
+      }
+    }
+
+    return NextResponse.json({ messages, channelMeta, dmReceipt })
   } catch (error: any) {
     console.error('[API /api/chat GET error]', error)
     return NextResponse.json({ error: 'Failed to fetch messages' }, { status: 500 })

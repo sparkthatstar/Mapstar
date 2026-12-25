@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Copy,
   Loader2,
@@ -259,7 +260,7 @@ export default function GroupCallOverlay({
       }&interfaceConfig.SHOW_JITSI_WATERMARK=false&interfaceConfig.MOBILE_APP_PROMO=false`
     : ''
 
-  return (
+  const overlay = (
     <div className={`${fullscreen ? 'fixed inset-0 z-[130]' : 'absolute inset-0 z-[95]'} flex flex-col bg-[#0B1220] text-white`}>
       {/* Top bar */}
       <div className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 bg-[#0F1B2D] border-b border-white/10">
@@ -436,6 +437,13 @@ export default function GroupCallOverlay({
 
     </div>
   )
+
+  // Fullscreen uses position:fixed; portal to body so it is not trapped by
+  // transformed/translated ancestors (e.g. the Socials sliding carousel).
+  if (fullscreen && typeof document !== 'undefined') {
+    return createPortal(overlay, document.body)
+  }
+  return overlay
 }
 
 function joiningOrLoadingLabel(loading: boolean) {

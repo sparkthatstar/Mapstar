@@ -177,6 +177,7 @@ export async function POST(req: NextRequest) {
         pushUrl: `/?group=${groupId}&message=${message.id}`,
       })
 
+      await broadcastGroupPoke(groupId, 'messages')
       const members = await getGroupMembers(groupId)
       return NextResponse.json({
         message: serializeGroupMessage(message, { userId, members }),
@@ -198,7 +199,6 @@ export async function POST(req: NextRequest) {
       } else if (typeof body.optionId === 'string') {
         optionIds = [body.optionId]
       }
-      if (optionIds.length === 0) throw new GroupApiError('Select an option to vote.', 400)
       if (!poll.allowsMultiple && optionIds.length > 1) {
         throw new GroupApiError('This poll only allows one choice.', 400)
       }
@@ -209,9 +209,11 @@ export async function POST(req: NextRequest) {
       }
       await db.$transaction(async (tx) => {
         await tx.groupPollVote.deleteMany({ where: { pollId: poll.id, userId } })
-        await tx.groupPollVote.createMany({
-          data: optionIds.map((optionId) => ({ pollId: poll.id, userId, optionId })),
-        })
+        if (optionIds.length > 0) {
+          await tx.groupPollVote.createMany({
+            data: optionIds.map((optionId) => ({ pollId: poll.id, userId, optionId })),
+          })
+        }
         if (poll.messageId) {
           await tx.groupMessage.update({ where: { id: poll.messageId }, data: { updatedAt: new Date() } })
         }

@@ -17,6 +17,8 @@ import {
 import { getGroupDetail, onlineWindowStart } from '@/lib/group-serializers'
 import { pushUsersDirectly, sendGroupNotifications } from '@/lib/group-notify'
 import { processDueEventReminders } from '@/lib/group-reminders'
+import { broadcastGroupPoke } from '@/lib/group-realtime'
+import { parseGroupMediaUrl } from '@/lib/group-media'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,11 +26,27 @@ function booleanOr(value: unknown, fallback: boolean) {
   return typeof value === 'boolean' ? value : fallback
 }
 
+const AVATAR_DATA_URL_RE =
+  /^data:image\/(png|jpe?g|webp|gif|avif);base64,([A-Za-z0-9+/]+={0,2})$/i
+
 function safeAvatarUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
   if (!trimmed) return null
-  if (trimmed.startsWith('/api/groups/media?') || trimmed.startsWith('data:image/')) return trimmed
+  if (parseGroupMediaUrl(trimmed)) return trimmed
+  if (trimmed.startsWith('data:')) {
+    const match = AVATAR_DATA_URL_RE.exec(trimmed)
+    if (!match) {
+      throw new GroupApiError('Invalid group photo. Please upload a PNG, JPEG, WebP, AVIF or GIF image.', 400)
+    }
+    const base64 = match[2]
+    const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0
+    const bytes = Math.floor((base64.length * 3) / 4) - padding
+    if (bytes <= 0 || bytes > 6 * 1024 * 1024) {
+      throw new GroupApiError('Group photo must be 6 MB or smaller.', 413)
+    }
+    return trimmed
+  }
   throw new GroupApiError('Invalid group photo. Please upload the image again.', 400)
 }
 
@@ -41,6 +59,19 @@ function systemMessageData(groupId: string, userId: string, userName: string, co
     type: 'SYSTEM' as const,
     content,
   }
+}
+
+async function pokeGroupDetail(groupId: string, extraUserIds: string[] = []) {
+  try {
+    const members = await db.groupMember.findMany({
+      where: { groupId },
+      select: { userId: true },
+    })
+    await broadcastGroupPoke(groupId, 'detail', [
+      ...members.map((m) => m.userId),
+      ...extraUserIds,
+    ])
+  } catch {}
 }
 
 export async function GET(req: NextRequest) {
@@ -177,10 +208,45 @@ export async function GET(req: NextRequest) {
           onlineCount: onlineByGroup.get(mem.groupId) || 0,
           disappearingSeconds: mem.group.disappearingSeconds,
           requireApproval: mem.group.requireApproval,
+          isPrivate: mem.group.isPrivate,
+          createdById: mem.group.createdById,
         }
       })
 
       return NextResponse.json({ groups })
+    }
+
+    // ------------------------------------------------------------------
+    // Discover public groups (anyone on Mapstar can browse & join)
+    // ------------------------------------------------------------------
+    if (action === 'discover-public') {
+      const publicGroups = await db.groupChat.findMany({
+        where: { isPrivate: false },
+        orderBy: { updatedAt: 'desc' },
+        take: 100,
+        include: {
+          _count: { select: { members: true } },
+          members: {
+            where: { userId },
+            select: { id: true, role: true },
+          },
+        },
+      })
+      return NextResponse.json({
+        groups: publicGroups.map((g) => ({
+          id: g.id,
+          name: g.name,
+          description: g.description,
+          avatarUrl: g.avatarUrl,
+          memberCount: g._count.members,
+          maxMembers: g.maxMembers,
+          requireApproval: g.requireApproval,
+          isPrivate: g.isPrivate,
+          isMember: g.members.length > 0,
+          createdAt: g.createdAt,
+          updatedAt: g.updatedAt,
+        })),
+      })
     }
 
     // ------------------------------------------------------------------
@@ -281,6 +347,7 @@ export async function POST(req: NextRequest) {
         : []
       const chosenIds = validUsers.slice(0, maxMembers - 1).map((u) => u.id)
 
+      const isPrivate = booleanOr(body.isPrivate, true)
       const group = await db.groupChat.create({
         data: {
           name,
@@ -288,7 +355,8 @@ export async function POST(req: NextRequest) {
           avatarUrl,
           createdById: userId,
           maxMembers,
-          requireApproval: booleanOr(body.requireApproval, true),
+          isPrivate,
+          requireApproval: booleanOr(body.requireApproval, isPrivate),
           allowMemberInvites: booleanOr(body.allowMemberInvites, true),
           allowMemberPolls: booleanOr(body.allowMemberPolls, true),
           allowMemberEvents: booleanOr(body.allowMemberEvents, true),
@@ -369,6 +437,9 @@ export async function POST(req: NextRequest) {
       if (body.avatarUrl !== undefined) {
         data.avatarUrl = safeAvatarUrl(body.avatarUrl)
       }
+      if (body.isPrivate !== undefined) {
+        data.isPrivate = Boolean(body.isPrivate)
+      }
       if (body.maxMembers !== undefined) {
         const maxMembers = Math.floor(Number(body.maxMembers))
         if (!Number.isFinite(maxMembers) || maxMembers < 2 || maxMembers > 1024) {
@@ -394,7 +465,7 @@ export async function POST(req: NextRequest) {
       }
       if (body.disappearingSeconds !== undefined) {
         const seconds = Math.floor(Number(body.disappearingSeconds))
-        const allowed = [0, 3600, 86400, 604800, 7776000]
+        const allowed = [0, 60, 300, 3600, 86400, 604800, 7776000]
         if (!allowed.includes(seconds)) {
           throw new GroupApiError('Invalid disappearing messages duration.', 400)
         }
@@ -414,7 +485,13 @@ export async function POST(req: NextRequest) {
         labels.push(
           data.disappearingSeconds === 0
             ? 'turned off disappearing messages'
-            : `set disappearing messages to ${data.disappearingSeconds >= 86400 ? `${Math.round(data.disappearingSeconds / 86400)} day(s)` : `${Math.round(data.disappearingSeconds / 3600)} hour(s)`}`
+            : `set disappearing messages to ${
+                data.disappearingSeconds >= 86400
+                  ? `${Math.round(data.disappearingSeconds / 86400)} day(s)`
+                  : data.disappearingSeconds >= 3600
+                  ? `${Math.round(data.disappearingSeconds / 3600)} hour(s)`
+                  : `${Math.round(data.disappearingSeconds / 60)} minute(s)`
+              }`
         )
       }
       if (data.requireApproval !== undefined && data.requireApproval !== group.requireApproval) {
@@ -431,6 +508,7 @@ export async function POST(req: NextRequest) {
 
       const freshMembership = await requireMembership(groupId, userId)
       const detail = await getGroupDetail(groupId, userId, freshMembership)
+      await pokeGroupDetail(groupId)
       return NextResponse.json({ group: detail })
     }
 
@@ -497,6 +575,7 @@ export async function POST(req: NextRequest) {
         recipientIds: admins.map((a) => a.userId),
         push: false,
       })
+      await pokeGroupDetail(groupId)
       return NextResponse.json({ success: true, left: true })
     }
 
@@ -570,6 +649,138 @@ export async function POST(req: NextRequest) {
     }
 
     // ------------------------------------------------------------------
+    // TRANSFER GROUP OWNERSHIP
+    // ------------------------------------------------------------------
+    if (action === 'transfer-ownership') {
+      const groupId = String(body.groupId || '')
+      const targetUserId = String(body.userId || '')
+      await requireGroupAdmin(groupId, userId)
+      if (!targetUserId || targetUserId === userId) {
+        throw new GroupApiError('Choose another group member to transfer ownership to.', 400)
+      }
+      const group = await requireGroup(groupId)
+      if (group.createdById && group.createdById !== userId) {
+        const ownerMembership = await getMembership(groupId, group.createdById)
+        if (ownerMembership && ownerMembership.role === 'ADMIN') {
+          throw new GroupApiError('Only the current group owner can transfer ownership.', 403)
+        }
+      }
+      const targetMembership = await getMembership(groupId, targetUserId)
+      if (!targetMembership) {
+        throw new GroupApiError('That person is not a member of this group.', 404)
+      }
+      const target = await db.user.findUnique({
+        where: { id: targetUserId },
+        select: { fullName: true, email: true },
+      })
+      const targetName = target?.fullName || target?.email || 'Member'
+      if (targetMembership.role !== 'ADMIN') {
+        await db.groupMember.update({ where: { id: targetMembership.id }, data: { role: 'ADMIN' } })
+      }
+      await db.groupChat.update({
+        where: { id: groupId },
+        data: { createdById: targetUserId, updatedAt: new Date() },
+      })
+      await db.groupMessage.create({
+        data: systemMessageData(
+          groupId,
+          userId,
+          userName,
+          `${userName} transferred group ownership to ${targetName}.`,
+          user.role
+        ),
+      })
+      await sendGroupNotifications({
+        group,
+        type: 'ROLE',
+        title: `You are now the owner of "${group.name}"`,
+        body: `${userName} transferred ownership of the group to you.`,
+        data: { groupId, ownerId: targetUserId },
+        actorId: userId,
+        actorName: userName,
+        recipientIds: [targetUserId],
+      })
+      await pokeGroupDetail(groupId)
+      const detail = await getGroupDetail(groupId, userId, await requireMembership(groupId, userId))
+      return NextResponse.json({ group: detail })
+    }
+
+    // ------------------------------------------------------------------
+    // JOIN PUBLIC GROUP DIRECTLY
+    // ------------------------------------------------------------------
+    if (action === 'join-public') {
+      const groupId = String(body.groupId || '')
+      if (!groupId) throw new GroupApiError('Group ID is required.', 400)
+      const group = await requireGroup(groupId)
+      if (group.isPrivate) {
+        throw new GroupApiError('This group is private. You need an invite link to join.', 403)
+      }
+      const existing = await getMembership(groupId, userId)
+      if (existing) {
+        const detail = await getGroupDetail(groupId, userId, existing)
+        return NextResponse.json({ status: 'MEMBER', group: detail })
+      }
+      const count = await db.groupMember.count({ where: { groupId } })
+      if (count >= group.maxMembers) {
+        throw new GroupApiError('This group has reached its member limit.', 400)
+      }
+      if (group.requireApproval) {
+        const request = await db.groupJoinRequest.upsert({
+          where: { groupId_userId: { groupId, userId } },
+          update: { status: 'PENDING', reviewedAt: null, reviewedById: null },
+          create: { groupId, userId, status: 'PENDING' },
+        })
+        const admins = await db.groupMember.findMany({
+          where: { groupId, role: 'ADMIN' },
+          select: { userId: true },
+        })
+        await sendGroupNotifications({
+          group,
+          type: 'JOIN_REQUEST',
+          title: `${userName} requested to join "${group.name}"`,
+          body: `${userName} wants to join the public group and is waiting for admin approval.`,
+          data: { requestId: request.id, groupId },
+          actorId: userId,
+          actorName: userName,
+          recipientIds: admins.map((a) => a.userId),
+          pushTitle: `Join request for ${group.name}`,
+          pushBody: `${userName} wants to join the group.`,
+        })
+        return NextResponse.json({ status: 'PENDING' })
+      }
+      const membership = await db.groupMember.create({
+        data: {
+          groupId,
+          userId,
+          role: 'MEMBER',
+          lastSeenAt: new Date(),
+          lastDeliveredAt: new Date(),
+          lastReadAt: new Date(),
+        },
+      })
+      await db.groupMessage.create({
+        data: systemMessageData(groupId, userId, userName, `${userName} joined the public group.`, user.role),
+      })
+      await db.groupChat.update({ where: { id: groupId }, data: { updatedAt: new Date() } })
+      const others = await db.groupMember.findMany({
+        where: { groupId, userId: { not: userId } },
+        select: { userId: true },
+      })
+      await sendGroupNotifications({
+        group,
+        type: 'MEMBER_JOINED',
+        title: `${userName} joined "${group.name}"`,
+        body: `${userName} joined via the public group directory.`,
+        data: { userId },
+        actorId: userId,
+        actorName: userName,
+        recipientIds: others.map((o) => o.userId),
+      })
+      const detail = await getGroupDetail(groupId, userId, membership)
+      return NextResponse.json({ status: 'JOINED', group: detail })
+    }
+
+    // ------------------------------------------------------------------
     // REMOVE MEMBER (admin)
     // ------------------------------------------------------------------
     if (action === 'remove-member') {
@@ -602,6 +813,7 @@ export async function POST(req: NextRequest) {
         url: '/?tab=socials',
         type: 'GROUP_REMOVED',
       })
+      await pokeGroupDetail(groupId, [targetUserId])
       const detail = await getGroupDetail(groupId, userId, await requireMembership(groupId, userId))
       return NextResponse.json({ group: detail })
     }
@@ -651,6 +863,7 @@ export async function POST(req: NextRequest) {
         actorName: userName,
         recipientIds: [targetUserId],
       })
+      await pokeGroupDetail(groupId)
       const detail = await getGroupDetail(groupId, userId, await requireMembership(groupId, userId))
       return NextResponse.json({ group: detail })
     }
@@ -670,6 +883,7 @@ export async function POST(req: NextRequest) {
       const rawLabel = typeof body.label === 'string' ? body.label.trim() : ''
       const label = rawLabel ? cleanText(rawLabel, 24, 'Label') : null
       await db.groupMember.update({ where: { id: targetMembership.id }, data: { label } })
+      await pokeGroupDetail(groupId)
       return NextResponse.json({ success: true, userId: targetUserId, label })
     }
 

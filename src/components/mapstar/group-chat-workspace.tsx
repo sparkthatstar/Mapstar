@@ -11,9 +11,11 @@ import {
   CalendarDays,
   Check,
   Clock,
+  Globe,
   Info,
   Link2,
   Loader2,
+  Lock,
   Megaphone,
   MessageCircle,
   Phone,
@@ -33,6 +35,7 @@ import type {
   GroupMessage,
   GroupNotificationItem,
   GroupSummary,
+  PublicGroupDiscovery,
 } from './group-chat-types'
 import GroupConversation from './group-conversation'
 import { CreateGroupModal, InviteJoinModal, JoinLinkPrompt } from './group-modals'
@@ -95,6 +98,8 @@ export default function GroupChatWorkspace({
   }, [])
 
   const [groups, setGroups] = useState<GroupSummary[]>([])
+  const [publicGroups, setPublicGroups] = useState<PublicGroupDiscovery[]>([])
+  const [joiningPublicId, setJoiningPublicId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -144,8 +149,12 @@ export default function GroupChatWorkspace({
   const loadGroups = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const data = await apiJson('/api/groups')
+      const [data, pubData] = await Promise.all([
+        apiJson('/api/groups'),
+        apiJson('/api/groups?action=discover-public').catch(() => ({ groups: [] })),
+      ])
       setGroups(Array.isArray(data?.groups) ? data.groups : [])
+      setPublicGroups(Array.isArray(pubData?.groups) ? pubData.groups : [])
       setError(null)
       setOpeningGroupId((cur) => (cur ? null : cur))
     } catch (err: any) {
@@ -157,6 +166,27 @@ export default function GroupChatWorkspace({
       if (!silent) setLoading(false)
     }
   }, [])
+
+  const joinPublicGroup = async (groupId: string) => {
+    setJoiningPublicId(groupId)
+    try {
+      const data = await apiJson('/api/groups', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'join-public', groupId }),
+      })
+      if (data?.status === 'PENDING') {
+        showToast('Join request sent to group admins.')
+      } else {
+        showToast('Joined public group.')
+        await loadGroups(true)
+        setSelectedGroupId(groupId)
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Could not join group.', 'err')
+    } finally {
+      setJoiningPublicId(null)
+    }
+  }
 
   useEffect(() => {
     loadGroups(false)
@@ -622,6 +652,15 @@ export default function GroupChatWorkspace({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
+                      {g.isPrivate === false ? (
+                        <span title="Public group" className="shrink-0 flex">
+                          <Globe className="h-3 w-3 text-emerald-600" />
+                        </span>
+                      ) : (
+                        <span title="Private group" className="shrink-0 flex">
+                          <Lock className="h-3 w-3 text-[#5F7291]" />
+                        </span>
+                      )}
                       <span className="text-[12px] font-extrabold text-[#0F1B2D] truncate flex-1">{g.name}</span>
                       {g.typing ? (
                         <span className="text-[9px] font-bold text-[#3B6FE0] shrink-0">typing…</span>
@@ -662,6 +701,52 @@ export default function GroupChatWorkspace({
                 </button>
               )
             })}
+
+            {(() => {
+              const q = query.trim().toLowerCase()
+              const discoverable = publicGroups.filter(
+                (pg) =>
+                  !pg.isMember &&
+                  (!q ||
+                    pg.name.toLowerCase().includes(q) ||
+                    (pg.description || '').toLowerCase().includes(q))
+              )
+              if (discoverable.length === 0) return null
+              return (
+                <div className="mt-2 border-t border-[#DCE7F7] pt-2">
+                  <div className="px-3 py-1.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                    <Globe className="h-3 w-3" />
+                    Public Groups to Join ({discoverable.length})
+                  </div>
+                  {discoverable.map((pg) => (
+                    <div
+                      key={pg.id}
+                      className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[#F2F6FC] hover:bg-[#F6F9FF] transition"
+                    >
+                      <GroupAvatar name={pg.name} avatarUrl={pg.avatarUrl} size="md" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <Globe className="h-3 w-3 text-emerald-600 shrink-0" />
+                          <span className="text-[12px] font-extrabold text-[#0F1B2D] truncate">{pg.name}</span>
+                        </div>
+                        <p className="text-[10.5px] text-[#5F7291] truncate">
+                          {pg.memberCount} member{pg.memberCount === 1 ? '' : 's'}
+                          {pg.description ? ` · ${pg.description}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={joiningPublicId === pg.id}
+                        onClick={() => joinPublicGroup(pg.id)}
+                        className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                      >
+                        {joiningPublicId === pg.id ? 'Joining…' : pg.requireApproval ? 'Request' : 'Join'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )
+            })()}
 
             {!loading && error && groups.length > 0 && (
               <div className="mx-3 my-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[9.5px] font-semibold text-amber-800 flex items-center justify-between gap-2">

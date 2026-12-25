@@ -27,15 +27,19 @@ export function groupMediaProxyUrl(storedPath: string) {
   return `/api/groups/media?path=${encodeURIComponent(storedPath)}`
 }
 
-/** Extracts the storage path + owning group from a stored media URL. */
+/**
+ * Extracts the storage path + owning group from a stored media URL.
+ * Rejects path traversal segments and malformed object keys.
+ */
 export function parseGroupMediaUrl(mediaUrl?: string | null): { path: string; groupId: string } | null {
   if (!mediaUrl) return null
   try {
     const url = new URL(mediaUrl, 'http://mapstar.local')
-    if (!url.pathname.endsWith('/api/groups/media')) return null
+    if (url.pathname !== '/api/groups/media') return null
     const path = url.searchParams.get('path') || ''
-    const match = /^([A-Za-z0-9_-]{8,64})\/([A-Za-z0-9._-]+)$/.exec(path)
+    const match = /^([A-Za-z0-9_-]{8,64})\/([A-Za-z0-9_-][A-Za-z0-9._-]{0,160})$/.exec(path)
     if (!match) return null
+    if (match[2].includes('..')) return null
     return { groupId: match[1], path }
   } catch {
     return null
@@ -46,13 +50,72 @@ export function isInlineDataUrl(mediaUrl?: string | null) {
   return typeof mediaUrl === 'string' && mediaUrl.startsWith('data:')
 }
 
+// Explicit MIME allowlist for inline data-URL fallbacks. It mirrors the upload
+// routes' allowed media/document types and deliberately excludes active web
+// content (SVG, HTML/XHTML, XML, JavaScript, executables).
+const SAFE_INLINE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'video/mp4',
+  'video/m4v',
+  'video/x-m4v',
+  'video/webm',
+  'video/quicktime',
+  'video/x-matroska',
+  'video/x-msvideo',
+  'video/avi',
+  'video/3gpp',
+  'video/3gpp2',
+  'video/ogg',
+  'video/mpeg',
+  'video/mp2t',
+  'video/x-flv',
+  'video/x-ms-wmv',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/m4a',
+  'audio/x-m4a',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/webm',
+  'audio/ogg',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.ms-excel',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/vnd.rar',
+  'application/x-rar-compressed',
+  'application/x-7z-compressed',
+  'text/plain',
+  'text/csv',
+  'application/octet-stream',
+])
+
+function isSafeInlineMimeType(mime: string) {
+  return SAFE_INLINE_MIME_TYPES.has(mime.toLowerCase())
+}
+
 export function isValidGroupMediaUrl(mediaUrl?: string | null) {
   if (!mediaUrl) return false
   if (parseGroupMediaUrl(mediaUrl)) return true
   if (isInlineDataUrl(mediaUrl)) {
-    return /^data:(image|video|audio|application\/pdf|application\/octet-stream|text\/plain)[a-zA-Z0-9.+-]*(\/[a-zA-Z0-9.+-]+)?;base64,/i.test(
-      mediaUrl
-    )
+    if (mediaUrl.length > 4 * 1024 * 1024) return false
+    // Accept inline upload fallbacks for media and safe document types only;
+    // SVG/HTML/XML/script data URLs must never be accepted from clients.
+    const match =
+      /^data:([a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(mediaUrl)
+    if (!match) return false
+    return isSafeInlineMimeType(match[1])
   }
   return false
 }
@@ -67,17 +130,43 @@ export function safeExtension(nameOrMime: string, fallback = 'bin') {
     'image/gif': 'gif',
     'image/avif': 'avif',
     'video/mp4': 'mp4',
+    'video/m4v': 'm4v',
+    'video/x-m4v': 'm4v',
     'video/webm': 'webm',
     'video/quicktime': 'mov',
+    'video/x-matroska': 'mkv',
+    'video/x-msvideo': 'avi',
+    'video/avi': 'avi',
+    'video/3gpp': '3gp',
+    'video/3gpp2': '3g2',
+    'video/ogg': 'ogv',
+    'video/mpeg': 'mpeg',
+    'video/mp2t': 'ts',
+    'video/x-flv': 'flv',
+    'video/x-ms-wmv': 'wmv',
     'audio/mpeg': 'mp3',
     'audio/mp3': 'mp3',
     'audio/mp4': 'm4a',
     'audio/m4a': 'm4a',
     'audio/x-m4a': 'm4a',
     'audio/wav': 'wav',
+    'audio/x-wav': 'wav',
     'audio/webm': 'webm',
     'audio/ogg': 'ogg',
     'application/pdf': 'pdf',
+    'application/msword': 'doc',
+    'application/vnd.ms-excel': 'xls',
+    'application/vnd.ms-powerpoint': 'ppt',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+    'application/zip': 'zip',
+    'application/x-zip-compressed': 'zip',
+    'application/vnd.rar': 'rar',
+    'application/x-rar-compressed': 'rar',
+    'application/x-7z-compressed': '7z',
+    'text/plain': 'txt',
+    'text/csv': 'csv',
   }
   if (map[mime]) return map[mime]
   const ext = /\.([a-z0-9]{1,8})$/i.exec(nameOrMime)

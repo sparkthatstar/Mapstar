@@ -279,7 +279,7 @@ export default function UserProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-0 overflow-hidden rounded-3xl bg-[#F6F9FF] dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto p-0 rounded-3xl bg-[#F6F9FF] dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl">
         <DialogHeader className="sr-only">
           <DialogTitle>{profileUser.fullName || 'User Profile'}</DialogTitle>
         </DialogHeader>
