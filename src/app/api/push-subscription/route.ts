@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { randomBytes } from 'crypto'
 import {
   getVapidPublicKeyOrNull,
   getFirebaseProjectId,
@@ -175,6 +176,26 @@ export async function POST(req: NextRequest) {
         })
         return NextResponse.json({ success: true, message: 'Dispatched test push' })
       }
+    }
+
+    // Persistent native watcher credential: minted for the Capacitor shell
+    // so PersistentCallService can poll for incoming calls without relying
+    // on FCM delivery. Replaces any previous token for this user.
+    if (body.action === 'mint-device-token') {
+      const token = randomBytes(32).toString('hex')
+      try {
+        await db.chatMessage.deleteMany({ where: { channelId: 'system-device-tokens', senderId: targetUserId } }).catch(() => {})
+        await db.chatMessage.create({
+          data: {
+            channelId: 'system-device-tokens',
+            senderId: targetUserId,
+            senderName: 'Device token',
+            senderRole: 'MEMBER' as any,
+            content: token,
+          },
+        })
+      } catch {}
+      return NextResponse.json({ success: true, deviceToken: token })
     }
 
     // iOS PushKit VoIP token registration (uploaded via NativeCall.getVoipToken).

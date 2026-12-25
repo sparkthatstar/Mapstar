@@ -5,6 +5,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -119,21 +120,26 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
             return;
         }
 
-        // Background/killed: preferred path is the Telecom self-managed
-        // connection (system incoming-call UI, lock screen, Bluetooth).
-        // Always attempt it — a missing permission/account now throws and we
-        // fall through to the foreground-service path below, instead of
-        // skipping Telecom entirely on a permission check that may never be
-        // grantable via runtime request on some Android versions.
-        // Safety net: ringing sound/vibration starts now regardless of which
-        // surface wins below (idempotent — ConnectionService/FGS also start
-        // it, and every teardown path stops it).
-        RingingAlert.start(this);
-        MapstarConnectionService.registerPhoneAccount(this);
+        // Background/killed: native ringing surfaces (shared entry point
+        // with the persistent watcher service).
+        startRingingFromPush(this, callId, callerName, channelId, video);
+    }
+
+    /**
+     * Start ringing on a closed/backgrounded app: Telecom self-managed
+     * connection first (system incoming-call UI, lock screen, Bluetooth),
+     * confirmed after 1.5s, otherwise the foreground-service full-screen
+     * path, otherwise a full-screen notification. RingingAlert (looped
+     * ringtone + vibration) runs from the first moment regardless of which
+     * surface wins, and every teardown path stops it.
+     */
+    static void startRingingFromPush(Context context, String callId, String callerName, String channelId, String video) {
+        RingingAlert.start(context);
+        MapstarConnectionService.registerPhoneAccount(context);
         try {
-            TelecomManager telecomManager = (TelecomManager) getSystemService(TELECOM_SERVICE);
+            TelecomManager telecomManager = (TelecomManager) context.getSystemService(TELECOM_SERVICE);
             if (telecomManager != null) {
-                PhoneAccountHandle accountHandle = MapstarConnectionService.getPhoneAccountHandle(this);
+                PhoneAccountHandle accountHandle = MapstarConnectionService.getPhoneAccountHandle(context);
                 Bundle extras = new Bundle();
                 extras.putString("callId", callId);
                 extras.putString("callerName", callerName);
@@ -158,7 +164,7 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
                 final String fbVideo = video;
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     if (!MapstarConnectionService.hasActiveConnection(fbCallId)) {
-                        startIncomingCallServiceOrFallback(fbCallId, fbCaller, fbChannel, fbVideo);
+                        startIncomingCallServiceOrFallback(context, fbCallId, fbCaller, fbChannel, fbVideo);
                     }
                 }, 1500);
                 return;
@@ -166,33 +172,32 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
         } catch (Exception ignored) {
             // Fall through to the foreground-service full-screen path.
         }
-
-        startIncomingCallServiceOrFallback(callId, callerName, channelId, video);
+        startIncomingCallServiceOrFallback(context, callId, callerName, channelId, video);
     }
 
-    private void startIncomingCallServiceOrFallback(String callId, String callerName, String channelId, String video) {
-        Intent service = new Intent(this, IncomingCallService.class);
+    static void startIncomingCallServiceOrFallback(Context context, String callId, String callerName, String channelId, String video) {
+        Intent service = new Intent(context, IncomingCallService.class);
         service.putExtra("callId", callId);
         service.putExtra("callerName", callerName);
         service.putExtra("channelId", channelId);
         service.putExtra("video", video);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(service);
+                context.startForegroundService(service);
             } else {
-                startService(service);
+                context.startService(service);
             }
         } catch (Exception e) {
             // Background FGS starts can be denied (Android 12+ restrictions /
             // aggressive OEM battery savers). A high-importance full-screen
             // notification still rings and opens the call UI on tap.
-            showCallFallbackNotification(callId, callerName, channelId, video);
+            showCallFallbackNotification(context, callId, callerName, channelId, video);
         }
     }
 
-    private void showCallFallbackNotification(String callId, String callerName, String channelId, String video) {
+    static void showCallFallbackNotification(Context context, String callId, String callerName, String channelId, String video) {
         try {
-            NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            NotificationManager manager = (NotificationManager) context.getSystemService(NOTIFICATION_SERVICE);
             if (manager == null) return;
             NotificationChannel channel = new NotificationChannel(
                 CALLS_CHANNEL, "Incoming calls", NotificationManager.IMPORTANCE_HIGH
@@ -206,30 +211,30 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
             boolean isVideo = "true".equalsIgnoreCase(video);
             int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
 
-            Intent launch = new Intent(this, MainActivity.class);
+            Intent launch = new Intent(context, MainActivity.class);
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             launch.putExtra("callId", callId);
             launch.putExtra("callerName", callerName);
             launch.putExtra("channelId", channelId);
             launch.putExtra("video", video);
-            PendingIntent contentPI = PendingIntent.getActivity(this, 200, launch, piFlags);
+            PendingIntent contentPI = PendingIntent.getActivity(context, 200, launch, piFlags);
 
-            Intent answerIntent = new Intent(this, MainActivity.class);
+            Intent answerIntent = new Intent(context, MainActivity.class);
             answerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             answerIntent.putExtra("callId", callId);
             answerIntent.putExtra("callerName", callerName);
             answerIntent.putExtra("channelId", channelId);
             answerIntent.putExtra("video", video);
             answerIntent.putExtra("autoAnswer", true);
-            PendingIntent answerPI = PendingIntent.getActivity(this, 201, answerIntent, piFlags);
+            PendingIntent answerPI = PendingIntent.getActivity(context, 201, answerIntent, piFlags);
 
-            Intent declineIntent = new Intent(this, MainActivity.class);
+            Intent declineIntent = new Intent(context, MainActivity.class);
             declineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             declineIntent.putExtra("callId", callId);
             declineIntent.putExtra("callControl", "reject");
-            PendingIntent declinePI = PendingIntent.getActivity(this, 202, declineIntent, piFlags);
+            PendingIntent declinePI = PendingIntent.getActivity(context, 202, declineIntent, piFlags);
 
-            Notification notification = new NotificationCompat.Builder(this, CALLS_CHANNEL)
+            Notification notification = new NotificationCompat.Builder(context, CALLS_CHANNEL)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(callerName != null && !callerName.isEmpty() ? callerName : "Mapstar call")
                 .setContentText(isVideo ? "Incoming video call" : "Incoming voice call")

@@ -147,6 +147,33 @@ export function testNativeRing() {
   } catch {}
 }
 
+/** Mint a fresh per-device watcher token (replaces the previous one) and
+ *  hand it to the native PersistentCallService, which polls
+ *  /api/native/incoming so calls ring even when FCM delivery is blocked. */
+async function ensurePersistentRingToken() {
+  try {
+    const bridge = (window as any).MapstarNative
+    if (!bridge?.storeDeviceToken || !nativeCurrentUserId) return
+    const res = await fetch('/api/push-subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'mint-device-token' }),
+    })
+    if (!res.ok) return
+    const d = await res.json().catch(() => null)
+    if (d?.deviceToken) {
+      bridge.storeDeviceToken(nativeCurrentUserId, String(d.deviceToken))
+    }
+  } catch {}
+}
+
+/** Stop the persistent watcher + forget its credential (call at logout). */
+export function clearNativeDeviceToken() {
+  try {
+    ;(window as any).MapstarNative?.clearDeviceToken?.()
+  } catch {}
+}
+
 export async function initNativeCalling(userId?: string): Promise<boolean> {
   if (!isNativePlatform()) return false
   nativeCurrentUserId = userId
@@ -211,6 +238,9 @@ export async function initNativeCalling(userId?: string): Promise<boolean> {
     }
 
     await PushNotifications.register().catch(() => {})
+
+    // Persistent watcher credential (closed-app ringing without FCM).
+    await ensurePersistentRingToken()
 
     // iOS: upload the PushKit VoIP token so the server can target VoIP pushes.
     try {

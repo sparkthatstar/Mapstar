@@ -54,7 +54,7 @@ import LoginSignupDialog, { AuthedUser } from '@/components/mapstar/login-signup
 import BottomNavigation, { NavTab } from '@/components/mapstar/bottom-navigation'
 import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
-import { initNativeCalling, isNativePlatform } from '@/lib/native-calls'
+import { initNativeCalling, isNativePlatform, clearNativeDeviceToken } from '@/lib/native-calls'
 import { subscribeUserToPush } from '@/lib/notifications'
 import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
@@ -586,6 +586,7 @@ export default function Home() {
     try {
       await fetch('/api/auth/logout', { method: 'POST' })
     } finally {
+      clearNativeDeviceToken()
       updateUser(null)
     }
   }

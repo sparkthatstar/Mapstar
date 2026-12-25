@@ -88,6 +88,27 @@ public class MainActivity extends BridgeActivity {
         /** Diagnostic: exercise the exact closed-app ringing surface
          *  (foreground service + full-screen intent + RingingAlert) without
          *  needing a second phone/server push. Auto-stops after 20s. */
+        /** Persist the per-device watcher credential and start the
+         *  persistent call-watch foreground service (closed-app ringing
+         *  fallback when FCM is blocked by the OEM). */
+        @JavascriptInterface
+        public void storeDeviceToken(String userId, String token) {
+            if (userId == null || token == null || token.isEmpty()) return;
+            getSharedPreferences("mapstar_call_service", MODE_PRIVATE).edit()
+                .putString("userId", userId)
+                .putString("deviceToken", token)
+                .apply();
+            startCallWatchService();
+        }
+
+        @JavascriptInterface
+        public void clearDeviceToken() {
+            getSharedPreferences("mapstar_call_service", MODE_PRIVATE).edit().clear().apply();
+            try {
+                stopService(new Intent(MainActivity.this, PersistentCallService.class));
+            } catch (Exception ignored) {}
+        }
+
         @JavascriptInterface
         public void testIncomingRing() {
             runOnUiThread(() -> {
@@ -145,6 +166,7 @@ public class MainActivity extends BridgeActivity {
         MapstarConnectionService.registerPhoneAccount(this);
         requestCallRuntimePermissions();
         requestCallReliabilityPrompts();
+        startCallWatchService();
         handleCallIntent(getIntent());
     }
 
@@ -222,6 +244,22 @@ public class MainActivity extends BridgeActivity {
                     fsi.setData(Uri.parse("package:" + getPackageName()));
                     startActivity(fsi);
                 }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    /** Start the persistent incoming-call watcher if a device token from a
+     *  previous login is stored. Safe to call repeatedly. */
+    private void startCallWatchService() {
+        try {
+            SharedPreferences prefs = getSharedPreferences("mapstar_call_service", MODE_PRIVATE);
+            String token = prefs.getString("deviceToken", null);
+            if (token == null || token.isEmpty()) return;
+            Intent intent = new Intent(this, PersistentCallService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
             }
         } catch (Exception ignored) {}
     }
