@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { ringbackPlayer, incomingRingPlayer, primeAudioContext } from '@/lib/notifications'
-import { consumePendingNativeCall, reportOutgoingCallNative, endNativeCall } from '@/lib/native-calls'
+import { consumePendingNativeCall, reportOutgoingCallNative, endNativeCall, stopNativeRinging } from '@/lib/native-calls'
 import {
   broadcastCallEvent,
   callSignalTopic,
@@ -346,6 +346,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   // --------------------------------------------------------------------------
   const handleRejectCall = useCallback(async () => {
     incomingRingPlayer.stop()
+    stopNativeRinging()
     setCallState('REJECTED')
     cleanupCall()
 
@@ -987,6 +988,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           }),
         })
         acceptSent = true
+        // Answering must silence native ringing surfaces immediately
+        // (Telecom answer already stops them; FGS/notification paths don't).
+        stopNativeRinging()
 
         // 3. Fetch the caller's offer immediately (since=0), then let the
         //    polling loop keep retrying until the connect timeout fires.

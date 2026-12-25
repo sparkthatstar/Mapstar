@@ -99,6 +99,13 @@ public class IncomingCallService extends Service {
         } else {
             startForeground(NOTIFICATION_ID, notification);
         }
+        // Best-effort immediate UI: when full-screen intent permission is
+        // granted the system launches from the notification itself; this
+        // direct launch additionally covers OEMs that permit FGS activity
+        // starts. Harmless when blocked by background-activity rules.
+        try {
+            startActivity(launch);
+        } catch (Exception ignored) {}
         return START_NOT_STICKY;
     }
 

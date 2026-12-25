@@ -800,22 +800,40 @@ export async function POST(req: NextRequest) {
         createdAt: now,
       }
 
-      // Busy management: one ringing/active call per user at a time. If the
-      // callee (or the caller themselves) already has a live call, reject
-      // fast with BUSY instead of creating a second ringing call that
-      // neither side can handle cleanly.
+      // Busy management: one ringing/active call per user at a time. Memory
+      // entries are only *candidates* — serverless instances keep stale
+      // CONNECTED/RINGING entries forever when a call ends on another
+      // instance, so every candidate is verified against the durable
+      // CALL_STATUS stream before it can busy-block anyone (users were
+      // getting false "busy" with no call actually ongoing). Stale entries
+      // are corrected/evicted in place.
       let busyReason: string | null = null
-      for (const existing of memCalls.values()) {
+      const durableStatusOf = async (cid: string): Promise<string> => {
+        const st = await db.chatMessage.findFirst({
+          where: { channelId: `call-${cid}`, content: { contains: '[CALL_STATUS:' } },
+          orderBy: { createdAt: 'desc' },
+          select: { content: true },
+        }).catch(() => null)
+        if (!st) return 'RINGING'
+        const sm = st.content.match(/\[CALL_STATUS:(\{.*\})\]/s)
+        if (!sm) return 'RINGING'
+        try { return JSON.parse(sm[1]).status || 'RINGING' } catch { return 'RINGING' }
+      }
+      for (const [cid, existing] of memCalls.entries()) {
+        if (now - existing.createdAt > 2 * 60 * 60 * 1000) { memCalls.delete(cid); continue }
         const involvesCallee = existing.calleeId === resolvedCalleeId
         const involvesCaller = existing.callerId === user.id || existing.calleeId === user.id
         if (!involvesCallee && !involvesCaller) continue
-        if (existing.status === 'CONNECTED') {
-          busyReason = involvesCallee && existing.callerId !== user.id
-            ? 'User is busy on another call.'
-            : 'You are already in a call.'
-          break
+        if (existing.status === 'ENDED' || existing.status === 'REJECTED' || existing.status === 'MISSED' || existing.status === 'BUSY') continue
+        const age = now - existing.createdAt
+        if (existing.status === 'RINGING' && age >= 45000) { existing.status = 'MISSED'; continue }
+        const durable = await durableStatusOf(cid).catch(() => existing.status)
+        if (durable === 'ENDED' || durable === 'REJECTED' || durable === 'MISSED' || durable === 'BUSY') {
+          existing.status = durable as typeof existing.status
+          continue
         }
-        if (existing.status === 'RINGING' && now - existing.createdAt < 45000) {
+        if (durable === 'CONNECTED' || durable === 'RINGING') {
+          if (durable === 'RINGING' && age >= 45000) { existing.status = 'MISSED'; continue }
           busyReason = involvesCallee && existing.callerId !== user.id
             ? 'User is busy on another call.'
             : 'You are already in a call.'
@@ -832,25 +850,17 @@ export async function POST(req: NextRequest) {
           },
           orderBy: { createdAt: 'desc' },
           take: 3,
-          select: { content: true },
-        }).catch(() => [] as Array<{ content: string }>)
+          select: { content: true, createdAt: true },
+        }).catch(() => [] as Array<{ content: string; createdAt: Date }>)
         for (const row of recent) {
           const m = row.content.match(/\[INCOMING_CALL:(\{.*\})\]/s)
           if (!m) continue
           let prev: any
           try { prev = JSON.parse(m[1]) } catch { continue }
           if (!prev?.callId || prev.callId === newCallId) continue
-          const st = await db.chatMessage.findFirst({
-            where: { channelId: `call-${prev.callId}`, content: { contains: '[CALL_STATUS:' } },
-            orderBy: { createdAt: 'desc' },
-            select: { content: true },
-          }).catch(() => null)
-          let prevStatus = 'RINGING'
-          if (st) {
-            const sm = st.content.match(/\[CALL_STATUS:(\{.*\})\]/s)
-            if (sm) { try { prevStatus = JSON.parse(sm[1]).status || prevStatus } catch {} }
-          }
-          if (prevStatus === 'RINGING' || prevStatus === 'CONNECTED') {
+          const prevStatus = await durableStatusOf(prev.callId).catch(() => 'RINGING')
+          const prevAge = now - row.createdAt.getTime()
+          if (prevStatus === 'CONNECTED' || (prevStatus === 'RINGING' && prevAge < 40000)) {
             busyReason = 'User is busy on another call.'
             break
           }

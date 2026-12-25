@@ -75,6 +75,16 @@ export function dispatchIncomingCall(detail: NativeIncomingCall) {
 
 export function consumePendingNativeCall(): NativeIncomingCall | null {
   if (typeof window === 'undefined') return null
+  // Native hand-off first: survives cold starts where the JS event fired
+  // before listeners existed (activity launched by Telecom/notification).
+  try {
+    const bridge = (window as any).MapstarNative
+    const raw = bridge?.getPendingCall?.()
+    if (typeof raw === 'string' && raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed?.callId) return parsed
+    }
+  } catch {}
   try {
     const raw = localStorage.getItem(PENDING_CALL_KEY)
     if (!raw) return null
@@ -144,6 +154,14 @@ export function openNativeBatterySettings() {
 export function testNativeRing() {
   try {
     ;(window as any).MapstarNative?.testIncomingRing?.()
+  } catch {}
+}
+
+/** Silence native ringing surfaces (used on answer/decline in the web
+ *  overlay so sound/FGS stop immediately). No-op on web. */
+export function stopNativeRinging() {
+  try {
+    ;(window as any).MapstarNative?.stopRinging?.()
   } catch {}
 }
 

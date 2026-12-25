@@ -129,6 +129,33 @@ public class MainActivity extends BridgeActivity {
             });
         }
 
+        /** One-shot pending native call hand-off (see savePendingCall). */
+        @JavascriptInterface
+        public String getPendingCall() {
+            try {
+                SharedPreferences prefs = getSharedPreferences("mapstar_call_handoff", MODE_PRIVATE);
+                String callId = prefs.getString("callId", null);
+                if (callId == null || callId.isEmpty()) return "";
+                JSONObject detail = new JSONObject();
+                detail.put("callId", callId);
+                detail.put("callerName", prefs.getString("callerName", "Mapstar User"));
+                detail.put("channelId", prefs.getString("channelId", ""));
+                detail.put("video", "true".equals(prefs.getString("video", "false")));
+                detail.put("autoAnswer", prefs.getBoolean("autoAnswer", false));
+                prefs.edit().clear().apply();
+                return detail.toString();
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /** Stop ringing sound/vibration + FGS surfaces (answer/decline in
+         *  the web overlay). Does not touch an active Telecom connection. */
+        @JavascriptInterface
+        public void stopRinging() {
+            stopNativeRingingSurfaces();
+        }
+
         @JavascriptInterface
         public void testIncomingRing() {
             runOnUiThread(() -> {
@@ -276,11 +303,55 @@ public class MainActivity extends BridgeActivity {
         PersistentCallService.start(this);
     }
 
+    /** Persist a native incoming-call hand-off so the web layer can consume
+     *  it on load even if the JS event dispatch fired before the page (and
+     *  its listeners) existed — cold-start calls must still show the UI. */
+    private void savePendingCall(Intent intent) {
+        try {
+            String callId = intent.getStringExtra("callId");
+            if (callId == null || callId.isEmpty()) return;
+            String video = intent.getStringExtra("video");
+            if (video == null) {
+                video = intent.getBooleanExtra("video", false) ? "true" : "false";
+            }
+            String callerName = intent.getStringExtra("callerName");
+            String channelId = intent.getStringExtra("channelId");
+            getSharedPreferences("mapstar_call_handoff", MODE_PRIVATE).edit()
+                .putString("callId", callId)
+                .putString("callerName", callerName != null ? callerName : "Mapstar User")
+                .putString("channelId", channelId != null ? channelId : "")
+                .putString("video", video)
+                .putBoolean("autoAnswer", intent.getBooleanExtra("autoAnswer", false))
+                .apply();
+        } catch (Exception ignored) {}
+    }
+
+    /** Stop native ringing surfaces (sound/vibration + FGS + fallback
+     *  notification) without touching an active Telecom connection. */
+    private void stopNativeRingingSurfaces() {
+        RingingAlert.stop();
+        try {
+            stopService(new Intent(this, IncomingCallService.class));
+        } catch (Exception ignored) {}
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(9272);
+        } catch (Exception ignored) {}
+    }
+
     private void handleCallIntent(Intent intent) {
         if (intent == null || intent.getExtras() == null) return;
         try {
             String callControl = intent.getStringExtra("callControl");
             String callId = intent.getStringExtra("callId");
+            if (callId != null && !callId.isEmpty()) {
+                savePendingCall(intent);
+                // Answer/decline actions must silence native ringing-now
+                // (the FGS keeps ringing until explicitly stopped).
+                if (intent.getBooleanExtra("autoAnswer", false) || callControl != null) {
+                    stopNativeRingingSurfaces();
+                }
+            }
             if (callControl != null && callId != null && !callId.isEmpty()) {
                 JSONObject detail = new JSONObject();
                 detail.put("action", callControl);
