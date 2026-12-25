@@ -78,7 +78,41 @@ async function loadTrimmedMaster() {
   return trimmed
 }
 
-const master = await loadTrimmedMaster()
+const trimmedMaster = await loadTrimmedMaster()
+
+// Polished metallic gold border following the tile's rounded corners
+// (measured corner radius ≈ 31.7% of width). Layered strokes — bronze
+// shadow base, gold body, champagne highlight, inner separation line —
+// give the refined bevelled 3D edge. Applied at master resolution so the
+// thickness stays proportional at every output size. The saved master
+// (logo-source.png) stays borderless; derivatives get the border.
+async function addGoldBorder(trimmed) {
+  const meta = await sharp(trimmed).metadata()
+  const w = meta.width, h = meta.height
+  const r = Math.round(w * 0.317)
+  const rect = (inset, stroke, sw, opacity = 1) =>
+    `<rect x="${inset}" y="${inset}" width="${w - inset * 2}" height="${h - inset * 2}" rx="${Math.max(0, r - inset)}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="${opacity}"/>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+  <defs>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF3C4"/><stop offset="25%" stop-color="#F1D27B"/>
+      <stop offset="48%" stop-color="#C9A227"/><stop offset="66%" stop-color="#F6E27A"/>
+      <stop offset="85%" stop-color="#A97E1C"/><stop offset="100%" stop-color="#E9CE7A"/>
+    </linearGradient>
+    <linearGradient id="goldHi" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFEF5"/><stop offset="50%" stop-color="#FBE9A7"/><stop offset="100%" stop-color="#EAD27C"/>
+    </linearGradient>
+  </defs>
+  ${rect(6, '#6E5518', 10, 0.9)}
+  ${rect(10, 'url(#gold)', 11)}
+  ${rect(14.5, 'url(#goldHi)', 3.5, 0.95)}
+  ${rect(18, 'rgba(58,38,4,0.5)', 2.5)}
+</svg>`
+  const overlay = await sharp(Buffer.from(svg)).png().toBuffer()
+  return sharp(trimmed).composite([{ input: overlay, left: 0, top: 0 }]).png().toBuffer()
+}
+
+const master = await addGoldBorder(trimmedMaster)
 
 // Navy gradient approximating the artwork's squircle field (maskable/Apple
 // backdrops and splash screens blend into the icon's own navy).
