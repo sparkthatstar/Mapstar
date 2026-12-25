@@ -139,6 +139,14 @@ export function openNativeBatterySettings() {
   } catch {}
 }
 
+/** Diagnostic: ring via the native foreground-service surface (same path as
+ *  a closed-app FCM call) without needing a second device/server push. */
+export function testNativeRing() {
+  try {
+    ;(window as any).MapstarNative?.testIncomingRing?.()
+  } catch {}
+}
+
 export async function initNativeCalling(userId?: string): Promise<boolean> {
   if (!isNativePlatform()) return false
   nativeCurrentUserId = userId

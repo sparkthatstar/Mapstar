@@ -36,7 +36,7 @@ import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { subscribeUserToPush } from '@/lib/notifications'
-import { getNativeAppVersion, openNativeBatterySettings } from '@/lib/native-calls'
+import { getNativeAppVersion, openNativeBatterySettings, testNativeRing } from '@/lib/native-calls'
 
 // Direct APK download for the native Android app. Defaults to the APK served
 // from this site at /downloads/mapstar.apk (built via Android Studio — see
@@ -974,13 +974,22 @@ export default function SettingsView({
             calls ring over the lock screen.
           </p>
           {nativeAppVersion && (
-            <button
-              type="button"
-              onClick={() => openNativeBatterySettings()}
-              className="text-[11px] font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline cursor-pointer"
-            >
-              Not ringing when the app is closed? Tap here to allow background ringing (battery exemption)
-            </button>
+            <div className="flex flex-col items-start gap-1.5">
+              <button
+                type="button"
+                onClick={() => openNativeBatterySettings()}
+                className="text-[11px] font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline cursor-pointer"
+              >
+                Not ringing when the app is closed? Tap here to allow background ringing (battery exemption)
+              </button>
+              <button
+                type="button"
+                onClick={() => testNativeRing()}
+                className="text-[11px] font-semibold text-[#5F7291] dark:text-slate-400 hover:underline cursor-pointer"
+              >
+                Test incoming ring — tap, then lock your phone
+              </button>
+            </div>
           )}
         </div>
       </div>

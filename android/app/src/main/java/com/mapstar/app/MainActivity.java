@@ -5,6 +5,8 @@ import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.net.Uri;
 import android.os.Build;
@@ -80,6 +82,32 @@ public class MainActivity extends BridgeActivity {
                         startActivity(fallback);
                     } catch (Exception ignored) {}
                 }
+            });
+        }
+
+        /** Diagnostic: exercise the exact closed-app ringing surface
+         *  (foreground service + full-screen intent + RingingAlert) without
+         *  needing a second phone/server push. Auto-stops after 20s. */
+        @JavascriptInterface
+        public void testIncomingRing() {
+            runOnUiThread(() -> {
+                try {
+                    Intent service = new Intent(MainActivity.this, IncomingCallService.class);
+                    service.putExtra("callId", "test-ring");
+                    service.putExtra("callerName", "Mapstar test call");
+                    service.putExtra("channelId", "");
+                    service.putExtra("video", "false");
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(service);
+                    } else {
+                        startService(service);
+                    }
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                        try {
+                            stopService(new Intent(MainActivity.this, IncomingCallService.class));
+                        } catch (Exception ignored) {}
+                    }, 20000);
+                } catch (Exception ignored) {}
             });
         }
 
