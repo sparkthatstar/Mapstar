@@ -567,7 +567,7 @@ export default function GroupMessageBubble({
                 <Clock className="h-3 w-3 animate-pulse" />
               ) : message.readByAll ? (
                 <CheckCheck
-                  className="h-3.5 w-3.5 text-sky-200"
+                  className="h-3.5 w-3.5 text-[#53BDEB]"
                   aria-label={`Read by all ${message.totalOthers} members`}
                 />
               ) : message.delivered ? (
@@ -821,8 +821,10 @@ function PollBlock({
   onClose: (poll: GroupPollData) => void
 }) {
   const [selected, setSelected] = useState<string[]>(poll.myVotes || [])
+  const [voting, setVoting] = useState(false)
   useEffect(() => {
     setSelected(poll.myVotes || [])
+    setVoting(false)
   }, [poll.id, poll.myVotes.join('|')])
 
   const totalVoters = Math.max(0, poll.totalVotes)
@@ -830,13 +832,23 @@ function PollBlock({
   const textMain = own ? 'text-white' : 'text-[#0F1B2D]'
   const textSub = own ? 'text-white/70' : 'text-[#5F7291]'
 
-  const handleClick = (optionId: string) => {
-    if (poll.closed) return
+  const handleClick = async (optionId: string) => {
+    if (poll.closed || voting) return
+    let next: string[]
     if (!poll.allowsMultiple) {
-      onVote(poll.id, [optionId])
-      return
+      next = poll.myVotes.includes(optionId) ? [] : [optionId]
+    } else {
+      next = selected.includes(optionId)
+        ? selected.filter((id) => id !== optionId)
+        : [...selected, optionId]
     }
-    setSelected((prev) => (prev.includes(optionId) ? prev.filter((id) => id !== optionId) : [...prev, optionId]))
+    setSelected(next)
+    setVoting(true)
+    try {
+      await Promise.resolve(onVote(poll.id, next))
+    } finally {
+      setVoting(false)
+    }
   }
 
   const dirty =

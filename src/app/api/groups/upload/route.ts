@@ -17,7 +17,35 @@ const IMAGE_TYPES = new Set([
   'image/avif',
   'image/gif',
 ])
-const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime'])
+const VIDEO_TYPES = new Set([
+  'video/mp4',
+  'video/x-m4v',
+  'video/webm',
+  'video/quicktime',
+  'video/x-matroska',
+  'video/x-msvideo',
+  'video/avi',
+  'video/3gpp',
+  'video/3gpp2',
+  'video/ogg',
+  'video/mpeg',
+  'video/mp2t',
+  'video/x-flv',
+  'video/x-ms-wmv',
+])
+const VIDEO_EXTS = new Set(['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', '3gp', '3g2', 'ogv', 'mpeg', 'mpg', 'ts', 'flv', 'wmv'])
+const BLOCKED_FILE_TYPES = new Set([
+  'text/html',
+  'application/xhtml+xml',
+  'image/svg+xml',
+  'application/javascript',
+  'text/javascript',
+  'application/x-msdownload',
+  'application/x-msdos-program',
+  'application/x-sh',
+  'application/x-executable',
+])
+const BLOCKED_FILE_EXTS = new Set(['exe', 'bat', 'cmd', 'com', 'msi', 'sh', 'html', 'htm', 'svg', 'js', 'mjs', 'vbs', 'ps1'])
 const AUDIO_TYPES = new Set([
   'audio/mpeg',
   'audio/mp3',
@@ -93,7 +121,7 @@ export async function POST(req: NextRequest) {
     let kind = declaredKind
     if (!kind) {
       if (IMAGE_TYPES.has(contentType)) kind = contentType === 'image/gif' ? 'gif' : 'image'
-      else if (VIDEO_TYPES.has(contentType)) kind = 'video'
+      else if (VIDEO_TYPES.has(contentType) || contentType.startsWith('video/') || VIDEO_EXTS.has(ext)) kind = 'video'
       else if (AUDIO_TYPES.has(contentType)) kind = 'audio'
       else kind = 'file'
     }
@@ -114,8 +142,8 @@ export async function POST(req: NextRequest) {
           throw new GroupApiError('Unsupported image type. Use JPEG, PNG, WebP, AVIF or GIF.', 415)
         }
       } else if (kind === 'video') {
-        if (!VIDEO_TYPES.has(contentType)) {
-          throw new GroupApiError('Unsupported video type. Use MP4, WebM or MOV.', 415)
+        if (!VIDEO_TYPES.has(contentType) && !contentType.startsWith('video/') && !VIDEO_EXTS.has(ext)) {
+          throw new GroupApiError('Unsupported video type. Use MP4, WebM, MOV, MKV, AVI, M4V or 3GP.', 415)
         }
       } else if (kind === 'audio') {
         if (!AUDIO_TYPES.has(contentType)) {
@@ -123,8 +151,8 @@ export async function POST(req: NextRequest) {
         }
       } else {
         kind = 'file'
-        if (!FILE_TYPES.has(contentType)) {
-          throw new GroupApiError('Unsupported file type. Share documents, PDFs, text or ZIP archives.', 415)
+        if (BLOCKED_FILE_TYPES.has(contentType) || BLOCKED_FILE_EXTS.has(ext)) {
+          throw new GroupApiError('Executable or active web files cannot be shared for security reasons.', 415)
         }
       }
     }
@@ -139,8 +167,11 @@ export async function POST(req: NextRequest) {
     if (file.size === 0) throw new GroupApiError('That file is empty.', 400)
 
     const buffer = Buffer.from(await file.arrayBuffer())
-    if (!matchesMediaSignature(buffer, contentType)) {
+    if (kind !== 'file' && !contentType.startsWith('video/') && !matchesMediaSignature(buffer, contentType)) {
       throw new GroupApiError('File contents do not match the declared media type.', 415)
+    }
+    if (kind === 'video' && contentType !== 'application/octet-stream' && !matchesMediaSignature(buffer, contentType)) {
+      throw new GroupApiError('File contents do not match the declared video type.', 415)
     }
     const safeFileName =
       typeof file.name === 'string' && file.name.trim()

@@ -1050,7 +1050,7 @@ export default function GroupComposer({
       <input
         ref={videoInputRef}
         type="file"
-        accept="video/mp4,video/webm,video/quicktime"
+        accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.3gp,.3g2,.ogv,.mpeg,.mpg,.ts,.flv,.wmv"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0]
@@ -1061,7 +1061,6 @@ export default function GroupComposer({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar,.7z,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/csv,application/zip"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0]

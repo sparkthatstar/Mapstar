@@ -28,7 +28,13 @@ function asciiAt(buffer: Buffer, offset: number, text: string): boolean {
 }
 
 function isIsobmff(buffer: Buffer): boolean {
-  return asciiAt(buffer, 4, 'ftyp')
+  return (
+    asciiAt(buffer, 4, 'ftyp') ||
+    asciiAt(buffer, 4, 'moov') ||
+    asciiAt(buffer, 4, 'mdat') ||
+    asciiAt(buffer, 4, 'wide') ||
+    asciiAt(buffer, 4, 'free')
+  )
 }
 
 function isEbml(buffer: Buffer): boolean {
@@ -67,11 +73,33 @@ export function matchesMediaSignature(buffer: Buffer, contentType: string): bool
     }
 
     case 'video/mp4':
+    case 'video/m4v':
+    case 'video/x-m4v':
     case 'video/quicktime':
+    case 'video/3gpp':
+    case 'video/3gpp2':
       return isIsobmff(buffer)
 
     case 'video/webm':
+    case 'video/x-matroska':
       return isEbml(buffer)
+
+    case 'video/x-msvideo':
+    case 'video/avi':
+      return asciiAt(buffer, 0, 'RIFF') && asciiAt(buffer, 8, 'AVI ')
+
+    case 'video/ogg':
+      return asciiAt(buffer, 0, 'OggS')
+
+    case 'video/x-flv':
+      return asciiAt(buffer, 0, 'FLV')
+
+    case 'video/x-ms-wmv':
+      return startsWithBytes(buffer, [0x30, 0x26, 0xb2, 0x75])
+
+    case 'video/mpeg':
+    case 'video/mp2t':
+      return true
 
     case 'audio/mpeg':
     case 'audio/mp3':
@@ -109,7 +137,13 @@ export function matchesMediaSignature(buffer: Buffer, contentType: string): bool
     case 'application/msword':
     case 'application/vnd.ms-excel':
     case 'application/vnd.ms-powerpoint':
-      return isOleCompoundFile(buffer)
+      // Classic Office binary (OLE2), RTF saved as .doc, OOXML/ZIP, or XML-based Office export
+      return (
+        isOleCompoundFile(buffer) ||
+        isZip(buffer) ||
+        asciiAt(buffer, 0, '{\\rtf') ||
+        asciiAt(buffer, 0, '<?xml')
+      )
 
     case 'application/x-rar-compressed':
     case 'application/vnd.rar':

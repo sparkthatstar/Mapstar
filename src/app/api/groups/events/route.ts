@@ -196,6 +196,7 @@ export async function POST(req: NextRequest) {
         pushUrl: `/?group=${groupId}&message=${message.id}`,
       })
 
+      await broadcastGroupPoke(groupId, 'messages')
       const members = await getGroupMembers(groupId)
       return NextResponse.json({
         message: serializeGroupMessage(message, { userId, members }),

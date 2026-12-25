@@ -87,13 +87,20 @@ export async function GET(req: NextRequest) {
     const now = new Date()
     const members = await getGroupMembers(groupId)
 
-    // Touch presence + delivery receipt for this member.
-    await db.groupMember
-      .update({
-        where: { id: membership.id },
-        data: { lastSeenAt: now, lastDeliveredAt: now },
-      })
-      .catch(() => {})
+    // Touch presence + delivery receipt for this member, and purge expired disappearing messages.
+    await Promise.all([
+      db.groupMember
+        .update({
+          where: { id: membership.id },
+          data: { lastSeenAt: now, lastDeliveredAt: now },
+        })
+        .catch(() => {}),
+      db.groupMessage
+        .deleteMany({
+          where: { groupId, expiresAt: { lte: now } },
+        })
+        .catch(() => {}),
+    ])
 
     if (action === 'list') {
       const around = searchParams.get('around')

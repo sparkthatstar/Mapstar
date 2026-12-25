@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Crown,
   Download,
   FileText,
   Image as ImageIcon,
@@ -81,6 +82,8 @@ const NOTIFICATION_OPTIONS = [
 
 const DISAPPEARING_OPTIONS = [
   { value: 0, label: 'Off' },
+  { value: 60, label: '1 minute' },
+  { value: 300, label: '5 minutes' },
   { value: 3600, label: '1 hour' },
   { value: 86400, label: '24 hours' },
   { value: 604800, label: '7 days' },
@@ -115,6 +118,7 @@ export default function GroupInfoPanel({
   const [busy, setBusy] = useState<string | null>(null)
 
   // Members tab local state
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   const [labelEditing, setLabelEditing] = useState<string | null>(null)
   const [labelValue, setLabelValue] = useState('')
   const [inviteExpiry, setInviteExpiry] = useState('168')
@@ -239,6 +243,29 @@ export default function GroupInfoPanel({
       await refreshDetail()
     } catch (err: any) {
       onToast(err?.message || 'Could not update role.', 'err')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const transferOwnership = async (targetUserId: string, name: string) => {
+    if (
+      !window.confirm(
+        `Transfer ownership of "${detail.name}" to ${name}? They will become the group owner and an admin.`
+      )
+    )
+      return
+    setBusy(`owner-${targetUserId}`)
+    try {
+      await apiJson('/api/groups', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'transfer-ownership', groupId, userId: targetUserId }),
+      })
+      onToast(`Group ownership transferred to ${name}.`)
+      setSelectedMemberId(null)
+      await refreshDetail()
+    } catch (err: any) {
+      onToast(err?.message || 'Could not transfer ownership.', 'err')
     } finally {
       setBusy(null)
     }
@@ -803,10 +830,29 @@ export default function GroupInfoPanel({
                 <div className="space-y-1.5">
                   {detail.members.map((m) => {
                     const isSelf = m.userId === loginId
+                    const isOwner = m.userId === detail.createdById
                     const canLabel = detail.isAdmin || isSelf
+                    const canManage = detail.isAdmin && !isSelf
+                    const canTransfer =
+                      canManage &&
+                      (detail.createdById === loginId ||
+                        !detail.members.some((mem) => mem.userId === detail.createdById && mem.role === 'ADMIN'))
+                    const hasActions = canLabel || canManage
+                    const isExpanded = selectedMemberId === m.userId
+
                     return (
-                      <div key={m.id} className="rounded-2xl border border-[#EDF3FD] bg-white p-2 hover:border-[#DCE7F7] transition">
-                        <div className="flex items-center gap-2">
+                      <div
+                        key={m.id}
+                        className={`rounded-2xl border bg-white p-2.5 transition ${
+                          isExpanded ? 'border-[#3B6FE0] ring-1 ring-[#3B6FE0]/20' : 'border-[#EDF3FD] hover:border-[#DCE7F7]'
+                        }`}
+                      >
+                        <div
+                          onClick={() => {
+                            if (hasActions) setSelectedMemberId(isExpanded ? null : m.userId)
+                          }}
+                          className={`flex items-center gap-2.5 ${hasActions ? 'cursor-pointer' : ''}`}
+                        >
                           <GroupAvatar
                             name={m.name}
                             avatarUrl={m.avatarUrl}
@@ -816,10 +862,15 @@ export default function GroupInfoPanel({
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[11.5px] font-bold text-[#0F1B2D] truncate max-w-[140px]">
+                              <span className="text-[12px] font-bold text-[#0F1B2D] truncate max-w-[140px]">
                                 {m.name}
                                 {isSelf ? ' (you)' : ''}
                               </span>
+                              {isOwner && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 text-[8px] font-extrabold uppercase">
+                                  <Crown className="h-2.5 w-2.5" /> Owner
+                                </span>
+                              )}
                               {m.role === 'ADMIN' && (
                                 <span className="inline-flex items-center gap-0.5 rounded-full bg-[#FFF6D6] text-[#8a6d12] border border-[#E9D48A] px-1.5 py-0.5 text-[8px] font-extrabold uppercase">
                                   <ShieldCheck className="h-2.5 w-2.5" /> Admin
@@ -836,14 +887,54 @@ export default function GroupInfoPanel({
                                 </span>
                               )}
                             </div>
-                            <div className="text-[9.5px] text-[#5F7291] flex items-center gap-1.5 mt-0.5">
+                            <div className="text-[10px] text-[#5F7291] flex items-center gap-1.5 mt-0.5">
                               <span className={m.online ? 'text-emerald-600 font-bold' : ''}>
                                 {m.typing ? 'typing…' : m.online ? 'Online' : 'Offline'}
                               </span>
                               <span>· joined {formatListTime(m.joinedAt)}</span>
+                              {hasActions && !isExpanded && (
+                                <span className="text-[#3B6FE0] font-semibold">· Tap for options</span>
+                              )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-0.5 shrink-0">
+                        </div>
+
+                        {isExpanded && hasActions && (
+                          <div className="mt-2.5 pt-2.5 border-t border-[#EDF3FD] flex flex-wrap gap-1.5">
+                            {canManage && (
+                              m.role === 'ADMIN' ? (
+                                <button
+                                  type="button"
+                                  disabled={busy === `role-${m.userId}`}
+                                  onClick={() => setRole(m.userId, 'MEMBER')}
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 text-[11px] font-bold text-amber-800 transition disabled:opacity-50 cursor-pointer"
+                                >
+                                  <ArrowDownCircle className="h-3.5 w-3.5" />
+                                  Dismiss as admin
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busy === `role-${m.userId}`}
+                                  onClick={() => setRole(m.userId, 'ADMIN')}
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition disabled:opacity-50 cursor-pointer"
+                                >
+                                  <ShieldCheck className="h-3.5 w-3.5" />
+                                  Make group admin
+                                </button>
+                              )
+                            )}
+                            {canTransfer && (
+                              <button
+                                type="button"
+                                disabled={busy === `owner-${m.userId}`}
+                                onClick={() => transferOwnership(m.userId, m.name)}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 text-[11px] font-bold text-indigo-700 transition disabled:opacity-50 cursor-pointer"
+                              >
+                                <Crown className="h-3.5 w-3.5" />
+                                Transfer ownership
+                              </button>
+                            )}
                             {canLabel && (
                               <button
                                 type="button"
@@ -851,48 +942,25 @@ export default function GroupInfoPanel({
                                   setLabelEditing(labelEditing === m.userId ? null : m.userId)
                                   setLabelValue(m.label || '')
                                 }}
-                                title={m.label ? 'Edit label' : 'Add custom label'}
-                                className="h-7 w-7 rounded-lg hover:bg-[#F6F9FF] text-[#5F7291] hover:text-[#3B6FE0] flex items-center justify-center cursor-pointer"
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-[#F6F9FF] hover:bg-[#EDF3FD] border border-[#DCE7F7] px-3 py-1.5 text-[11px] font-bold text-[#3B6FE0] transition cursor-pointer"
                               >
-                                <Pencil className="h-3 w-3" />
+                                <Pencil className="h-3.5 w-3.5" />
+                                {m.label ? 'Edit label' : 'Add label'}
                               </button>
                             )}
-                            {detail.isAdmin && !isSelf && (
-                              <>
-                                {m.role === 'ADMIN' ? (
-                                  <button
-                                    type="button"
-                                    disabled={busy === `role-${m.userId}`}
-                                    onClick={() => setRole(m.userId, 'MEMBER')}
-                                    title="Demote to member"
-                                    className="h-7 w-7 rounded-lg hover:bg-amber-50 text-[#5F7291] hover:text-amber-700 flex items-center justify-center disabled:opacity-50 cursor-pointer"
-                                  >
-                                    <ArrowDownCircle className="h-3.5 w-3.5" />
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={busy === `role-${m.userId}`}
-                                    onClick={() => setRole(m.userId, 'ADMIN')}
-                                    title="Promote to admin"
-                                    className="h-7 w-7 rounded-lg hover:bg-emerald-50 text-[#5F7291] hover:text-emerald-700 flex items-center justify-center disabled:opacity-50 cursor-pointer"
-                                  >
-                                    <ArrowUpCircle className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  disabled={busy === `remove-${m.userId}`}
-                                  onClick={() => removeMember(m.userId, m.name)}
-                                  title="Remove from group"
-                                  className="h-7 w-7 rounded-lg hover:bg-rose-50 text-[#5F7291] hover:text-rose-600 flex items-center justify-center disabled:opacity-50 cursor-pointer"
-                                >
-                                  <UserMinus className="h-3.5 w-3.5" />
-                                </button>
-                              </>
+                            {canManage && (
+                              <button
+                                type="button"
+                                disabled={busy === `remove-${m.userId}`}
+                                onClick={() => removeMember(m.userId, m.name)}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 text-[11px] font-bold text-rose-700 transition disabled:opacity-50 cursor-pointer"
+                              >
+                                <UserMinus className="h-3.5 w-3.5" />
+                                Remove from group
+                              </button>
                             )}
                           </div>
-                        </div>
+                        )}
                         {labelEditing === m.userId && (
                           <div className="mt-2 flex items-center gap-1.5">
                             <input
