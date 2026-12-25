@@ -181,6 +181,8 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         sResumed = true;
+        // Revive the call watcher on every foreground return (idempotent).
+        startCallWatchService();
     }
 
     @Override
@@ -251,17 +253,7 @@ public class MainActivity extends BridgeActivity {
     /** Start the persistent incoming-call watcher if a device token from a
      *  previous login is stored. Safe to call repeatedly. */
     private void startCallWatchService() {
-        try {
-            SharedPreferences prefs = getSharedPreferences("mapstar_call_service", MODE_PRIVATE);
-            String token = prefs.getString("deviceToken", null);
-            if (token == null || token.isEmpty()) return;
-            Intent intent = new Intent(this, PersistentCallService.class);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(intent);
-            } else {
-                startService(intent);
-            }
-        } catch (Exception ignored) {}
+        PersistentCallService.start(this);
     }
 
     private void handleCallIntent(Intent intent) {

@@ -5,6 +5,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
@@ -48,6 +49,23 @@ public class PersistentCallService extends Service {
     private static final String ENDPOINT = "https://mapstar1.vercel.app/api/native/incoming";
     private static final long POLL_MS = 8000L;
     private static final long MAX_BACKOFF_MS = 60000L;
+
+    /** Start the watcher if a login credential is stored. Safe to call from
+     *  anywhere (activity, FCM service, boot receiver); failures are
+     *  swallowed — callers have other revival paths. */
+    public static void start(Context context) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
+            String token = prefs.getString("deviceToken", null);
+            if (token == null || token.isEmpty()) return;
+            Intent intent = new Intent(context, PersistentCallService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent);
+            } else {
+                context.startService(intent);
+            }
+        } catch (Exception ignored) {}
+    }
 
     private HandlerThread thread;
     private Handler handler;

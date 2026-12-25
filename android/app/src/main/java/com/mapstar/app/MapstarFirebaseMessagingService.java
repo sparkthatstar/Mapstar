@@ -48,6 +48,10 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
+        // Any push arrival is also a chance to revive the persistent
+        // watcher if the OEM killed it (start() is a no-op without a
+        // stored credential and idempotent when already running).
+        PersistentCallService.start(this);
         Map<String, String> data = message.getData();
         String callId = data.get("callId");
         String title = message.getNotification() != null ? message.getNotification().getTitle() : data.get("title");
