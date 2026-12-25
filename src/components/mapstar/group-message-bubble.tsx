@@ -63,7 +63,7 @@ export interface BubbleHandlers {
   onForward: (m: GroupMessage) => void
   onPin: (m: GroupMessage, pinned: boolean) => void
   onAnnounce: (m: GroupMessage, announcement: boolean) => void
-  onVote: (pollId: string, optionIds: string[]) => void
+  onVote: (pollId: string, optionIds: string[]) => Promise<boolean>
   onClosePoll: (poll: GroupPollData) => void
   onRsvp: (eventId: string, status: 'GOING' | 'MAYBE' | 'NOT_GOING') => void
   onCheckin: (eventId: string, userId: string, checkedIn: boolean) => void
@@ -817,7 +817,7 @@ function PollBlock({
   own: boolean
   userId: string
   isAdmin: boolean
-  onVote: (pollId: string, optionIds: string[]) => void
+  onVote: (pollId: string, optionIds: string[]) => Promise<boolean>
   onClose: (poll: GroupPollData) => void
 }) {
   const [selected, setSelected] = useState<string[]>(poll.myVotes || [])
@@ -842,10 +842,27 @@ function PollBlock({
         ? selected.filter((id) => id !== optionId)
         : [...selected, optionId]
     }
+    const previous = selected
     setSelected(next)
     setVoting(true)
     try {
-      await Promise.resolve(onVote(poll.id, next))
+      const ok = await onVote(poll.id, next)
+      if (ok === false) setSelected(previous)
+    } catch {
+      setSelected(previous)
+    } finally {
+      setVoting(false)
+    }
+  }
+
+  const handleSubmit = async () => {
+    if (poll.closed || voting || selected.length === 0) return
+    setVoting(true)
+    try {
+      const ok = await onVote(poll.id, selected)
+      if (ok === false) setSelected(poll.myVotes || [])
+    } catch {
+      setSelected(poll.myVotes || [])
     } finally {
       setVoting(false)
     }
@@ -929,8 +946,8 @@ function PollBlock({
           {poll.allowsMultiple && !poll.closed && (
             <button
               type="button"
-              disabled={!dirty || selected.length === 0}
-              onClick={() => onVote(poll.id, selected)}
+              disabled={!dirty || selected.length === 0 || voting}
+              onClick={handleSubmit}
               className={`rounded-lg px-2 py-1 text-[9.5px] font-extrabold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 own ? 'bg-[#C9A227] text-[#1c1503]' : 'bg-[#3B6FE0] text-white'
               }`}

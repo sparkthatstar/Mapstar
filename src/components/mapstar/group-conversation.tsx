@@ -564,8 +564,10 @@ export default function GroupConversation({
         body: JSON.stringify({ action: 'vote', groupId, pollId, optionIds }),
       })
       if (data?.message) replaceMessage(data.message)
+      return true
     } catch (err: any) {
       onToast(err?.message || 'Could not record your vote.', 'err')
+      return false
     }
   }
 

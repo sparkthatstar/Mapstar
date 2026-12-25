@@ -821,8 +821,10 @@ export default function ChatView({
         const data = await res.json()
         if (data.dms && Array.isArray(data.dms)) {
           setDms((prev) => {
+            const prevByChannel = new Map(prev.map((d) => [d.channelId, d]))
             const map = new Map<string, UserDM>()
             data.dms.forEach((d: any) => {
+              const existing = prevByChannel.get(d.channelId)
               map.set(d.channelId, {
                 id: d.channelId,
                 name: d.name,
@@ -831,8 +833,14 @@ export default function ChatView({
                 otherUserId: d.otherUserId,
                 phone: d.phone,
                 verified: d.verified,
+                avatarUrl: d.avatarUrl,
+                unread: Boolean(d.unread),
+                lastMessageFromMe: Boolean(d.lastMessageFromMe),
+                lastMessageStatus: d.lastMessageStatus,
                 lastMessage: d.lastMessage,
                 lastTime: d.lastTime ? new Date(d.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Active',
+                listingId: d.listingId ?? existing?.listingId,
+                listingTitle: d.listingTitle ?? existing?.listingTitle,
               })
             })
             prev.forEach((d) => {

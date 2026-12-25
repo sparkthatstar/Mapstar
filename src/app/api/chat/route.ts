@@ -104,37 +104,53 @@ async function upsertDmReceipt(
 ): Promise<void> {
   if (!channelId.startsWith('dm-') || !userId) return
   const receiptChannelId = `dmr-${channelId}`
+  const receiptId = `${receiptChannelId}-${userId}`
   const nowIso = new Date().toISOString()
+  const serializeReceipt = (deliveredAt: string, readAt: string | null) =>
+    `[DM_RECEIPT:${JSON.stringify({ deliveredAt, readAt })}]`
   try {
-    const existing = await db.chatMessage.findFirst({
-      where: { channelId: receiptChannelId, senderId: userId },
-      select: { id: true, content: true },
-    })
-    let deliveredAt = nowIso
-    let readAt: string | null = mode === 'read' ? nowIso : null
-    if (existing) {
-      const parsed = extractBracketJson(existing.content, 'DM_RECEIPT')
-      if (parsed?.deliveredAt) {
-        deliveredAt = nowIso
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await db.$transaction(
+          async (tx) => {
+            let row = await tx.chatMessage.findFirst({
+              where: { channelId: receiptChannelId, senderId: userId },
+              select: { id: true, content: true },
+            })
+            if (!row) {
+              // Deterministic id makes concurrent first receipts collapse into a
+              // single row via the primary key instead of creating duplicates.
+              await tx.chatMessage.upsert({
+                where: { id: receiptId },
+                create: {
+                  id: receiptId,
+                  channelId: receiptChannelId,
+                  senderId: userId,
+                  senderName: 'Receipt',
+                  content: serializeReceipt(nowIso, mode === 'read' ? nowIso : null),
+                },
+                update: {},
+              })
+              row = await tx.chatMessage.findUnique({
+                where: { id: receiptId },
+                select: { id: true, content: true },
+              })
+            }
+            if (!row) return
+            const parsed = extractBracketJson(row.content, 'DM_RECEIPT')
+            const readAt = mode === 'read' ? nowIso : parsed?.readAt || null
+            await tx.chatMessage.update({
+              where: { id: row.id },
+              data: { content: serializeReceipt(nowIso, readAt) },
+            })
+          },
+          { isolationLevel: 'Serializable' }
+        )
+        return
+      } catch (err: any) {
+        if ((err?.code === 'P2034' || err?.code === 'P2002') && attempt < 2) continue
+        break
       }
-      if (mode === 'delivered' && parsed?.readAt) {
-        readAt = parsed.readAt
-      }
-      await db.chatMessage.update({
-        where: { id: existing.id },
-        data: {
-          content: `[DM_RECEIPT:${JSON.stringify({ deliveredAt, readAt })}]`,
-        },
-      })
-    } else {
-      await db.chatMessage.create({
-        data: {
-          channelId: receiptChannelId,
-          senderId: userId,
-          senderName: 'Receipt',
-          content: `[DM_RECEIPT:${JSON.stringify({ deliveredAt, readAt })}]`,
-        },
-      })
     }
   } catch {
     // Non-fatal: receipt tracking should never break chat loading

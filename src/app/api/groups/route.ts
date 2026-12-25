@@ -17,6 +17,8 @@ import {
 import { getGroupDetail, onlineWindowStart } from '@/lib/group-serializers'
 import { pushUsersDirectly, sendGroupNotifications } from '@/lib/group-notify'
 import { processDueEventReminders } from '@/lib/group-reminders'
+import { broadcastGroupPoke } from '@/lib/group-realtime'
+import { parseGroupMediaUrl } from '@/lib/group-media'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,11 +26,27 @@ function booleanOr(value: unknown, fallback: boolean) {
   return typeof value === 'boolean' ? value : fallback
 }
 
+const AVATAR_DATA_URL_RE =
+  /^data:image\/(png|jpe?g|webp|gif|avif);base64,([A-Za-z0-9+/]+={0,2})$/i
+
 function safeAvatarUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const trimmed = value.trim()
   if (!trimmed) return null
-  if (trimmed.startsWith('/api/groups/media?') || trimmed.startsWith('data:image/')) return trimmed
+  if (parseGroupMediaUrl(trimmed)) return trimmed
+  if (trimmed.startsWith('data:')) {
+    const match = AVATAR_DATA_URL_RE.exec(trimmed)
+    if (!match) {
+      throw new GroupApiError('Invalid group photo. Please upload a PNG, JPEG, WebP, AVIF or GIF image.', 400)
+    }
+    const base64 = match[2]
+    const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0
+    const bytes = Math.floor((base64.length * 3) / 4) - padding
+    if (bytes <= 0 || bytes > 6 * 1024 * 1024) {
+      throw new GroupApiError('Group photo must be 6 MB or smaller.', 413)
+    }
+    return trimmed
+  }
   throw new GroupApiError('Invalid group photo. Please upload the image again.', 400)
 }
 
@@ -41,6 +59,19 @@ function systemMessageData(groupId: string, userId: string, userName: string, co
     type: 'SYSTEM' as const,
     content,
   }
+}
+
+async function pokeGroupDetail(groupId: string, extraUserIds: string[] = []) {
+  try {
+    const members = await db.groupMember.findMany({
+      where: { groupId },
+      select: { userId: true },
+    })
+    await broadcastGroupPoke(groupId, 'detail', [
+      ...members.map((m) => m.userId),
+      ...extraUserIds,
+    ])
+  } catch {}
 }
 
 export async function GET(req: NextRequest) {
@@ -477,6 +508,7 @@ export async function POST(req: NextRequest) {
 
       const freshMembership = await requireMembership(groupId, userId)
       const detail = await getGroupDetail(groupId, userId, freshMembership)
+      await pokeGroupDetail(groupId)
       return NextResponse.json({ group: detail })
     }
 
@@ -543,6 +575,7 @@ export async function POST(req: NextRequest) {
         recipientIds: admins.map((a) => a.userId),
         push: false,
       })
+      await pokeGroupDetail(groupId)
       return NextResponse.json({ success: true, left: true })
     }
 
@@ -667,6 +700,7 @@ export async function POST(req: NextRequest) {
         actorName: userName,
         recipientIds: [targetUserId],
       })
+      await pokeGroupDetail(groupId)
       const detail = await getGroupDetail(groupId, userId, await requireMembership(groupId, userId))
       return NextResponse.json({ group: detail })
     }
@@ -691,10 +725,26 @@ export async function POST(req: NextRequest) {
         throw new GroupApiError('This group has reached its member limit.', 400)
       }
       if (group.requireApproval) {
-        await db.groupJoinRequest.upsert({
+        const request = await db.groupJoinRequest.upsert({
           where: { groupId_userId: { groupId, userId } },
           update: { status: 'PENDING', reviewedAt: null, reviewedById: null },
           create: { groupId, userId, status: 'PENDING' },
+        })
+        const admins = await db.groupMember.findMany({
+          where: { groupId, role: 'ADMIN' },
+          select: { userId: true },
+        })
+        await sendGroupNotifications({
+          group,
+          type: 'JOIN_REQUEST',
+          title: `${userName} requested to join "${group.name}"`,
+          body: `${userName} wants to join the public group and is waiting for admin approval.`,
+          data: { requestId: request.id, groupId },
+          actorId: userId,
+          actorName: userName,
+          recipientIds: admins.map((a) => a.userId),
+          pushTitle: `Join request for ${group.name}`,
+          pushBody: `${userName} wants to join the group.`,
         })
         return NextResponse.json({ status: 'PENDING' })
       }
@@ -712,6 +762,20 @@ export async function POST(req: NextRequest) {
         data: systemMessageData(groupId, userId, userName, `${userName} joined the public group.`, user.role),
       })
       await db.groupChat.update({ where: { id: groupId }, data: { updatedAt: new Date() } })
+      const others = await db.groupMember.findMany({
+        where: { groupId, userId: { not: userId } },
+        select: { userId: true },
+      })
+      await sendGroupNotifications({
+        group,
+        type: 'MEMBER_JOINED',
+        title: `${userName} joined "${group.name}"`,
+        body: `${userName} joined via the public group directory.`,
+        data: { userId },
+        actorId: userId,
+        actorName: userName,
+        recipientIds: others.map((o) => o.userId),
+      })
       const detail = await getGroupDetail(groupId, userId, membership)
       return NextResponse.json({ status: 'JOINED', group: detail })
     }
@@ -749,6 +813,7 @@ export async function POST(req: NextRequest) {
         url: '/?tab=socials',
         type: 'GROUP_REMOVED',
       })
+      await pokeGroupDetail(groupId, [targetUserId])
       const detail = await getGroupDetail(groupId, userId, await requireMembership(groupId, userId))
       return NextResponse.json({ group: detail })
     }
@@ -798,6 +863,7 @@ export async function POST(req: NextRequest) {
         actorName: userName,
         recipientIds: [targetUserId],
       })
+      await pokeGroupDetail(groupId)
       const detail = await getGroupDetail(groupId, userId, await requireMembership(groupId, userId))
       return NextResponse.json({ group: detail })
     }
@@ -817,6 +883,7 @@ export async function POST(req: NextRequest) {
       const rawLabel = typeof body.label === 'string' ? body.label.trim() : ''
       const label = rawLabel ? cleanText(rawLabel, 24, 'Label') : null
       await db.groupMember.update({ where: { id: targetMembership.id }, data: { label } })
+      await pokeGroupDetail(groupId)
       return NextResponse.json({ success: true, userId: targetUserId, label })
     }
 

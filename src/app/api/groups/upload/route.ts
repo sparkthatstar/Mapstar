@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { GroupApiError, handleGroupError, requireGroupUser, requireMembership } from '@/lib/group-auth'
 import { safeExtension, uploadGroupMedia } from '@/lib/group-media'
 import { checkRateLimit } from '@/lib/rate-limit'
-import { matchesMediaSignature } from '@/lib/media-signature'
+import { inspectMediaSignature } from '@/lib/media-signature'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +19,7 @@ const IMAGE_TYPES = new Set([
 ])
 const VIDEO_TYPES = new Set([
   'video/mp4',
+  'video/m4v',
   'video/x-m4v',
   'video/webm',
   'video/quicktime',
@@ -44,8 +45,30 @@ const BLOCKED_FILE_TYPES = new Set([
   'application/x-msdos-program',
   'application/x-sh',
   'application/x-executable',
+  'application/x-shockwave-flash',
+  'application/java-archive',
 ])
-const BLOCKED_FILE_EXTS = new Set(['exe', 'bat', 'cmd', 'com', 'msi', 'sh', 'html', 'htm', 'svg', 'js', 'mjs', 'vbs', 'ps1'])
+const BLOCKED_FILE_EXTS = new Set([
+  'exe',
+  'bat',
+  'cmd',
+  'com',
+  'msi',
+  'sh',
+  'html',
+  'htm',
+  'xhtml',
+  'svg',
+  'svgz',
+  'js',
+  'mjs',
+  'vbs',
+  'ps1',
+  'jar',
+  'swf',
+  'hta',
+  'lnk',
+])
 const AUDIO_TYPES = new Set([
   'audio/mpeg',
   'audio/mp3',
@@ -57,23 +80,53 @@ const AUDIO_TYPES = new Set([
   'audio/webm',
   'audio/ogg',
 ])
-const FILE_TYPES = new Set([
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-powerpoint',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'text/plain',
-  'text/csv',
-  'application/zip',
-  'application/x-zip-compressed',
-  'application/x-rar-compressed',
-  'application/vnd.rar',
-  'application/x-7z-compressed',
-  'application/octet-stream',
-])
+
+const IMAGE_MIME_BY_EXT: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+}
+const VIDEO_MIME_BY_EXT: Record<string, string> = {
+  mp4: 'video/mp4',
+  m4v: 'video/x-m4v',
+  mov: 'video/quicktime',
+  webm: 'video/webm',
+  mkv: 'video/x-matroska',
+  avi: 'video/x-msvideo',
+  '3gp': 'video/3gpp',
+  '3g2': 'video/3gpp2',
+  ogv: 'video/ogg',
+  mpeg: 'video/mpeg',
+  mpg: 'video/mpeg',
+  ts: 'video/mp2t',
+  flv: 'video/x-flv',
+  wmv: 'video/x-ms-wmv',
+}
+const AUDIO_MIME_BY_EXT: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  webm: 'audio/webm',
+}
+const FILE_MIME_BY_EXT: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  zip: 'application/zip',
+  rar: 'application/vnd.rar',
+  '7z': 'application/x-7z-compressed',
+  txt: 'text/plain',
+  csv: 'text/csv',
+}
 
 const LIMITS: Record<string, number> = {
   image: 10 * 1024 * 1024,
@@ -115,16 +168,41 @@ export async function POST(req: NextRequest) {
 
     const declaredKind = String(formData.get('kind') || '').toLowerCase().trim()
     if (declaredKind.length > 20) throw new GroupApiError('Invalid media kind.', 400)
-    const contentType = (file.type || 'application/octet-stream').toLowerCase().split(';')[0].trim()
-    const ext = safeExtension(contentType, safeExtension(file.name || '', 'bin'))
+    const rawContentType = (file.type || '').toLowerCase().split(';')[0].trim()
+    const rawExt = safeExtension(file.name || '', 'bin')
+    const isGenericType = !rawContentType || rawContentType === 'application/octet-stream'
+    let contentType = rawContentType || 'application/octet-stream'
 
     let kind = declaredKind
     if (!kind) {
-      if (IMAGE_TYPES.has(contentType)) kind = contentType === 'image/gif' ? 'gif' : 'image'
-      else if (VIDEO_TYPES.has(contentType) || contentType.startsWith('video/') || VIDEO_EXTS.has(ext)) kind = 'video'
-      else if (AUDIO_TYPES.has(contentType)) kind = 'audio'
-      else kind = 'file'
+      if (IMAGE_TYPES.has(contentType) || IMAGE_MIME_BY_EXT[rawExt]) {
+        kind = contentType === 'image/gif' || IMAGE_MIME_BY_EXT[rawExt] === 'image/gif' ? 'gif' : 'image'
+      } else if (VIDEO_TYPES.has(contentType) || VIDEO_EXTS.has(rawExt)) {
+        kind = 'video'
+      } else if (AUDIO_TYPES.has(contentType) || AUDIO_MIME_BY_EXT[rawExt]) {
+        kind = 'audio'
+      } else {
+        kind = 'file'
+      }
     }
+
+    // Browsers/OSes sometimes report generic `application/octet-stream` (or
+    // an empty type) for real media/documents. Infer the canonical MIME type
+    // from the extension, which is then verified against the file magic bytes.
+    if (isGenericType) {
+      const inferred =
+        kind === 'video' || kind === 'gif'
+          ? kind === 'gif'
+            ? IMAGE_MIME_BY_EXT[rawExt]
+            : VIDEO_MIME_BY_EXT[rawExt]
+          : kind === 'image' || kind === 'avatar'
+          ? IMAGE_MIME_BY_EXT[rawExt]
+          : kind === 'audio'
+          ? AUDIO_MIME_BY_EXT[rawExt]
+          : FILE_MIME_BY_EXT[rawExt]
+      if (inferred) contentType = inferred
+    }
+    const ext = safeExtension(contentType, rawExt)
 
     if (kind === 'avatar') {
       if (membership.role !== 'ADMIN') {
@@ -142,7 +220,7 @@ export async function POST(req: NextRequest) {
           throw new GroupApiError('Unsupported image type. Use JPEG, PNG, WebP, AVIF or GIF.', 415)
         }
       } else if (kind === 'video') {
-        if (!VIDEO_TYPES.has(contentType) && !contentType.startsWith('video/') && !VIDEO_EXTS.has(ext)) {
+        if (!VIDEO_TYPES.has(contentType)) {
           throw new GroupApiError('Unsupported video type. Use MP4, WebM, MOV, MKV, AVI, M4V or 3GP.', 415)
         }
       } else if (kind === 'audio') {
@@ -151,7 +229,11 @@ export async function POST(req: NextRequest) {
         }
       } else {
         kind = 'file'
-        if (BLOCKED_FILE_TYPES.has(contentType) || BLOCKED_FILE_EXTS.has(ext)) {
+        if (
+          BLOCKED_FILE_TYPES.has(contentType) ||
+          BLOCKED_FILE_EXTS.has(rawExt) ||
+          BLOCKED_FILE_EXTS.has(ext)
+        ) {
           throw new GroupApiError('Executable or active web files cannot be shared for security reasons.', 415)
         }
       }
@@ -167,12 +249,17 @@ export async function POST(req: NextRequest) {
     if (file.size === 0) throw new GroupApiError('That file is empty.', 400)
 
     const buffer = Buffer.from(await file.arrayBuffer())
-    if (kind !== 'file' && !contentType.startsWith('video/') && !matchesMediaSignature(buffer, contentType)) {
+    const signature = inspectMediaSignature(buffer, contentType)
+    if (kind === 'file') {
+      // Document types with known magic bytes (PDF, Office, archives) must match;
+      // text/generic/unknown documents remain allowed and are served safely.
+      if (signature === 'invalid') {
+        throw new GroupApiError('File contents do not match the declared document type.', 415)
+      }
+    } else if (signature !== 'valid') {
       throw new GroupApiError('File contents do not match the declared media type.', 415)
     }
-    if (kind === 'video' && contentType !== 'application/octet-stream' && !matchesMediaSignature(buffer, contentType)) {
-      throw new GroupApiError('File contents do not match the declared video type.', 415)
-    }
+
     const safeFileName =
       typeof file.name === 'string' && file.name.trim()
         ? file.name.trim().replace(/[<>"'/\\\r\n\0]/g, '_').slice(0, 150)
