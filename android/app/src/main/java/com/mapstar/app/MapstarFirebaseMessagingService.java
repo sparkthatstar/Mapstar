@@ -9,7 +9,10 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.net.Uri;
+import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
+import android.telecom.VideoProfile;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -109,23 +112,33 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
 
         // Background/killed: preferred path is the Telecom self-managed
         // connection (system incoming-call UI, lock screen, Bluetooth).
-        boolean canUseTelecom =
-            ContextCompat.checkSelfPermission(this, Manifest.permission.MANAGE_OWN_CALLS) == PackageManager.PERMISSION_GRANTED;
-        if (canUseTelecom) {
-            try {
-                TelecomManager telecomManager = (TelecomManager) getSystemService(TELECOM_SERVICE);
-                if (telecomManager != null) {
-                    Bundle extras = new Bundle();
-                    extras.putString("callId", callId);
-                    extras.putString("callerName", callerName);
-                    extras.putString("channelId", channelId);
-                    extras.putString("video", video);
-                    telecomManager.addNewIncomingCall(MapstarConnectionService.getPhoneAccountHandle(this), extras);
-                    return;
-                }
-            } catch (Exception ignored) {
-                // Fall through to the foreground-service full-screen path.
+        // Always attempt it — a missing permission/account now throws and we
+        // fall through to the foreground-service path below, instead of
+        // skipping Telecom entirely on a permission check that may never be
+        // grantable via runtime request on some Android versions.
+        MapstarConnectionService.registerPhoneAccount(this);
+        try {
+            TelecomManager telecomManager = (TelecomManager) getSystemService(TELECOM_SERVICE);
+            if (telecomManager != null) {
+                PhoneAccountHandle accountHandle = MapstarConnectionService.getPhoneAccountHandle(this);
+                Bundle extras = new Bundle();
+                extras.putString("callId", callId);
+                extras.putString("callerName", callerName);
+                extras.putString("channelId", channelId);
+                extras.putString("video", video);
+                try {
+                    extras.putParcelable(
+                        TelecomManager.EXTRA_INCOMING_CALL_ADDRESS,
+                        Uri.fromParts("tel", callerName, null));
+                } catch (Exception ignored) {}
+                extras.putInt(
+                    TelecomManager.EXTRA_INCOMING_VIDEO_STATE,
+                    "true".equalsIgnoreCase(video) ? VideoProfile.STATE_BIDIRECTIONAL : VideoProfile.STATE_AUDIO_ONLY);
+                telecomManager.addNewIncomingCall(accountHandle, extras);
+                return;
             }
+        } catch (Exception ignored) {
+            // Fall through to the foreground-service full-screen path.
         }
 
         Intent service = new Intent(this, IncomingCallService.class);

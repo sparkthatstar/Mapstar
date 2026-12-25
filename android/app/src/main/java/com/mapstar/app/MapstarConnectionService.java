@@ -92,6 +92,7 @@ public class MapstarConnectionService extends ConnectionService {
         private void notifyControl(String action) {
             if (ended) return;
             ended = true;
+            RingingAlert.stop();
             if (activeConnection == this) activeConnection = null;
             try {
                 JSONObject detail = new JSONObject();
@@ -103,6 +104,7 @@ public class MapstarConnectionService extends ConnectionService {
 
         @Override
         public void onAnswer(int videoState) {
+            RingingAlert.stop();
             launchApp(true, null);
             if (getState() != STATE_ACTIVE) {
                 setActive();
@@ -160,6 +162,9 @@ public class MapstarConnectionService extends ConnectionService {
         activeConnection = connection;
         configureConnection(connection, request);
         connection.setRinging();
+        // Self-managed Telecom shows the system call UI but plays no sound —
+        // ring audibly/haptically from the native side until answered/ended.
+        RingingAlert.start(this);
         return connection;
     }
 

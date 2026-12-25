@@ -161,8 +161,13 @@ public class MainActivity extends BridgeActivity {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                if (nm != null && !nm.canUseFullScreenIntent() && !prefs.getBoolean("fsiAsked", false)) {
-                    prefs.edit().putBoolean("fsiAsked", true).apply();
+                // Re-ask at most weekly: a single declined prompt long ago
+                // shouldn't leave lock-screen full-screen ringing disabled
+                // forever, but launches shouldn't nag either.
+                long now = System.currentTimeMillis();
+                long lastAsked = prefs.getLong("fsiAskedAt", 0L);
+                if (nm != null && !nm.canUseFullScreenIntent() && now - lastAsked > 7L * 24 * 60 * 60 * 1000) {
+                    prefs.edit().putLong("fsiAskedAt", now).apply();
                     Intent fsi = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
                     fsi.setData(Uri.parse("package:" + getPackageName()));
                     startActivity(fsi);

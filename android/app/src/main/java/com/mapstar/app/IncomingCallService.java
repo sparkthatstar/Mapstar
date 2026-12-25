@@ -20,7 +20,10 @@ import androidx.core.app.NotificationCompat;
  */
 public class IncomingCallService extends Service {
 
-    private static final String CHANNEL_ID = "incoming_calls";
+    // v2: channel sound/vibration settings are immutable after creation —
+    // the v1 channel (created by older builds) kept the default ding, so the
+    // new id lets RingingAlert's looped ringtone be the only sound.
+    private static final String CHANNEL_ID = "incoming_calls_v2";
     private static final int NOTIFICATION_ID = 9271;
 
     @Override
@@ -37,6 +40,10 @@ public class IncomingCallService extends Service {
         );
         channel.setDescription("Incoming Mapstar voice and video calls");
         channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        // RingingAlert plays the looping ringtone + vibration pattern itself;
+        // keep the notification itself silent so there's no double ding.
+        channel.setSound(null, null);
+        channel.enableVibration(false);
         manager.createNotificationChannel(channel);
     }
 
@@ -46,6 +53,7 @@ public class IncomingCallService extends Service {
         String callerName = intent != null ? intent.getStringExtra("callerName") : null;
         String channelId = intent != null ? intent.getStringExtra("channelId") : null;
         boolean video = intent != null && Boolean.parseBoolean(intent.getStringExtra("video"));
+        RingingAlert.start(this);
 
         Intent launch = new Intent(this, MainActivity.class);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -99,6 +107,7 @@ public class IncomingCallService extends Service {
 
     @Override
     public void onDestroy() {
+        RingingAlert.stop();
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) manager.cancel(NOTIFICATION_ID);
         super.onDestroy();
