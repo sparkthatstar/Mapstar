@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.15",
-  "versionCode": 1015,
+  "versionName": "1.0.16",
+  "versionCode": 1016,
   "url": "https://github.com/sparkthatstar/Mapstar/releases/download/android-latest/mapstar.apk",
-  "notes": "Automated Android build 15",
-  "sha256": "0c99df1076a7819994844f58a183212f356e1039f63dc7431e9f5ea349a8fb11"
+  "notes": "Automated Android build 16",
+  "sha256": "960683036e436e0b1107b00b7bfd7c550f0ceab205113b74d05ad200f1c55f3f"
 }
