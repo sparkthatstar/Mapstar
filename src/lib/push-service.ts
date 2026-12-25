@@ -259,6 +259,33 @@ async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
   }
 
   const res = await messaging.sendEachForMulticast(message).catch(() => null)
+
+  // Record a compact delivery diagnostic per recipient (result codes only,
+  // no token values) so closed-app ringing can be debugged from the
+  // push-status endpoint instead of guessing at silent failures.
+  const results = res
+    ? res.responses.map((r) => (r.success ? 'ok' : r.error?.code || 'error'))
+    : ['send-failed']
+  console.warn('[FCM] send summary', { users: userIds, tokens: tokens.length, isCall, results: results.slice(0, 10) })
+  for (const uid of userIds) {
+    await db.chatMessage
+      .create({
+        data: {
+          channelId: 'system-fcm-diagnostics',
+          senderId: uid,
+          senderName: 'FCM diagnostic',
+          senderRole: 'MEMBER',
+          content: JSON.stringify({
+            at: new Date().toISOString(),
+            isCall,
+            tokens: tokens.length,
+            results: results.slice(0, 10),
+          }),
+        },
+      })
+      .catch(() => {})
+  }
+
   if (res) {
     const invalidTokens = tokens.filter((_, i) => {
       const r = res.responses[i]
@@ -272,6 +299,20 @@ async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
         .deleteMany({ where: { channelId: 'system-fcm-tokens', content: { in: invalidTokens } } })
         .catch(() => {})
     }
+  }
+}
+
+/** Firebase project id from the configured service account, if any.
+ *  Safe to expose (not a secret) — used to verify the service account
+ *  matches the app's google-services.json project. */
+export function getFirebaseProjectId(): string | null {
+  try {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return typeof parsed?.project_id === 'string' ? parsed.project_id : null
+  } catch {
+    return null
   }
 }
 

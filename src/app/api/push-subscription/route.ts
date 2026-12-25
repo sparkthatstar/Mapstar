@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   getVapidPublicKeyOrNull,
+  getFirebaseProjectId,
   savePushSubscription,
   removePushSubscription,
   sendPushNotification,
@@ -51,7 +52,8 @@ export async function GET(req: NextRequest) {
   // Diagnostic (signed-in users only, own data only): ?status=1 reports
   // whether server push is configured and how many devices this account has
   // registered — used to debug closed-app call ringing. Never returns secrets.
-  if (new URL(req.url).searchParams.get('status') === '1') {
+  const params = new URL(req.url).searchParams
+  if (params.get('status') === '1') {
     let user = null
     try {
       user = await getUserSession()
@@ -59,18 +61,46 @@ export async function GET(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized: User session required' }, { status: 401 })
     }
+    // Optional one-shot diagnostic: send a fake incoming-call push to this
+    // account's own devices to test the closed-app path end to end.
+    let testSent = false
+    if (params.get('sendTest') === '1') {
+      await notifyUsersOutsideApp([user.id], {
+        title: '📞 Mapstar diagnostic call',
+        body: 'Tap Answer to speak or Decline.',
+        isCall: true,
+        callId: `diag-${Date.now()}`,
+        callerName: 'Mapstar diagnostic',
+        video: false,
+        channelId: '',
+        tab: 'dms',
+      }).catch(() => {})
+      testSent = true
+    }
     const [fcmTokens, webSubscriptions, voipTokens] = await Promise.all([
       db.chatMessage.count({ where: { channelId: 'system-fcm-tokens', senderId: user.id } }).catch(() => 0),
       db.chatMessage.count({ where: { channelId: 'system-push-subscriptions', senderId: user.id } }).catch(() => 0),
       db.chatMessage.count({ where: { channelId: 'system-voip-tokens', senderId: user.id } }).catch(() => 0),
     ])
+    let lastFcmAttempt: unknown = null
+    try {
+      const row = await db.chatMessage.findFirst({
+        where: { channelId: 'system-fcm-diagnostics', senderId: user.id },
+        orderBy: { createdAt: 'desc' },
+        select: { content: true },
+      })
+      if (row) lastFcmAttempt = JSON.parse(row.content)
+    } catch {}
     return NextResponse.json({
       ok: true,
+      testSent,
       firebaseConfigured: Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()),
+      firebaseProjectId: getFirebaseProjectId(),
       vapidConfigured: getVapidPublicKeyOrNull() !== null,
       fcmTokens,
       webSubscriptions,
       voipTokens,
+      lastFcmAttempt,
     })
   }
   // Never 500 on missing env: clients treat null as "push not configured".

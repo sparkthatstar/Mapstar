@@ -35,6 +35,12 @@ public class MapstarConnectionService extends ConnectionService {
     // dismiss push (caller hung up before answer) can tear it down.
     private static volatile MapstarConnection activeConnection;
 
+    public static boolean hasActiveConnection(String callId) {
+        MapstarConnection conn = activeConnection;
+        if (conn == null) return false;
+        return callId == null || callId.isEmpty() || callId.equals(conn.callId);
+    }
+
     public static void dismissActiveCall(String callId) {
         MapstarConnection conn = activeConnection;
         if (conn == null) return;

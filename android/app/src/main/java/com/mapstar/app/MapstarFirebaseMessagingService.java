@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.net.Uri;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
@@ -146,12 +148,29 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
                     TelecomManager.EXTRA_INCOMING_VIDEO_STATE,
                     "true".equalsIgnoreCase(video) ? VideoProfile.STATE_BIDIRECTIONAL : VideoProfile.STATE_AUDIO_ONLY);
                 telecomManager.addNewIncomingCall(accountHandle, extras);
+                // addNewIncomingCall can fail *silently* on some OEMs (e.g.
+                // the self-managed calling account disabled in Phone app
+                // settings) — never creating a connection. If none
+                // materialised within 1.5s, ring via the FGS path instead.
+                final String fbCallId = callId;
+                final String fbCaller = callerName;
+                final String fbChannel = channelId;
+                final String fbVideo = video;
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (!MapstarConnectionService.hasActiveConnection(fbCallId)) {
+                        startIncomingCallServiceOrFallback(fbCallId, fbCaller, fbChannel, fbVideo);
+                    }
+                }, 1500);
                 return;
             }
         } catch (Exception ignored) {
             // Fall through to the foreground-service full-screen path.
         }
 
+        startIncomingCallServiceOrFallback(callId, callerName, channelId, video);
+    }
+
+    private void startIncomingCallServiceOrFallback(String callId, String callerName, String channelId, String video) {
         Intent service = new Intent(this, IncomingCallService.class);
         service.putExtra("callId", callId);
         service.putExtra("callerName", callerName);
