@@ -15,6 +15,8 @@ import {
   User,
   Shield,
   Loader2,
+  Minimize2,
+  Maximize2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -226,9 +228,14 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   // --------------------------------------------------------------------------
   // Clean up WebRTC peer connection and streams
   // --------------------------------------------------------------------------
+  const [isMinimized, setIsMinimized] = useState(false)
+  const [outgoingRinging, setOutgoingRinging] = useState(false)
+
   const cleanupCall = useCallback(() => {
     ringbackPlayer.stop()
     incomingRingPlayer.stop()
+    setIsMinimized(false)
+    setOutgoingRinging(false)
     candidateQueueRef.current = []
     processedSignalKeysRef.current.clear()
 
@@ -662,6 +669,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
       try {
         setCallState('OUTGOING_CALLING')
+        setOutgoingRinging(false)
         setPeerName(target.calleeName)
         setPeerRole(target.calleeRole || 'USER')
         setIsVideoCall(Boolean(target.video))
@@ -744,6 +752,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             userId: activeUser.id,
           }),
         })
+        // Offer is with the server — the callee's device is now ringing.
+        setOutgoingRinging(true)
       } catch (err: any) {
         ringbackPlayer.stop()
         // The call was already initiated server-side before setup: tell the
@@ -913,6 +923,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               onCallClosed()
             }, 1200)
             return
+          }
+          if (data.call.status === 'RINGING' && callStateRef.current === 'OUTGOING_CALLING') {
+            setOutgoingRinging(true)
           }
           if (data.call.status === 'CONNECTED') {
             ringbackPlayer.stop()
@@ -1469,7 +1482,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
       {callState !== 'IDLE' && (
-      <div className="fixed inset-0 z-50 w-full h-[100dvh] bg-gradient-to-b from-[#0D172A] via-[#0B1322] to-[#070D18] text-white flex flex-col justify-between overflow-hidden animate-in fade-in duration-200">
+      <div className={`fixed inset-0 z-50 w-full h-[100dvh] bg-gradient-to-b from-[#0D172A] via-[#0B1322] to-[#070D18] text-white overflow-hidden ${isMinimized ? 'hidden' : 'flex flex-col justify-between animate-in fade-in duration-200'}`}>
+        <button
+          type="button"
+          onClick={() => setIsMinimized(true)}
+          title="Minimize call"
+          aria-label="Minimize call"
+          className="absolute top-[max(env(safe-area-inset-top),1rem)] right-4 z-30 h-10 w-10 rounded-full bg-white/10 border border-white/15 text-white flex items-center justify-center backdrop-blur-md active:scale-95 transition"
+        >
+          <Minimize2 className="h-5 w-5" />
+        </button>
         {/* Full-screen remote video background for video calls */}
         {isVideoCall && (
           <div className="absolute inset-0 z-0 bg-black">
@@ -1521,7 +1543,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           </div>
 
           <p className="mt-1 text-sm font-semibold tracking-wide text-slate-300">
-            {callState === 'OUTGOING_CALLING' && 'Ringing...'}
+            {callState === 'OUTGOING_CALLING' && (outgoingRinging ? 'Ringing...' : 'Calling...')}
             {callState === 'INCOMING_RINGING' && 'Incoming Call...'}
             {callState === 'CONNECTING' && 'Connecting audio...'}
             {callState === 'CONNECTED' && (
@@ -1699,6 +1721,75 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           </div>
         </div>
       </div>
+      )}
+      {callState !== 'IDLE' && isMinimized && (
+        <div className="fixed inset-x-0 bottom-24 z-50 px-4 pointer-events-none">
+          <div className="pointer-events-auto max-w-md mx-auto rounded-3xl bg-[#162136]/95 backdrop-blur-md border border-white/15 px-4 py-3 shadow-2xl text-white flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsMinimized(false)}
+              title="Expand call"
+              className="flex items-center gap-3 min-w-0 flex-1 text-left"
+            >
+              <span className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-tr from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border border-white/15">
+                <User className="h-5 w-5 text-amber-100" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold">{peerName}</span>
+                <span className="block text-[11px] text-slate-300">
+                  {callState === 'INCOMING_RINGING' && 'Incoming call…'}
+                  {callState === 'OUTGOING_CALLING' && (outgoingRinging ? 'Ringing…' : 'Calling…')}
+                  {callState === 'CONNECTING' && 'Connecting…'}
+                  {callState === 'CONNECTED' && formatDuration(duration)}
+                  {callState === 'BUSY' && 'User is busy'}
+                  {callState === 'REJECTED' && 'Call declined'}
+                  {callState === 'ENDED' && 'Call ended'}
+                </span>
+              </span>
+            </button>
+            {callState === 'INCOMING_RINGING' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleAcceptCall()}
+                  title="Accept Call"
+                  aria-label="Accept Call"
+                  className="h-11 w-11 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
+                >
+                  <Phone className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRejectCall}
+                  title="Decline Call"
+                  aria-label="Decline Call"
+                  className="h-11 w-11 shrink-0 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
+                >
+                  <PhoneOff className="h-5 w-5" />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleEndCall(true)}
+                title="End Call"
+                aria-label="End Call"
+                className="h-11 w-11 shrink-0 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
+              >
+                <PhoneOff className="h-5 w-5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsMinimized(false)}
+              title="Expand call"
+              aria-label="Expand call"
+              className="h-9 w-9 shrink-0 rounded-full bg-white/10 border border-white/15 text-white flex items-center justify-center active:scale-95 transition"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       )}
     </>
   )
