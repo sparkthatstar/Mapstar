@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { randomBytes } from 'crypto'
 import { getUserSession } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
+import { matchesMediaSignature } from '@/lib/media-signature'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,12 +56,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'You must be logged in to upload media.' }, { status: 401 })
   }
 
+  const limit = await checkRateLimit(req, {
+    prefix: 'storage-upload',
+    maxAttempts: 40,
+    windowMs: 10 * 60 * 1000,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many uploads. Please wait a moment and try again.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   try {
     const formData = await req.formData()
     const file = formData.get('file') as File | null
     const type = (formData.get('type') as string) === 'video' ? 'video' : 'image'
 
-    if (!file) {
+    if (!file || typeof file === 'string') {
       return NextResponse.json({ error: 'No file provided in upload request.' }, { status: 400 })
     }
 
@@ -87,8 +103,24 @@ export async function POST(req: NextRequest) {
 
     const buffer = Buffer.from(await file.arrayBuffer())
 
+    if (buffer.length === 0) {
+      return NextResponse.json({ error: 'The uploaded file is empty.' }, { status: 400 })
+    }
+
+    if (!matchesMediaSignature(buffer, contentType)) {
+      return NextResponse.json(
+        { error: 'File contents do not match the declared media type.' },
+        { status: 415 }
+      )
+    }
+
     const fileExt = EXTENSION_BY_TYPE[contentType] || (type === 'video' ? 'mp4' : 'jpg')
-    const fileName = `${type}s/${user.id}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${fileExt}`
+    const safeOwnerId = user.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'user'
+    const fileName = `${type}s/${safeOwnerId}_${Date.now()}_${randomBytes(8).toString('hex')}.${fileExt}`
+    const safeFileName =
+      typeof file.name === 'string' && file.name.trim()
+        ? file.name.trim().replace(/[<>"'/\\\r\n\0]/g, '_').slice(0, 150)
+        : `${type}.${fileExt}`
 
     // 1. Upload directly to storage endpoint using fetch
     const supabaseUrl = getSupabaseUrl()
@@ -102,7 +134,7 @@ export async function POST(req: NextRequest) {
             apikey: supabaseKey,
             Authorization: `Bearer ${supabaseKey}`,
             'Content-Type': contentType,
-            'x-upsert': 'true',
+            'x-upsert': 'false',
           },
           body: buffer,
         })
@@ -113,7 +145,7 @@ export async function POST(req: NextRequest) {
             success: true,
             url: publicUrl,
             type,
-            name: file.name,
+            name: safeFileName,
           })
         } else {
           const errText = await res.text()
@@ -142,11 +174,11 @@ export async function POST(req: NextRequest) {
       success: true,
       url: fallbackUrl,
       type,
-      name: file.name,
+      name: safeFileName,
       fallback: true,
     })
   } catch (err: any) {
     console.error('Storage upload route error:', err)
-    return NextResponse.json({ error: err.message || 'File upload failed' }, { status: 500 })
+    return NextResponse.json({ error: 'File upload failed' }, { status: 500 })
   }
 }

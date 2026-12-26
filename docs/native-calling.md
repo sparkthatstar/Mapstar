@@ -66,12 +66,30 @@ it there **and** in Firebase/Apple configs, then run `npx cap sync`.
 5. `npx cap sync ios` after any web/config change.
 
 ### TURN (production reliability)
-The `/api/turn-credentials` endpoint works with **no env vars** (falls back to
-Cloudflare's ephemeral speed-test TURN — fine for dev, **not** a production
-guarantee). For production set real TURN in Vercel env:
-`TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` (e.g. Metered free tier or a
-self-hosted coturn with UDP+TCP+TLS URLs). The endpoint always appends the
-Cloudflare relay as an extra fallback path.
+The `/api/turn-credentials` endpoint merges relay sources in this order
+(deduped by first URL), always behind the client's STUN list:
+
+1. **Cloudflare Calls API (recommended)** — enable TURN for the account, then
+   set `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` (token permission:
+   Account → Calls → Edit; legacy `CLOUDFLARE_AUTH_EMAIL` +
+   `CLOUDFLARE_API_KEY` also supported). The server mints ephemeral
+   credentials via `POST /accounts/{id}/calls/turn/credentials` and caches
+   them until shortly before their TTL (`CLOUDFLARE_TURN_TTL`, default 86400).
+2. Static provider env: `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`.
+3. `TURN_CREDENTIALS_URL` provider endpoint returning `iceServers`.
+4. Cloudflare's public speed-test ephemeral TURN (no env needed — dev-grade
+   last resort so calls still connect with zero configuration).
+
+All sources are optional and independently fail-soft: a missing/broken
+source never breaks the endpoint, and STUN-only still works on friendly NATs.
+
+Bandwidth tracking: clients report relay candidate-pair byte counters
+(`getStats()`) during connected calls to `POST /api/call {action:'turn-usage'}`;
+Star Power → **API Management** aggregates month/30-day GB and warns when
+checkpoints (default 1/5/10/25 GB) are crossed. The same tab shows a
+0→1000+ GB billing-period bar (scale extends past 1000 GB as usage grows);
+the period auto-rolls monthly and can be reset manually there. The same tab holds the
+global TURN enable/disable toggle (`/api/admin/api-management`).
 
 ## Permissions
 

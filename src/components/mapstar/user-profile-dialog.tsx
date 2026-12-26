@@ -43,6 +43,7 @@ export interface UserProfileData {
   status?: 'ACTIVE' | 'SUSPENDED' | 'BANNED'
   suspensionReason?: string | null
   avatarUrl?: string | null
+  identityVerified?: boolean
   ninVerified?: boolean
   bvnVerified?: boolean
   createdAt?: string
@@ -127,11 +128,28 @@ export default function UserProfileDialog({
     fetch(`/api/reputation?userId=${encodeURIComponent(profileUser.id)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!cancelled && data?.profiles) {
+        if (!cancelled) {
           const map: { REAL_ESTATE?: any; CARS?: any } = {}
-          for (const p of data.profiles) {
-            if (p.category === 'REAL_ESTATE') map.REAL_ESTATE = p
-            if (p.category === 'CARS') map.CARS = p
+          // Current /api/reputation shape: credibility keyed by category.
+          const credibility = data?.credibility
+          if (credibility && typeof credibility === 'object') {
+            for (const cat of ['REAL_ESTATE', 'CARS'] as const) {
+              const source = credibility[cat]
+              if (source) {
+                map[cat] = {
+                  ...source,
+                  averageRating: source.overallRating,
+                  completedDeals: source.completedDealsCount,
+                }
+              }
+            }
+          }
+          // Legacy shape retained for compatibility with older responses.
+          if (Array.isArray(data?.profiles)) {
+            for (const p of data.profiles) {
+              if (p.category === 'REAL_ESTATE') map.REAL_ESTATE = p
+              if (p.category === 'CARS') map.CARS = p
+            }
           }
           setReputation(map)
         }
@@ -167,7 +185,9 @@ export default function UserProfileDialog({
   // messaging or calling a Mapstar Admin account.
   const isMemberBlockedFromAdmin =
     Boolean(currentUser) && currentUser?.role !== 'ADMIN' && profileUser.role === 'ADMIN'
-  const isVerified = Boolean(profileUser.ninVerified || profileUser.bvnVerified)
+  const isVerified = Boolean(
+    profileUser.identityVerified ?? (profileUser.ninVerified || profileUser.bvnVerified)
+  )
   const initial = (profileUser.fullName || profileUser.email || 'U').charAt(0).toUpperCase()
 
   const handleReportSubmit = async (e: React.FormEvent) => {
@@ -259,7 +279,7 @@ export default function UserProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md p-0 overflow-hidden rounded-3xl bg-[#F6F9FF] dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto p-0 rounded-3xl bg-[#F6F9FF] dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl">
         <DialogHeader className="sr-only">
           <DialogTitle>{profileUser.fullName || 'User Profile'}</DialogTitle>
         </DialogHeader>

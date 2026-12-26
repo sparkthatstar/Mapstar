@@ -14,6 +14,7 @@ public class NativeCallPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "NativeCall"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "getPendingCall", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getVoipToken", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reportOutgoingCall", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "endCall", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openPermissionSettings", returnType: CAPPluginReturnPromise),
@@ -51,6 +52,13 @@ public class NativeCallPlugin: CAPPlugin, CAPBridgedPlugin {
         } else {
             call.resolve([:])
         }
+    }
+
+    /** PushKit VoIP token (stored by AppDelegate) so JS can register it with
+     *  the backend for server-initiated VoIP pushes. Empty string when absent. */
+    @objc func getVoipToken(_ call: CAPPluginCall) {
+        let token = UserDefaults.standard.string(forKey: "mapstar_voip_token") ?? ""
+        call.resolve(["token": token])
     }
 
     @objc func reportOutgoingCall(_ call: CAPPluginCall) {

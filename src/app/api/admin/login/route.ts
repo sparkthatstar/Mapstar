@@ -35,8 +35,10 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { email, password } = await req.json()
-    if (!email || !password) {
+    const body = await req.json().catch(() => ({}))
+    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
+    const password = typeof body?.password === 'string' ? body.password : ''
+    if (!email || !password || email.length > 254 || password.length > 200) {
       return NextResponse.json({ error: 'Email and password required' }, { status: 400 })
     }
     const ok = await verifyCredentials(email, password)
@@ -44,11 +46,12 @@ export async function POST(req: NextRequest) {
       await new Promise((r) => setTimeout(r, 500))
       return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 })
     }
-    const cookie = createSessionCookie(email.toLowerCase())
-    const res = NextResponse.json({ ok: true, email: email.toLowerCase() })
+    const cookie = createSessionCookie(email)
+    const res = NextResponse.json({ ok: true, email })
     res.cookies.set(ADMIN_COOKIE_NAME, cookie, ADMIN_COOKIE_OPTIONS)
     return res
   } catch (e: any) {
-    return NextResponse.json({ error: e.message || 'Login failed' }, { status: 500 })
+    console.error('[API /api/admin/login] error:', e)
+    return NextResponse.json({ error: 'Login failed' }, { status: 500 })
   }
 }

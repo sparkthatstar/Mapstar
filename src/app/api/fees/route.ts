@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getFeeConfig, updateFeeConfig, DEFAULT_FEES, FeeConfig } from '@/lib/fees'
 import { getAdminSession } from '@/lib/admin-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,24 +24,70 @@ export async function PATCH(req: NextRequest) {
   }
 
   try {
-    const body = await req.json()
+    const limit = await checkRateLimit(req, {
+      prefix: 'fees-patch',
+      maxAttempts: 30,
+      windowMs: 60 * 1000,
+      identifier: session.email,
+    })
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+      )
+    }
+
+    const body = await req.json().catch(() => ({}))
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+    }
+
+    const percentFields: Array<keyof FeeConfig> = ['successFeePercent', 'stampDutyPercent', 'fairPriceTolerancePercent']
+    const nairaFields: Array<keyof FeeConfig> = [
+      'memberServiceFeeNaira',
+      'agreementFeeNaira',
+      'featuredBoost7DayNaira',
+      'featuredBoost14DayNaira',
+      'verifiedAgentAnnualNaira',
+      'referralBountyNaira',
+    ]
+    const countFields: Array<keyof FeeConfig> = ['firstTimeLandlordListingCap']
     const patch: Partial<FeeConfig> = {}
 
-    if (typeof body.successFeePercent === 'number') patch.successFeePercent = body.successFeePercent
-    if (typeof body.memberServiceFeeNaira === 'number') patch.memberServiceFeeNaira = body.memberServiceFeeNaira
-    if (typeof body.agreementFeeNaira === 'number') patch.agreementFeeNaira = body.agreementFeeNaira
-    if (typeof body.featuredBoost7DayNaira === 'number') patch.featuredBoost7DayNaira = body.featuredBoost7DayNaira
-    if (typeof body.featuredBoost14DayNaira === 'number') patch.featuredBoost14DayNaira = body.featuredBoost14DayNaira
-    if (typeof body.verifiedAgentAnnualNaira === 'number') patch.verifiedAgentAnnualNaira = body.verifiedAgentAnnualNaira
-    if (typeof body.referralBountyNaira === 'number') patch.referralBountyNaira = body.referralBountyNaira
-    if (typeof body.fairPriceTolerancePercent === 'number') patch.fairPriceTolerancePercent = body.fairPriceTolerancePercent
-    if (typeof body.stampDutyPercent === 'number') patch.stampDutyPercent = body.stampDutyPercent
-    if (typeof body.firstAgreementFreePerLandlord === 'boolean') patch.firstAgreementFreePerLandlord = body.firstAgreementFreePerLandlord
-    if (typeof body.firstTimeLandlordListingCap === 'number') patch.firstTimeLandlordListingCap = body.firstTimeLandlordListingCap
-    if (typeof body.starCreditsPerNaira === 'number' && body.starCreditsPerNaira >= 0) {
+    for (const key of percentFields) {
+      if (body[key] === undefined) continue
+      const value = Number(body[key])
+      if (typeof body[key] !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
+        return NextResponse.json({ error: `Invalid ${String(key)}` }, { status: 400 })
+      }
+      ;(patch as any)[key] = value
+    }
+    for (const key of nairaFields) {
+      if (body[key] === undefined) continue
+      const value = Number(body[key])
+      if (typeof body[key] !== 'number' || !Number.isFinite(value) || value < 0 || value > 1e12) {
+        return NextResponse.json({ error: `Invalid ${String(key)}` }, { status: 400 })
+      }
+      ;(patch as any)[key] = value
+    }
+    for (const key of countFields) {
+      if (body[key] === undefined) continue
+      const value = Number(body[key])
+      if (typeof body[key] !== 'number' || !Number.isInteger(value) || value < 0 || value > 100000) {
+        return NextResponse.json({ error: `Invalid ${String(key)}` }, { status: 400 })
+      }
+      ;(patch as any)[key] = value
+    }
+    if (body.firstAgreementFreePerLandlord !== undefined) {
+      if (typeof body.firstAgreementFreePerLandlord !== 'boolean') {
+        return NextResponse.json({ error: 'Invalid firstAgreementFreePerLandlord' }, { status: 400 })
+      }
+      patch.firstAgreementFreePerLandlord = body.firstAgreementFreePerLandlord
+    }
+    if (typeof body.starCreditsPerNaira === 'number' && Number.isFinite(body.starCreditsPerNaira) && body.starCreditsPerNaira >= 0) {
       patch.starCreditsPerNaira = body.starCreditsPerNaira
     }
-    if (typeof body.starCreditsPerPremiumListing === 'number' && body.starCreditsPerPremiumListing >= 1) {
+    if (typeof body.starCreditsPerPremiumListing === 'number' && Number.isFinite(body.starCreditsPerPremiumListing) && body.starCreditsPerPremiumListing >= 1) {
       patch.starCreditsPerPremiumListing = Math.round(body.starCreditsPerPremiumListing)
     }
 
@@ -51,10 +98,14 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'stampDutyPercent must be 0–5' }, { status: 400 })
     }
 
+    if (Object.keys(patch).length === 0) {
+      return NextResponse.json({ error: 'No valid fee fields provided' }, { status: 400 })
+    }
+
     const updated = await updateFeeConfig(patch, session.email)
     return NextResponse.json({ config: updated, updatedBy: session.email })
   } catch (err: any) {
     console.error('PATCH /api/fees error:', err)
-    return NextResponse.json({ error: err.message ?? 'Unknown error' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to update fee configuration' }, { status: 500 })
   }
 }

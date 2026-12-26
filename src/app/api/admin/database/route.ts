@@ -4,8 +4,7 @@ import { getAdminSession } from '@/lib/admin-auth'
 import { getUserSession } from '@/lib/user-auth'
 import { MOCK_LISTINGS } from '@/lib/mock-data'
 import { DEFAULT_FEES } from '@/lib/fees'
-import fs from 'fs'
-import path from 'path'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +24,19 @@ function maskDatabaseUrl(url?: string): string {
  * GET /api/admin/database
  * Inspects live Supabase PostgreSQL connectivity and table counts via Prisma.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const limit = await checkRateLimit(req, {
+    prefix: 'admin-database-get',
+    maxAttempts: 60,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   const session = await getAdminSession()
   const user = await getUserSession()
   if (!session && (!user || user.role !== 'ADMIN')) {
@@ -77,7 +88,7 @@ export async function GET() {
       } as any
     } catch (err: any) {
       console.error('Prisma PostgreSQL connection error:', err)
-      errorMessage = err.message || 'Prisma PostgreSQL connection error'
+      errorMessage = 'Database connection failed.'
     }
   }
 
@@ -105,6 +116,18 @@ export async function GET() {
  *  - 'wipe': Cleans all listings, properties, and non-admin users from PostgreSQL via Prisma
  */
 export async function POST(req: NextRequest) {
+  const limit = await checkRateLimit(req, {
+    prefix: 'admin-database-post',
+    maxAttempts: 20,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+
   const session = await getAdminSession()
   const user = await getUserSession()
   if (!session && (!user || user.role !== 'ADMIN')) {
@@ -112,65 +135,21 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
     const { action } = body
 
-    // ACTION: CONFIGURE ENVIRONMENT VARIABLES
+    // ACTION: CONFIGURE ENVIRONMENT VARIABLES — disabled. Writing secrets to
+    // the deployment filesystem / mutating process.env at runtime is unsafe
+    // on serverless platforms. Configure credentials in Vercel Environment
+    // Variables instead.
     if (action === 'configure') {
-      const {
-        databaseUrl,
-        directUrl,
-        supabaseUrl,
-        supabaseAnonKey,
-        supabaseServiceKey,
-      } = body
-
-      const envPath = path.join(process.cwd(), '.env')
-      let existingEnv = ''
-      try {
-        if (fs.existsSync(envPath)) {
-          existingEnv = fs.readFileSync(envPath, 'utf8')
-        }
-      } catch {}
-
-      // Update or append environment variables
-      const envMap: Record<string, string> = {
-        DATABASE_URL: databaseUrl || process.env.DATABASE_URL || '',
-        DIRECT_URL: directUrl || databaseUrl || process.env.DIRECT_URL || '',
-        NEXT_PUBLIC_SUPABASE_URL: supabaseUrl || process.env.NEXT_PUBLIC_SUPABASE_URL || '',
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: supabaseAnonKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
-        SUPABASE_SERVICE_ROLE_KEY: supabaseServiceKey || process.env.SUPABASE_SERVICE_ROLE_KEY || '',
-      }
-
-      // Update process.env for current server process
-      for (const [key, val] of Object.entries(envMap)) {
-        if (val) {
-          process.env[key] = val
-        }
-      }
-
-      // Write updated .env file
-      let newEnv = existingEnv
-      for (const [key, val] of Object.entries(envMap)) {
-        if (!val) continue
-        const regex = new RegExp(`^${key}=.*$`, 'm')
-        if (regex.test(newEnv)) {
-          newEnv = newEnv.replace(regex, `${key}="${val}"`)
-        } else {
-          newEnv += `\n${key}="${val}"`
-        }
-      }
-
-      try {
-        fs.writeFileSync(envPath, newEnv.trim() + '\n', 'utf8')
-      } catch (err: any) {
-        console.error('Failed to write .env file:', err)
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: 'Supabase credentials saved successfully to environment.',
-      })
+      return NextResponse.json(
+        {
+          error:
+            'Runtime credential configuration is disabled for security. Set environment variables in Vercel Project Settings instead.',
+        },
+        { status: 403 }
+      )
     }
 
     // ACTION: SEED DATA VIA PRISMA
@@ -255,7 +234,7 @@ export async function POST(req: NextRequest) {
       } catch (prismaErr: any) {
         console.error('Prisma seed error:', prismaErr)
         return NextResponse.json(
-          { error: prismaErr.message || 'Failed to seed database via Prisma' },
+          { error: 'Failed to seed database via Prisma' },
           { status: 500 }
         )
       }
@@ -296,7 +275,7 @@ export async function POST(req: NextRequest) {
       } catch (prismaErr: any) {
         console.error('Prisma wipe error:', prismaErr)
         return NextResponse.json(
-          { error: prismaErr.message || 'Failed to wipe database clean' },
+          { error: 'Failed to wipe database clean' },
           { status: 500 }
         )
       }
@@ -311,7 +290,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('Database operation failed:', err)
     return NextResponse.json(
-      { error: err.message || 'Database operation failed' },
+      { error: 'Database operation failed' },
       { status: 500 }
     )
   }

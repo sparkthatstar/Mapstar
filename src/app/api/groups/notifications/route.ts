@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { GroupApiError, handleGroupError, requireGroupUser } from '@/lib/group-auth'
+import { GroupApiError, enforceGroupRateLimit, handleGroupError, requireGroupUser } from '@/lib/group-auth'
 
 export const dynamic = 'force-dynamic'
 
 export async function GET(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-notifications-get', 240)
     const { searchParams } = new URL(req.url)
     const groupId = searchParams.get('groupId')
     const unreadOnly = searchParams.get('unread') === '1'
@@ -56,6 +57,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireGroupUser()
+    await enforceGroupRateLimit(req, user, 'group-notifications-post', 120)
     const body = await req.json().catch(() => ({}))
     const action = typeof body?.action === 'string' ? body.action : ''
     const now = new Date()

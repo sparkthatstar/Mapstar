@@ -1,5 +1,5 @@
 import { db } from '@/lib/db'
-import { notifyUsersOutsideApp } from '@/lib/push-service'
+import { notifyUsersOutsideApp, scheduleNotifyUsersOutsideApp } from '@/lib/push-service'
 import { broadcastGroupPoke, broadcastUserPoke, type GroupPokeKind } from '@/lib/group-realtime'
 
 type PrefMember = {
@@ -162,13 +162,13 @@ export async function sendGroupNotifications(input: GroupNotificationInput) {
 
     if (input.push !== false) {
       const pushIds = targets.map((t) => t.userId)
-      notifyUsersOutsideApp(pushIds, {
+      scheduleNotifyUsersOutsideApp(pushIds, {
         title: input.pushTitle || input.title,
         body: input.pushBody || body || 'Open Mapstar Socials to view.',
         url: input.pushUrl || `/?group=${input.group.id}`,
         tab: 'socials',
         type: input.type,
-      }).catch(() => {})
+      })
     }
   } catch (err) {
     console.warn('[group-notify] Failed to dispatch notification:', err)
@@ -328,16 +328,13 @@ export async function notifyNewGroupMessage(params: {
         : hasMention
         ? `${sender.name} mentioned you in ${group.name}`
         : `${sender.name} · ${group.name}`
-      notifyUsersOutsideApp(
-        pushTargets.map((m) => m.userId),
-        {
-          title: pushTitle,
-          body,
-          url: `/?group=${group.id}`,
-          tab: 'socials',
-          type: 'GROUP_MESSAGE',
-        }
-      ).catch(() => {})
+      scheduleNotifyUsersOutsideApp(pushTargets.map((m) => m.userId), {
+        title: pushTitle,
+        body,
+        url: `/?group=${group.id}`,
+        tab: 'socials',
+        type: 'GROUP_MESSAGE',
+      })
     }
   } catch (err) {
     console.warn('[group-notify] Failed to notify message:', err)

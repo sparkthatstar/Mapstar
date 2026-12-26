@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer'
 import { Resend } from 'resend'
 
 export interface SendEmailOptions {
@@ -5,65 +6,253 @@ export interface SendEmailOptions {
   subject: string
   body: string
   html?: string
+  replyTo?: string
 }
 
 export interface SendEmailResult {
   success: boolean
   id?: string
+  transport?: 'smtp' | 'resend' | 'dev'
   error?: string
 }
 
+function cleanHeader(value: string): string {
+  return String(value || '').replace(/[\r\n]+/g, ' ').trim()
+}
+
 /**
- * Sends a transactional email using Resend.
+ * Reads an environment variable, trims surrounding whitespace and strips a
+ * single matching pair of wrapping quotes (a common dashboard paste mistake).
+ * Values are never logged.
+ */
+function readEnv(name: string): string {
+  const raw = (process.env[name] || '').trim()
+  if (raw.length >= 2) {
+    const first = raw[0]
+    const last = raw[raw.length - 1]
+    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+      return raw.slice(1, -1).trim()
+    }
+  }
+  return raw
+}
+
+function extractAddress(value: string): string {
+  const cleaned = cleanHeader(value)
+  const angle = cleaned.match(/<([^<>]+)>/)
+  return (angle ? angle[1] : cleaned).trim()
+}
+
+function isValidEmailAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+}
+
+function normalizeRecipients(to: string | string[]): string[] {
+  const list = Array.isArray(to) ? to : [to]
+  return list
+    .map((value) => cleanHeader(value))
+    .map((value) => value.replace(/^.*<([^>]+)>.*$/, '$1').trim())
+    .filter((value) => value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+}
+
+function smtpHost(): string {
+  return readEnv('SMTP_HOST')
+}
+
+export function isSmtpConfigured(): boolean {
+  return Boolean(smtpHost())
+}
+
+function smtpPort(): number {
+  const parsed = Number(readEnv('SMTP_PORT'))
+  if (Number.isFinite(parsed) && parsed > 0 && parsed <= 65535) return Math.floor(parsed)
+  return 587
+}
+
+function smtpSecure(port: number): boolean {
+  const raw = readEnv('SMTP_SECURE').toLowerCase()
+  if (raw === 'true' || raw === '1' || raw === 'yes') return true
+  if (raw === 'false' || raw === '0' || raw === 'no') return false
+  return port === 465
+}
+
+function smtpRequireTls(secure: boolean): boolean {
+  // STARTTLS is required by default on non-implicit-TLS connections. Local
+  // test SMTP servers without TLS must explicitly set SMTP_REQUIRE_TLS=false.
+  if (secure) return false
+  return readEnv('SMTP_REQUIRE_TLS').toLowerCase() !== 'false'
+}
+
+function formatFrom(raw: string, fallbackEmail?: string): string {
+  const cleaned = cleanHeader(raw)
+  if (cleaned) {
+    // Already in "Name <email>" form.
+    if (cleaned.includes('<') && cleaned.includes('>')) return cleaned
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) return `Mapstar <${cleaned}>`
+    return cleaned
+  }
+  if (fallbackEmail) return `Mapstar <${fallbackEmail}>`
+  return 'Mapstar <no-reply@mapstar.local>'
+}
+
+function smtpFrom(): string {
+  const from =
+    readEnv('SMTP_FROM') ||
+    readEnv('MAPSTAR_FROM_EMAIL') ||
+    readEnv('SMTP_USER')
+  return formatFrom(from, readEnv('SMTP_USER'))
+}
+
+/**
+ * Sends a transactional email.
  *
- * Configured via RESEND_API_KEY and MAPSTAR_FROM_EMAIL.
- * If RESEND_API_KEY is unset, logs the message and reset code to the server console (dev mode).
- * This is the only allowed fallback.
+ * Transport priority:
+ *   1. SMTP — configured via SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER,
+ *      SMTP_PASS, SMTP_FROM (recommended for OTP verification).
+ *   2. Resend — fallback when SMTP_HOST is unset and RESEND_API_KEY is set.
+ *   3. Dev console log — only outside production when no transport is set.
+ *
+ * Secrets are read from the environment only and never logged.
  */
 export async function sendEmail({
   to,
   subject,
   body,
   html,
+  replyTo,
 }: SendEmailOptions): Promise<SendEmailResult> {
-  const apiKey = process.env.RESEND_API_KEY?.trim()
+  const recipients = normalizeRecipients(to)
+  if (recipients.length === 0) {
+    throw new Error('A valid recipient email address is required.')
+  }
 
-  if (!apiKey) {
-    const recipients = Array.isArray(to) ? to.join(', ') : to
-    console.log('[EMAIL_DEV_MODE] RESEND_API_KEY is unset. Logging email to server console:')
-    console.log(`[EMAIL_DEV_MODE] To: ${recipients}`)
-    console.log(`[EMAIL_DEV_MODE] Subject: ${subject}`)
-    console.log(`[EMAIL_DEV_MODE] Body:\n${body}`)
-    return {
-      success: true,
-      id: 'dev-mode',
+  const cleanSubject = cleanHeader(subject)
+  if (!cleanSubject) {
+    throw new Error('An email subject is required.')
+  }
+  const cleanReplyTo = replyTo ? cleanHeader(replyTo) : undefined
+  const safeHtml = html || body.replace(/\n/g, '<br/>')
+
+  // 1. SMTP transport (nodemailer)
+  if (isSmtpConfigured()) {
+    const host = smtpHost()
+    const port = smtpPort()
+    const secure = smtpSecure(port)
+    const user = readEnv('SMTP_USER')
+    const pass = readEnv('SMTP_PASS')
+    const rejectUnauthorized = readEnv('SMTP_REJECT_UNAUTHORIZED').toLowerCase() !== 'false'
+
+    try {
+      const transporter = nodemailer.createTransport({
+        host,
+        port,
+        secure,
+        auth: user ? { user, pass } : undefined,
+        requireTLS: smtpRequireTls(secure),
+        tls: { rejectUnauthorized },
+        connectionTimeout: 15000,
+        greetingTimeout: 10000,
+        socketTimeout: 20000,
+      })
+
+      const info = await transporter.sendMail({
+        from: smtpFrom(),
+        to: recipients.join(', '),
+        subject: cleanSubject,
+        text: body,
+        html: safeHtml,
+        replyTo: cleanReplyTo,
+      })
+
+      return {
+        success: true,
+        id: info?.messageId,
+        transport: 'smtp',
+      }
+    } catch (err: any) {
+      // Log only non-sensitive transport metadata (never SMTP credentials or
+      // full server responses that may echo recipient addresses).
+      console.error('[EMAIL] SMTP send failed:', {
+        code: typeof err?.code === 'string' ? err.code : 'SMTP_ERROR',
+        command: typeof err?.command === 'string' ? err.command : undefined,
+        responseCode: typeof err?.responseCode === 'number' ? err.responseCode : undefined,
+      })
+      throw new Error('Failed to send email via SMTP.')
     }
   }
 
-  try {
-    const resend = new Resend(apiKey)
-    const from =
-      process.env.MAPSTAR_FROM_EMAIL?.trim() || 'Mapstar <onboarding@resend.dev>'
+  // 2. Resend fallback (legacy configuration)
+  const apiKey = readEnv('RESEND_API_KEY')
+  if (apiKey) {
+    const configuredFrom = readEnv('MAPSTAR_FROM_EMAIL')
+    const from = configuredFrom
+      ? formatFrom(configuredFrom)
+      : 'Mapstar <onboarding@resend.dev>'
 
-    const { data, error } = await resend.emails.send({
-      from,
-      to: Array.isArray(to) ? to : [to],
-      subject,
-      text: body,
-      html: html || body.replace(/\n/g, '<br/>'),
-    })
-
-    if (error) {
-      console.error('[EMAIL] Failed to send email via Resend:', error)
-      throw new Error(`Failed to send email via Resend: ${error.message || JSON.stringify(error)}`)
+    if (!isValidEmailAddress(extractAddress(from))) {
+      console.error(
+        '[EMAIL] MAPSTAR_FROM_EMAIL is not a valid sender address. Use ' +
+          '"Mapstar <no-reply@yourdomain.com>" with a domain verified in Resend, ' +
+          'or leave it unset to test with onboarding@resend.dev.'
+      )
+      throw new Error('MAPSTAR_FROM_EMAIL is not a valid sender address.')
     }
 
-    return {
-      success: true,
-      id: data?.id,
+    try {
+      const resend = new Resend(apiKey)
+
+      const { data, error } = await resend.emails.send({
+        from,
+        to: recipients,
+        subject: cleanSubject,
+        text: body,
+        html: safeHtml,
+        replyTo: cleanReplyTo,
+      })
+
+      if (error) {
+        console.error('[EMAIL] Failed to send email via Resend:', {
+          name: error.name,
+          message: error.message,
+          statusCode: (error as any).statusCode,
+        })
+        throw new Error(
+          `Failed to send email via Resend: ${error.message || JSON.stringify(error)}`
+        )
+      }
+
+      return {
+        success: true,
+        id: data?.id,
+        transport: 'resend',
+      }
+    } catch (err: any) {
+      if (
+        typeof err?.message === 'string' &&
+        err.message.startsWith('Failed to send email via Resend:')
+      ) {
+        throw err
+      }
+      console.error(
+        '[EMAIL] Unexpected error sending email via Resend:',
+        err?.message || err
+      )
+      throw err
     }
-  } catch (err: any) {
-    console.error('[EMAIL] Unexpected error sending email via Resend:', err)
-    throw err
+  }
+
+  // 3. Dev-mode fallback: server-console only, never in production.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Email delivery is not configured. Set SMTP_HOST (or RESEND_API_KEY).')
+  }
+
+  console.log('[EMAIL_DEV_MODE] SMTP_HOST and RESEND_API_KEY are unset. Logging email to server console:')
+  console.log(`[EMAIL_DEV_MODE] To: ${recipients.join(', ')}`)
+  console.log(`[EMAIL_DEV_MODE] Subject: ${cleanSubject}`)
+  console.log(`[EMAIL_DEV_MODE] Body:\n${body}`)
+  return {
+    success: true,
+    id: 'dev-mode',
+    transport: 'dev',
   }
 }

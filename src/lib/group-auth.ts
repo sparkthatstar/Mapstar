@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession, type AuthedUser } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 import type { GroupChat, GroupMember } from '@prisma/client'
 
 export class GroupApiError extends Error {
@@ -40,6 +41,27 @@ export function handleGroupError(error: any) {
 
   console.error('[Group Chat API error]', error)
   return NextResponse.json({ error: 'Unable to complete the request right now.' }, { status: 500 })
+}
+
+export async function enforceGroupRateLimit(
+  req: NextRequest,
+  user: { id: string },
+  prefix: string,
+  maxAttempts = 120,
+  windowMs = 60 * 1000
+): Promise<void> {
+  const limit = await checkRateLimit(req, {
+    prefix,
+    maxAttempts,
+    windowMs,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    throw new GroupApiError(
+      `Too many requests. Please wait ${limit.retryAfterSeconds} seconds and try again.`,
+      429
+    )
+  }
 }
 
 export async function requireGroupUser(): Promise<AuthedUser> {

@@ -27,6 +27,8 @@ import {
   PhoneCall,
   Lock,
   Phone,
+  Download,
+  Smartphone,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -34,6 +36,14 @@ import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { subscribeUserToPush } from '@/lib/notifications'
+import { getNativeAppVersion, openNativeFullScreenSettings, getNativeCallStatus, openNativeNotificationSettings, type NativeCallStatus } from '@/lib/native-calls'
+
+// Direct APK download for the native Android app. Defaults to the APK served
+// from this site at /downloads/mapstar.apk (built via Android Studio — see
+// docs/android-apk.md); NEXT_PUBLIC_ANDROID_APK_URL can point elsewhere
+// (e.g. a GitHub Release asset) without a code change.
+const ANDROID_APK_URL =
+  process.env.NEXT_PUBLIC_ANDROID_APK_URL || '/downloads/mapstar.apk'
 
 interface SettingsViewProps {
   user: AuthedUser | null
@@ -91,6 +101,43 @@ export default function SettingsView({
   // Phone privacy settings state
   const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
   const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
+
+  // Android APK update check: /downloads/version.json is published by the CI
+  // pipeline (.github/workflows/android-apk.yml) with each automated build.
+  // Inside the native app we compare it with the installed version (bridge)
+  // and surface an "Update" state on the download button.
+  const [apkUrl, setApkUrl] = useState(ANDROID_APK_URL)
+  const [apkVersion, setApkVersion] = useState<{ versionName: string; versionCode: number } | null>(null)
+  const [nativeAppVersion] = useState(() => getNativeAppVersion())
+  const [callStatus, setCallStatus] = useState<NativeCallStatus | null>(null)
+  useEffect(() => {
+    const refresh = () => {
+      const s = getNativeCallStatus()
+      if (s) setCallStatus(s)
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [])
+  useEffect(() => {
+    let cancelled = false
+    fetch('/downloads/version.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return
+        if (typeof d.url === 'string' && d.url) setApkUrl(d.url)
+        if (typeof d.versionName === 'string') {
+          setApkVersion({ versionName: d.versionName, versionCode: Number(d.versionCode) || 0 })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  const apkUpdateAvailable = Boolean(
+    nativeAppVersion && apkVersion && apkVersion.versionCode > nativeAppVersion.versionCode
+  )
 
   useEffect(() => {
     if (!user) return
@@ -859,6 +906,122 @@ export default function SettingsView({
             </div>
           </div>
 
+        </div>
+
+        {/* 3. DOWNLOAD THE MAPSTAR APP SECTION */}
+        <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="border-b border-[#DCE7F7]/70 dark:border-[#223250] pb-3">
+            <div className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+              <h2 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
+                Download the Mapstar App
+              </h2>
+            </div>
+            <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
+              The full app feels faster and — most importantly — rings for calls
+              and messages even when Mapstar is completely closed or your phone
+              screen is locked.
+            </p>
+          </div>
+
+          {/* Android */}
+          <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250]">
+            <div className="h-10 w-10 shrink-0 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <Smartphone className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-[#0F1B2D] dark:text-[#EAF2FF] flex items-center gap-2">
+                Android
+                {apkUpdateAvailable && (
+                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px]">
+                    Update available
+                  </Badge>
+                )}
+              </p>
+              <p className="text-[11px] text-[#5F7291] dark:text-slate-400 leading-tight">
+                {apkVersion
+                  ? `Version ${apkVersion.versionName} (build ${apkVersion.versionCode}) — installs directly on your phone.`
+                  : 'Direct APK download — installs on your phone in under a minute.'}
+              </p>
+            </div>
+            <Button
+              asChild
+              size="sm"
+              className="shrink-0 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-amber-600 dark:hover:bg-amber-500 text-white font-bold text-xs rounded-xl shadow-md"
+            >
+              <a href={apkUrl} download="mapstar.apk">
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+                {apkUpdateAvailable ? 'Update Now' : 'Download APK'}
+              </a>
+            </Button>
+          </div>
+
+          {/* iOS */}
+          <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-dashed border-[#DCE7F7] dark:border-[#223250] opacity-80">
+            <div className="h-10 w-10 shrink-0 rounded-xl bg-slate-200 dark:bg-slate-800 text-[#5F7291] flex items-center justify-center">
+              <Smartphone className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">iPhone (iOS)</p>
+              <p className="text-[11px] text-[#5F7291] dark:text-slate-400 leading-tight">
+                Native iPhone app is on the way — for now, use Safari → Share →
+                &ldquo;Add to Home Screen&rdquo;.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              disabled
+              className="shrink-0 font-bold text-xs rounded-xl cursor-not-allowed"
+            >
+              Coming Soon
+            </Button>
+          </div>
+
+          <p className="text-[11px] text-[#5F7291] dark:text-slate-500 leading-relaxed">
+            After downloading, your phone may ask to allow installs from your
+            browser — tap Allow, then Install. On first launch, accept the
+            notification, microphone/camera, battery and full-screen prompts so
+            calls ring over the lock screen.
+          </p>
+          {nativeAppVersion && (
+            <div className="flex flex-col items-start gap-1.5">
+              <button
+                type="button"
+                onClick={() => openNativeFullScreenSettings()}
+                className="text-[11px] font-semibold text-[#5F7291] dark:text-slate-400 hover:underline cursor-pointer"
+              >
+                Allow full-screen calls on the lock screen
+              </button>
+              {callStatus && (
+                <div className="w-full space-y-1 pt-1 text-[11px] leading-relaxed">
+                  <p className="font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">Ringing setup on this device</p>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className={callStatus.notifications ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}>
+                      {callStatus.notifications ? '✓' : '✗'} Notifications allowed
+                    </span>
+                    {!callStatus.notifications && (
+                      <button type="button" onClick={() => openNativeNotificationSettings()} className="shrink-0 font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline cursor-pointer">
+                        Fix
+                      </button>
+                    )}
+                  </div>
+                  <p className={callStatus.telecomEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}>
+                    {callStatus.telecomEnabled ? '✓' : '✗'} Calling account enabled — if off, enable in your Phone app → Settings → Calling accounts → Mapstar
+                  </p>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className={callStatus.fullScreenIntent ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}>
+                      {callStatus.fullScreenIntent ? '✓' : '✗'} Full-screen calls on lock screen
+                    </span>
+                    {!callStatus.fullScreenIntent && (
+                      <button type="button" onClick={() => openNativeFullScreenSettings()} className="shrink-0 font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline cursor-pointer">
+                        Fix
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

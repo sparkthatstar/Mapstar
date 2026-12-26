@@ -1,5 +1,5 @@
 // Mapstar Service Worker for Push & In-App Notifications
-const CACHE_NAME = 'mapstar-sw-v4'
+const CACHE_NAME = 'mapstar-sw-v5'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -61,10 +61,14 @@ self.addEventListener('push', (event) => {
     const targetCallId = data.callId || `call_${Date.now()}`
     const targetChannelId = data.channelId || ''
 
+    // Android notification icons must be raster PNGs; never pass an SVG through.
+    const pngIcon = data.icon && !String(data.icon).endsWith('.svg') ? data.icon : '/icon-192.png'
+    const pngBadge = data.badge && !String(data.badge).endsWith('.svg') ? data.badge : '/icon-192.png'
+
     const callOptions = {
       body: data.body || `Incoming voice call from ${callerName}. Tap Answer to speak.`,
-      icon: data.icon || '/icon-192.png',
-      badge: data.badge || '/icon-192.png',
+      icon: pngIcon,
+      badge: pngBadge,
       tag: `incoming-call-${targetCallId}`,
       renotify: true,
       requireInteraction: true, // Keeps the incoming call pinned on the phone screen & lock screen!
@@ -85,24 +89,31 @@ self.addEventListener('push', (event) => {
       ],
     }
 
-    // Broadcast to any open or backgrounded Mapstar window so call UI pops up immediately
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
-        client.postMessage({
-          type: 'INCOMING_CALL_ALERT',
-          callId: targetCallId,
-          callerName,
-          video: Boolean(data.video),
-          channelId: targetChannelId,
-        })
-      }
-    })
+    // Broadcast to any open or backgrounded Mapstar window so call UI pops up
+    // immediately — included in waitUntil so the SW isn't killed mid-dispatch.
+    const broadcast = self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clients) => {
+        for (const client of clients) {
+          client.postMessage({
+            type: 'INCOMING_CALL_ALERT',
+            callId: targetCallId,
+            callerName,
+            video: Boolean(data.video),
+            channelId: targetChannelId,
+          })
+        }
+      })
+      .catch(() => {})
 
     event.waitUntil(
-      self.registration.showNotification(
-        data.title || `📞 Incoming Call: ${callerName}`,
-        callOptions
-      )
+      Promise.all([
+        broadcast,
+        self.registration.showNotification(
+          data.title || `📞 Incoming Call: ${callerName}`,
+          callOptions
+        ),
+      ])
     )
     return
   }
@@ -201,5 +212,31 @@ self.addEventListener('notificationclick', (event) => {
         return self.clients.openWindow(targetUrl)
       }
     })
+  )
+})
+
+// Chrome rotates/expires push subscriptions (e.g. after long inactivity).
+// Without this handler the new subscription never reaches the server and
+// outside-app ringing silently stops until the user reopens the app.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const applicationServerKey =
+    event.oldSubscription?.options?.applicationServerKey
+  event.waitUntil(
+    (async () => {
+      try {
+        const subscription = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        })
+        // Server derives the user from the session cookie (same-origin fetch
+        // carries it); if the session has expired it 401s and the app's
+        // self-heal re-subscribe covers the user on next open.
+        await fetch('/api/push-subscription', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: subscription.toJSON() }),
+        })
+      } catch {}
+    })()
   )
 })

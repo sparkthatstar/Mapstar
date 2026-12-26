@@ -26,10 +26,12 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  RefreshCw,
 } from 'lucide-react'
 import MapstarAppIcon from '@/components/mapstar/app-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import AccountAppealPortal, { SanctionedUserInfo } from '@/components/mapstar/account-appeal-portal'
+import EmailVerificationPanel from '@/components/mapstar/email-verification-panel'
 import type { AuthedUser } from '@/lib/user-auth'
 
 export type { AuthedUser }
@@ -64,7 +66,9 @@ export default function LoginSignupDialog({
   const [forgotEmail, setForgotEmail] = useState('')
   const [forgotCode, setForgotCode] = useState('')
   const [forgotNewPass, setForgotNewPass] = useState('')
-  const [forgotPreviewCode, setForgotPreviewCode] = useState<string | null>(null)
+
+  // Email OTP verification state (signup verification or unverified login)
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null)
 
   // Password visibility states
   const [showLoginPassword, setShowLoginPassword] = useState(false)
@@ -88,6 +92,7 @@ export default function LoginSignupDialog({
       setError(null)
       setSuccessMessage(null)
       setSanctionedInfo(null)
+      setVerificationEmail(null)
     }
   }, [open, defaultMode])
 
@@ -110,6 +115,11 @@ export default function LoginSignupDialog({
             user: data.sanctionedUser,
             appealToken: data.appealToken,
           })
+          return
+        }
+        if (data.requiresEmailVerification && data.email) {
+          setVerificationEmail(String(data.email))
+          setError(null)
           return
         }
         throw new Error(data.error || 'Login failed')
@@ -147,6 +157,9 @@ export default function LoginSignupDialog({
         setLoginPassword('')
       } else {
         setSanctionedInfo(null)
+        if (data.requiresEmailVerification && data.email) {
+          setVerificationEmail(String(data.email))
+        }
       }
     } catch {
       setSanctionedInfo(null)
@@ -159,8 +172,8 @@ export default function LoginSignupDialog({
     e.preventDefault()
     setError(null)
 
-    if (signupPassword.length < 6) {
-      setError('Password must be at least 6 characters.')
+    if (signupPassword.length < 8) {
+      setError('Password must be at least 8 characters.')
       return
     }
 
@@ -182,12 +195,24 @@ export default function LoginSignupDialog({
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Signup failed')
 
-      onAuthed(data.user)
-      onOpenChange(false)
-      setSignupName('')
-      setSignupEmail('')
-      setSignupPhone('')
-      setSignupPassword('')
+      if (data.requiresEmailVerification && data.email) {
+        setVerificationEmail(String(data.email))
+        setError(null)
+        setSignupPassword('')
+        return
+      }
+
+      if (data.user) {
+        onAuthed(data.user)
+        onOpenChange(false)
+        setSignupName('')
+        setSignupEmail('')
+        setSignupPhone('')
+        setSignupPassword('')
+        return
+      }
+
+      throw new Error('Verification email could not be sent. Please try again.')
     } catch (err: any) {
       setError(err.message || 'Signup failed. Please try again.')
     } finally {
@@ -195,8 +220,8 @@ export default function LoginSignupDialog({
     }
   }
 
-  async function handleRequestResetCode(e: React.FormEvent) {
-    e.preventDefault()
+  async function requestResetCode(e?: React.FormEvent) {
+    e?.preventDefault()
     setError(null)
     setSuccessMessage(null)
     setLoading(true)
@@ -211,11 +236,11 @@ export default function LoginSignupDialog({
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to request reset code')
 
-      setSuccessMessage('Recovery code generated. Enter it below with your new password.')
-      if (data.previewCode) {
-        setForgotPreviewCode(data.previewCode)
-        setForgotCode(data.previewCode)
-      }
+      setSuccessMessage(
+        data.message ||
+          'If an account exists for that email, a 6-digit reset code has been sent. It expires in 10 minutes.'
+      )
+      setForgotCode('')
       setForgotStep('reset')
     } catch (err: any) {
       setError(err.message || 'Could not send recovery code.')
@@ -224,13 +249,17 @@ export default function LoginSignupDialog({
     }
   }
 
+  async function handleRequestResetCode(e: React.FormEvent) {
+    await requestResetCode(e)
+  }
+
   async function handleConfirmReset(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
     setSuccessMessage(null)
 
-    if (forgotNewPass.length < 6) {
-      setError('New password must be at least 6 characters.')
+    if (forgotNewPass.length < 8) {
+      setError('New password must be at least 8 characters.')
       return
     }
 
@@ -256,7 +285,6 @@ export default function LoginSignupDialog({
       setForgotEmail('')
       setForgotCode('')
       setForgotNewPass('')
-      setForgotPreviewCode(null)
     } catch (err: any) {
       setError(err.message || 'Password reset failed. Please check the code.')
     } finally {
@@ -277,6 +305,8 @@ export default function LoginSignupDialog({
           <DialogTitle className="text-xl font-semibold text-white">
             {sanctionedInfo
               ? 'Account Sanction & Appeal'
+              : verificationEmail
+              ? 'Verify Your Email'
               : tab === 'login'
               ? 'Welcome Back'
               : tab === 'signup'
@@ -286,11 +316,13 @@ export default function LoginSignupDialog({
           <DialogDescription className="text-amber-100/80 text-xs mt-1">
             {sanctionedInfo
               ? 'Submit an appeal to Star Power or view responses from Mapstar Trust & Safety.'
+              : verificationEmail
+              ? 'Enter the 6-digit one-time code we emailed you to continue.'
               : tab === 'login'
               ? 'Sign in to access verified lodge listings and saved searches.'
               : tab === 'signup'
               ? 'Join Mapstar to find or list verified lodges across Imo & Enugu.'
-              : 'Recover access to your Mapstar account via verification code.'}
+              : 'Recover access to your Mapstar account via an emailed verification code.'}
           </DialogDescription>
         </div>
 
@@ -304,6 +336,28 @@ export default function LoginSignupDialog({
                 setError(null)
               }}
               onReinstated={handleReinstatedSignIn}
+              compact
+            />
+          ) : verificationEmail ? (
+            <EmailVerificationPanel
+              email={verificationEmail}
+              onVerified={(user) => {
+                onAuthed(user)
+                onOpenChange(false)
+                setVerificationEmail(null)
+                setLoginEmail('')
+                setLoginPassword('')
+                setSignupName('')
+                setSignupEmail('')
+                setSignupPhone('')
+                setSignupPassword('')
+              }}
+              onBack={() => {
+                setVerificationEmail(null)
+                setError(null)
+                setSuccessMessage(null)
+              }}
+              backLabel={tab === 'signup' ? 'Back to sign up' : 'Back to log in'}
               compact
             />
           ) : tab !== 'forgot' ? (
@@ -354,6 +408,8 @@ export default function LoginSignupDialog({
                         type="button"
                         onClick={() => {
                           setForgotEmail(loginEmail)
+                          setForgotStep('request')
+                          setSuccessMessage(null)
                           setTab('forgot')
                           setError(null)
                         }}
@@ -466,15 +522,16 @@ export default function LoginSignupDialog({
 
                   <div className="space-y-1">
                     <Label htmlFor="signup-password" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
-                      Password (min. 6 characters)
+                      Password (min. 8 characters)
                     </Label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="signup-password"
                         type={showSignupPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
                         required
-                        minLength={6}
+                        minLength={8}
                         placeholder="••••••••"
                         value={signupPassword}
                         onChange={(e) => setSignupPassword(e.target.value)}
@@ -584,18 +641,6 @@ export default function LoginSignupDialog({
                 </form>
               ) : (
                 <form onSubmit={handleConfirmReset} className="space-y-3">
-                  {forgotPreviewCode && (
-                    <div className="rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900 dark:bg-[#16233A] dark:border-[#223250] dark:text-amber-200">
-                      <div className="font-semibold text-[11px]">Recovery Code Dispatched:</div>
-                      <div className="mt-1 flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs bg-white dark:bg-[#0B1220] px-2 py-0.5 rounded border border-amber-200 dark:border-[#223250] text-[#3B6FE0] dark:text-[#7FA8FF] shadow-xs">
-                          {forgotPreviewCode}
-                        </span>
-                        <span className="text-[10px] text-[#3B6FE0] dark:text-[#7FA8FF]">(Pre-filled)</span>
-                      </div>
-                    </div>
-                  )}
-
                   <div className="space-y-1">
                     <Label htmlFor="forgot-code" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
                       6-Digit Recovery Code
@@ -604,27 +649,43 @@ export default function LoginSignupDialog({
                       <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="forgot-code"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]*"
                         required
                         maxLength={6}
-                        placeholder="123456"
+                        placeholder="000000"
                         value={forgotCode}
-                        onChange={(e) => setForgotCode(e.target.value)}
+                        onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         className="pl-9 h-9 text-xs font-mono tracking-widest bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                       />
                     </div>
                   </div>
 
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => requestResetCode()}
+                      disabled={loading}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw className="h-3 w-3" /> Resend code
+                    </button>
+                  </div>
+
                   <div className="space-y-1">
                     <Label htmlFor="forgot-new-pass" className="text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
-                      New Password (min. 6 characters)
+                      New Password (min. 8 characters)
                     </Label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5F7291] dark:text-[#93A7C4]" />
                       <Input
                         id="forgot-new-pass"
                         type={showForgotNewPass ? 'text' : 'password'}
+                        autoComplete="new-password"
                         required
-                        minLength={6}
+                        minLength={8}
                         placeholder="••••••••"
                         value={forgotNewPass}
                         onChange={(e) => setForgotNewPass(e.target.value)}

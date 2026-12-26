@@ -1,5 +1,16 @@
 apply plugin: 'com.android.application'
 
+// Release signing from environment (CI: .github/workflows/android-apk.yml
+// sets MAPSTAR_KEYSTORE_FILE + passwords from GitHub secrets). Without them
+// local builds stay unsigned/debug as before. Never commit a keystore.
+def releaseKeystoreFile = System.getenv('MAPSTAR_KEYSTORE_FILE')?.trim()
+
+// CI overrides per build: -PappVersionCode / -PappVersionName
+def appVersionCodeValue = project.findProperty('appVersionCode')
+def appVersionNameValue = project.findProperty('appVersionName')
+def resolvedVersionCode = appVersionCodeValue != null ? appVersionCodeValue.toString().toInteger() : 1
+def resolvedVersionName = appVersionNameValue != null ? appVersionNameValue.toString() : '1.0'
+
 android {
     namespace "com.mapstar.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +18,8 @@ android {
         applicationId "com.mapstar.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +27,23 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (releaseKeystoreFile) {
+                storeFile file(releaseKeystoreFile)
+                storePassword System.getenv('MAPSTAR_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MAPSTAR_KEY_ALIAS')
+                keyPassword System.getenv('MAPSTAR_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (releaseKeystoreFile) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
@@ -37,6 +61,8 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation 'com.google.firebase:firebase-messaging:24.1.0'
+    implementation 'androidx.work:work-runtime:2.9.1'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

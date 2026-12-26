@@ -74,6 +74,10 @@ export async function verifyCredentials(email: string, password: string): Promis
       return false
     }
 
+    if ((user as any).status === 'BANNED' || (user as any).status === 'SUSPENDED') {
+      return false
+    }
+
     // Automatically ensure designated master admin account has ADMIN role
     if (isMasterAdmin && user.role !== 'ADMIN') {
       await db.user.update({
@@ -140,7 +144,34 @@ export function verifySessionCookie(value: string | undefined): AdminSession | n
 export async function getAdminSession(): Promise<AdminSession | null> {
   const store = await cookies()
   const cookie = store.get(COOKIE_NAME)?.value
-  return verifySessionCookie(cookie)
+  const session = verifySessionCookie(cookie)
+  if (!session) return null
+
+  // Re-validate the admin cookie against the database so that role changes,
+  // account deletion, bans or suspensions take effect immediately instead of
+  // waiting up to 7 days for the signed cookie to expire.
+  try {
+    const dbUser = await db.user.findUnique({
+      where: { email: session.email.toLowerCase() },
+      select: { role: true, status: true },
+    })
+    if (dbUser) {
+      if (dbUser.role !== 'ADMIN') return null
+      if (dbUser.status === 'BANNED' || dbUser.status === 'SUSPENDED') return null
+      return session
+    }
+  } catch (err) {
+    console.error('Admin session verification error:', err)
+    return null
+  }
+
+  // The environment-designated master admin may sign in before their row is
+  // created; keep that single bootstrap exception.
+  const masterEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
+  if (masterEmail && session.email.toLowerCase() === masterEmail) {
+    return session
+  }
+  return null
 }
 
 /**

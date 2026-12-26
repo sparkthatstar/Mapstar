@@ -36,6 +36,7 @@ model User {
   suspensionReason String?
   ninVerified  Boolean  @default(false)
   bvnVerified  Boolean  @default(false)
+  emailVerified Boolean @default(true)
   canSellCars  Boolean  @default(true)
   starCredits  Int      @default(0)
   avatarUrl    String?
@@ -414,6 +415,7 @@ model Deal {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @default(now()) @updatedAt
   reviews     Review[]
+  payments    Payment[]
 
   @@index([buyerId, status])
   @@index([sellerId, status])
@@ -445,6 +447,38 @@ model WithdrawalRequest {
   createdAt     DateTime @default(now())
 
   @@index([userId])
+}
+
+// ---------------------------------------------------------------------
+// Payments (Flutterwave tenancy escrow checkout)
+// ---------------------------------------------------------------------
+
+model Payment {
+  id                    String    @id @default(cuid())
+  reference             String    @unique
+  dealId                String
+  deal                  Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  provider              String    @default("flutterwave")
+  amountNaira           Int
+  currency              String    @default("NGN")
+  status                String    @default("PENDING")
+  breakdown             Json
+  checkoutUrl           String?
+  providerTransactionId String?   @unique
+  providerRef           String?
+  paidAt                DateTime?
+  releasedAt            DateTime?
+  releasedBy            String?
+  refundedAt            DateTime?
+  refundedBy            String?
+  providerRefundId      String?
+  failureReason         String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @default(now()) @updatedAt
+
+  @@index([dealId])
+  @@index([status])
+  @@index([createdAt])
 }
 
 // ---------------------------------------------------------------------
@@ -912,4 +946,55 @@ model GroupCallParticipant {
   @@unique([callId, userId])
   @@index([callId])
   @@index([userId])
+}
+
+model KycSession {
+  id                String    @id @default(cuid())
+  userId            String
+  provider          String    @default("didit")
+  providerSessionId String    @unique
+  workflowId        String?
+  status            String    @default("Not Started")
+  environment       String?
+  url               String?
+  lastEventAt       DateTime?
+  decision          Json?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @default(now()) @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model WebhookEvent {
+  id         String   @id @default(cuid())
+  provider   String
+  eventId    String
+  eventType  String?
+  receivedAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@index([resetAt])
+}
+
+// Hashed, single-use email OTPs used for signup verification and password
+// resets. Raw codes are never stored; only an HMAC digest is persisted.
+model EmailOtp {
+  id         String    @id @default(cuid())
+  email      String
+  purpose    String
+  codeHash   String
+  expiresAt  DateTime  @db.Timestamptz(3)
+  attempts   Int       @default(0)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([email, purpose, createdAt])
+  @@index([expiresAt])
 }

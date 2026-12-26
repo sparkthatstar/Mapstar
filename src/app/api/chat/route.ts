@@ -1,11 +1,59 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession, verifyAppealToken } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
 import { notifyUsersOutsideApp } from '@/lib/push-service'
 import { getUserPhoneVisibility, hasUserInteraction } from '@/lib/phone-privacy'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+const PUBLIC_CHANNEL_ID_RE = /^(group|channel)-[A-Za-z0-9_-]{1,90}$/
+const MODERATION_STATUSES = new Set(['ACTIVE', 'SUSPENDED', 'BANNED', 'DELETED'])
+const RESERVED_CHANNEL_IDS = new Set([
+  'world-square',
+  'channels-directory',
+  'account-appeals',
+  'support-tickets-registry',
+  'agent-chats',
+  'system-fcm-tokens',
+  'system-password-resets',
+  'system-phone-privacy',
+  'system-phone-reveal-logs',
+  'system-session-revocation',
+])
+
+function cleanField(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : ''
+}
+
+function isSafePublicChannelId(value: unknown): value is string {
+  return typeof value === 'string' && PUBLIC_CHANNEL_ID_RE.test(value) && !RESERVED_CHANNEL_IDS.has(value)
+}
+
+function isSafeDmChannelForUser(channelId: string, userId: string): boolean {
+  if (!channelId.startsWith('dm-') || channelId.length > 120) return false
+  return parseDmParticipants(channelId).includes(userId)
+}
+
+async function findChannelMeta(channelId: string): Promise<any | null> {
+  try {
+    const rows = await db.chatMessage.findMany({
+      where: {
+        channelId: 'channels-directory',
+        content: { contains: '[CHANNEL_META:' },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: { content: true },
+    })
+    for (const row of rows) {
+      const meta = extractBracketJson(row.content, 'CHANNEL_META')
+      if (meta && meta.channelId === channelId) return meta
+    }
+  } catch {}
+  return null
+}
 
 function extractBracketJson(content: string, tag: string): any | null {
   const prefix = `[${tag}:`
@@ -49,6 +97,66 @@ function cleanChatPreview(content: string): string {
     .trim()
 }
 
+async function upsertDmReceipt(
+  channelId: string,
+  userId: string,
+  mode: 'delivered' | 'read'
+): Promise<void> {
+  if (!channelId.startsWith('dm-') || !userId) return
+  const receiptChannelId = `dmr-${channelId}`
+  const receiptId = `${receiptChannelId}-${userId}`
+  const nowIso = new Date().toISOString()
+  const serializeReceipt = (deliveredAt: string, readAt: string | null) =>
+    `[DM_RECEIPT:${JSON.stringify({ deliveredAt, readAt })}]`
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        await db.$transaction(
+          async (tx) => {
+            let row = await tx.chatMessage.findFirst({
+              where: { channelId: receiptChannelId, senderId: userId },
+              select: { id: true, content: true },
+            })
+            if (!row) {
+              // Deterministic id makes concurrent first receipts collapse into a
+              // single row via the primary key instead of creating duplicates.
+              await tx.chatMessage.upsert({
+                where: { id: receiptId },
+                create: {
+                  id: receiptId,
+                  channelId: receiptChannelId,
+                  senderId: userId,
+                  senderName: 'Receipt',
+                  content: serializeReceipt(nowIso, mode === 'read' ? nowIso : null),
+                },
+                update: {},
+              })
+              row = await tx.chatMessage.findUnique({
+                where: { id: receiptId },
+                select: { id: true, content: true },
+              })
+            }
+            if (!row) return
+            const parsed = extractBracketJson(row.content, 'DM_RECEIPT')
+            const readAt = mode === 'read' ? nowIso : parsed?.readAt || null
+            await tx.chatMessage.update({
+              where: { id: row.id },
+              data: { content: serializeReceipt(nowIso, readAt) },
+            })
+          },
+          { isolationLevel: 'Serializable' }
+        )
+        return
+      } catch (err: any) {
+        if ((err?.code === 'P2034' || err?.code === 'P2002') && attempt < 2) continue
+        break
+      }
+    }
+  } catch {
+    // Non-fatal: receipt tracking should never break chat loading
+  }
+}
+
 async function resolveValidAdminSenderId(user: any): Promise<string> {
   if (user?.id) return user.id
   const admin = await db.user.findFirst({
@@ -58,15 +166,7 @@ async function resolveValidAdminSenderId(user: any): Promise<string> {
   if (admin) return admin.id
   const anyUser = await db.user.findFirst({ select: { id: true } })
   if (anyUser) return anyUser.id
-  const created = await db.user.create({
-    data: {
-      email: 'trust-safety@mapstar.ng',
-      fullName: 'Mapstar Trust & Safety',
-      role: 'ADMIN',
-    },
-    select: { id: true },
-  })
-  return created.id
+  throw new Error('No valid sender account is available for this admin action.')
 }
 
 async function loadAllAppeals() {
@@ -159,6 +259,7 @@ async function authorizeChannelAccess(params: {
     channelId === 'system-password-resets' ||
     channelId === 'system-phone-privacy' ||
     channelId === 'system-phone-reveal-logs' ||
+    channelId.startsWith('system-') ||
     channelId.startsWith('call-') ||
     channelId.startsWith('user-calls-')
   ) {
@@ -224,6 +325,18 @@ async function authorizeChannelAccess(params: {
  */
 export async function GET(req: NextRequest) {
   try {
+    const getLimit = await checkRateLimit(req, {
+      prefix: 'chat-get',
+      maxAttempts: 300,
+      windowMs: 60 * 1000,
+    })
+    if (!getLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(getLimit.retryAfterSeconds) } }
+      )
+    }
+
     const { searchParams } = new URL(req.url)
 
     let adminSession = null
@@ -857,9 +970,14 @@ export async function GET(req: NextRequest) {
         const apiKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
         if (supabaseUrl && apiKey) {
           // Strip PostgREST filter-syntax characters so spaces/commas/parens
-          // in a name or email can't break the or() filter.
-          const safeQ = q.replace(/[*%,()]/g, '').trim()
-          const filter = safeQ ? `&or=(fullName.ilike.*${encodeURIComponent(safeQ)}*,email.ilike.*${encodeURIComponent(safeQ)}*,phone.ilike.*${encodeURIComponent(safeQ)}*)` : ''
+          // in a name or email can't break the or() filter. Non-admins may
+          // only search by display name, matching the Prisma path.
+          const safeQ = q.replace(/[*%,()'\"\\]/g, '').trim()
+          const filter = !safeQ
+            ? ''
+            : isAdmin
+              ? `&or=(fullName.ilike.*${encodeURIComponent(safeQ)}*,email.ilike.*${encodeURIComponent(safeQ)}*,phone.ilike.*${encodeURIComponent(safeQ)}*)`
+              : `&fullName=ilike.*${encodeURIComponent(safeQ)}*`
           const res = await fetch(`${supabaseUrl}/rest/v1/User?select=id,fullName,email,phone,role,avatarUrl,ninVerified,bvnVerified,createdAt${filter}&order=createdAt.desc&limit=30`, {
             headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` },
           })
@@ -873,19 +991,20 @@ export async function GET(req: NextRequest) {
       }
 
       return NextResponse.json({
-        users: users.map((u: any) =>
-          isAdmin
-            ? u
-            : {
-                id: u.id,
-                fullName: u.fullName,
-                role: u.role,
-                avatarUrl: u.avatarUrl,
-                ninVerified: u.ninVerified,
-                bvnVerified: u.bvnVerified,
-                createdAt: u.createdAt,
-              }
-        ),
+        users: users.map((u: any) => {
+          const identityVerified = Boolean(u.ninVerified || u.bvnVerified)
+          if (isAdmin) {
+            return { ...u, identityVerified }
+          }
+          return {
+            id: u.id,
+            fullName: u.fullName,
+            role: u.role,
+            avatarUrl: u.avatarUrl,
+            identityVerified,
+            createdAt: u.createdAt,
+          }
+        }),
       })
     }
 
@@ -1008,6 +1127,7 @@ export async function GET(req: NextRequest) {
           user: includePrivate
             ? {
                 ...targetUser,
+                identityVerified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
                 hasPhone,
                 phoneVisibility,
                 canRevealPhone: hasPhone,
@@ -1019,8 +1139,7 @@ export async function GET(req: NextRequest) {
                 role: targetUser.role,
                 status: targetUser.status,
                 avatarUrl: targetUser.avatarUrl,
-                ninVerified: targetUser.ninVerified,
-                bvnVerified: targetUser.bvnVerified,
+                identityVerified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
                 createdAt: targetUser.createdAt,
                 hasPhone,
                 phoneVisibility,
@@ -1047,6 +1166,7 @@ export async function GET(req: NextRequest) {
                 ? {
                     ...raw,
                     role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
+                    identityVerified: Boolean(raw.ninVerified || raw.bvnVerified),
                     hasPhone: Boolean(raw.phone),
                     listingsCount: 0,
                   }
@@ -1056,8 +1176,7 @@ export async function GET(req: NextRequest) {
                     role: raw.role === 'TENANT' ? 'MEMBER' : raw.role,
                     status: raw.status,
                     avatarUrl: raw.avatarUrl,
-                    ninVerified: raw.ninVerified,
-                    bvnVerified: raw.bvnVerified,
+                    identityVerified: Boolean(raw.ninVerified || raw.bvnVerified),
                     createdAt: raw.createdAt,
                     hasPhone: Boolean(raw.phone),
                     listingsCount: 0,
@@ -1065,7 +1184,7 @@ export async function GET(req: NextRequest) {
             })
           }
         } catch {}
-        return NextResponse.json({ error: err.message }, { status: 500 })
+        return NextResponse.json({ error: 'Failed to load user contacts' }, { status: 500 })
       }
     }
 
@@ -1247,9 +1366,59 @@ export async function GET(req: NextRequest) {
 
         const userMap = new Map(otherUsers.map((u) => [u.id, u]))
 
-        const myDms = Array.from(channelMap.values()).map((item) => {
+        // Mark DMs with incoming messages as delivered for the current user, and
+        // load receipt rows so we can show WhatsApp-style ticks in the DM list.
+        const dmItems = Array.from(channelMap.values())
+        await Promise.allSettled(
+          dmItems
+            .filter((item) => item.latestMessage.senderId !== currentUser.id)
+            .map((item) => upsertDmReceipt(item.channelId, currentUser.id, 'delivered'))
+        )
+
+        const receiptRows =
+          dmItems.length > 0
+            ? await db.chatMessage
+                .findMany({
+                  where: {
+                    channelId: { in: dmItems.map((i) => `dmr-${i.channelId}`) },
+                  },
+                  select: { channelId: true, senderId: true, content: true },
+                })
+                .catch(() => [])
+            : []
+
+        const receiptMap = new Map<string, { deliveredAt?: string | null; readAt?: string | null }>()
+        for (const row of receiptRows) {
+          const parsed = extractBracketJson(row.content, 'DM_RECEIPT')
+          if (parsed) {
+            receiptMap.set(`${row.channelId}:${row.senderId}`, parsed)
+          }
+        }
+
+        const myDms = dmItems.map((item) => {
           const u = item.otherUserId ? userMap.get(item.otherUserId) : null
           const latest = item.latestMessage
+          const fromMe = latest.senderId === currentUser.id
+          const peerReceipt = item.otherUserId
+            ? receiptMap.get(`dmr-${item.channelId}:${item.otherUserId}`)
+            : undefined
+          const myReceipt = receiptMap.get(`dmr-${item.channelId}:${currentUser.id}`)
+          const latestTime = new Date(latest.createdAt).getTime()
+
+          let lastMessageStatus: 'read' | 'delivered' | 'sent' | undefined
+          if (fromMe) {
+            const peerReadMs = peerReceipt?.readAt ? new Date(peerReceipt.readAt).getTime() : 0
+            const peerDeliveredMs = peerReceipt?.deliveredAt
+              ? new Date(peerReceipt.deliveredAt).getTime()
+              : 0
+            if (peerReadMs >= latestTime) lastMessageStatus = 'read'
+            else if (peerDeliveredMs >= latestTime) lastMessageStatus = 'delivered'
+            else lastMessageStatus = 'sent'
+          }
+
+          const myReadMs = myReceipt?.readAt ? new Date(myReceipt.readAt).getTime() : 0
+          const isUnread = !fromMe && myReadMs < latestTime
+
           return {
             id: item.channelId,
             channelId: item.channelId,
@@ -1260,7 +1429,9 @@ export async function GET(req: NextRequest) {
             verified: Boolean(u?.ninVerified || u?.bvnVerified),
             lastMessage: cleanChatPreview(latest.content),
             lastTime: latest.createdAt,
-            unread: latest.senderId !== currentUser.id,
+            unread: isUnread,
+            lastMessageFromMe: fromMe,
+            lastMessageStatus,
           }
         })
 
@@ -1364,10 +1535,33 @@ export async function GET(req: NextRequest) {
       channelMeta = { status, reason, suspendedUntil, creatorId, channelType }
     }
 
-    return NextResponse.json({ messages, channelMeta })
+    let dmReceipt: { peerDeliveredAt: string | null; peerReadAt: string | null } | null = null
+    if (channelId.startsWith('dm-') && currentUser && !latestOnly) {
+      await upsertDmReceipt(channelId, currentUser.id, 'read')
+      const peerRow = await db.chatMessage
+        .findFirst({
+          where: {
+            channelId: `dmr-${channelId}`,
+            senderId: { not: currentUser.id },
+          },
+          select: { content: true },
+        })
+        .catch(() => null)
+      if (peerRow) {
+        const parsed = extractBracketJson(peerRow.content, 'DM_RECEIPT')
+        if (parsed) {
+          dmReceipt = {
+            peerDeliveredAt: parsed.deliveredAt || null,
+            peerReadAt: parsed.readAt || null,
+          }
+        }
+      }
+    }
+
+    return NextResponse.json({ messages, channelMeta, dmReceipt })
   } catch (error: any) {
     console.error('[API /api/chat GET error]', error)
-    return NextResponse.json({ error: error.message || 'Failed to fetch messages' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch messages' }, { status: 500 })
   }
 }
 
@@ -1382,8 +1576,20 @@ export async function POST(req: NextRequest) {
     try { adminSession = await getAdminSession() } catch {}
     try { user = await getUserSession() } catch {}
 
-    const body = await req.json()
-    const { action } = body
+    const body = await req.json().catch(() => ({}))
+    const action = typeof body?.action === 'string' ? body.action : ''
+
+    const postLimit = await checkRateLimit(req, {
+      prefix: 'chat-post',
+      maxAttempts: 120,
+      windowMs: 60 * 1000,
+    })
+    if (!postLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many chat requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(postLimit.retryAfterSeconds) } }
+      )
+    }
 
     if (!user && action === 'submit-appeal') {
       const appealToken = req.headers.get('x-appeal-token')
@@ -1473,12 +1679,14 @@ export async function POST(req: NextRequest) {
         await db.chatMessage.createMany({ data: data.slice(i, i + 500) })
       }
 
-      notifyUsersOutsideApp(recipients.map((r) => r.id), {
-        title: '📢 Mapstar Announcement',
-        body: message.slice(0, 160),
-        url: '/?tab=chat',
-        tab: 'dms',
-      }).catch(() => {})
+      after(async () => {
+        await notifyUsersOutsideApp(recipients.map((r) => r.id), {
+          title: '📢 Mapstar Announcement',
+          body: message.slice(0, 160),
+          url: '/?tab=chat',
+          tab: 'dms',
+        }).catch(() => {})
+      })
 
       return NextResponse.json({ success: true, count: recipients.length })
     }
@@ -1488,15 +1696,28 @@ export async function POST(req: NextRequest) {
       if (!user) {
         return NextResponse.json({ error: 'You must be signed in to create a channel or group.' }, { status: 401 })
       }
-      const { channelId, name, badgeText, category, desc, type } = body
-      if (!channelId || !name || !name.trim()) {
-        return NextResponse.json({ error: 'Channel ID and Name are required.' }, { status: 400 })
+      const { channelId, name, badgeText, category, desc } = body
+      const channelType = action === 'create-channel' ? 'channel' : 'group'
+      if (body.type !== undefined && body.type !== channelType) {
+        return NextResponse.json({ error: 'Channel type does not match the requested creation action.' }, { status: 400 })
       }
-      const channelType = type || (action === 'create-channel' ? 'channel' : 'group')
-      const cleanName = name.trim()
-      const cleanDesc = (desc || '').trim() || (channelType === 'channel' ? 'Official broadcast channel' : 'Public community group')
-      const cleanBadge = (badgeText || '').trim() || (channelType === 'channel' ? 'BROADCAST' : 'Community')
-      const cleanCategory = (category || '').trim() || 'General'
+      if (!isSafePublicChannelId(channelId) || !channelId.startsWith(`${channelType}-`)) {
+        return NextResponse.json(
+          { error: `Channel ID must start with ${channelType}- and contain only letters, numbers, hyphens or underscores.` },
+          { status: 400 }
+        )
+      }
+      const cleanName = cleanField(name, 80)
+      if (cleanName.length < 2) {
+        return NextResponse.json({ error: 'Channel name must be at least 2 characters.' }, { status: 400 })
+      }
+      const cleanDesc = cleanField(desc, 500) || (channelType === 'channel' ? 'Official broadcast channel' : 'Public community group')
+      const cleanBadge = cleanField(badgeText, 30) || (channelType === 'channel' ? 'BROADCAST' : 'Community')
+      const cleanCategory = cleanField(category, 40) || 'General'
+
+      if (await findChannelMeta(channelId)) {
+        return NextResponse.json({ error: 'A channel or group with that ID already exists.' }, { status: 409 })
+      }
 
       const welcomeContent = channelType === 'channel'
         ? `[PUBLIC BROADCAST CHANNEL] Welcome to "${cleanName}"! Official vacancy drops, verified notices, and property updates will be broadcasted here.`
@@ -1581,8 +1802,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'You must be signed in to join or leave a group.' }, { status: 401 })
       }
       const { channelId } = body
-      if (!channelId) {
-        return NextResponse.json({ error: 'Channel ID is required' }, { status: 400 })
+      if (!isSafePublicChannelId(channelId)) {
+        return NextResponse.json({ error: 'A valid channel or group ID is required' }, { status: 400 })
+      }
+      if (!(await findChannelMeta(channelId))) {
+        return NextResponse.json({ error: 'Channel or group not found.' }, { status: 404 })
       }
 
       // Check if channel is banned or suspended - interactions locked
@@ -1650,13 +1874,28 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized: Admin privileges required to moderate groups.' }, { status: 403 })
       }
       const { channelId, status, reason, suspendedUntil, durationDays } = body // status: 'ACTIVE' | 'SUSPENDED' | 'BANNED' | 'DELETED'
-      if (!channelId || !status) {
-        return NextResponse.json({ error: 'Channel ID and target status are required' }, { status: 400 })
+      if (typeof channelId !== 'string' || !channelId.trim() || channelId.length > 120) {
+        return NextResponse.json({ error: 'Valid Channel ID is required' }, { status: 400 })
+      }
+      if (typeof status !== 'string' || !MODERATION_STATUSES.has(status)) {
+        return NextResponse.json({ error: 'Invalid moderation status' }, { status: 400 })
       }
 
-      let finalSuspendedUntil = suspendedUntil || null
-      if (status === 'SUSPENDED' && durationDays && !finalSuspendedUntil) {
-        finalSuspendedUntil = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString()
+      let finalSuspendedUntil: string | null = null
+      if (status === 'SUSPENDED') {
+        if (suspendedUntil) {
+          const parsed = new Date(suspendedUntil)
+          if (Number.isNaN(parsed.getTime())) {
+            return NextResponse.json({ error: 'Invalid suspension expiry.' }, { status: 400 })
+          }
+          finalSuspendedUntil = parsed.toISOString()
+        } else if (durationDays !== undefined) {
+          const days = Number(durationDays)
+          if (!Number.isFinite(days) || days <= 0 || days > 3650) {
+            return NextResponse.json({ error: 'Invalid suspension duration.' }, { status: 400 })
+          }
+          finalSuspendedUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+        }
       }
 
       const adminSenderId = await resolveValidAdminSenderId(user)
@@ -1709,12 +1948,18 @@ export async function POST(req: NextRequest) {
         sanctionReason,
       } = body
 
-      if (!explanation || !explanation.trim()) {
+      const explanationText = cleanField(explanation, 5000)
+      if (!explanationText) {
         return NextResponse.json({ error: 'Appeal explanation is required.' }, { status: 400 })
       }
+      const safeContactPhone = cleanField(contactPhone, 40)
+      const safeContactEmail = cleanField(contactEmail, 254)
+      const safeSanctionReason = cleanField(sanctionReason, 500)
+      const safeChannelNameInput = cleanField(channelName, 80)
+      const safeAppealType = appealType === 'ACCOUNT' ? 'ACCOUNT' : 'CHANNEL'
 
       // 3a. Personal Account Ban / Suspension Appeal
-      if (appealType === 'ACCOUNT') {
+      if (safeAppealType === 'ACCOUNT') {
         const dbUser = await db.user.findUnique({
           where: { id: user.id },
           select: { id: true, email: true, fullName: true, phone: true, role: true, status: true, suspensionReason: true },
@@ -1745,11 +1990,11 @@ export async function POST(req: NextRequest) {
               userRole: dbUser.role,
               ownerId: dbUser.id,
               ownerName: dbUser.fullName || dbUser.email,
-              ownerEmail: (contactEmail || dbUser.email || '').trim(),
-              ownerPhone: (contactPhone || dbUser.phone || '').trim(),
+              ownerEmail: safeContactEmail || dbUser.email || '',
+              ownerPhone: safeContactPhone || dbUser.phone || '',
               sanctionType: currentStatus === 'SUSPENDED' ? 'SUSPENDED' : 'BANNED',
-              sanctionReason: (dbUser as any).suspensionReason || sanctionReason || 'Terms of Service violation',
-              explanation: explanation.trim(),
+              sanctionReason: (dbUser as any).suspensionReason || safeSanctionReason || 'Terms of Service violation',
+              explanation: explanationText,
               status: 'PENDING',
               createdAt: now,
               updatedAt: now,
@@ -1766,50 +2011,23 @@ export async function POST(req: NextRequest) {
       }
 
       // 3b. Group / Channel Appeal
-      if (!channelId) {
-        return NextResponse.json({ error: 'Channel ID and appeal explanation are required.' }, { status: 400 })
+      if (typeof channelId !== 'string' || !channelId.trim() || channelId.length > 120) {
+        return NextResponse.json({ error: 'A valid Channel ID and appeal explanation are required.' }, { status: 400 })
       }
+      const appealChannelId = channelId.trim()
 
-      // Verify that the user is the original creator of this group / channel
-      const channelMessages = await db.chatMessage.findMany({
-        where: {
-          OR: [
-            { channelId: 'channels-directory', content: { contains: channelId } },
-            { channelId: channelId, content: { contains: '[CHANNEL_META:' } },
-          ],
-        },
-        take: 30,
-      }).catch(() => [])
-
-      let creatorId: string | null = null
-      let creatorEmail: string | null = null
-      let creatorName: string | null = null
-
-      for (const m of channelMessages) {
-        if (m.content.includes('[CHANNEL_META:')) {
-          const match = m.content.match(/\[CHANNEL_META:(.*?)\]/)
-          if (match && match[1]) {
-            try {
-              const meta = JSON.parse(match[1])
-              if (meta.channelId === channelId || meta.id === channelId) {
-                creatorId = meta.creatorId || m.senderId
-                creatorEmail = meta.creatorEmail || null
-                creatorName = meta.createdBy || m.senderName
-                break
-              }
-            } catch {}
-          }
-        }
+      // Verify the channel exists and that the caller is its original creator.
+      const meta = await findChannelMeta(appealChannelId)
+      if (!meta) {
+        return NextResponse.json({ error: 'Channel or group not found.' }, { status: 404 })
       }
-
-      const isVerifiedCreator =
+      const creatorId = typeof meta.creatorId === 'string' ? meta.creatorId : null
+      const creatorEmail = typeof meta.creatorEmail === 'string' ? meta.creatorEmail.toLowerCase() : null
+      const verifiedCreator =
         user.role === 'ADMIN' ||
-        !creatorId ||
-        creatorId === user.id ||
-        (creatorEmail && creatorEmail.toLowerCase() === user.email.toLowerCase()) ||
-        (creatorName && creatorName.toLowerCase() === (user.fullName || '').toLowerCase())
-
-      if (creatorId && !isVerifiedCreator) {
+        (creatorId && creatorId === user.id) ||
+        (creatorEmail && user.email && creatorEmail === user.email.toLowerCase())
+      if (!verifiedCreator) {
         return NextResponse.json(
           { error: 'Unauthorized: Only the creator of this group or channel can submit an appeal to the Admin Review Board.' },
           { status: 403 }
@@ -1826,16 +2044,16 @@ export async function POST(req: NextRequest) {
           content: `[APPEAL_META:${JSON.stringify({
             appealId,
             appealType: 'CHANNEL',
-            channelId,
-            channelName: channelName || channelId,
-            channelType: channelType || 'group',
+            channelId: appealChannelId,
+            channelName: safeChannelNameInput || meta.name || appealChannelId,
+            channelType: meta.type === 'channel' ? 'channel' : 'group',
             ownerId: user.id,
             ownerName: user.fullName || user.email,
-            ownerEmail: contactEmail || user.email,
-            ownerPhone: contactPhone || user.phone || '',
-            sanctionType: sanctionType || 'SUSPENDED',
-            sanctionReason: sanctionReason || 'Terms violation',
-            explanation: explanation.trim(),
+            ownerEmail: safeContactEmail || user.email,
+            ownerPhone: safeContactPhone || user.phone || '',
+            sanctionType: sanctionType === 'BANNED' ? 'BANNED' : 'SUSPENDED',
+            sanctionReason: safeSanctionReason || 'Terms violation',
+            explanation: explanationText,
             status: 'PENDING',
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -1856,14 +2074,16 @@ export async function POST(req: NextRequest) {
       if (!isAdmin) {
         return NextResponse.json({ error: 'Unauthorized: Admin privileges required to respond to appeals.' }, { status: 403 })
       }
-      const { appealId, message } = body
-      if (!appealId || !message || !message.trim()) {
-        return NextResponse.json({ error: 'Appeal ID and response message are required.' }, { status: 400 })
+      const { appealId: rawAppealId, message } = body
+      const safeAppealId = cleanField(rawAppealId, 100)
+      const safeMessage = cleanField(message, 2000)
+      if (!/^app_[A-Za-z0-9_-]+$/.test(safeAppealId) || !safeMessage) {
+        return NextResponse.json({ error: 'Valid Appeal ID and response message are required.' }, { status: 400 })
       }
 
       const appealRecord = await db.chatMessage.findFirst({
         where: {
-          content: { contains: `"appealId":"${appealId}"` },
+          content: { contains: `"appealId":"${safeAppealId}"` },
         },
         select: { channelId: true, content: true },
       }).catch(() => null)
@@ -1872,8 +2092,8 @@ export async function POST(req: NextRequest) {
       const responseId = `resp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
       const responseObj = {
         responseId,
-        appealId,
-        message: message.trim(),
+        appealId: safeAppealId,
+        message: safeMessage,
         respondedBy: adminSession?.email || user?.email || 'admin',
         respondedByName: user?.fullName || 'Mapstar Trust & Safety',
         respondedAt: new Date().toISOString(),
@@ -1901,24 +2121,28 @@ export async function POST(req: NextRequest) {
       if (!isAdmin) {
         return NextResponse.json({ error: 'Unauthorized: Admin privileges required to resolve appeals.' }, { status: 403 })
       }
-      const { appealId, channelId, decision, adminNotes } = body // decision: 'APPROVE' | 'REJECT'
-      if (!appealId || !decision) {
-        return NextResponse.json({ error: 'Appeal ID and decision (APPROVE/REJECT) are required' }, { status: 400 })
+      const { appealId: rawAppealId, channelId, decision, adminNotes } = body // decision: 'APPROVE' | 'REJECT'
+      const safeAppealId = cleanField(rawAppealId, 100)
+      if (!/^app_[A-Za-z0-9_-]+$/.test(safeAppealId) || (decision !== 'APPROVE' && decision !== 'REJECT')) {
+        return NextResponse.json({ error: 'Valid Appeal ID and decision (APPROVE/REJECT) are required' }, { status: 400 })
       }
+      const appealId = safeAppealId
+      const safeAdminNotes = cleanField(adminNotes, 2000)
+      const safeChannelId = cleanField(channelId, 120)
 
       const appealRecord = await db.chatMessage.findFirst({
         where: {
           AND: [
             { content: { contains: '[APPEAL_META:' } },
-            { content: { contains: `"appealId":"${appealId}"` } },
+            { content: { contains: `"appealId":"${safeAppealId}"` } },
           ],
         },
         select: { channelId: true, content: true },
       }).catch(() => null)
 
       const meta = appealRecord ? extractBracketJson(appealRecord.content, 'APPEAL_META') : null
-      const appealType = meta?.appealType || (channelId || meta?.channelId ? 'CHANNEL' : 'ACCOUNT')
-      const targetChannelId = channelId || meta?.channelId
+      const appealType = meta?.appealType || (safeChannelId || meta?.channelId ? 'CHANNEL' : 'ACCOUNT')
+      const targetChannelId = safeChannelId || meta?.channelId
       const targetUserId = meta?.userId || meta?.ownerId
 
       const senderId = await resolveValidAdminSenderId(user)
@@ -1943,7 +2167,7 @@ export async function POST(req: NextRequest) {
             channelId: targetChannelId || null,
             userId: targetUserId || null,
             decision: decision === 'APPROVE' ? 'APPROVED' : 'REJECTED',
-            adminNotes: (adminNotes && adminNotes.trim()) || defaultNotes,
+            adminNotes: safeAdminNotes || defaultNotes,
             resolvedBy,
             resolvedAt: new Date().toISOString(),
           })}]`,
@@ -2259,8 +2483,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { channelId, content, meta, replyTo } = body
-    if (!channelId || typeof channelId !== 'string') {
-      return NextResponse.json({ error: 'Channel ID is required' }, { status: 400 })
+    if (!channelId || typeof channelId !== 'string' || channelId.length > 120) {
+      return NextResponse.json({ error: 'Valid Channel ID is required' }, { status: 400 })
     }
     const postAccessCheck = await authorizeChannelAccess({
       channelId,
@@ -2272,6 +2496,9 @@ export async function POST(req: NextRequest) {
     }
     if (!content || typeof content !== 'string' || !content.trim()) {
       return NextResponse.json({ error: 'Message content cannot be empty' }, { status: 400 })
+    }
+    if (content.length > 5000) {
+      return NextResponse.json({ error: 'Message content is too long (max 5000 characters).' }, { status: 400 })
     }
 
     // Only Admins can send into an Admin DM. Everyone else can read official
@@ -2314,6 +2541,7 @@ export async function POST(req: NextRequest) {
       let isDeleted = false
       let channelCreatorId: string | null = null
       let channelCreatorName: string | null = null
+      let channelCreatorEmail: string | null = null
       let channelType = channelId.startsWith('channel-') ? 'channel' : 'group'
 
       for (const m of channelModMsgs) {
@@ -2350,6 +2578,7 @@ export async function POST(req: NextRequest) {
               if (metaData.channelId === channelId || metaData.id === channelId) {
                 channelCreatorId = metaData.creatorId || m.senderId
                 channelCreatorName = metaData.creatorName || m.senderName || null
+                channelCreatorEmail = metaData.creatorEmail || null
                 channelType = metaData.type || (channelId.startsWith('channel-') ? 'channel' : 'group')
               }
             }
@@ -2366,12 +2595,11 @@ export async function POST(req: NextRequest) {
 
       // 2. Enforce Channel Messaging Permissions (Feature 1)
       // Broadcast channels: ONLY the creator/owner can post announcements. Regular members/subscribers cannot.
-      const isCreatingThisChannel = Boolean(meta && typeof meta === 'object' && (meta.type === 'channel' || meta.type === 'group'))
       const isBroadcast = channelType === 'channel' || channelId.startsWith('channel-')
-      if (isBroadcast && !isCreatingThisChannel) {
+      if (isBroadcast) {
         const isOwner =
           user.id === channelCreatorId ||
-          (channelCreatorName && (channelCreatorName === user.fullName || channelCreatorName === user.email))
+          (channelCreatorEmail && user.email && channelCreatorEmail.toLowerCase() === user.email.toLowerCase())
         if (!isOwner && !isAdmin) {
           return NextResponse.json(
             { error: 'Broadcast Channel: Only the channel owner/creator is authorized to post announcements in this channel.' },
@@ -2381,37 +2609,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // If metadata was provided for a new group or channel, register it
-    if (meta && typeof meta === 'object') {
-      try {
-        await db.chatMessage.create({
-          data: {
-            channelId: 'channels-directory',
-            senderId: user.id,
-            senderName: user.fullName || user.email,
-            senderRole: user.role,
-            content: `[CHANNEL_META:${JSON.stringify({
-              ...meta,
-              channelId,
-              creatorId: user.id,
-              creatorName: user.fullName || user.email,
-              isPublic: true,
-              status: 'ACTIVE',
-            })}]`,
-          },
-        })
-      } catch (metaErr) {
-        console.warn('[API /api/chat] Failed to index channel metadata in directory:', metaErr)
-      }
-    }
+    // Channel metadata is only created through the dedicated, validated
+    // create-channel / create-group actions. Never index arbitrary client meta.
 
     // Format message with WhatsApp-style reply reference (Feature 6)
     let formattedContent = content.trim()
-    if (replyTo && typeof replyTo === 'object' && replyTo.id) {
-      const cleanSnippet = (replyTo.text || '').replace(/\[REPLY:.*?\]/g, '').slice(0, 150)
+    if (replyTo && typeof replyTo === 'object' && typeof replyTo.id === 'string' && replyTo.id.trim()) {
+      const cleanSnippet = (typeof replyTo.text === 'string' ? replyTo.text : '')
+        .replace(/\[REPLY:.*?\]/g, '')
+        .slice(0, 150)
       const replyMeta = {
-        id: replyTo.id,
-        senderName: replyTo.senderName || 'User',
+        id: replyTo.id.trim().slice(0, 100),
+        senderName: (typeof replyTo.senderName === 'string' ? replyTo.senderName.trim() : '').slice(0, 80) || 'User',
         text: cleanSnippet,
       }
       formattedContent = `[REPLY:${JSON.stringify(replyMeta)}]${formattedContent}`
@@ -2448,13 +2657,17 @@ export async function POST(req: NextRequest) {
         const dmParts = channelId.replace('dm-', '').split('__')
         const recipientId = dmParts.find((id) => id !== user.id)
         if (recipientId) {
-          notifyUsersOutsideApp([recipientId], {
-            title: `${user.fullName || user.email || 'Someone'} sent you a message`,
-            body: cleanSnippet,
-            channelId,
-            tab: 'dms',
-            url: `/?tab=chat&channelId=${channelId}`,
-          }).catch((err) => console.warn('[Push Dispatch Error]', err))
+          // after(): a floating promise can be frozen/killed on serverless
+          // once the response is sent, silently dropping the outside-app push.
+          after(async () => {
+            await notifyUsersOutsideApp([recipientId], {
+              title: `${user.fullName || user.email || 'Someone'} sent you a message`,
+              body: cleanSnippet,
+              channelId,
+              tab: 'dms',
+              url: `/?tab=chat&channelId=${channelId}`,
+            }).catch((err) => console.warn('[Push Dispatch Error]', err))
+          })
         }
       } else if (channelId.startsWith('group-') || channelId.startsWith('channel-')) {
         // Community Group or Announcement Channel
@@ -2502,7 +2715,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message }, { status: 201 })
   } catch (error: any) {
     console.error('[API /api/chat POST error]', error)
-    return NextResponse.json({ error: error.message || 'Failed to post message' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to post message' }, { status: 500 })
   }
 }
 
@@ -2517,6 +2730,18 @@ export async function POST(req: NextRequest) {
  */
 export async function DELETE(req: NextRequest) {
   try {
+    const deleteLimit = await checkRateLimit(req, {
+      prefix: 'chat-delete',
+      maxAttempts: 60,
+      windowMs: 60 * 1000,
+    })
+    if (!deleteLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(deleteLimit.retryAfterSeconds) } }
+      )
+    }
+
     let adminSession = null
     let user = null
     try { adminSession = await getAdminSession() } catch {}
@@ -2620,6 +2845,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid parameters for chat deletion.' }, { status: 400 })
   } catch (error: any) {
     console.error('[API /api/chat DELETE error]', error)
-    return NextResponse.json({ error: error.message || 'Failed to delete chat data' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to delete chat data' }, { status: 500 })
   }
 }

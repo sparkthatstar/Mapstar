@@ -14,6 +14,7 @@ import {
 } from '@/lib/admin-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { recordLoginActivity } from '@/lib/activity-log'
+import { issueEmailOtp, EmailOtpCooldownError } from '@/lib/email-otp'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,10 +42,12 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { email, password } = await req.json()
-    const trimmedEmail = (email || '').trim().toLowerCase()
+    const body = await req.json().catch(() => ({}))
+    const email = body?.email
+    const password = body?.password
+    const trimmedEmail = typeof email === 'string' ? email.trim().toLowerCase() : ''
 
-    if (!trimmedEmail || !password) {
+    if (!trimmedEmail || typeof password !== 'string' || !password || trimmedEmail.length > 254 || password.length > 200) {
       return NextResponse.json(
         { error: 'Email and password are required' },
         { status: 400 }
@@ -64,6 +67,41 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Invalid email or password' },
         { status: 401 }
+      )
+    }
+
+    // Password was correct, but the account must still verify its email.
+    // Send (or reuse the cooldown for) a signup verification OTP and do not
+    // issue a session cookie yet.
+    if (user.emailVerified === false) {
+      try {
+        await issueEmailOtp({
+          email: user.email,
+          purpose: 'SIGNUP_VERIFY',
+          name: user.fullName,
+          enforceCooldown: true,
+        })
+      } catch (err) {
+        if (!(err instanceof EmailOtpCooldownError)) {
+          console.error(
+            'Login verification email failed:',
+            err instanceof Error ? err.message : 'unknown error'
+          )
+          return NextResponse.json(
+            { error: 'Could not send the verification email. Please try again later.' },
+            { status: 502 }
+          )
+        }
+      }
+
+      return NextResponse.json(
+        {
+          ok: false,
+          requiresEmailVerification: true,
+          email: user.email,
+          message: 'Please verify your email address to finish signing in. We sent a 6-digit code.',
+        },
+        { status: 403 }
       )
     }
 
@@ -121,7 +159,7 @@ export async function POST(req: NextRequest) {
     }
     console.error('Login error:', error)
     return NextResponse.json(
-      { error: error.message || 'Login failed' },
+      { error: 'Login failed' },
       { status: 500 }
     )
   }

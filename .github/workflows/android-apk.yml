@@ -1,0 +1,167 @@
+name: Android APK (automated build + publish)
+
+# Builds a signed release APK whenever native code changes (or manually),
+# publishes it to the rolling GitHub Release "android-latest", and commits an
+# updated public/downloads/version.json so the in-app Settings section offers
+# the update automatically. One-time setup (signing secrets) is documented in
+# docs/android-apk.md — without the secrets this workflow stops with a clear
+# error instead of publishing an uninstallable unsigned APK.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify signing secrets are configured
+        env:
+          MAPSTAR_KEYSTORE_BASE64: ${{ secrets.MAPSTAR_KEYSTORE_BASE64 }}
+          MAPSTAR_KEYSTORE_PASSWORD: ${{ secrets.MAPSTAR_KEYSTORE_PASSWORD }}
+          MAPSTAR_KEY_ALIAS: ${{ secrets.MAPSTAR_KEY_ALIAS }}
+          MAPSTAR_KEY_PASSWORD: ${{ secrets.MAPSTAR_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in MAPSTAR_KEYSTORE_BASE64 MAPSTAR_KEYSTORE_PASSWORD MAPSTAR_KEY_ALIAS MAPSTAR_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing GitHub secret(s):$missing — add them under repo Settings → Secrets and variables → Actions (exact names, see docs/android-apk.md)."
+            exit 1
+          fi
+          echo "All 4 signing secrets present."
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Android SDK command-line tools
+        run: |
+          mkdir -p "$HOME/android-sdk/cmdline-tools"
+          curl -sL -o /tmp/cmdtools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdtools.zip -d "$HOME/android-sdk/cmdline-tools"
+          mv "$HOME/android-sdk/cmdline-tools/cmdline-tools" "$HOME/android-sdk/cmdline-tools/latest"
+          echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
+          echo "$HOME/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$HOME/android-sdk/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Install SDK platform + build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Sync Capacitor (regenerates native config)
+        run: npx cap sync android
+
+      - name: Compute version numbers
+        run: |
+          echo "VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      - name: Decode upload keystore
+        env:
+          MAPSTAR_KEYSTORE_BASE64: ${{ secrets.MAPSTAR_KEYSTORE_BASE64 }}
+        run: |
+          echo "$MAPSTAR_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mapstar-upload.jks"
+          echo "MAPSTAR_KEYSTORE_FILE=$RUNNER_TEMP/mapstar-upload.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        id: build
+        working-directory: android
+        env:
+          MAPSTAR_KEYSTORE_PASSWORD: ${{ secrets.MAPSTAR_KEYSTORE_PASSWORD }}
+          MAPSTAR_KEY_ALIAS: ${{ secrets.MAPSTAR_KEY_ALIAS }}
+          MAPSTAR_KEY_PASSWORD: ${{ secrets.MAPSTAR_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          printf 'sdk.dir=%s\n' "$HOME/android-sdk" > local.properties
+          cat local.properties
+          set +e
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace \
+            -PappVersionCode="$VERSION_CODE" \
+            -PappVersionName="$VERSION_NAME" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ec=${PIPESTATUS[0]}
+          set -e
+          if [ "$ec" -ne 0 ]; then
+            echo "Gradle failed (exit $ec). What-went-wrong section + key error lines:"
+            { sed -n '/What went wrong:/,/^\* Try/p' "$RUNNER_TEMP/build.log" | head -n 40; grep -iE "caused by|execution failed|task .*failed|package path|sdk location|license|keystore|password|tampered|invalid|not found|cannot|unable|build\.gradle|at .*\(.*\.groovy|Value is null" "$RUNNER_TEMP/build.log" | head -n 60; } | while IFS= read -r line; do echo "::error::W $line"; done
+            { echo "## Gradle build failed (exit $ec)"; echo '```'; sed -n '/What went wrong:/,/^\* Try/p' "$RUNNER_TEMP/build.log" | head -n 60; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit "$ec"
+          fi
+          cp app/build/outputs/apk/release/app-release.apk ../mapstar.apk
+          sha256sum ../mapstar.apk
+
+      - name: Upload Gradle build log (on failure)
+        if: failure() && steps.build.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: ${{ runner.temp }}/build.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Publish to rolling GitHub Release (android-latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: "Mapstar Android ${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }})"
+          body: |
+            Automated Android build ${{ github.run_number }} from commit ${{ github.sha }}.
+
+            Version: ${{ env.VERSION_NAME }} (build ${{ env.VERSION_CODE }})
+            Install: download mapstar.apk below, or use Settings → Download the Mapstar App in the web app.
+          files: mapstar.apk
+          make_latest: true
+          fail_on_unmatched_files: true
+
+      - name: Update public/downloads/version.json
+        run: |
+          SHA=$(sha256sum mapstar.apk | awk '{print $1}')
+          cat > public/downloads/version.json <<EOF
+          {
+            "versionName": "${VERSION_NAME}",
+            "versionCode": ${VERSION_CODE},
+            "url": "https://github.com/${{ github.repository }}/releases/download/android-latest/mapstar.apk",
+            "notes": "Automated Android build ${{ github.run_number }}",
+            "sha256": "${SHA}"
+          }
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/downloads/version.json
+          if git diff --cached --quiet; then
+            echo "version.json unchanged — nothing to commit"
+          else
+            git commit -m "chore(android): publish version.json for build ${{ github.run_number }} [skip ci]"
+            git push
+          fi

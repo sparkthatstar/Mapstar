@@ -27,6 +27,8 @@ import {
   Handshake,
   Star,
   Trash2,
+  CreditCard,
+  Receipt,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -43,6 +45,7 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
+import { formatNaira } from '@/lib/mock-data'
 import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
 import WalletDashboard from '@/components/mapstar/wallet-dashboard'
 
@@ -52,6 +55,63 @@ interface MeViewProps {
   onLogout: () => void
   onOpenListProperty?: () => void
   onUserUpdated?: (updatedUser: AuthedUser) => void
+}
+
+function paymentStatusLabel(status: string): string {
+  switch (status) {
+    case 'HELD':
+      return 'Paid · held in escrow'
+    case 'RELEASED':
+      return 'Released to landlord/agent'
+    case 'REFUNDING':
+      return 'Refund processing'
+    case 'REFUNDED':
+      return 'Refunded'
+    case 'FAILED':
+      return 'Payment failed'
+    default:
+      return 'Payment pending'
+  }
+}
+
+function paymentBadgeClass(status: string): string {
+  switch (status) {
+    case 'HELD':
+      return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+    case 'RELEASED':
+      return 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+    case 'REFUNDED':
+      return 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+    case 'FAILED':
+      return 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+    default:
+      return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+  }
+}
+
+function dealStatusLabel(status: string): string {
+  switch (status) {
+    case 'INITIATED':
+      return 'Initiated'
+    case 'INSPECTION_SCHEDULED':
+      return 'Inspection scheduled'
+    case 'INSPECTION_COMPLETED':
+      return 'Inspection completed'
+    case 'DEAL_COMPLETED':
+    case 'COMPLETED':
+      return 'Completed'
+    case 'CANCELLED':
+      return 'Cancelled'
+    default:
+      return status
+  }
+}
+
+function formatReceiptDate(value: unknown): string {
+  if (!value) return '—'
+  const date = new Date(String(value))
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString()
 }
 
 export default function MeView({
@@ -83,6 +143,8 @@ export default function MeView({
   const [loadingAppeals, setLoadingAppeals] = useState(false)
   const [myListings, setMyListings] = useState<any[]>([])
   const [myDeals, setMyDeals] = useState<any[]>([])
+  const [receiptDeal, setReceiptDeal] = useState<any | null>(null)
+  const [startingPaymentDealId, setStartingPaymentDealId] = useState<string | null>(null)
   const [delistingId, setDelistingId] = useState<string | null>(null)
   const [reviewModalDeal, setReviewModalDeal] = useState<any | null>(null)
   const [reviewRating, setReviewRating] = useState(5)
@@ -93,6 +155,12 @@ export default function MeView({
   const [starCredits, setStarCredits] = useState(0)
   const [starCreditsCost, setStarCreditsCost] = useState(500)
   const [redeemingId, setRedeemingId] = useState<string | null>(null)
+  const [kycStatus, setKycStatus] = useState<{
+    configured: boolean
+    verified: boolean
+    status: string | null
+  } | null>(null)
+  const [startingKyc, setStartingKyc] = useState(false)
 
   const fetchMyAppeals = useCallback(async () => {
     setLoadingAppeals(true)
@@ -136,12 +204,15 @@ export default function MeView({
 
   const fetchMyDeals = useCallback(async () => {
     try {
-      const res = await fetch('/api/deals')
+      const res = await fetch('/api/deals', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
-        setMyDeals(data.deals || [])
+        const deals = data.deals || []
+        setMyDeals(deals)
+        return deals as any[]
       }
     } catch {}
+    return null
   }, [])
 
   const fetchPhonePrivacy = useCallback(async () => {
@@ -175,6 +246,22 @@ export default function MeView({
     }
   }
 
+  const fetchKycStatus = useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/kyc/status', { cache: 'no-store' })
+      if (!res.ok) return false
+      const data = await res.json()
+      setKycStatus({
+        configured: Boolean(data.configured),
+        verified: Boolean(data.verified),
+        status: data.session?.status || null,
+      })
+      return Boolean(data.verified)
+    } catch {
+      return false
+    }
+  }, [])
+
   useEffect(() => {
     if (user) {
       fetchMyApplications()
@@ -183,8 +270,126 @@ export default function MeView({
       fetchMyListings()
       fetchMyDeals()
       fetchPhonePrivacy()
+      fetchKycStatus()
     }
-  }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals, fetchPhonePrivacy])
+  }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals, fetchPhonePrivacy, fetchKycStatus])
+
+  // Keep the local user object in sync once Didit confirms the identity.
+  useEffect(() => {
+    if (
+      kycStatus?.verified &&
+      user &&
+      !user.ninVerified &&
+      !user.bvnVerified &&
+      onUserUpdated
+    ) {
+      onUserUpdated({ ...user, ninVerified: true })
+    }
+  }, [kycStatus?.verified, user, onUserUpdated])
+
+  // After returning from the Didit hosted flow, poll briefly while the webhook
+  // / reconciliation settles, then strip the one-shot query param.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('verification') !== 'return') return
+    url.searchParams.delete('verification')
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash)
+    if (!user) return
+
+    let cancelled = false
+    let attempts = 0
+    const poll = async () => {
+      attempts += 1
+      const verified = await fetchKycStatus()
+      if (cancelled || verified || attempts >= 5) return
+      window.setTimeout(poll, 2500)
+    }
+    poll()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, fetchKycStatus])
+
+  // After returning from Flutterwave hosted checkout, poll My Deals briefly
+  // while callback/webhook reconciliation settles, then strip the one-shot
+  // query param so the result is not re-polled on refresh.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('payment') !== 'return') return
+    url.searchParams.delete('payment')
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash)
+    if (!user) return
+
+    let cancelled = false
+    let attempts = 0
+    const poll = async () => {
+      attempts += 1
+      const deals = await fetchMyDeals()
+      if (cancelled) return
+      const hasPending = Boolean(
+        deals?.some(
+          (deal: any) =>
+            Array.isArray(deal.payments) &&
+            deal.payments.some((p: any) => p.status === 'PENDING')
+        )
+      )
+      if (!hasPending || attempts >= 6) return
+      window.setTimeout(poll, 2500)
+    }
+    poll()
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, fetchMyDeals])
+
+  async function handleStartPayment(deal: any) {
+    if (startingPaymentDealId) return
+    setStartingPaymentDealId(deal.id)
+    try {
+      const res = await fetch('/api/payments/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dealId: deal.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && typeof data.checkoutUrl === 'string') {
+        try {
+          const url = new URL(data.checkoutUrl)
+          if (url.protocol !== 'https:') throw new Error('Invalid protocol')
+          window.location.assign(url.toString())
+          return
+        } catch {
+          toast.error('Received an invalid checkout link. Please try again.')
+          return
+        }
+      }
+      toast.error(data.error || 'Could not start online payment')
+    } catch {
+      toast.error('Network error while starting payment')
+    } finally {
+      setStartingPaymentDealId(null)
+    }
+  }
+
+  async function handleStartKyc() {
+    if (startingKyc) return
+    setStartingKyc(true)
+    try {
+      const res = await fetch('/api/kyc/start', { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.url) {
+        window.location.href = data.url as string
+        return
+      }
+      toast.error(data.error || 'Could not start identity verification.')
+    } catch {
+      toast.error('Network error starting identity verification.')
+    } finally {
+      setStartingKyc(false)
+    }
+  }
 
   async function handleRedeemPremium(listingId: string) {
     setRedeemingId(listingId)
@@ -423,6 +628,10 @@ export default function MeView({
     (!user.status || user.status === 'ACTIVE') &&
     (user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED')
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
+  const kycInProgress = Boolean(
+    kycStatus?.status &&
+      !['Approved', 'Declined', 'Expired', 'Kyc Expired'].includes(kycStatus.status)
+  )
 
   const isAgentOrAdmin =
     user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED' || user.role === 'AGENT'
@@ -546,6 +755,57 @@ export default function MeView({
             </Button>
           </div>
         </div>
+
+        {/* Identity Verification (Didit KYC) */}
+        {!isIdentityVerified && (
+          <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-[#EEF4FF] dark:bg-[#16233A] flex items-center justify-center shrink-0">
+                <ShieldCheck className="h-5 w-5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Verify your identity
+                </h2>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Complete a quick ID and selfie check powered by Didit to earn your
+                  Verified badge and unlock verified member privileges.
+                </p>
+                {kycInProgress && (
+                  <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                    {kycStatus?.status === 'In Review'
+                      ? 'Your verification is in review. This page updates once a decision is made.'
+                      : 'Your verification is started but not finished. Continue to complete it.'}
+                  </p>
+                )}
+                {kycStatus?.status === 'Declined' && (
+                  <p className="mt-2 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                    Your previous verification attempt was declined. You can try again.
+                  </p>
+                )}
+                {kycStatus && !kycStatus.configured ? (
+                  <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    Identity verification is not configured on this server yet.
+                  </p>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={handleStartKyc}
+                    disabled={startingKyc || !kycStatus?.configured}
+                    className="mt-3 h-9 bg-[#3B6FE0] hover:bg-[#2A54BF] dark:bg-[#2E5CCB] dark:hover:bg-[#4B7BE5] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {startingKyc ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <ShieldCheck className="h-4 w-4 mr-2" />
+                    )}
+                    {kycInProgress ? 'Continue verification' : 'Verify with Didit'}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* My Sanction Appeals & Admin Responses (for any past/active Account or Group/Channel appeals) */}
         {myAppeals.length > 0 && user.status !== 'BANNED' && user.status !== 'SUSPENDED' && (
@@ -928,46 +1188,224 @@ export default function MeView({
           ) : (
             <div className="space-y-2">
               {myDeals.map((deal) => {
-                const isBuyer = deal.buyerId === user.id
-                const alreadyReviewed = Boolean(deal.review)
+                const isBuyer = deal.buyerId === user?.id
+                const payment = Array.isArray(deal.payments) ? deal.payments[0] : null
+                const isRealEstate = deal.category === 'REAL_ESTATE'
+                const existingReview =
+                  deal.review ||
+                  (Array.isArray(deal.reviews)
+                    ? deal.reviews.find((r: any) => r.authorId === user?.id)
+                    : null)
+                const alreadyReviewed = Boolean(existingReview)
+                const canPay =
+                  isBuyer &&
+                  isRealEstate &&
+                  deal.status !== 'CANCELLED' &&
+                  deal.status !== 'DEAL_COMPLETED' &&
+                  deal.status !== 'COMPLETED' &&
+                  (!payment || payment.status === 'PENDING' || payment.status === 'FAILED')
+                const showReceipt =
+                  isRealEstate &&
+                  Boolean(payment) &&
+                  ['HELD', 'RELEASED', 'REFUNDING', 'REFUNDED'].includes(payment.status)
+                const listingTitle =
+                  deal.listing?.property?.title || deal.listing?.title || 'Marketplace Deal'
+                const categoryLabel =
+                  deal.category === 'CARS'
+                    ? 'Vehicle'
+                    : deal.category === 'REAL_ESTATE'
+                      ? 'Property'
+                      : 'Marketplace Item'
                 return (
                   <div
                     key={deal.id}
-                    className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200/80 dark:border-slate-800"
+                    className="p-3 rounded-2xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200/80 dark:border-slate-800"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                        {deal.listing?.title || 'Marketplace Deal'}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {deal.category === 'CARS' ? 'Vehicle' : deal.category === 'REAL_ESTATE' ? 'Property' : 'Marketplace Item'} · Status: {deal.status}
-                      </p>
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                          {listingTitle}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          {categoryLabel} · Status: {dealStatusLabel(deal.status)}
+                        </p>
+                        {isRealEstate && payment && (
+                          <div className="mt-2 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge className={paymentBadgeClass(payment.status) + ' text-[10px]'}>
+                                {paymentStatusLabel(payment.status)}
+                              </Badge>
+                              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                                {formatNaira(Number(payment.amountNaira) || 0)}
+                              </span>
+                              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 break-all">
+                                Ref: {payment.reference}
+                              </span>
+                            </div>
+                            {payment.status === 'PENDING' && (
+                              <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                                Complete checkout to secure this tenancy. Funds stay in Mapstar escrow until handover is confirmed.
+                              </p>
+                            )}
+                            {payment.status === 'HELD' && (
+                              <p className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                                Funds are held in escrow. Mapstar releases them to the landlord/agent after inspection and handover.
+                              </p>
+                            )}
+                            {payment.status === 'RELEASED' && (
+                              <p className="text-[10px] text-blue-700 dark:text-blue-400">
+                                Escrow funds have been released to the landlord/agent.
+                              </p>
+                            )}
+                            {payment.status === 'REFUNDED' && (
+                              <p className="text-[10px] text-slate-600 dark:text-slate-400">
+                                This payment was refunded.
+                              </p>
+                            )}
+                            {payment.status === 'FAILED' && payment.failureReason && (
+                              <p className="text-[10px] text-rose-600 dark:text-rose-400">
+                                {payment.failureReason}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {isRealEstate && !payment && deal.status !== 'CANCELLED' && (
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">
+                            {isBuyer
+                              ? 'No escrow payment yet. Tap Pay now to check out securely via Flutterwave.'
+                              : 'Waiting for the buyer to complete escrow checkout.'}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center sm:justify-end gap-1.5 shrink-0">
+                        {canPay && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={startingPaymentDealId === deal.id}
+                            onClick={() => handleStartPayment(deal)}
+                            className="h-8 px-3 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl"
+                          >
+                            {startingPaymentDealId === deal.id ? (
+                              <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                            ) : (
+                              <CreditCard className="h-3.5 w-3.5 mr-1" />
+                            )}
+                            {payment ? 'Retry payment' : 'Pay now'}
+                          </Button>
+                        )}
+                        {showReceipt && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setReceiptDeal(deal)}
+                            className="h-8 px-3 text-[11px] rounded-xl"
+                          >
+                            <Receipt className="h-3.5 w-3.5 mr-1" /> Receipt
+                          </Button>
+                        )}
+                        {isBuyer &&
+                          (deal.status === 'DEAL_COMPLETED' || deal.status === 'COMPLETED') &&
+                          !alreadyReviewed && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => {
+                                setReviewModalDeal(deal)
+                                setReviewRating(5)
+                                setReviewComment('')
+                              }}
+                              className="h-8 px-3 text-[11px] bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl shrink-0"
+                            >
+                              <Star className="h-3.5 w-3.5 mr-1" /> Leave Review
+                            </Button>
+                          )}
+                        {alreadyReviewed && (
+                          <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px]">
+                            Reviewed ({existingReview?.rating ?? 5}★)
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                    {isBuyer && deal.status === 'DEAL_COMPLETED' && ['FLUTTERWAVE', 'PAYSTACK', 'ESCROW'].includes(deal.paymentMethod) && !alreadyReviewed && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => {
-                          setReviewModalDeal(deal)
-                          setReviewRating(5)
-                          setReviewComment('')
-                        }}
-                        className="h-8 px-3 text-[11px] bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl shrink-0"
-                      >
-                        <Star className="h-3.5 w-3.5 mr-1" /> Leave Review
-                      </Button>
-                    )}
-                    {alreadyReviewed && (
-                      <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px]">
-                        Reviewed ({deal.review.rating}★)
-                      </Badge>
-                    )}
                   </div>
                 )
               })}
             </div>
           )}
         </div>
+
+        <Dialog open={Boolean(receiptDeal)} onOpenChange={(open) => !open && setReceiptDeal(null)}>
+          <DialogContent className="max-w-md bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-6 shadow-2xl">
+            <DialogHeader>
+              <DialogTitle className="text-base font-bold flex items-center gap-2">
+                <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Payment Receipt
+              </DialogTitle>
+              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+                {receiptDeal?.listing?.property?.title || receiptDeal?.listing?.title || 'Tenancy Deal'}
+              </DialogDescription>
+            </DialogHeader>
+            {(() => {
+              const payment = receiptDeal && Array.isArray(receiptDeal.payments) ? receiptDeal.payments[0] : null
+              if (!payment) return null
+              const b = (payment.breakdown || {}) as Record<string, any>
+              const row = (label: string, value: any, bold = false) => (
+                <div key={label} className="flex items-center justify-between gap-3 text-xs">
+                  <span className={bold ? 'font-semibold text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}>
+                    {label}
+                  </span>
+                  <span className={bold ? 'font-extrabold text-[#2A54BF] dark:text-[#7FA8FF] tabular-nums' : 'font-medium text-slate-800 dark:text-slate-200 tabular-nums'}>
+                    {formatNaira(Number(value) || 0)}
+                  </span>
+                </div>
+              )
+              return (
+                <div className="space-y-3 mt-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-500 dark:text-slate-400">Escrow status</span>
+                    <Badge className={paymentBadgeClass(payment.status) + ' text-[10px]'}>
+                      {paymentStatusLabel(payment.status)}
+                    </Badge>
+                  </div>
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F172A] p-3 space-y-2">
+                    {row('Annual rent', b.annualRent)}
+                    {row('Caution fee', b.cautionFee)}
+                    {row('Stamp duty', b.stampDuty)}
+                    {row('Member service fee', b.memberServiceFee)}
+                    {row('Agreement + e-sign fee', b.agreementFee)}
+                    <Separator className="my-1" />
+                    {row('Total paid into escrow', payment.amountNaira, true)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-1">
+                    <div className="flex justify-between gap-3">
+                      <span>Reference</span>
+                      <span className="font-mono break-all text-right">{payment.reference}</span>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <span>Paid at</span>
+                      <span>{formatReceiptDate(payment.paidAt)}</span>
+                    </div>
+                    {payment.releasedAt && (
+                      <div className="flex justify-between gap-3">
+                        <span>Released at</span>
+                        <span>{formatReceiptDate(payment.releasedAt)}</span>
+                      </div>
+                    )}
+                    {payment.refundedAt && (
+                      <div className="flex justify-between gap-3">
+                        <span>Refunded at</span>
+                        <span>{formatReceiptDate(payment.refundedAt)}</span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Funds are held with Flutterwave until Mapstar confirms inspection/handover. The landlord receives annual rent less the Mapstar success fee; statutory stamp duty and service fees are included in the total above.
+                  </p>
+                </div>
+              )
+            })()}
+          </DialogContent>
+        </Dialog>
 
         {!canPostListings && (
           <Button

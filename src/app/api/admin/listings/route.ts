@@ -3,8 +3,26 @@ import { db } from '@/lib/db'
 import { getAdminSession } from '@/lib/admin-auth'
 import { getUserSession } from '@/lib/user-auth'
 import { MockListing } from '@/lib/mock-data'
+import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+
+const LISTING_STATUSES = new Set(['AVAILABLE', 'COMING_SOON', 'UNDER_INSPECTION', 'RECENTLY_LET', 'VERIFIED', 'DELISTED'])
+
+async function limitAdminReq(req: NextRequest, prefix: string, max = 120) {
+  const limit = await checkRateLimit(req, {
+    prefix,
+    maxAttempts: max,
+    windowMs: 60 * 1000,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+  return null
+}
 
 async function verifyIsAdmin(): Promise<{ isAuthorized: boolean; email?: string }> {
   const session = await getAdminSession()
@@ -89,7 +107,9 @@ function mapDatabaseRecordToMock(l: any): MockListing {
  * GET /api/admin/listings
  * Returns listings with their full property details from Supabase PostgreSQL via Prisma.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const limited = await limitAdminReq(req, 'admin-listings-get')
+  if (limited) return limited
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })
@@ -100,8 +120,12 @@ export async function GET() {
       include: {
         property: {
           include: {
-            landlord: { include: { user: true } },
-            agent: { include: { user: true } },
+            landlord: {
+              select: { user: { select: { ninVerified: true, bvnVerified: true } } },
+            },
+            agent: {
+              select: { user: { select: { ninVerified: true, bvnVerified: true } } },
+            },
           },
         },
       },
@@ -115,7 +139,7 @@ export async function GET() {
   } catch (err: any) {
     console.error('Failed to fetch admin listings:', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to fetch listings from database' },
+      { error: 'Failed to fetch listings from database' },
       { status: 500 }
     )
   }
@@ -126,16 +150,18 @@ export async function GET() {
  * Update an existing listing (toggle featured, verified status, fair price, availability) via Prisma.
  */
 export async function PATCH(req: NextRequest) {
+  const limited = await limitAdminReq(req, 'admin-listings-patch')
+  if (limited) return limited
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })
   }
 
   try {
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
     const { id, featured, physicallyVerified, fairPriceBadge, status } = body
 
-    if (!id || typeof id !== 'string') {
+    if (!id || typeof id !== 'string' || id.length > 100) {
       return NextResponse.json({ error: 'Valid listing ID is required' }, { status: 400 })
     }
 
@@ -148,19 +174,38 @@ export async function PATCH(req: NextRequest) {
       }
     }
     if (typeof fairPriceBadge === 'boolean') data.fairPriceBadge = fairPriceBadge
-    if (typeof status === 'string') {
+    if (status !== undefined) {
+      if (typeof status !== 'string' || !LISTING_STATUSES.has(status)) {
+        return NextResponse.json({ error: 'Invalid listing status' }, { status: 400 })
+      }
       data.status = status
+    }
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json({ error: 'No valid listing fields provided' }, { status: 400 })
     }
 
     const updated = await db.listing.update({
       where: { id },
       data,
+      select: {
+        id: true,
+        propertyId: true,
+        category: true,
+        sellerId: true,
+        status: true,
+        annualRent: true,
+        featured: true,
+        physicallyVerified: true,
+        fairPriceBadge: true,
+        lastVerifiedAt: true,
+        updatedAt: true,
+      },
     })
     return NextResponse.json({ success: true, listing: updated })
   } catch (err: any) {
     console.error('Failed to update listing:', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to update listing' },
+      { error: 'Failed to update listing' },
       { status: 500 }
     )
   }
@@ -171,6 +216,8 @@ export async function PATCH(req: NextRequest) {
  * Delete an individual listing OR clear all listings directly from PostgreSQL via Prisma.
  */
 export async function DELETE(req: NextRequest) {
+  const limited = await limitAdminReq(req, 'admin-listings-delete', 30)
+  if (limited) return limited
   const auth = await verifyIsAdmin()
   if (!auth.isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })
@@ -182,7 +229,8 @@ export async function DELETE(req: NextRequest) {
     const clearAllParam = searchParams.get('clearAll') === 'true'
 
     const body = await req.json().catch(() => ({}))
-    const id = urlId || body.id
+    const rawId = urlId || body.id
+    const id = typeof rawId === 'string' ? rawId.trim().slice(0, 100) : ''
     const isClearAll = clearAllParam || body.clearAll === true
 
     // Action 1: Clear all listings and properties directly from PostgreSQL
@@ -200,7 +248,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     // Action 2: Delete single listing
-    if (!id || typeof id !== 'string') {
+    if (!id) {
       return NextResponse.json({ error: 'Valid listing ID is required' }, { status: 400 })
     }
 
@@ -211,7 +259,7 @@ export async function DELETE(req: NextRequest) {
   } catch (err: any) {
     console.error('Failed to delete listing(s):', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to delete listing(s)' },
+      { error: 'Failed to delete listing(s)' },
       { status: 500 }
     )
   }

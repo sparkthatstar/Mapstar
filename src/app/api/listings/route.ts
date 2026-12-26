@@ -8,6 +8,7 @@ import {
   USER_COOKIE_OPTIONS,
 } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
 import { db } from '@/lib/db'
 import { getStateCenter } from '@/lib/nigeria-states'
 import {
@@ -18,6 +19,39 @@ import {
 } from '@/lib/categories'
 
 export const dynamic = 'force-dynamic'
+
+const LISTING_ID_RE = /^[A-Za-z0-9_-]{1,100}$/
+
+// Least-privilege seller fields for the public catalog. Never select emails,
+// password hashes, phone numbers, or KYC flags for publicly returned listings.
+const PUBLIC_USER_SELECT = {
+  id: true,
+  fullName: true,
+  role: true,
+  agent: { select: { id: true, approvalStatus: true, agencyName: true } },
+  reputations: { select: { category: true, overallRating: true, reviewCount: true } },
+} as const
+
+async function limitListings(
+  req: NextRequest,
+  prefix: string,
+  maxAttempts: number,
+  identifier?: string
+): Promise<NextResponse | null> {
+  const limit = await checkRateLimit(req, {
+    prefix,
+    maxAttempts,
+    windowMs: 60 * 1000,
+    ...(identifier ? { identifier } : {}),
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
+    )
+  }
+  return null
+}
 
 // Coordinates map for center of cities/areas
 const AREA_COORDINATES: Record<string, [number, number]> = {
@@ -41,6 +75,8 @@ const AREA_COORDINATES: Record<string, [number, number]> = {
  * Query params: city, area, type, minRent, maxRent, verified, featured, status, sort, userLat, userLng
  */
 export async function GET(req: NextRequest) {
+  const limited = await limitListings(req, 'listings-get', 180)
+  if (limited) return limited
   const { searchParams } = new URL(req.url)
   const categoryParam = searchParams.get('category')
   const city = searchParams.get('city')
@@ -101,26 +137,65 @@ export async function GET(req: NextRequest) {
 
     const dbListings = await db.listing.findMany({
       where: Object.keys(whereClause).length > 0 ? whereClause : undefined,
-      include: {
-        seller: {
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            role: true,
-            ninVerified: true,
-            bvnVerified: true,
-            agent: { select: { id: true, approvalStatus: true, agencyName: true } },
-            reputations: true,
-          },
-        },
+      select: {
+        id: true,
+        category: true,
+        propertyId: true,
+        sellerId: true,
+        details: true,
+        status: true,
+        annualRent: true,
+        cautionFee: true,
+        legalFee: true,
+        agentFee: true,
+        availableFrom: true,
+        vacatingDate: true,
+        comingSoon: true,
+        featured: true,
+        physicallyVerified: true,
+        lastVerifiedAt: true,
+        photoCount: true,
+        has360Tour: true,
+        hasVideoWalkthrough: true,
+        videoUrl: true,
+        fairPriceBadge: true,
+        inspectionCount: true,
+        photoUrlsJson: true,
+        seller: { select: PUBLIC_USER_SELECT },
         property: {
-          include: {
+          select: {
+            title: true,
+            description: true,
+            propertyType: true,
+            city: true,
+            state: true,
+            area: true,
+            address: true,
+            latitude: true,
+            longitude: true,
+            bedrooms: true,
+            bathrooms: true,
+            toilets: true,
+            parkingSpaces: true,
+            furnished: true,
+            hasBorehole: true,
+            hasPrepaidMeter: true,
+            hasInsideToilet: true,
+            hasCCTV: true,
+            hasGenerator: true,
+            hasWiFi: true,
             landlord: {
-              include: { user: { include: { reputations: true } } },
+              select: {
+                verifiedAt: true,
+                user: { select: PUBLIC_USER_SELECT },
+              },
             },
             agent: {
-              include: { user: { include: { reputations: true } } },
+              select: {
+                approvalStatus: true,
+                verifiedAt: true,
+                user: { select: PUBLIC_USER_SELECT },
+              },
             },
           },
         },
@@ -151,14 +226,6 @@ export async function GET(req: NextRequest) {
         ? ownerUser.reputations.find((r: any) => r.category === category)
         : null
 
-      const isOwnerVerified = Boolean(
-        ownerUser?.ninVerified ||
-        ownerUser?.bvnVerified ||
-        l.property?.landlord?.verifiedAt ||
-        l.property?.agent?.verifiedAt ||
-        ownerUser?.role === 'ADMIN'
-      )
-
       if (category !== 'REAL_ESTATE' || !l.property) {
         const itemCity = details.city || 'Lagos'
         const coords = AREA_COORDINATES[details.area || itemCity] || AREA_COORDINATES[itemCity] || getStateCenter(details.state || itemCity)
@@ -176,7 +243,7 @@ export async function GET(req: NextRequest) {
           category,
           propertyId: null,
           sellerId: ownerUser?.id || l.sellerId || null,
-          sellerName: ownerUser?.fullName || ownerUser?.email || 'Mapstar Seller',
+          sellerName: ownerUser?.fullName || 'Mapstar Seller',
           sellerRole: ownerUser?.role || 'MEMBER',
           sellerApprovalStatus: null,
           details,
@@ -228,7 +295,7 @@ export async function GET(req: NextRequest) {
         category: 'REAL_ESTATE',
         propertyId: l.propertyId,
         sellerId: ownerUser?.id || l.sellerId || null,
-        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || ownerUser?.email || 'Mapstar Agent',
+        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || 'Mapstar Agent',
         sellerRole: ownerUser?.role || 'AGENT',
         sellerApprovalStatus: ownerUser?.agent?.approvalStatus || l.property?.agent?.approvalStatus || null,
         details,
@@ -277,7 +344,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error('GET /api/listings database error:', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to fetch listings from database' },
+      { error: 'Failed to fetch listings from database' },
       { status: 500 }
     )
   }
@@ -317,11 +384,22 @@ export async function GET(req: NextRequest) {
       break
   }
 
-  return NextResponse.json({
-    listings: results,
-    count: results.length,
-    fromDatabase: true,
-  })
+  const isPrivateCatalogRequest =
+    mineOnly ||
+    (statusParam ? statusParam.split(',').some((s) => s.trim() === 'DELISTED') : false)
+
+  return NextResponse.json(
+    {
+      listings: results,
+      count: results.length,
+      fromDatabase: true,
+    },
+    {
+      headers: isPrivateCatalogRequest
+        ? { 'Cache-Control': 'private, no-store' }
+        : { 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60' },
+    }
+  )
 }
 
 /**
@@ -339,10 +417,16 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    const limited = await limitListings(req, 'listings-post', 30, user.id)
+    if (limited) return limited
+
     // Enforce listing permission by category:
     // - REAL_ESTATE: Only Admin or Agent with approvalStatus === 'APPROVED'
     // - CARS & Marketplace items: Any active registered user with selling privileges
-    const body = await req.json()
+    const body = await req.json().catch(() => ({}))
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+    }
     const category: ListingCategoryType = normalizeCategory(body.category)
 
     const dbUser = await db.user.findUnique({
@@ -734,7 +818,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('POST /api/listings database error:', err)
     return NextResponse.json(
-      { error: err.message || 'Failed to create listing in database' },
+      { error: 'Failed to create listing in database' },
       { status: 500 }
     )
   }
@@ -756,11 +840,15 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Administrator privileges required.' }, { status: 403 })
     }
 
-    const body = await req.json()
-    const { listingId, action } = body
+    const limited = await limitListings(req, 'listings-patch', 60, user?.id)
+    if (limited) return limited
 
-    if (!listingId) {
-      return NextResponse.json({ error: 'listingId is required' }, { status: 400 })
+    const body = await req.json().catch(() => ({}))
+    const listingId = typeof body?.listingId === 'string' ? body.listingId.trim() : ''
+    const action = typeof body?.action === 'string' ? body.action : ''
+
+    if (!listingId || !LISTING_ID_RE.test(listingId)) {
+      return NextResponse.json({ error: 'Valid listingId is required' }, { status: 400 })
     }
 
     if (action === 'UPGRADE_GRADE_III' || action === 'PHYSICALLY_CONFIRM') {
@@ -787,7 +875,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Unrecognized action' }, { status: 400 })
   } catch (err: any) {
     console.error('PATCH /api/listings error:', err)
-    return NextResponse.json({ error: err.message || 'Failed to update listing' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to update listing' }, { status: 500 })
   }
 }
 
@@ -807,10 +895,13 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
     }
 
+    const limited = await limitListings(req, 'listings-delete', 60, user?.id)
+    if (limited) return limited
+
     const { searchParams } = new URL(req.url)
     const listingId = searchParams.get('listingId')?.trim()
-    if (!listingId) {
-      return NextResponse.json({ error: 'listingId is required' }, { status: 400 })
+    if (!listingId || !LISTING_ID_RE.test(listingId)) {
+      return NextResponse.json({ error: 'Valid listingId is required' }, { status: 400 })
     }
 
     const existing = await db.listing.findUnique({
@@ -853,7 +944,7 @@ export async function DELETE(req: NextRequest) {
     })
   } catch (err: any) {
     console.error('DELETE /api/listings error:', err)
-    return NextResponse.json({ error: err.message || 'Failed to delete listing' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to delete listing' }, { status: 500 })
   }
 }
 

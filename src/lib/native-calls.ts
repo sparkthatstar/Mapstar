@@ -21,6 +21,7 @@ export interface NativeIncomingCall {
   channelId?: string
   video?: boolean
   autoAnswer?: boolean
+  controlAction?: string
 }
 
 const PENDING_CALL_KEY = 'mapstar_pending_native_call'
@@ -31,7 +32,26 @@ export function isNativePlatform(): boolean {
   return Boolean(cap?.isNativePlatform?.())
 }
 
+/** Installed native APK version via the Android bridge (MainActivity),
+ *  compared against /downloads/version.json to offer APK updates in
+ *  Settings. Null on web / older builds without the bridge methods. */
+export function getNativeAppVersion(): { versionCode: number; versionName: string } | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const bridge = (window as any).MapstarNative
+    if (!bridge?.getVersionCode) return null
+    return {
+      versionCode: Number(bridge.getVersionCode()) || 0,
+      versionName: String(bridge.getVersionName?.() || ''),
+    }
+  } catch {
+    return null
+  }
+}
+
 function toIncomingCall(data: any, autoAnswer = false): NativeIncomingCall | null {
+  // Dismiss pushes carry a callId too — they end a call, never start one.
+  if (data?.type === 'DISMISS_CALL' || data?.type === 'CALL_ENDED') return null
   const callId = data?.callId ? String(data.callId) : ''
   if (!callId) return null
   return {
@@ -56,6 +76,16 @@ export function dispatchIncomingCall(detail: NativeIncomingCall) {
 
 export function consumePendingNativeCall(): NativeIncomingCall | null {
   if (typeof window === 'undefined') return null
+  // Native hand-off first: survives cold starts where the JS event fired
+  // before listeners existed (activity launched by Telecom/notification).
+  try {
+    const bridge = (window as any).MapstarNative
+    const raw = bridge?.getPendingCall?.()
+    if (typeof raw === 'string' && raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed?.callId) return parsed
+    }
+  } catch {}
   try {
     const raw = localStorage.getItem(PENDING_CALL_KEY)
     if (!raw) return null
@@ -81,8 +111,135 @@ async function rejectCall(callId: string) {
  * Initialize native push + call bridges for a signed-in user.
  * Safe to call on web (returns false immediately) and safe to call repeatedly.
  */
+let nativeListenersReady = false
+let nativePluginListenersReady = false
+let nativeCurrentUserId: string | undefined
+
+async function postNativeTokens(body: Record<string, string>) {
+  // One retry: a registration POST that fails (e.g. session still restoring
+  // on cold start) otherwise silently leaves the server with no device
+  // token and closed-app pushes go nowhere.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch('/api/push-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (res.ok) return
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 1500))
+        continue
+      }
+      console.warn('[native-calls] push token registration failed:', res.status)
+    } catch (err) {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 1500))
+        continue
+      }
+      console.warn('[native-calls] push token registration error:', err)
+    }
+  }
+}
+
+/** Ask Android to exempt Mapstar from battery optimization so closed-app
+ *  call pushes are delivered promptly (native bridge; no-op on web). */
+export function openNativeBatterySettings() {
+  try {
+    ;(window as any).MapstarNative?.openBatteryOptimizationSettings?.()
+  } catch {}
+}
+
+/** Diagnostic: ring via the native foreground-service surface (same path as
+ *  a closed-app FCM call) without needing a second device/server push. */
+export function testNativeRing() {
+  try {
+    ;(window as any).MapstarNative?.testIncomingRing?.()
+  } catch {}
+}
+
+export interface NativeCallStatus {
+  notifications: boolean
+  manageOwnCalls: boolean
+  telecomRegistered: boolean
+  telecomEnabled: boolean
+  fullScreenIntent: boolean
+  batteryExempt: boolean
+}
+
+/** Snapshot of device-side ringing prerequisites (native bridge). */
+export function getNativeCallStatus(): NativeCallStatus | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = (window as any).MapstarNative?.getCallStatus?.()
+    if (typeof raw !== 'string' || !raw) return null
+    const p = JSON.parse(raw)
+    return {
+      notifications: Boolean(p.notifications),
+      manageOwnCalls: Boolean(p.manageOwnCalls),
+      telecomRegistered: Boolean(p.telecomRegistered),
+      telecomEnabled: Boolean(p.telecomEnabled),
+      fullScreenIntent: Boolean(p.fullScreenIntent),
+      batteryExempt: Boolean(p.batteryExempt),
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Open this app's system notification settings page. */
+export function openNativeNotificationSettings() {
+  try {
+    ;(window as any).MapstarNative?.openNotificationSettings?.()
+  } catch {}
+}
+
+/** Silence native ringing surfaces (used on answer/decline in the web
+ *  overlay so sound/FGS stop immediately). No-op on web. */
+export function stopNativeRinging() {
+  try {
+    ;(window as any).MapstarNative?.stopRinging?.()
+  } catch {}
+}
+
+/** Open the system full-screen-intent permission page (Android 14+) so
+ *  incoming calls can take over the lock screen. */
+export function openNativeFullScreenSettings() {
+  try {
+    ;(window as any).MapstarNative?.openFullScreenIntentSettings?.()
+  } catch {}
+}
+
+/** Mint a fresh per-device watcher token (replaces the previous one) and
+ *  hand it to the native PersistentCallService, which polls
+ *  /api/native/incoming so calls ring even when FCM delivery is blocked. */
+async function ensurePersistentRingToken() {
+  try {
+    const bridge = (window as any).MapstarNative
+    if (!bridge?.storeDeviceToken || !nativeCurrentUserId) return
+    const res = await fetch('/api/push-subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'mint-device-token' }),
+    })
+    if (!res.ok) return
+    const d = await res.json().catch(() => null)
+    if (d?.deviceToken) {
+      bridge.storeDeviceToken(nativeCurrentUserId, String(d.deviceToken))
+    }
+  } catch {}
+}
+
+/** Stop the persistent watcher + forget its credential (call at logout). */
+export function clearNativeDeviceToken() {
+  try {
+    ;(window as any).MapstarNative?.clearDeviceToken?.()
+  } catch {}
+}
+
 export async function initNativeCalling(userId?: string): Promise<boolean> {
   if (!isNativePlatform()) return false
+  nativeCurrentUserId = userId
 
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications')
@@ -93,44 +250,89 @@ export async function initNativeCalling(userId?: string): Promise<boolean> {
     }
     if (permStatus?.receive !== 'granted') return false
 
+    if (!nativeListenersReady) {
+      nativeListenersReady = true
+      // Listeners BEFORE register(): the 'registration' token event can fire
+      // during register() and would be missed if attached afterwards.
+      await PushNotifications.addListener('registration', async (token: any) => {
+        const value = token?.value
+        if (!value) return
+        try {
+          localStorage.setItem('mapstar_fcm_token', String(value))
+        } catch {}
+        if (nativeCurrentUserId) {
+          await postNativeTokens({ userId: nativeCurrentUserId, fcmToken: String(value) })
+        }
+      })
+
+      await PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
+        const data = notification?.data || {}
+        if (data?.type === 'DISMISS_CALL' || data?.type === 'CALL_ENDED') {
+          window.dispatchEvent(
+            new CustomEvent('mapstar-call-control', {
+              detail: { action: 'end', callId: data?.callId ? String(data.callId) : '' },
+            }),
+          )
+          return
+        }
+        const incoming = toIncomingCall(data)
+        if (incoming) dispatchIncomingCall(incoming)
+      })
+
+      await PushNotifications.addListener('pushNotificationActionPerformed', (action: any) => {
+        const data = action?.notification?.data || {}
+        const actionId = String(action?.actionId || '')
+        if (actionId === 'decline' && data?.callId) {
+          void rejectCall(String(data.callId))
+          return
+        }
+        const incoming = toIncomingCall(data, actionId === 'answer')
+        if (incoming) dispatchIncomingCall(incoming)
+      })
+    } else if (nativeCurrentUserId) {
+      // Re-init (e.g. account switch): make sure the device token is also
+      // registered under the current user, not only the previous one.
+      try {
+        const cached = localStorage.getItem('mapstar_fcm_token')
+        if (cached) {
+          await postNativeTokens({ userId: nativeCurrentUserId, fcmToken: cached })
+        }
+      } catch {}
+    }
+
     await PushNotifications.register().catch(() => {})
 
-    await PushNotifications.addListener('registration', async (token: any) => {
-      const value = token?.value
-      if (!value) return
-      try {
-        localStorage.setItem('mapstar_fcm_token', String(value))
-      } catch {}
-      if (userId) {
-        await fetch('/api/push-subscription', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, fcmToken: String(value) }),
-        }).catch(() => {})
+    // Supabase Realtime config for the watcher's persistent socket.
+    try {
+      const bridge = (window as any).MapstarNative
+      const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const supaKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      if (bridge?.storeRealtimeConfig && supaUrl && supaKey) {
+        bridge.storeRealtimeConfig(supaUrl, supaKey)
       }
-    })
+    } catch {}
 
-    await PushNotifications.addListener('pushNotificationReceived', (notification: any) => {
-      const incoming = toIncomingCall(notification?.data)
-      if (incoming) dispatchIncomingCall(incoming)
-    })
+    // Persistent watcher credential (closed-app ringing without FCM).
+    await ensurePersistentRingToken()
 
-    await PushNotifications.addListener('pushNotificationActionPerformed', (action: any) => {
-      const data = action?.notification?.data || {}
-      const actionId = String(action?.actionId || '')
-      if (actionId === 'decline' && data?.callId) {
-        void rejectCall(String(data.callId))
-        return
+    // iOS: upload the PushKit VoIP token so the server can target VoIP pushes.
+    try {
+      const plugin = (window as any).Capacitor?.Plugins?.NativeCall
+      if (plugin?.getVoipToken && nativeCurrentUserId) {
+        const res = await plugin.getVoipToken({}).catch(() => null)
+        const voipToken = res?.token ? String(res.token) : ''
+        if (voipToken) {
+          await postNativeTokens({ userId: nativeCurrentUserId, voipToken })
+        }
       }
-      const incoming = toIncomingCall(data, actionId === 'answer')
-      if (incoming) dispatchIncomingCall(incoming)
-    })
+    } catch {}
 
     // Custom NativeCall plugin (CallKit on iOS / telecom on Android), if present.
     try {
       const plugin = (window as any).Capacitor?.Plugins?.NativeCall
       if (plugin) {
-        if (typeof plugin.addListener === 'function') {
+        if (typeof plugin.addListener === 'function' && !nativePluginListenersReady) {
+          nativePluginListenersReady = true
           plugin.addListener('callAnswer', (data: any) => {
             const incoming = toIncomingCall(data, true)
             if (incoming) dispatchIncomingCall(incoming)

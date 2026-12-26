@@ -35,6 +35,8 @@ import {
   Scale,
   AlertTriangle,
   Check,
+  CheckCheck,
+  Clock,
   Bell,
   Flag,
   Reply,
@@ -53,6 +55,7 @@ import {
   dispatchAppNotification,
   registerServiceWorker,
   requestNotificationPermission,
+  subscribeUserToPush,
   playMessageChime,
 } from '@/lib/notifications'
 import { Button } from '@/components/ui/button'
@@ -156,6 +159,10 @@ export interface UserDM {
   lastMessage?: string
   lastTime?: string
   verified: boolean
+  avatarUrl?: string
+  unread?: boolean
+  lastMessageFromMe?: boolean
+  lastMessageStatus?: 'read' | 'delivered' | 'sent'
 }
 
 // -----------------------------------------------------------------------------
@@ -637,6 +644,7 @@ export default function ChatView({
 
   // Message Replying state (Feature 6)
   const [replyingToMessage, setReplyingToMessage] = useState<{ id: string; senderName: string; text: string } | null>(null)
+  const [dmReceipt, setDmReceipt] = useState<{ peerDeliveredAt: string | null; peerReadAt: string | null } | null>(null)
 
   // In-App Voice Calling state (Feature 5)
   const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
@@ -814,8 +822,10 @@ export default function ChatView({
         const data = await res.json()
         if (data.dms && Array.isArray(data.dms)) {
           setDms((prev) => {
+            const prevByChannel = new Map(prev.map((d) => [d.channelId, d]))
             const map = new Map<string, UserDM>()
             data.dms.forEach((d: any) => {
+              const existing = prevByChannel.get(d.channelId)
               map.set(d.channelId, {
                 id: d.channelId,
                 name: d.name,
@@ -824,8 +834,14 @@ export default function ChatView({
                 otherUserId: d.otherUserId,
                 phone: d.phone,
                 verified: d.verified,
+                avatarUrl: d.avatarUrl,
+                unread: Boolean(d.unread),
+                lastMessageFromMe: Boolean(d.lastMessageFromMe),
+                lastMessageStatus: d.lastMessageStatus,
                 lastMessage: d.lastMessage,
                 lastTime: d.lastTime ? new Date(d.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Active',
+                listingId: d.listingId ?? existing?.listingId,
+                listingTitle: d.listingTitle ?? existing?.listingTitle,
               })
             })
             prev.forEach((d) => {
@@ -951,7 +967,15 @@ export default function ChatView({
     fetchPublicChannels()
     registerServiceWorker().catch(() => {})
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-      requestNotificationPermission().catch(() => {})
+      // Permission alone delivers nothing outside the app: once granted, the
+      // device must also create + save a Web Push subscription server-side.
+      requestNotificationPermission()
+        .then((perm) => {
+          if (perm === 'granted' && user) {
+            subscribeUserToPush(user.id).catch(() => {})
+          }
+        })
+        .catch(() => {})
     }
     if (user) {
       fetchMyDMs()
@@ -1296,6 +1320,9 @@ export default function ChatView({
       // A newer fetch (channel switch) superseded this one — drop the result
       // so the previous chat's messages never repaint over the new chat.
       if (fetchSeq !== fetchSeqRef.current) return
+      if (res.status === 401) {
+        window.dispatchEvent(new CustomEvent('mapstar-session-expired'))
+      }
       if (res.ok) {
         const data = await res.json()
         if (data.messages) {
@@ -1311,6 +1338,7 @@ export default function ChatView({
         if (data.channelMeta) {
           syncActiveModerationStatus(channelId, data.channelMeta)
         }
+        setDmReceipt(data.dmReceipt || null)
         if (showToast) toast.success('Feed refreshed')
       }
     } catch (err: any) {
@@ -1330,6 +1358,7 @@ export default function ChatView({
       isAtBottomRef.current = true
       setShowScrollBottomBtn(false)
       setUnreadCountBelow(0)
+      setDmReceipt(null)
       // Clear the previous chat immediately so its messages never render
       // under the new chat's header while the fetch is in flight.
       setMessages([])
@@ -1411,11 +1440,20 @@ export default function ChatView({
       const tickChannelId = currentChannelId
       const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
       fetch(`/api/chat?channelId=${encodeURIComponent(tickChannelId)}${userIdParam}`)
-        .then((res) => (res.ok ? res.json() : null))
+        .then((res) => {
+          if (res.status === 401) {
+            window.dispatchEvent(new CustomEvent('mapstar-session-expired'))
+            return null
+          }
+          return res.ok ? res.json() : null
+        })
         .then((data) => {
           // Switched chats while this poll was in flight: drop the result so
           // the previous chat never repaints over the newly opened one.
           if (currentChannelIdRef.current !== tickChannelId) return
+          if (data?.dmReceipt !== undefined) {
+            setDmReceipt(data.dmReceipt || null)
+          }
           if (data?.messages) {
             const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
 
@@ -1552,8 +1590,14 @@ export default function ChatView({
       })
 
       if (!res.ok) {
-        const errorData = await res.json()
-        throw new Error(errorData.error || 'Failed to post message')
+        const errorData = await res.json().catch(() => ({}))
+        const sendError: any = new Error(errorData.error || 'Failed to post message')
+        sendError.status = res.status
+        if (res.status === 401) {
+          try { localStorage.removeItem('mapstar_user') } catch {}
+          window.dispatchEvent(new CustomEvent('mapstar-session-expired'))
+        }
+        throw sendError
       }
 
       const data = await res.json()
@@ -1563,7 +1607,10 @@ export default function ChatView({
         setMessages((prev) => prev.map((m) => (m.id === optimisticMsg.id ? data.message : m)))
       }
     } catch (err: any) {
-      toast.error(err.message || 'Could not send message')
+      // 401s are handled by the page-level session-expired bounce to login.
+      if (err?.status !== 401) {
+        toast.error(err.message || 'Could not send message')
+      }
       pendingMessagesRef.current.delete(optimisticMsg.id)
       setMessages((prev) => prev.filter((m) => m.id !== optimisticMsg.id))
       setInput(trimmed)
@@ -1883,7 +1930,9 @@ export default function ChatView({
       channelId: dmChannelId,
       otherUserId: targetUser.id,
       phone: targetUser.phone,
-      verified: Boolean(targetUser.ninVerified || targetUser.bvnVerified),
+      verified: Boolean(
+        targetUser.identityVerified ?? (targetUser.ninVerified || targetUser.bvnVerified)
+      ),
       lastMessage: 'Tap to send a direct message',
       lastTime: 'Active now',
     }
@@ -2045,8 +2094,7 @@ export default function ChatView({
       role: (targetUser.role as any) || 'MEMBER',
       email: targetUser.email || '',
       phone: targetUser.phone,
-      ninVerified: targetUser.ninVerified,
-      bvnVerified: targetUser.bvnVerified,
+      identityVerified: targetUser.identityVerified,
     })
   }, [user, onOpenAuth])
 
@@ -2229,12 +2277,28 @@ export default function ChatView({
             </button>
           )}
 
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] flex items-center justify-center text-white shrink-0 shadow-xs">
+          <div
+            onClick={() => {
+              if (dmProfileUserId && activeDM) {
+                handleOpenUserProfile(dmProfileUserId, activeDM.name || 'User', activeDM.role)
+              }
+            }}
+            title={dmProfileUserId ? `Tap to view ${activeDM?.name}'s profile` : undefined}
+            className={`flex items-center gap-2 min-w-0 flex-1 ${
+              dmProfileUserId ? 'cursor-pointer rounded-xl px-1.5 py-1 -mx-1.5 hover:bg-[#F6F9FF] transition' : ''
+            }`}
+          >
+            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] flex items-center justify-center text-white shrink-0 shadow-xs overflow-hidden">
               {activeChatOpen && activeTab === 'world' ? (
                 <Globe className="h-4.5 w-4.5 text-white/90" />
               ) : activeChatOpen && activeTab === 'dms' ? (
-                <MessageSquare className="h-4.5 w-4.5 text-white/90" />
+                activeDM?.avatarUrl ? (
+                  <img src={activeDM.avatarUrl} alt={activeDM.name} className="h-full w-full object-cover" />
+                ) : activeDM?.name ? (
+                  <span className="text-[13px] font-extrabold">{activeDM.name.charAt(0).toUpperCase()}</span>
+                ) : (
+                  <MessageSquare className="h-4.5 w-4.5 text-white/90" />
+                )
               ) : activeChatOpen && activeTab === 'groups' ? (
                 <Users className="h-4.5 w-4.5 text-white/90" />
               ) : activeChatOpen && activeTab === 'channels' ? (
@@ -2245,21 +2309,19 @@ export default function ChatView({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1
-                  onClick={() => {
-                    if (dmProfileUserId && activeDM) {
-                      handleOpenUserProfile(dmProfileUserId, activeDM.name || 'User', activeDM.role)
-                    }
-                  }}
-                  title={dmProfileUserId ? `View ${activeDM?.name}'s profile` : undefined}
-                  className={`text-base font-bold text-[#0F1B2D] truncate ${dmProfileUserId ? 'cursor-pointer hover:underline' : ''}`}
-                >
+                <h1 className="text-base font-bold text-[#0F1B2D] truncate">
                   {activeChatOpen ? conversationTitle : 'Mapstar Socials'}
                 </h1>
                 <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse" title="Live Connection" />
               </div>
               <p className="text-[12px] text-[#5F7291] truncate">
-                {activeChatOpen ? conversationSubtitle : 'Chats, Groups & Communities'}
+                {activeChatOpen
+                  ? dmProfileUserId
+                    ? activeDM?.listingTitle
+                      ? `Regarding: ${activeDM.listingTitle} · Tap for contact info`
+                      : 'Tap here for contact info'
+                    : conversationSubtitle
+                  : 'Chats, Groups & Communities'}
               </p>
             </div>
           </div>
@@ -2723,12 +2785,36 @@ export default function ChatView({
                         isSelected ? 'bg-[#F6F9FF] border-l-4 border-l-[#3B6FE0]' : ''
                       }`}
                     >
-                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm">
-                        {dm.name.substring(0, 2).toUpperCase()}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          const targetId =
+                            dm.otherUserId ||
+                            (dm.channelId?.startsWith('dm-')
+                              ? dm.channelId
+                                  .replace(/^dm-/, '')
+                                  .split('__')
+                                  .find((p) => p !== user?.id) || ''
+                              : '')
+                          if (targetId && dm.role !== 'ADMIN') {
+                            handleOpenUserProfile(targetId, dm.name, dm.role)
+                          } else {
+                            openDMChat(dm)
+                          }
+                        }}
+                        title={dm.role !== 'ADMIN' ? `View ${dm.name}'s profile` : undefined}
+                        className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm overflow-hidden hover:ring-2 hover:ring-[#3B6FE0]/50 transition cursor-pointer"
+                      >
+                        {dm.avatarUrl ? (
+                          <img src={dm.avatarUrl} alt={dm.name} className="h-full w-full object-cover" />
+                        ) : (
+                          dm.name.substring(0, 2).toUpperCase()
+                        )}
                         {dm.verified && (
                           <CheckCircle2 className="h-3.5 w-3.5 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#3B6FE0] rounded-full ring-1 ring-white" />
                         )}
-                      </div>
+                      </button>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1">
                           <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{dm.name}</span>
@@ -2741,9 +2827,20 @@ export default function ChatView({
                             </span>
                           )}
                         </div>
-                        <p className="text-[13px] text-[#5F7291] truncate mt-1">
-                          {dm.lastMessage || 'Direct inquiry'}
-                        </p>
+                        <div className="flex items-center gap-1 mt-1 min-w-0">
+                          {dm.lastMessageFromMe && (
+                            dm.lastMessageStatus === 'read' ? (
+                              <CheckCheck className="h-3.5 w-3.5 text-[#34B7F1] shrink-0" aria-label="Read" />
+                            ) : dm.lastMessageStatus === 'delivered' ? (
+                              <CheckCheck className="h-3.5 w-3.5 text-[#8696A0] shrink-0" aria-label="Delivered" />
+                            ) : (
+                              <Check className="h-3.5 w-3.5 text-[#8696A0] shrink-0" aria-label="Sent" />
+                            )
+                          )}
+                          <p className="text-[13px] text-[#5F7291] truncate">
+                            {dm.lastMessage || 'Direct inquiry'}
+                          </p>
+                        </div>
                       </div>
                     </div>
                   )
@@ -2758,14 +2855,14 @@ export default function ChatView({
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11.5px] font-extrabold text-[#0F1B2D]">Private Group Chats</span>
+                      <span className="text-[11.5px] font-extrabold text-[#0F1B2D]">Group Chats (Private &amp; Public)</span>
                       <span className="rounded-full bg-[#FFF6D6] border border-[#E9D48A] text-[#8a6d12] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide">
                         New
                       </span>
                     </div>
                     <p className="mt-0.5 text-[12px] text-[#5F7291] leading-relaxed">
-                      WhatsApp-style invite-only groups with photos, documents, voice notes, polls, events, group calls
-                      and admin controls.
+                      WhatsApp-style private &amp; public groups with photos, videos, all documents, voice notes, polls,
+                      events, disappearing messages, group calls and admin controls.
                     </p>
                     <div className="mt-2 flex items-center gap-1.5 flex-wrap">
                       <button
@@ -3183,17 +3280,18 @@ export default function ChatView({
                   </div>
                 </button>
 
-                {/* Option 2: New Group */}
+                {/* Option 2: New Group (Private or Public with full features) */}
                 <button
                   type="button"
                   onClick={() => {
                     setFabOpen(false)
-                    setCreateGroupOpen(true)
+                    setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: true })
+                    setPrivateGroupsOpen(true)
                   }}
                   className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-[15px] font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >
                   <span className="text-[13px] font-bold text-[#3B6FE0]">
-                    New Community Group
+                    New Group (Private / Public)
                   </span>
                   <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-xs">
                     <Users className="h-4 w-4" />
@@ -3236,7 +3334,7 @@ export default function ChatView({
           {active && fabOpen && (
             <div
               onClick={() => setFabOpen(false)}
-              className="fixed inset-0 z-30 bg-black/20 backdrop-blur-2xs cursor-pointer"
+              className="absolute inset-0 z-30 bg-black/20 backdrop-blur-2xs cursor-pointer"
             />
           )}
         </div>
@@ -3550,13 +3648,20 @@ export default function ChatView({
                             </button>
                           )}
 
-                          {/* WhatsApp-Style Reply Action Button */}
+                          {/* WhatsApp-Style Reply Action Button (always visible on mobile, hover on desktop) */}
                           <button
-                            onClick={() => handleSwipeReply(msg, cleanText)}
-                            className="opacity-0 group-hover:opacity-100 text-[#5F7291] hover:text-[#3B6FE0] p-0.5 ml-1 transition cursor-pointer"
+                            type="button"
+                            onClick={() =>
+                              handleSwipeReply(
+                                msg,
+                                cleanText || (lodgeId ? 'Attached lodge' : callLog ? 'Voice call' : 'Message')
+                              )
+                            }
+                            className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-[#5F7291] hover:text-[#3B6FE0] p-0.5 ml-1 transition cursor-pointer inline-flex items-center gap-0.5"
                             title="Reply to message (or swipe right)"
+                            aria-label="Reply to message"
                           >
-                            <MessageCircle className="h-3 w-3" />
+                            <Reply className="h-3.5 w-3.5" />
                           </button>
 
                           {/* Delete message to preserve database space */}
@@ -3573,6 +3678,12 @@ export default function ChatView({
 
                         {/* Bubble */}
                         <div
+                          onDoubleClick={() =>
+                            handleSwipeReply(
+                              msg,
+                              cleanText || (lodgeId ? 'Attached lodge' : callLog ? 'Voice call' : 'Message')
+                            )
+                          }
                           className={`max-w-md sm:max-w-lg rounded-2xl px-3.5 py-2.5 text-[15px] shadow-2xs leading-relaxed ${
                             isMe
                               ? 'bg-[#3B6FE0] text-white rounded-br-xs'
@@ -3720,6 +3831,51 @@ export default function ChatView({
                               )}
                             </div>
                           )}
+
+                          {/* WhatsApp-style timestamp + delivery/read ticks */}
+                          <div
+                            className={`mt-1 flex items-center justify-end gap-1 text-[10.5px] leading-none ${
+                              isMe ? 'text-white/75' : 'text-[#667781]'
+                            }`}
+                          >
+                            <span>
+                              {new Date(msg.createdAt).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                            {isMe && (() => {
+                              const isTemp = msg.id.startsWith('temp-')
+                              if (isTemp) {
+                                return <Clock className="h-3 w-3 animate-pulse text-white/75" aria-label="Sending" />
+                              }
+                              if (activeTab === 'dms') {
+                                const msgMs = new Date(msg.createdAt).getTime()
+                                const readMs = dmReceipt?.peerReadAt ? new Date(dmReceipt.peerReadAt).getTime() : 0
+                                const delivMs = dmReceipt?.peerDeliveredAt
+                                  ? new Date(dmReceipt.peerDeliveredAt).getTime()
+                                  : 0
+                                if (readMs >= msgMs) {
+                                  return (
+                                    <CheckCheck
+                                      className="h-3.5 w-3.5 text-[#53BDEB]"
+                                      aria-label="Read"
+                                    />
+                                  )
+                                }
+                                if (delivMs >= msgMs) {
+                                  return (
+                                    <CheckCheck
+                                      className="h-3.5 w-3.5 text-white/75"
+                                      aria-label="Delivered"
+                                    />
+                                  )
+                                }
+                                return <Check className="h-3.5 w-3.5 text-white/75" aria-label="Sent" />
+                              }
+                              return <CheckCheck className="h-3.5 w-3.5 text-white/75" aria-label="Delivered" />
+                            })()}
+                          </div>
                         </div>
 
                         {/* Hover Quick Reaction Buttons */}
@@ -4151,7 +4307,7 @@ export default function ChatView({
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="relative h-9 w-9 rounded-full bg-[#3B6FE0] text-white flex items-center justify-center font-bold text-[15px] shrink-0">
                       {(u.fullName || u.email || 'U').substring(0, 2).toUpperCase()}
-                      {(u.ninVerified || u.bvnVerified) && (
+                      {(u.identityVerified ?? Boolean(u.ninVerified || u.bvnVerified)) && (
                         <CheckCircle2 className="h-3 w-3 text-amber-300 absolute -bottom-0.5 -right-0.5 bg-[#3B6FE0] rounded-full" />
                       )}
                     </div>

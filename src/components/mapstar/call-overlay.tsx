@@ -15,12 +15,14 @@ import {
   User,
   Shield,
   Loader2,
+  Minimize2,
+  Maximize2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { ringbackPlayer, incomingRingPlayer, primeAudioContext } from '@/lib/notifications'
-import { consumePendingNativeCall, reportOutgoingCallNative, endNativeCall } from '@/lib/native-calls'
+import { consumePendingNativeCall, reportOutgoingCallNative, endNativeCall, stopNativeRinging } from '@/lib/native-calls'
 import {
   broadcastCallEvent,
   callSignalTopic,
@@ -80,7 +82,10 @@ const STUN_URLS = [
 
 let cachedIceConfig: RTCConfiguration | null = null
 let cachedIceConfigAt = 0
-const ICE_CONFIG_TTL_MS = 20 * 60 * 1000
+// Short cache: TURN credentials are ephemeral (speed-test creds especially);
+// a long-open app handing out expired relay credentials fails ICE on new
+// calls. 60s effectively refetches per call while still coalescing bursts.
+const ICE_CONFIG_TTL_MS = 60 * 1000
 
 /**
  * A mobile network can leave a signaling request hanging indefinitely. Without
@@ -226,9 +231,15 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   // --------------------------------------------------------------------------
   // Clean up WebRTC peer connection and streams
   // --------------------------------------------------------------------------
+  const [isMinimized, setIsMinimized] = useState(false)
+  const [outgoingRinging, setOutgoingRinging] = useState(false)
+  const turnUsageRef = useRef({ sent: 0, received: 0 })
+
   const cleanupCall = useCallback(() => {
     ringbackPlayer.stop()
     incomingRingPlayer.stop()
+    setIsMinimized(false)
+    setOutgoingRinging(false)
     candidateQueueRef.current = []
     processedSignalKeysRef.current.clear()
 
@@ -272,8 +283,67 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     }
 
     lastSignalTimestampRef.current = 0
+    turnUsageRef.current = { sent: 0, received: 0 }
     restartAttemptsRef.current = 0
   }, [])
+
+  // Relayed-bandwidth reporting: delta of getStats relay-pair bytes since
+  // the last report, so Star Power can track TURN usage against checkpoints.
+  const reportTurnUsage = useCallback(async () => {
+    const pc = peerConnRef.current
+    const cid = callIdRef.current
+    if (!pc || !cid) return
+    try {
+      const stats = await pc.getStats()
+      let selectedPairId: string | null = null
+      stats.forEach((r: any) => {
+        if (r.type === 'candidate-pair' && (r.nominated || r.selected)) selectedPairId = r.id
+      })
+      let sent = 0
+      let received = 0
+      let relayUsed = false
+      stats.forEach((r: any) => {
+        if (r.type !== 'candidate-pair') return
+        if (selectedPairId && r.id !== selectedPairId) return
+        const local: any = r.localCandidateId ? stats.get(r.localCandidateId) : null
+        const remote: any = r.remoteCandidateId ? stats.get(r.remoteCandidateId) : null
+        if (local?.candidateType === 'relay' || remote?.candidateType === 'relay') {
+          relayUsed = true
+          sent += r.bytesSent || 0
+          received += r.bytesReceived || 0
+        }
+      })
+      if (!relayUsed) {
+        // Direct (non-relay) call: still heartbeat every report so the
+        // server can tell a live direct call apart from an orphaned
+        // CONNECTED record (stale-call expiry in the busy check).
+        await fetch('/api/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'turn-usage', callId: cid, bytesSent: 0, bytesReceived: 0, heartbeat: true }),
+        }).catch(() => {})
+        return
+      }
+      const dSent = Math.max(0, sent - turnUsageRef.current.sent)
+      const dReceived = Math.max(0, received - turnUsageRef.current.received)
+      turnUsageRef.current = { sent, received }
+      if (dSent + dReceived <= 0) return
+      await fetch('/api/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'turn-usage', callId: cid, bytesSent: dSent, bytesReceived: dReceived }),
+      }).catch(() => {})
+    } catch {}
+  }, [])
+
+  // Periodic TURN usage reporting while connected
+  useEffect(() => {
+    if (callState !== 'CONNECTED') return
+    const t = setInterval(() => {
+      reportTurnUsage().catch(() => {})
+    }, 15000)
+    return () => clearInterval(t)
+  }, [callState, reportTurnUsage])
 
   // --------------------------------------------------------------------------
   // End active call
@@ -283,6 +353,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       if (isEndingRef.current) return
       isEndingRef.current = true
 
+      await reportTurnUsage().catch(() => {})
       setCallState('ENDED')
       cleanupCall()
 
@@ -346,6 +417,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   // --------------------------------------------------------------------------
   const handleRejectCall = useCallback(async () => {
     incomingRingPlayer.stop()
+    stopNativeRinging()
     setCallState('REJECTED')
     cleanupCall()
 
@@ -455,7 +527,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       try {
         stream = await ensureLocalStream(wantVideo)
       } catch (err) {
-        handleEndCall(true)
+        // Do NOT end the call here: on a notification-tap auto-answer the mic
+        // prompt may be unavailable (no gesture), and ending server-side made
+        // answering look like declining to the caller. The caller decides:
+        // accept-path falls back to ringing, outgoing path ends explicitly.
         throw err
       }
       if (wantVideo && localVideoRef.current) {
@@ -577,9 +652,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               callStateRef.current === 'CONNECTING' ||
               callStateRef.current === 'OUTGOING_CALLING')
           ) {
-            // Recovery first: ICE restart renegotiation (up to 2 attempts)
+            // Recovery first: ICE restart renegotiation (up to 3 attempts)
             // for network handovers / transient relay failures, hang up last.
-            if (restartAttemptsRef.current < 2) {
+            if (restartAttemptsRef.current < 3) {
               restartAttemptsRef.current += 1
               try {
                 pc.restartIce()
@@ -598,12 +673,15 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                       }),
                     }).catch(() => {})
                   )
-                  .catch(() => handleEndCall(false))
+                  .catch(() => handleEndCall(true))
               } catch {
-                handleEndCall(false)
+                handleEndCall(true)
               }
             } else {
-              handleEndCall(false)
+              // ICE recovery exhausted: hang up FOR REAL (notify server so
+              // the peer ends too — a local-only end leaves the other side
+              // showing a phantom connected call and poisons busy checks).
+              handleEndCall(true)
             }
           }
         }, 6000)
@@ -658,6 +736,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
       try {
         setCallState('OUTGOING_CALLING')
+        setOutgoingRinging(false)
         setPeerName(target.calleeName)
         setPeerRole(target.calleeRole || 'USER')
         setIsVideoCall(Boolean(target.video))
@@ -740,8 +819,20 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             userId: activeUser.id,
           }),
         })
+        // Offer is with the server — the callee's device is now ringing.
+        setOutgoingRinging(true)
       } catch (err: any) {
         ringbackPlayer.stop()
+        // The call was already initiated server-side before setup: tell the
+        // callee it ended now instead of leaving them ringing to timeout.
+        const cid = callIdRef.current
+        if (cid) {
+          fetch('/api/call', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'end', callId: cid, duration: 0 }),
+          }).catch(() => {})
+        }
         cleanupCall()
         setCallState('ENDED')
         if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
@@ -900,15 +991,22 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             }, 1200)
             return
           }
+          if (data.call.status === 'RINGING' && callStateRef.current === 'OUTGOING_CALLING') {
+            setOutgoingRinging(true)
+          }
           if (data.call.status === 'CONNECTED') {
             ringbackPlayer.stop()
             incomingRingPlayer.stop()
+            setOutgoingRinging(true)
             if (
               callStateRef.current === 'OUTGOING_CALLING' ||
               callStateRef.current === 'CONNECTING' ||
               callStateRef.current === 'INCOMING_RINGING'
             ) {
-              setCallState('CONNECTED')
+              // Server-side CONNECTED only means "accepted" — media may not
+              // be flowing yet. Show CONNECTING until ICE actually connects
+              // (markConnected), never a false CONNECTED that then drops.
+              setCallState('CONNECTING')
             }
           }
         }
@@ -951,6 +1049,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         remoteAudioRef.current.play().catch(() => {})
       }
 
+      let acceptSent = false
       try {
         // 1. Create the peer connection (and request local media) before any
         //    network await so the user gesture is still valid on Safari.
@@ -972,6 +1071,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             userId: activeUserIdRef.current || user?.id,
           }),
         })
+        acceptSent = true
+        // Answering must silence native ringing surfaces immediately
+        // (Telecom answer already stops them; FGS/notification paths don't).
+        stopNativeRinging()
 
         // 3. Fetch the caller's offer immediately (since=0), then let the
         //    polling loop keep retrying until the connect timeout fires.
@@ -988,6 +1091,22 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         setTimeout(retryPoll, 600)
         setTimeout(retryPoll, 1800)
       } catch (err: any) {
+        if (!acceptSent) {
+          // Answering failed BEFORE the server was told (typically mic
+          // permission unavailable on a notification-tap cold start). Never
+          // end the call — that reads as "declined" to the caller. Drop back
+          // to the ringing UI so the in-app Answer tap (a real gesture, mic
+          // prompt works) can complete the answer.
+          if (connectTimeoutRef.current) {
+            clearTimeout(connectTimeoutRef.current)
+            connectTimeoutRef.current = null
+          }
+          isEndingRef.current = false
+          setCallState('INCOMING_RINGING')
+          incomingRingPlayer.start()
+          toast.info('Microphone access is needed to answer — allow it, then tap Answer.')
+          return
+        }
         toast.error('Failed to answer call: ' + (err.message || 'Error'))
         handleEndCall(true)
       }
@@ -1054,6 +1173,19 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       if (event.data.type === 'INCOMING_CALL_ALERT') {
         const { callId: alertId, callerName: alertName, channelId: alertChannel, autoAnswer, video } = event.data
         if (alertId && (callStateRef.current === 'IDLE' || callStateRef.current === 'INCOMING_RINGING')) {
+          if (
+            callStateRef.current === 'INCOMING_RINGING' &&
+            callIdRef.current &&
+            alertId !== callIdRef.current
+          ) {
+            // Second caller while ringing: busy-reject it, keep current call.
+            fetch('/api/call', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'reject', callId: alertId }),
+            }).catch(() => {})
+            return
+          }
           callIdRef.current = alertId
           setCallId(alertId)
           setPeerName(alertName || 'Caller')
@@ -1108,6 +1240,19 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       const alertId = detail?.callId
       if (!alertId) return
       if (!(callStateRef.current === 'IDLE' || callStateRef.current === 'INCOMING_RINGING')) return
+      if (
+        callStateRef.current === 'INCOMING_RINGING' &&
+        callIdRef.current &&
+        alertId !== callIdRef.current
+      ) {
+        // Second caller while ringing: busy-reject it, keep current call.
+        fetch('/api/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'reject', callId: alertId }),
+        }).catch(() => {})
+        return
+      }
       callIdRef.current = alertId
       setCallId(alertId)
       setPeerName(detail.callerName || 'Caller')
@@ -1135,8 +1280,20 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     const onIncoming = (e: Event) => applyIncoming((e as CustomEvent).detail)
     const onControl = (e: Event) => {
       const detail = (e as CustomEvent).detail || {}
-      if (detail.action === 'reject' && callStateRef.current === 'INCOMING_RINGING') {
-        handleRejectCall()
+      if (detail.action === 'reject') {
+        if (callStateRef.current === 'INCOMING_RINGING') {
+          handleRejectCall()
+        } else if (callStateRef.current === 'IDLE' && detail.callId) {
+          // Declined from outside before the ringing UI applied: reject
+          // server-side and discard any pending hand-off.
+          consumePendingNativeCall()
+          stopNativeRinging()
+          fetch('/api/call', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reject', callId: detail.callId }),
+          }).catch(() => {})
+        }
       } else if (
         detail.action === 'end' &&
         callStateRef.current !== 'IDLE' &&
@@ -1151,7 +1308,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
     // Cold-start hand-off: the bridge may have fired before this mounted.
     const pending = consumePendingNativeCall()
-    if (pending?.callId) {
+    if (pending?.controlAction === 'reject' && pending.callId) {
+      // Declined from outside before we ever rang: reject server-side and
+      // stay idle instead of flashing a ringing UI for a dead call.
+      stopNativeRinging()
+      fetch('/api/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reject', callId: pending.callId }),
+      }).catch(() => {})
+    } else if (pending?.callId) {
       queueMicrotask(() => applyIncoming(pending))
     }
 
@@ -1199,6 +1365,15 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             incomingRingPlayer.start()
           } else if (data.incomingCall && callState === 'INCOMING_RINGING') {
             emptyIncomingCountRef.current = 0
+            if (data.incomingCall.callId !== callIdRef.current) {
+              // A second caller raced in while this call rings: busy-reject
+              // it and keep the current ring (server also busy-checks).
+              fetch('/api/call', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'reject', callId: data.incomingCall.callId }),
+              }).catch(() => {})
+            }
           } else if (!data.incomingCall && callState === 'INCOMING_RINGING') {
             emptyIncomingCountRef.current += 1
             // Tolerate transient network or query drops: end if 2 consecutive checks confirm no active call
@@ -1218,8 +1393,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       } catch {}
     }
 
-    // 4s fallback poll + instant Supabase Realtime incoming call wake-up
-    incomingPollTimerRef.current = setInterval(pollIncoming, 4000)
+    // 2s fallback poll + instant Supabase Realtime incoming call wake-up
+    incomingPollTimerRef.current = setInterval(pollIncoming, 2000)
     const unsubscribeIncoming = subscribeCallTopic(
       userIncomingCallTopic(user.id),
       'incoming-call',
@@ -1399,7 +1574,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
       {callState !== 'IDLE' && (
-      <div className="fixed inset-0 z-50 w-full h-[100dvh] bg-gradient-to-b from-[#0D172A] via-[#0B1322] to-[#070D18] text-white flex flex-col justify-between overflow-hidden animate-in fade-in duration-200">
+      <div className={`fixed inset-0 z-50 w-full h-[100dvh] bg-gradient-to-b from-[#0D172A] via-[#0B1322] to-[#070D18] text-white overflow-hidden ${isMinimized ? 'hidden' : 'flex flex-col justify-between animate-in fade-in duration-200'}`}>
+        <button
+          type="button"
+          onClick={() => setIsMinimized(true)}
+          title="Minimize call"
+          aria-label="Minimize call"
+          className="absolute top-[max(env(safe-area-inset-top),1rem)] right-4 z-30 h-10 w-10 rounded-full bg-white/10 border border-white/15 text-white flex items-center justify-center backdrop-blur-md active:scale-95 transition"
+        >
+          <Minimize2 className="h-5 w-5" />
+        </button>
         {/* Full-screen remote video background for video calls */}
         {isVideoCall && (
           <div className="absolute inset-0 z-0 bg-black">
@@ -1451,7 +1635,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           </div>
 
           <p className="mt-1 text-sm font-semibold tracking-wide text-slate-300">
-            {callState === 'OUTGOING_CALLING' && 'Ringing...'}
+            {callState === 'OUTGOING_CALLING' && (outgoingRinging ? 'Ringing...' : 'Calling...')}
             {callState === 'INCOMING_RINGING' && 'Incoming Call...'}
             {callState === 'CONNECTING' && 'Connecting audio...'}
             {callState === 'CONNECTED' && (
@@ -1629,6 +1813,75 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           </div>
         </div>
       </div>
+      )}
+      {callState !== 'IDLE' && isMinimized && (
+        <div className="fixed inset-x-0 bottom-24 z-50 px-4 pointer-events-none">
+          <div className="pointer-events-auto max-w-md mx-auto rounded-3xl bg-[#162136]/95 backdrop-blur-md border border-white/15 px-4 py-3 shadow-2xl text-white flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsMinimized(false)}
+              title="Expand call"
+              className="flex items-center gap-3 min-w-0 flex-1 text-left"
+            >
+              <span className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-tr from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border border-white/15">
+                <User className="h-5 w-5 text-amber-100" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold">{peerName}</span>
+                <span className="block text-[11px] text-slate-300">
+                  {callState === 'INCOMING_RINGING' && 'Incoming call…'}
+                  {callState === 'OUTGOING_CALLING' && (outgoingRinging ? 'Ringing…' : 'Calling…')}
+                  {callState === 'CONNECTING' && 'Connecting…'}
+                  {callState === 'CONNECTED' && formatDuration(duration)}
+                  {callState === 'BUSY' && 'User is busy'}
+                  {callState === 'REJECTED' && 'Call declined'}
+                  {callState === 'ENDED' && 'Call ended'}
+                </span>
+              </span>
+            </button>
+            {callState === 'INCOMING_RINGING' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleAcceptCall()}
+                  title="Accept Call"
+                  aria-label="Accept Call"
+                  className="h-11 w-11 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
+                >
+                  <Phone className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRejectCall}
+                  title="Decline Call"
+                  aria-label="Decline Call"
+                  className="h-11 w-11 shrink-0 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
+                >
+                  <PhoneOff className="h-5 w-5" />
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleEndCall(true)}
+                title="End Call"
+                aria-label="End Call"
+                className="h-11 w-11 shrink-0 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
+              >
+                <PhoneOff className="h-5 w-5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsMinimized(false)}
+              title="Expand call"
+              aria-label="Expand call"
+              className="h-9 w-9 shrink-0 rounded-full bg-white/10 border border-white/15 text-white flex items-center justify-center active:scale-95 transition"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
       )}
     </>
   )

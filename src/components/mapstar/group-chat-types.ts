@@ -16,6 +16,22 @@ export interface GroupSummary {
   onlineCount: number
   disappearingSeconds: number
   requireApproval: boolean
+  isPrivate?: boolean
+  createdById?: string
+}
+
+export interface PublicGroupDiscovery {
+  id: string
+  name: string
+  description: string | null
+  avatarUrl: string | null
+  memberCount: number
+  maxMembers: number
+  requireApproval: boolean
+  isPrivate: boolean
+  isMember: boolean
+  createdAt: string
+  updatedAt: string
 }
 
 export interface GroupMemberInfo {

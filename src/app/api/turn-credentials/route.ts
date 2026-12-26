@@ -1,4 +1,8 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
+import { getUserSession } from '@/lib/user-auth'
+import { checkRateLimit } from '@/lib/rate-limit'
+import { getApiSettings, recordTurnCredentialIssuance } from '@/lib/api-settings'
+import { getCloudflareApiTurnServers, getCloudflareApiDiagnostics } from '@/lib/cloudflare-turn'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +18,6 @@ interface IceServer {
 const CLOUDFLARE_TURN_CREDENTIALS_URL = 'https://speed.cloudflare.com/turn-creds'
 
 let cachedCloudflare: { servers: IceServer[]; expiresAt: number } | null = null
-
 async function getCloudflareTurnServers(): Promise<IceServer[]> {
   if (cachedCloudflare && cachedCloudflare.expiresAt > Date.now()) {
     return cachedCloudflare.servers
@@ -53,28 +56,87 @@ async function getCloudflareTurnServers(): Promise<IceServer[]> {
  * lets two phones on different mobile carriers connect when both are behind
  * symmetric carrier-grade NAT.
  *
- * Configuration order:
- *   1. TURN_URLS + TURN_USERNAME + TURN_CREDENTIAL (static provider)
- *   2. TURN_CREDENTIALS_URL (provider endpoint returning iceServers)
- *   3. Cloudflare's public short-lived TURN credentials (default fallback)
+ * Configuration order (all sources are merged, deduped by first URL):
+ *   1. Cloudflare Calls API (CLOUDFLARE_ACCOUNT_ID + token) — ephemeral creds
+ *   2. TURN_URLS + TURN_USERNAME + TURN_CREDENTIAL (static provider)
+ *   3. TURN_CREDENTIALS_URL (provider endpoint returning iceServers)
+ *   4. Cloudflare speed-test short-lived TURN credentials (default fallback)
  *
  * Credentials are read on the server so they are never committed to the client
  * bundle.
  */
-export async function GET() {
-  const iceServers: IceServer[] = []
+export async function GET(req: NextRequest) {
+  // TURN relay credentials are only handed to signed-in users of the app;
+  // never let anonymous scrapers burn the relay quota.
+  const user = await getUserSession().catch(() => null)
+  if (!user) {
+    return NextResponse.json(
+      { error: 'Please log in to use calling.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
 
+  const limit = await checkRateLimit(req, {
+    prefix: 'turn-credentials',
+    maxAttempts: 60,
+    windowMs: 60 * 1000,
+    identifier: user.id,
+  })
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a moment.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(limit.retryAfterSeconds),
+          'Cache-Control': 'no-store',
+        },
+      }
+    )
+  }
+
+  // Global admin toggle (Star Power → API Management). Fail-open: if the
+  // settings read fails, TURN stays enabled so calls never break.
+  const apiSettings = await getApiSettings().catch(() => null)
+  if (apiSettings && !apiSettings.turnEnabled) {
+    return NextResponse.json(
+      { iceServers: [], sources: [], turnEnabled: false },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    )
+  }
+
+  const iceServers: IceServer[] = []
+  const sources: string[] = []
+  const seenFirstUrls = new Set<string>()
+  const appendServers = (list: IceServer[], sourceName: string) => {
+    let added = false
+    for (const server of list) {
+      const firstUrl = Array.isArray(server.urls) ? server.urls[0] : server.urls
+      if (firstUrl && !seenFirstUrls.has(firstUrl)) {
+        seenFirstUrls.add(firstUrl)
+        iceServers.push(server)
+        added = true
+      }
+    }
+    if (added) sources.push(sourceName)
+  }
+
+  // 1. Official Cloudflare Calls TURN (when account credentials configured):
+  //    fresh ephemeral credentials per TTL window, cached server-side.
+  appendServers(await getCloudflareApiTurnServers(), 'cloudflare-api')
+
+  // 2. Static provider TURN from env.
   const urls = (process.env.TURN_URLS || process.env.NEXT_PUBLIC_TURN_URLS || '')
     .split(',')
     .map((url) => url.trim())
     .filter(Boolean)
   const username = process.env.TURN_USERNAME || process.env.NEXT_PUBLIC_TURN_USERNAME || ''
   const credential = process.env.TURN_CREDENTIAL || process.env.NEXT_PUBLIC_TURN_CREDENTIAL || ''
-
   if (urls.length > 0 && username && credential) {
-    iceServers.push({ urls, username, credential })
+    appendServers([{ urls, username, credential }], 'static-env')
   }
 
+  // 3. Upstream credentials endpoint, if configured.
   const upstream = process.env.TURN_CREDENTIALS_URL
   if (upstream) {
     try {
@@ -86,36 +148,42 @@ export async function GET() {
           : Array.isArray(data?.iceServers)
             ? data.iceServers
             : []
-        for (const server of list) {
-          if (server && server.urls) {
-            iceServers.push({
+        appendServers(
+          list
+            .filter((server: any) => server && server.urls)
+            .map((server: any) => ({
               urls: server.urls,
               username: server.username,
               credential: server.credential,
-            })
-          }
-        }
+            })),
+          'upstream'
+        )
       }
     } catch {
       // A missing relay must never break the call endpoint.
     }
   }
 
-  // Always append the Cloudflare relay as a fallback path too: if the custom
-  // TURN server is unreachable from a carrier network, candidates from the
-  // second relay often still connect. Deduped against identical URLs above.
-  const cloudflareServers = await getCloudflareTurnServers()
-  for (const server of cloudflareServers) {
-    const firstUrl = Array.isArray(server.urls) ? server.urls[0] : server.urls
-    const alreadyPresent = iceServers.some((s) => {
-      const existing = Array.isArray(s.urls) ? s.urls[0] : s.urls
-      return existing === firstUrl
+  // 4. Cloudflare speed-test ephemeral relay as last-resort fallback: if the
+  // primary relays are unreachable from a carrier network, candidates from
+  // another relay often still connect.
+  appendServers(await getCloudflareTurnServers(), 'cloudflare-ephemeral')
+
+  // Usage proxy for the API-management dashboard: count issuances that
+  // actually handed out relay candidates (bandwidth analytics connects here
+  // later; credential volume is the interim tracking signal).
+  const servedTurn = iceServers.some((s) => {
+    const list = Array.isArray(s.urls) ? s.urls : [s.urls]
+    return list.some((u) => typeof u === 'string' && (u.startsWith('turn:') || u.startsWith('turns:')))
+  })
+  if (servedTurn) {
+    after(() => {
+      recordTurnCredentialIssuance().catch(() => {})
     })
-    if (!alreadyPresent) iceServers.push(server)
   }
 
   return NextResponse.json(
-    { iceServers },
+    { iceServers, sources, turnEnabled: true, cloudflareApi: getCloudflareApiDiagnostics() },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   )
 }

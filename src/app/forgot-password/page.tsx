@@ -1,7 +1,6 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,16 +13,14 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
-  Copy,
-  Sparkles,
   Eye,
   EyeOff,
+  RefreshCw,
 } from 'lucide-react'
 import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 
 export default function ForgotPasswordPage() {
-  const router = useRouter()
   const [step, setStep] = useState<'request' | 'reset' | 'success'>('request')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -31,14 +28,24 @@ export default function ForgotPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-  const [previewCode, setPreviewCode] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
-  async function handleRequestCode(e: React.FormEvent) {
-    e.preventDefault()
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = window.setTimeout(() => {
+      setCooldown((prev) => Math.max(0, prev - 1))
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [cooldown])
+
+  async function requestCode(isResend = false) {
     setError(null)
-    setLoading(true)
+    if (isResend) setResending(true)
+    else setLoading(true)
 
     try {
       const res = await fetch('/api/auth/forgot-password', {
@@ -47,27 +54,40 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({ email }),
       })
 
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Failed to send reset code')
 
-      setPreviewCode(data.previewCode || null)
-      if (data.previewCode) {
-        setCode(data.previewCode)
-      }
+      setNotice(
+        data.message ||
+          'If an account exists for that email, a 6-digit reset code has been sent. It expires in 10 minutes.'
+      )
+      setCooldown(60)
+      setCode('')
       setStep('reset')
     } catch (err: any) {
       setError(err.message || 'Unable to request reset. Please try again.')
     } finally {
       setLoading(false)
+      setResending(false)
     }
+  }
+
+  async function handleRequestCode(e: React.FormEvent) {
+    e.preventDefault()
+    await requestCode(false)
   }
 
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.')
+    if (!/^\d{6}$/.test(code.trim())) {
+      setError('Enter the 6-digit reset code from your email.')
+      return
+    }
+
+    if (newPassword.length < 8) {
+      setError('Password must be at least 8 characters.')
       return
     }
 
@@ -82,10 +102,10 @@ export default function ForgotPasswordPage() {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, code, newPassword }),
+        body: JSON.stringify({ email, code: code.trim(), newPassword }),
       })
 
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Failed to reset password')
 
       setStep('success')
@@ -117,7 +137,7 @@ export default function ForgotPasswordPage() {
           Reset your password
         </h2>
         <p className="mt-1 text-center text-xs text-[#5F7291] dark:text-[#93A7C4]">
-          Recover access to your Mapstar account via verification code.
+          Recover access to your Mapstar account via an emailed verification code.
         </p>
       </div>
 
@@ -142,6 +162,7 @@ export default function ForgotPasswordPage() {
                     id="email"
                     type="email"
                     required
+                    autoComplete="email"
                     placeholder="name@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -157,10 +178,10 @@ export default function ForgotPasswordPage() {
               >
                 {loading ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating Code…
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sending Code…
                   </>
                 ) : (
-                  'Generate Reset Code'
+                  'Send Reset Code'
                 )}
               </Button>
             </form>
@@ -168,17 +189,11 @@ export default function ForgotPasswordPage() {
 
           {step === 'reset' && (
             <form onSubmit={handleResetPassword} className="space-y-4">
-              {previewCode && (
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 dark:bg-[#16233A] dark:border-[#223250] dark:text-amber-200">
-                  <div className="flex items-center gap-1.5 font-semibold">
-                    <Sparkles className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
-                    <span>Reset Code Dispatched:</span>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between bg-white dark:bg-[#0B1220] p-2 rounded border border-amber-200 dark:border-[#223250]">
-                    <span className="font-mono font-bold text-sm tracking-widest text-[#3B6FE0] dark:text-[#7FA8FF]">
-                      {previewCode}
-                    </span>
-                    <span className="text-[10px] text-[#5F7291] dark:text-[#93A7C4]">(Pre-filled)</span>
+              {notice && (
+                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-800/60 dark:text-emerald-300">
+                  <div className="flex items-start gap-2">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div className="flex-1 leading-snug">{notice}</div>
                   </div>
                 </div>
               )}
@@ -191,11 +206,15 @@ export default function ForgotPasswordPage() {
                   <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F7291] dark:text-[#93A7C4]" />
                   <Input
                     id="code"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]*"
                     required
                     maxLength={6}
-                    placeholder="123456"
+                    placeholder="000000"
                     value={code}
-                    onChange={(e) => setCode(e.target.value)}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     className="pl-9 h-10 text-sm font-mono tracking-widest bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
                   />
                 </div>
@@ -203,15 +222,16 @@ export default function ForgotPasswordPage() {
 
               <div>
                 <Label htmlFor="new-password" className="block text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
-                  New Password (min. 6 characters)
+                  New Password (min. 8 characters)
                 </Label>
                 <div className="mt-1 relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F7291] dark:text-[#93A7C4]" />
                   <Input
                     id="new-password"
                     type={showNewPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     required
-                    minLength={6}
+                    minLength={8}
                     placeholder="••••••••"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -242,8 +262,9 @@ export default function ForgotPasswordPage() {
                   <Input
                     id="confirm-password"
                     type={showConfirmPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     required
-                    minLength={6}
+                    minLength={8}
                     placeholder="••••••••"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
@@ -278,6 +299,28 @@ export default function ForgotPasswordPage() {
                   'Update Password'
                 )}
               </Button>
+
+              <div className="flex items-center justify-center gap-1.5 text-xs text-[#5F7291] dark:text-[#93A7C4]">
+                <span>Didn&apos;t get the code?</span>
+                <button
+                  type="button"
+                  onClick={() => requestCode(true)}
+                  disabled={resending || loading || cooldown > 0}
+                  className="inline-flex items-center gap-1 font-semibold text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {resending ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin" /> Sending…
+                    </>
+                  ) : cooldown > 0 ? (
+                    `Resend in ${cooldown}s`
+                  ) : (
+                    <>
+                      <RefreshCw className="h-3 w-3" /> Resend code
+                    </>
+                  )}
+                </button>
+              </div>
             </form>
           )}
 
@@ -290,13 +333,13 @@ export default function ForgotPasswordPage() {
                 Password Reset Successfully!
               </h3>
               <p className="text-xs text-[#5F7291] dark:text-[#93A7C4]">
-                Your password has been changed. You can now sign in with your new credentials.
+                Your password has been changed and you are now signed in to your Mapstar account.
               </p>
               <Button
                 asChild
                 className="w-full h-10 btn-blue-luxe hover:brightness-105 text-white font-semibold cursor-pointer"
               >
-                <Link href="/login">Proceed to Sign In</Link>
+                <Link href="/">Continue to Mapstar</Link>
               </Button>
             </div>
           )}
@@ -305,4 +348,3 @@ export default function ForgotPasswordPage() {
     </div>
   )
 }
-

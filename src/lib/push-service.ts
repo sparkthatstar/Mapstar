@@ -1,11 +1,25 @@
 // @ts-ignore
 import webpush from 'web-push'
+import { after } from 'next/server'
 import { db } from '@/lib/db'
+import { isFirebaseEnabled } from '@/lib/api-settings'
 
 export function getVapidPublicKey(): string {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()
+  // VAPID_PUBLIC_KEY (server-only) is read at runtime; NEXT_PUBLIC_* is baked
+  // at build time — accept either so a missing rebuild doesn't strand push.
+  const publicKey =
+    process.env.VAPID_PUBLIC_KEY?.trim() || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim()
   if (!publicKey) throw new Error('NEXT_PUBLIC_VAPID_PUBLIC_KEY environment variable is required')
   return publicKey
+}
+
+/** Non-throwing variant for public endpoints: null when VAPID isn't configured. */
+export function getVapidPublicKeyOrNull(): string | null {
+  try {
+    return getVapidPublicKey()
+  } catch {
+    return null
+  }
 }
 
 function getVapidConfig() {
@@ -140,8 +154,10 @@ export async function sendPushNotification(
       url: payload.url || `/?tab=chat&channelId=${payload.channelId || ''}`,
       channelId: payload.channelId,
       tab: payload.tab || 'dms',
-      icon: payload.icon || '/icon.svg',
-      badge: payload.badge || '/icon.svg',
+      // PNG only: Android notification icons must be raster images — an SVG
+      // icon can make Chrome drop the sound/vibration treatment for the alert.
+      icon: payload.icon || '/icon-192.png',
+      badge: payload.badge || '/icon-192.png',
       type: payload.type || (payload.isCall ? 'INCOMING_CALL' : 'NOTIFICATION'),
       isCall: Boolean(payload.isCall),
       callId: payload.callId,
@@ -171,9 +187,77 @@ let firebaseMessagingInstance: any = null
 let firebaseInitAttempted = false
 
 /**
+ * Parse FIREBASE_SERVICE_ACCOUNT_JSON tolerantly: strips optional wrapping
+ * quotes and un-escapes literal "\\n" sequences in the private key (a common
+ * paste artifact from .env files). Returns null when unparseable.
+ */
+function repairJsonStringControls(text: string): string {
+  // Escape raw control characters inside string literals (a common paste
+  // artifact when a PEM block is flattened into an env var) so JSON.parse
+  // can succeed.
+  let out = ''
+  let inStr = false
+  let esc = false
+  for (const ch of text) {
+    if (esc) { out += ch; esc = false; continue }
+    if (ch === '\\') { out += ch; esc = true; continue }
+    if (ch === '"') { inStr = !inStr; out += ch; continue }
+    if (inStr && ch === '\n') { out += '\\n'; continue }
+    if (inStr && ch === '\r') { out += '\\r'; continue }
+    if (inStr && ch === '\t') { out += '\\t'; continue }
+    out += ch
+  }
+  return out
+}
+
+function parseServiceAccount(raw: string): any | null {
+  try {
+    const text = raw.trim().replace(/^\uFEFF/, '')
+    const candidates = [text]
+    if (
+      (text.startsWith('"') && text.endsWith('"')) ||
+      (text.startsWith("'") && text.endsWith("'"))
+    ) {
+      candidates.push(text.slice(1, -1))
+    }
+    candidates.push(repairJsonStringControls(text))
+    let parsed: any
+    let parsedOk = false
+    for (const candidate of candidates) {
+      try {
+        parsed = JSON.parse(candidate)
+        parsedOk = true
+        break
+      } catch {}
+    }
+    if (!parsedOk) return null
+    if (typeof parsed === 'string') {
+      parsed = JSON.parse(parsed)
+    }
+    if (parsed && typeof parsed.private_key === 'string' && parsed.private_key.includes('\\n')) {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n')
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+/** Whether FIREBASE_SERVICE_ACCOUNT_JSON parses as service-account JSON.
+ *  Diagnostic only (boolean, no values exposed). */
+export function isFirebaseConfigParseable(): boolean {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
+  if (!raw) return false
+  return parseServiceAccount(raw) !== null
+}
+
+/**
  * Lazily initialize Firebase Admin messaging from FIREBASE_SERVICE_ACCOUNT_JSON
  * (full service-account JSON as a single env var). Returns null when not
  * configured — native FCM delivery is then skipped and Web Push still works.
+ * A failed init does NOT latch: the next send retries initialization, so a
+ * corrected env var (or transient import failure) recovers without waiting
+ * for the instance to recycle.
  */
 async function getFirebaseMessaging() {
   if (firebaseMessagingInstance) return firebaseMessagingInstance
@@ -181,15 +265,22 @@ async function getFirebaseMessaging() {
   firebaseInitAttempted = true
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
   if (!raw) return null
+  const serviceAccount = parseServiceAccount(raw)
+  if (!serviceAccount) {
+    console.warn('[FCM] FIREBASE_SERVICE_ACCOUNT_JSON could not be parsed as JSON service-account data')
+    firebaseInitAttempted = false
+    return null
+  }
   try {
     const admin = await import('firebase-admin/app')
     const { getMessaging } = await import('firebase-admin/messaging')
     const existing = admin.getApps()[0]
-    const app = existing ?? admin.initializeApp({ credential: admin.cert(JSON.parse(raw)) })
+    const app = existing ?? admin.initializeApp({ credential: admin.cert(serviceAccount) })
     firebaseMessagingInstance = getMessaging(app)
     return firebaseMessagingInstance
   } catch (err) {
     console.warn('[FCM] initialization failed:', err)
+    firebaseInitAttempted = false
     return null
   }
 }
@@ -200,8 +291,40 @@ async function getFirebaseMessaging() {
  * iOS: VoIP push type → CallKit). Invalid tokens are pruned.
  */
 async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
+  if (userIds.length === 0) return
+  const writeDiag = async (results: string[], tokenCount: number) => {
+    for (const uid of userIds) {
+      await db.chatMessage
+        .create({
+          data: {
+            channelId: 'system-fcm-diagnostics',
+            senderId: uid,
+            senderName: 'FCM diagnostic',
+            senderRole: 'MEMBER',
+            content: JSON.stringify({
+              at: new Date().toISOString(),
+              isCall: Boolean(payload.isCall || payload.type === 'INCOMING_CALL'),
+              tokens: tokenCount,
+              results: results.slice(0, 10),
+            }),
+          },
+        })
+        .catch(() => {})
+    }
+  }
+  if (!(await isFirebaseEnabled().catch(() => true))) {
+    console.warn('[FCM] disabled by admin (Star Power → API Management) — skipping native send')
+    await writeDiag(['firebase-disabled-by-admin'], 0)
+    return
+  }
   const messaging = await getFirebaseMessaging()
-  if (!messaging || userIds.length === 0) return
+  if (!messaging) {
+    // Record init failures too — previously they were invisible (no attempt
+    // row), which made "FCM never sends" indistinguishable from "never tried".
+    console.warn('[FCM] messaging unavailable (unconfigured or unparseable service account) — skipping native send')
+    await writeDiag(['firebase-not-initialized'], 0)
+    return
+  }
 
   const rows = await db.chatMessage
     .findMany({
@@ -243,7 +366,37 @@ async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
     message.notification = { title: payload.title, body: payload.body }
   }
 
-  const res = await messaging.sendEachForMulticast(message).catch(() => null)
+  let res = await messaging.sendEachForMulticast(message).catch(() => null)
+
+  // One retry for transient per-token failures (Google-side hiccups),
+  // which otherwise silently drop a ringing push.
+  if (res) {
+    const transientIdx = res.responses
+      .map((r, i) => ({ r, i }))
+      .filter(({ r }) => !r.success && ['messaging/internal-error', 'messaging/server-unavailable'].includes(r.error?.code || ''))
+      .map(({ i }) => i)
+    if (transientIdx.length > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const retryRes = await messaging
+        .sendEachForMulticast({ ...message, tokens: transientIdx.map((i) => tokens[i]) })
+        .catch(() => null)
+      if (retryRes) {
+        transientIdx.forEach((origIdx, j) => {
+          res!.responses[origIdx] = retryRes.responses[j]
+        })
+      }
+    }
+  }
+
+  // Record a compact delivery diagnostic per recipient (result codes only,
+  // no token values) so closed-app ringing can be debugged from the
+  // push-status endpoint instead of guessing at silent failures.
+  const results = res
+    ? res.responses.map((r) => (r.success ? 'ok' : r.error?.code || 'error'))
+    : ['send-failed']
+  console.warn('[FCM] send summary', { users: userIds, tokens: tokens.length, isCall, results: results.slice(0, 10) })
+  await writeDiag(results, tokens.length)
+
   if (res) {
     const invalidTokens = tokens.filter((_, i) => {
       const r = res.responses[i]
@@ -258,6 +411,21 @@ async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
         .catch(() => {})
     }
   }
+}
+
+/** Firebase project id from the configured service account, if any.
+ *  Safe to expose (not a secret) — used to verify the service account
+ *  matches the app's google-services.json project. */
+export function getFirebaseProjectId(): string | null {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
+  if (!raw) return null
+  const parsed = parseServiceAccount(raw)
+  if (typeof parsed?.project_id === 'string') return parsed.project_id
+  // Last resort: even an otherwise-unparseable paste usually still contains
+  // the project_id field verbatim — surfacing it makes wrong-project and
+  // truncated pastes diagnosable from the status endpoint.
+  const m = raw.match(/"project_id"\s*:\s*"([^"]+)"/)
+  return m ? m[1] : null
 }
 
 /**
@@ -301,6 +469,23 @@ export async function notifyUsersOutsideApp(userIds: string[], payload: PushPayl
 
   // 3. Native devices (Capacitor/FCM) receive the same payload natively.
   await sendFcmToUsers(distinctIds, payload).catch(() => {})
+}
+
+/**
+ * Schedule an outside-app push to run after the response is sent. Floating
+ * promises can be frozen/killed by serverless once the response ends, which
+ * silently drops ringing/message pushes. Falls back to a plain dispatch when
+ * called outside a request context (after() unavailable).
+ */
+export function scheduleNotifyUsersOutsideApp(userIds: string[], payload: PushPayload) {
+  const run = async () => {
+    await notifyUsersOutsideApp(userIds, payload).catch(() => {})
+  }
+  try {
+    after(run)
+  } catch {
+    void run()
+  }
 }
 
 /**
