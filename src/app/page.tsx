@@ -1061,7 +1061,7 @@ export default function Home() {
       </header>
 
       {/* Main Content Area: WhatsApp-style Sliding Carousel Track */}
-      <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-16">
+      <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden pb-[calc(5.25rem+env(safe-area-inset-bottom))]">
         <div
           className="flex flex-row h-full w-full will-change-transform"
           style={{
