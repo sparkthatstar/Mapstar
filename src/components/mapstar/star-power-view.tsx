@@ -69,7 +69,7 @@ interface StarPowerViewProps {
   onOpenListingDetail?: (id: string) => void
 }
 
-type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'agent_chats' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity' | 'calls'
+type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'agent_chats' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity' | 'calls' | 'api_management'
 
 export default function StarPowerView({
   user,
@@ -191,6 +191,11 @@ export default function StarPowerView({
   const [clearingCalls, setClearingCalls] = useState(false)
   const [confirmClearCallsModal, setConfirmClearCallsModal] = useState(false)
 
+  // API Management state (TURN relay toggle + usage)
+  const [apiMgmt, setApiMgmt] = useState<any>(null)
+  const [loadingApiMgmt, setLoadingApiMgmt] = useState(false)
+  const [togglingTurn, setTogglingTurn] = useState(false)
+
   // Fetch initial data when user is ADMIN
   useEffect(() => {
     if (user?.role === 'ADMIN') {
@@ -204,8 +209,45 @@ export default function StarPowerView({
       fetchChannelReports()
       fetchUserReports()
       fetchCallHistory()
+      fetchApiManagement()
     }
   }, [user?.role])
+
+  // Fetch API Management state (TURN toggle + usage)
+  async function fetchApiManagement() {
+    setLoadingApiMgmt(true)
+    try {
+      const res = await fetch('/api/admin/api-management')
+      if (res.ok) {
+        const data = await res.json()
+        setApiMgmt(data)
+      }
+    } catch {} finally {
+      setLoadingApiMgmt(false)
+    }
+  }
+
+  async function handleToggleTurn(next: boolean) {
+    setTogglingTurn(true)
+    try {
+      const res = await fetch('/api/admin/api-management', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set-turn-enabled', enabled: next }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        toast.success(next ? 'TURN relay enabled globally' : 'TURN relay disabled globally — STUN/direct paths only')
+        await fetchApiManagement()
+      } else {
+        toast.error(data.error || 'Failed to update TURN setting')
+      }
+    } catch {
+      toast.error('Failed to update TURN setting')
+    } finally {
+      setTogglingTurn(false)
+    }
+  }
 
   // Fetch Call History from backend
   async function fetchCallHistory() {
@@ -1430,6 +1472,26 @@ export default function StarPowerView({
               {callHistory.length}
             </Badge>
           </button>
+
+          <button
+            onClick={() => {
+              setActiveTab('api_management')
+              fetchApiManagement()
+            }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
+              activeTab === 'api_management'
+                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+            }`}
+          >
+            <Server className="h-3.5 w-3.5 text-emerald-400" />
+            <span>API Management</span>
+            {apiMgmt?.turnEnabled === false && (
+              <Badge className="bg-rose-500 text-white font-bold text-[10px] ml-1">
+                TURN off
+              </Badge>
+            )}
+          </button>
         </div>
       </div>
       )}
@@ -1461,6 +1523,7 @@ export default function StarPowerView({
                   { id: 'complaints' as const, title: 'Complaints & Moderation', icon: ShieldAlert, count: complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length, color: 'from-red-300 via-red-600 to-rose-950', shape: 'rounded-[38%_26%_40%_22%]' },
                   { id: 'activity' as const, title: 'Audit Stream', icon: Activity, count: loginActivity.length, color: 'from-lime-300 via-emerald-600 to-green-950', shape: 'rounded-[26%_34%_38%_30%]' },
                   { id: 'calls' as const, title: 'Call History Tracker', icon: Phone, count: callHistory.length, color: 'from-slate-200 via-cyan-500 to-teal-950', shape: 'rounded-[34%_30%_24%_42%]' },
+                  { id: 'api_management' as const, title: 'API Management', icon: Server, count: apiMgmt?.turnEnabled === false ? 1 : 0, color: 'from-teal-200 via-emerald-500 to-green-950', shape: 'rounded-[30%_30%_42%_26%]' },
                 ].map((item) => {
                   const Icon = item.icon
                   return (
@@ -1477,6 +1540,7 @@ export default function StarPowerView({
                           fetchUserReports()
                         }
                         if (item.id === 'calls') fetchCallHistory()
+                        if (item.id === 'api_management') fetchApiManagement()
                       }}
                       className="group flex flex-col items-center gap-3 text-center cursor-pointer"
                     >
@@ -3577,6 +3641,82 @@ export default function StarPowerView({
           {/* =========================================================================
               TAB 10: VOICE CALL HISTORY TRACKER & SIGNALING AUDIT
               ========================================================================= */}
+          {activeTab === 'api_management' && (
+            <div className="space-y-5">
+              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-5">
+                <div className="flex items-center gap-2">
+                  <Server className="h-4 w-4 text-emerald-400" />
+                  <h3 className="text-base font-bold text-white">API Management — TURN Relay</h3>
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Globally enable or disable TURN relay credential issuance for all signed-in clients.
+                  When ON, relay candidates are handed out as the connection fallback for symmetric-NAT
+                  (carrier) pairs. When OFF, no relay candidates are issued and calls use STUN/direct
+                  paths only — some carrier-to-carrier calls may then fail to connect.
+                </p>
+
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-bold text-white">TURN relay (global fallback)</p>
+                    <p className="text-[11px] text-slate-400">
+                      {loadingApiMgmt && !apiMgmt
+                        ? 'Loading current setting…'
+                        : apiMgmt?.turnEnabled === false
+                          ? 'Disabled — no relay candidates are being issued.'
+                          : 'Enabled — relay candidates are being issued.'}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={!!apiMgmt?.turnEnabled}
+                    onCheckedChange={handleToggleTurn}
+                    disabled={loadingApiMgmt || togglingTurn || !apiMgmt}
+                    aria-label="Toggle TURN relay globally"
+                    className="data-[state=checked]:bg-emerald-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5">
+                    <p className="font-bold text-slate-200">Relay sources</p>
+                    <p className={apiMgmt?.cloudflareApiConfigured ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.cloudflareApiConfigured ? '✓' : '✗'} Cloudflare Calls API configured
+                    </p>
+                    <p className={apiMgmt?.staticTurnConfigured ? 'text-emerald-400' : 'text-slate-400'}>
+                      {apiMgmt?.staticTurnConfigured ? '✓' : '—'} Static TURN env configured
+                    </p>
+                    <p className="text-slate-400">Cloudflare ephemeral fallback always appended when enabled</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5">
+                    <p className="font-bold text-slate-200">Usage (credentials issued)</p>
+                    <p className="text-slate-300">Last 24 hours: <strong className="text-white">{apiMgmt?.credentialsIssued24h ?? 0}</strong></p>
+                    <p className="text-slate-300">Last 7 days: <strong className="text-white">{apiMgmt?.credentialsIssued7d ?? 0}</strong></p>
+                    <p className="text-slate-500">Issuance volume proxy — bandwidth analytics connects here next.</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-slate-200">Bandwidth warning checkpoints</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(apiMgmt?.checkpointGb || [1, 5, 10, 25]).map((gb: number) => (
+                      <Badge key={gb} className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px]">
+                        {gb} GB
+                      </Badge>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    When the Cloudflare Calls analytics API is connected, relay bandwidth usage will be
+                    tracked against these checkpoints and warning notifications raised as each is reached.
+                  </p>
+                  {apiMgmt?.updatedAt && (
+                    <p className="text-[11px] text-slate-500">
+                      Last changed by {apiMgmt.updatedBy || 'admin'} · {new Date(apiMgmt.updatedAt).toLocaleString()}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'calls' && (
             <div className="space-y-6">
               {/* Header Banner */}

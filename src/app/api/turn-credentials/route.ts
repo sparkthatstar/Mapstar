@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, after } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { getApiSettings, recordTurnCredentialIssuance } from '@/lib/api-settings'
 
 export const dynamic = 'force-dynamic'
 
@@ -166,6 +167,16 @@ export async function GET(req: NextRequest) {
     )
   }
 
+  // Global admin toggle (Star Power → API Management). Fail-open: if the
+  // settings read fails, TURN stays enabled so calls never break.
+  const apiSettings = await getApiSettings().catch(() => null)
+  if (apiSettings && !apiSettings.turnEnabled) {
+    return NextResponse.json(
+      { iceServers: [], sources: [], turnEnabled: false },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    )
+  }
+
   const iceServers: IceServer[] = []
   const sources: string[] = []
   const seenFirstUrls = new Set<string>()
@@ -230,8 +241,21 @@ export async function GET(req: NextRequest) {
   // another relay often still connect.
   appendServers(await getCloudflareTurnServers(), 'cloudflare-ephemeral')
 
+  // Usage proxy for the API-management dashboard: count issuances that
+  // actually handed out relay candidates (bandwidth analytics connects here
+  // later; credential volume is the interim tracking signal).
+  const servedTurn = iceServers.some((s) => {
+    const list = Array.isArray(s.urls) ? s.urls : [s.urls]
+    return list.some((u) => typeof u === 'string' && (u.startsWith('turn:') || u.startsWith('turns:')))
+  })
+  if (servedTurn) {
+    after(() => {
+      recordTurnCredentialIssuance().catch(() => {})
+    })
+  }
+
   return NextResponse.json(
-    { iceServers, sources },
+    { iceServers, sources, turnEnabled: true },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   )
 }

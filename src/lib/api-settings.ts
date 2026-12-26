@@ -1,0 +1,126 @@
+import { db } from './db'
+
+/**
+ * Global API-management settings (Star Power → API Management), stored as
+ * latest-wins rows in the chatMessage system channel — the same pattern as
+ * push subscriptions/device tokens. No migration required.
+ *
+ * Reads are cached per instance for 30s, so a toggle written by an admin
+ * takes effect on other instances within half a minute; the writing
+ * instance updates its cache immediately. If the DB read fails, callers
+ * should fail open (TURN stays enabled) so calls never break.
+ */
+export interface ApiSettings {
+  turnEnabled: boolean
+  checkpointGb: number[]
+  updatedAt: string
+  updatedBy: string
+}
+
+export const DEFAULT_CHECKPOINTS_GB = [1, 5, 10, 25]
+
+const SETTINGS_CHANNEL = 'system-api-settings'
+const USAGE_CHANNEL = 'system-turn-usage'
+const CACHE_TTL_MS = 30_000
+
+let cache: { settings: ApiSettings; expiresAt: number } | null = null
+
+function defaults(): ApiSettings {
+  return {
+    turnEnabled: true,
+    checkpointGb: [...DEFAULT_CHECKPOINTS_GB],
+    updatedAt: '',
+    updatedBy: '',
+  }
+}
+
+function sanitize(parsed: any): ApiSettings | null {
+  if (!parsed || typeof parsed !== 'object') return null
+  const checkpoints = Array.isArray(parsed.checkpointGb)
+    ? parsed.checkpointGb
+        .map((n: any) => Number(n))
+        .filter((n: number) => Number.isFinite(n) && n > 0)
+        .sort((a: number, b: number) => a - b)
+        .filter((n: number, i: number, arr: number[]) => i === 0 || n !== arr[i - 1])
+        .slice(0, 10)
+    : []
+  return {
+    turnEnabled: parsed.turnEnabled !== false,
+    checkpointGb: checkpoints.length ? checkpoints : [...DEFAULT_CHECKPOINTS_GB],
+    updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+    updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : '',
+  }
+}
+
+export async function getApiSettings(force = false): Promise<ApiSettings> {
+  if (!force && cache && cache.expiresAt > Date.now()) return cache.settings
+  try {
+    const row = await db.chatMessage.findFirst({
+      where: { channelId: SETTINGS_CHANNEL },
+      orderBy: { createdAt: 'desc' },
+      select: { content: true },
+    })
+    const parsed = row ? sanitize(JSON.parse(row.content)) : null
+    const settings = parsed ?? defaults()
+    cache = { settings, expiresAt: Date.now() + CACHE_TTL_MS }
+    return settings
+  } catch {
+    return cache?.settings ?? defaults()
+  }
+}
+
+export async function setApiSettings(
+  patch: Partial<Pick<ApiSettings, 'turnEnabled' | 'checkpointGb'>>,
+  updatedBy: string
+): Promise<ApiSettings> {
+  const current = await getApiSettings(true).catch(() => defaults())
+  const next: ApiSettings = {
+    turnEnabled:
+      patch.turnEnabled !== undefined ? Boolean(patch.turnEnabled) : current.turnEnabled,
+    checkpointGb: patch.checkpointGb
+      ? sanitize({ checkpointGb: patch.checkpointGb })?.checkpointGb ?? current.checkpointGb
+      : current.checkpointGb,
+    updatedAt: new Date().toISOString(),
+    updatedBy: updatedBy || 'admin',
+  }
+  await db.chatMessage.create({
+    data: {
+      channelId: SETTINGS_CHANNEL,
+      senderId: next.updatedBy,
+      senderName: 'API management',
+      senderRole: 'ADMIN' as any,
+      content: JSON.stringify(next),
+    },
+  })
+  cache = { settings: next, expiresAt: Date.now() + CACHE_TTL_MS }
+  return next
+}
+
+/** Record one TURN credential issuance (usage proxy until the Cloudflare
+ *  Calls analytics API is connected for real bandwidth figures). */
+export async function recordTurnCredentialIssuance(): Promise<void> {
+  await db.chatMessage.create({
+    data: {
+      channelId: USAGE_CHANNEL,
+      senderId: 'system',
+      senderName: 'TURN usage',
+      senderRole: 'MEMBER' as any,
+      content: JSON.stringify({ at: new Date().toISOString() }),
+    },
+  })
+}
+
+export async function getTurnUsageCounts(): Promise<{ last24h: number; last7d: number }> {
+  const now = Date.now()
+  const since24h = new Date(now - 24 * 60 * 60 * 1000)
+  const since7d = new Date(now - 7 * 24 * 60 * 60 * 1000)
+  const [last24h, last7d] = await Promise.all([
+    db.chatMessage
+      .count({ where: { channelId: USAGE_CHANNEL, createdAt: { gte: since24h } } })
+      .catch(() => 0),
+    db.chatMessage
+      .count({ where: { channelId: USAGE_CHANNEL, createdAt: { gte: since7d } } })
+      .catch(() => 0),
+  ])
+  return { last24h, last7d }
+}
