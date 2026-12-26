@@ -882,13 +882,13 @@ function PollBlock({
         own ? 'bg-white/12' : 'bg-[#F6F9FF] border border-[#DCE7F7]'
       }`}
     >
-      <div className="flex items-center gap-1.5 mb-1">
-        <BarChart3 className={`h-3.5 w-3.5 ${own ? 'text-amber-200' : 'text-[#3B6FE0]'}`} />
-        <span className={`text-[9px] font-extrabold uppercase tracking-wide ${textSub}`}>
+      <div className="flex items-center gap-1.5 mb-1.5">
+        <BarChart3 className={`h-4 w-4 ${own ? 'text-amber-200' : 'text-[#3B6FE0]'}`} />
+        <span className={`text-[11px] font-extrabold uppercase tracking-wide ${textSub}`}>
           {poll.closed ? 'Poll closed' : poll.allowsMultiple ? 'Poll · Multi-choice' : 'Poll'}
         </span>
       </div>
-      <div className={`text-[12.5px] font-bold leading-snug mb-2 break-words ${textMain}`}>{poll.question}</div>
+      <div className={`text-[15px] font-bold leading-snug mb-2.5 break-words ${textMain}`}>{poll.question}</div>
       <div className="space-y-1.5">
         {poll.options.map((opt) => {
           const pct = totalVoters > 0 ? Math.round((opt.votes / totalVoters) * 100) : 0
@@ -901,7 +901,7 @@ function PollBlock({
               type="button"
               disabled={poll.closed}
               onClick={() => handleClick(opt.id)}
-              className={`relative w-full text-left rounded-lg px-2 py-1.5 overflow-hidden border transition cursor-pointer disabled:cursor-default ${
+              className={`relative w-full text-left rounded-lg px-2.5 py-2 overflow-hidden border transition cursor-pointer disabled:cursor-default ${
                 active
                   ? own
                     ? 'border-amber-200/80 bg-white/10'
@@ -918,10 +918,10 @@ function PollBlock({
                 style={{ width: `${pct}%` }}
               />
               <span className="relative flex items-center justify-between gap-2">
-                <span className={`text-[11.5px] font-semibold flex items-center gap-1.5 min-w-0 ${textMain}`}>
+                <span className={`text-[13.5px] font-semibold flex items-center gap-2 min-w-0 leading-snug ${textMain}`}>
                   {poll.allowsMultiple && (
                     <span
-                      className={`h-3.5 w-3.5 rounded-md border flex items-center justify-center shrink-0 ${
+                      className={`h-4 w-4 rounded-md border flex items-center justify-center shrink-0 ${
                         pendingChoice
                           ? 'bg-[#3B6FE0] border-[#3B6FE0] text-white'
                           : own
@@ -929,19 +929,19 @@ function PollBlock({
                           : 'border-[#C9D8EE]'
                       }`}
                     >
-                      {pendingChoice && <Check className="h-2.5 w-2.5" />}
+                      {pendingChoice && <Check className="h-3 w-3" />}
                     </span>
                   )}
-                  {!poll.allowsMultiple && chosen && <Check className="h-3 w-3 shrink-0 text-[#3B6FE0] sm:text-inherit" />}
-                  <span className="truncate">{opt.text}</span>
+                  {!poll.allowsMultiple && chosen && <Check className="h-3.5 w-3.5 shrink-0 text-[#3B6FE0] sm:text-inherit" />}
+                  <span className="break-words">{opt.text}</span>
                 </span>
-                <span className={`text-[10px] font-bold shrink-0 ${textSub}`}>{pct}%</span>
+                <span className={`text-xs font-bold shrink-0 ${textSub}`}>{pct}%</span>
               </span>
             </button>
           )
         })}
       </div>
-      <div className={`mt-2 flex items-center justify-between gap-2 text-[9.5px] ${textSub}`}>
+      <div className={`mt-2.5 flex items-center justify-between gap-2 text-[11.5px] ${textSub}`}>
         <span>
           {totalVoters} {totalVoters === 1 ? 'vote' : 'votes'}
           {poll.options.some((o) => o.votes > 0) ? ` · ${poll.options.map((o) => o.votes).join('/')}` : ''}
@@ -952,7 +952,7 @@ function PollBlock({
               type="button"
               disabled={!dirty || selected.length === 0 || voting}
               onClick={handleSubmit}
-              className={`rounded-lg px-2 py-1 text-[9.5px] font-extrabold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`rounded-lg px-2.5 py-1 text-[11.5px] font-extrabold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                 own ? 'bg-[#C9A227] text-[#1c1503]' : 'bg-[#3B6FE0] text-white'
               }`}
             >
@@ -963,7 +963,7 @@ function PollBlock({
             <button
               type="button"
               onClick={() => onClose(poll)}
-              className={`rounded-lg px-2 py-1 text-[9.5px] font-bold border transition cursor-pointer ${
+              className={`rounded-lg px-2.5 py-1 text-[11.5px] font-bold border transition cursor-pointer ${
                 own ? 'border-white/30 hover:bg-white/10' : 'border-[#DCE7F7] hover:bg-[#F6F9FF]'
               }`}
             >

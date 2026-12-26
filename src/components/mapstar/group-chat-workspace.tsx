@@ -468,12 +468,9 @@ export default function GroupChatWorkspace({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-[13px] font-extrabold tracking-tight text-[#0F1B2D] truncate">Group Chats</span>
-              <span className="hidden xs:inline-flex sm:inline-flex items-center rounded-full bg-[#FFF6D6] text-[#8a6d12] border border-[#E9D48A] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide">
-                Private
-              </span>
             </div>
             <div className="text-[9.5px] text-[#5F7291] truncate hidden sm:block">
-              Invite-only group messaging, calls, polls &amp; events
+              Group messaging, calls, polls &amp; events
             </div>
           </div>
         </div>
@@ -704,11 +701,11 @@ export default function GroupChatWorkspace({
 
             {(() => {
               const q = query.trim().toLowerCase()
+              if (!q) return null
               const discoverable = publicGroups.filter(
                 (pg) =>
                   !pg.isMember &&
-                  (!q ||
-                    pg.name.toLowerCase().includes(q) ||
+                  (pg.name.toLowerCase().includes(q) ||
                     (pg.description || '').toLowerCase().includes(q))
               )
               if (discoverable.length === 0) return null
@@ -716,7 +713,7 @@ export default function GroupChatWorkspace({
                 <div className="mt-2 border-t border-[#DCE7F7] pt-2">
                   <div className="px-3 py-1.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
                     <Globe className="h-3 w-3" />
-                    Public Groups to Join ({discoverable.length})
+                    Public Groups Found ({discoverable.length})
                   </div>
                   {discoverable.map((pg) => (
                     <div

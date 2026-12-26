@@ -15,6 +15,7 @@ import {
   requireMembership,
 } from '@/lib/group-auth'
 import { getGroupDetail, onlineWindowStart } from '@/lib/group-serializers'
+import { getGroupAdminPerms, setGroupAdminPerms } from '@/lib/group-admin-perms'
 import { pushUsersDirectly, sendGroupNotifications } from '@/lib/group-notify'
 import { processDueEventReminders } from '@/lib/group-reminders'
 import { broadcastGroupPoke } from '@/lib/group-realtime'
@@ -421,8 +422,29 @@ export async function POST(req: NextRequest) {
     // ------------------------------------------------------------------
     if (action === 'update') {
       const groupId = String(body.groupId || '')
-      const membership = await requireGroupAdmin(groupId, userId)
+      const membership = await requireMembership(groupId, userId)
       const group = await requireGroup(groupId)
+      const prevPerms = await getGroupAdminPerms(groupId)
+      const isAdmin = membership.role === 'ADMIN'
+
+      const adminOnlyKeys = [
+        'isPrivate',
+        'maxMembers',
+        'requireApproval',
+        'allowMemberInvites',
+        'allowMemberPolls',
+        'allowMemberEvents',
+        'allowMemberMedia',
+        'allowMemberPins',
+        'allowMemberCalls',
+        'allowMemberMessages',
+        'allowMemberEdit',
+      ]
+      const touchesAdminOnly = adminOnlyKeys.some((k) => body[k] !== undefined)
+      if (!isAdmin && (touchesAdminOnly || !prevPerms.allowMemberEdit)) {
+        throw new GroupApiError('Only group admins can change group settings.', 403)
+      }
+
       const data: any = {}
 
       if (body.name !== undefined) {
@@ -471,16 +493,49 @@ export async function POST(req: NextRequest) {
         }
         data.disappearingSeconds = seconds
       }
-      if (Object.keys(data).length === 0) {
+      const nextPermPatch: { allowMemberMessages?: boolean; allowMemberEdit?: boolean } = {}
+      if (typeof body.allowMemberMessages === 'boolean') nextPermPatch.allowMemberMessages = body.allowMemberMessages
+      if (typeof body.allowMemberEdit === 'boolean') nextPermPatch.allowMemberEdit = body.allowMemberEdit
+      const hasPermChanges = Object.keys(nextPermPatch).length > 0
+
+      if (Object.keys(data).length === 0 && !hasPermChanges) {
         throw new GroupApiError('No changes were provided.', 400)
       }
-      await db.groupChat.update({ where: { id: groupId }, data })
+      if (Object.keys(data).length > 0) {
+        await db.groupChat.update({ where: { id: groupId }, data })
+      }
+      if (hasPermChanges) {
+        await setGroupAdminPerms(groupId, userId, nextPermPatch)
+      }
 
       // Announce meaningful changes in the thread
       const labels: string[] = []
       if (data.name && data.name !== group.name) labels.push(`renamed the group to "${data.name}"`)
       if (data.description !== undefined && data.description !== group.description) labels.push('updated the group description')
       if (data.avatarUrl !== undefined && data.avatarUrl !== group.avatarUrl) labels.push('updated the group photo')
+      if (data.isPrivate !== undefined && data.isPrivate !== group.isPrivate) {
+        labels.push(data.isPrivate ? 'set group privacy to Private' : 'set group privacy to Public')
+      }
+      if (
+        nextPermPatch.allowMemberMessages !== undefined &&
+        nextPermPatch.allowMemberMessages !== prevPerms.allowMemberMessages
+      ) {
+        labels.push(
+          nextPermPatch.allowMemberMessages
+            ? 'allowed all members to send messages'
+            : 'restricted sending messages to admins only'
+        )
+      }
+      if (
+        nextPermPatch.allowMemberEdit !== undefined &&
+        nextPermPatch.allowMemberEdit !== prevPerms.allowMemberEdit
+      ) {
+        labels.push(
+          nextPermPatch.allowMemberEdit
+            ? 'allowed all members to edit group settings'
+            : 'restricted editing group settings to admins only'
+        )
+      }
       if (data.disappearingSeconds !== undefined && data.disappearingSeconds !== group.disappearingSeconds) {
         labels.push(
           data.disappearingSeconds === 0

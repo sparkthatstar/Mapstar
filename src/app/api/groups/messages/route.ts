@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from 'next/server'
 import { db } from '@/lib/db'
+import { getGroupAdminPerms } from '@/lib/group-admin-perms'
 import {
   GroupApiError,
   cleanText,
@@ -297,6 +298,10 @@ export async function POST(req: NextRequest) {
     // SEND MESSAGE
     // ------------------------------------------------------------------
     if (action === 'send') {
+      const adminPerms = await getGroupAdminPerms(groupId)
+      if (membership.role !== 'ADMIN' && !adminPerms.allowMemberMessages) {
+        throw new GroupApiError('Only group admins can send messages in this group.', 403)
+      }
       let type = String(body.type || 'TEXT').toUpperCase()
       if (!SENDABLE_TYPES.has(type)) {
         throw new GroupApiError('Unsupported message type.', 400)

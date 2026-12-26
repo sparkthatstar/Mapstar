@@ -91,6 +91,8 @@ export interface GroupDetail {
   allowMemberMedia: boolean
   allowMemberPins: boolean
   allowMemberCalls: boolean
+  allowMemberMessages?: boolean
+  allowMemberEdit?: boolean
   disappearingSeconds: number
   myRole: 'ADMIN' | 'MEMBER'
   myLabel: string | null

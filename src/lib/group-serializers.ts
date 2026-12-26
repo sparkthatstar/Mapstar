@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
+import { getGroupAdminPerms } from '@/lib/group-admin-perms'
 
 export const groupMessageInclude = {
   sender: {
@@ -212,34 +213,37 @@ export async function getGroupMembers(groupId: string) {
 }
 
 export async function getGroupDetail(groupId: string, userId: string, membership: { role: string; label?: string | null; notifications?: string; mutedUntil?: Date | null; lastReadAt?: Date | null }) {
-  const group = await db.groupChat.findUnique({
-    where: { id: groupId },
-    include: {
-      members: {
-        include: {
-          user: {
-            select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true, role: true, status: true },
+  const [group, adminPerms] = await Promise.all([
+    db.groupChat.findUnique({
+      where: { id: groupId },
+      include: {
+        members: {
+          include: {
+            user: {
+              select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true, role: true, status: true },
+            },
+          },
+          orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
+        },
+        joinRequests: {
+          where: { status: 'PENDING' },
+          orderBy: { createdAt: 'desc' },
+          include: {
+            user: { select: { id: true, fullName: true, email: true, avatarUrl: true, role: true } },
           },
         },
-        orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }],
-      },
-      joinRequests: {
-        where: { status: 'PENDING' },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          user: { select: { id: true, fullName: true, email: true, avatarUrl: true, role: true } },
+        invites: {
+          where: { revokedAt: null },
+          orderBy: { createdAt: 'desc' },
+          include: {
+            createdBy: { select: { id: true, fullName: true, email: true } },
+          },
         },
+        _count: { select: { members: true } },
       },
-      invites: {
-        where: { revokedAt: null },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          createdBy: { select: { id: true, fullName: true, email: true } },
-        },
-      },
-      _count: { select: { members: true } },
-    },
-  })
+    }),
+    getGroupAdminPerms(groupId),
+  ])
   if (!group) return null
   const isAdmin = membership.role === 'ADMIN'
   const onlineThreshold = onlineWindowStart().getTime()
@@ -285,6 +289,8 @@ export async function getGroupDetail(groupId: string, userId: string, membership
     allowMemberMedia: group.allowMemberMedia,
     allowMemberPins: group.allowMemberPins,
     allowMemberCalls: group.allowMemberCalls,
+    allowMemberMessages: adminPerms.allowMemberMessages,
+    allowMemberEdit: adminPerms.allowMemberEdit,
     disappearingSeconds: group.disappearingSeconds,
     myRole: membership.role,
     myLabel: membership.label || null,

@@ -439,10 +439,36 @@ export default function ChatView({
     }
   }, [privateGroupsOpen, user, groupInitial, onOpenAuth])
 
+  const [myGroupChats, setMyGroupChats] = useState<any[]>([])
+  const [publicGroupChats, setPublicGroupChats] = useState<any[]>([])
+  const [joiningPublicGroupId, setJoiningPublicGroupId] = useState<string | null>(null)
+
+  const fetchMyGroupChats = useCallback(async () => {
+    if (!user) {
+      setMyGroupChats([])
+      return
+    }
+    try {
+      const [mineRes, pubRes] = await Promise.all([
+        fetch('/api/groups', { cache: 'no-store' }),
+        fetch('/api/groups?action=discover-public', { cache: 'no-store' }).catch(() => null),
+      ])
+      if (mineRes.ok) {
+        const data = await mineRes.json()
+        if (Array.isArray(data?.groups)) setMyGroupChats(data.groups)
+      }
+      if (pubRes?.ok) {
+        const pubData = await pubRes.json()
+        if (Array.isArray(pubData?.groups)) setPublicGroupChats(pubData.groups)
+      }
+    } catch {}
+  }, [user])
+
   const closePrivateGroups = useCallback(() => {
     setPrivateGroupsOpen(false)
     setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })
-  }, [])
+    fetchMyGroupChats()
+  }, [fetchMyGroupChats])
 
   const consumeGroupInitialParams = useCallback(() => {
     setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })
@@ -467,6 +493,41 @@ export default function ChatView({
   const [groups, setGroups] = useState<UserGroup[]>([])
   const [channels, setChannels] = useState<UserChannel[]>([])
   const [dms, setDms] = useState<UserDM[]>([])
+
+  const joinedLegacyGroupsCount = groups.filter((g) => g.hasJoined).length
+  const totalJoinedGroupsCount = myGroupChats.length + joinedLegacyGroupsCount
+
+  const handleJoinPublicGroupFromList = async (groupId: string) => {
+    if (!user) {
+      onOpenAuth('login')
+      return
+    }
+    setJoiningPublicGroupId(groupId)
+    try {
+      const res = await fetch('/api/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'join-public', groupId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data?.error || 'Could not join group.')
+        return
+      }
+      if (data?.status === 'PENDING') {
+        toast.success('Join request sent to group admins.')
+      } else {
+        toast.success('Joined group.')
+        await fetchMyGroupChats()
+        setGroupInitial({ groupId, inviteToken: null, callId: null, create: false })
+        setPrivateGroupsOpen(true)
+      }
+    } catch {
+      toast.error('Network error joining group.')
+    } finally {
+      setJoiningPublicGroupId(null)
+    }
+  }
 
   // Active selections
   const [activeDM, setActiveDM] = useState<UserDM | null>(null)
@@ -540,7 +601,7 @@ export default function ChatView({
 
   // Social layout & mobile master-detail navigation states
   const [activeChatOpen, setActiveChatOpen] = useState(false)
-  const [chatFilter, setChatFilter] = useState<'all' | 'dms' | 'groups' | 'channels' | 'admin_dms'>('all')
+  const [chatFilter, setChatFilter] = useState<'all' | 'dms' | 'groups' | 'admin_dms'>('all')
   const [fabOpen, setFabOpen] = useState(false)
 
   // Default to open on desktop screens
@@ -979,8 +1040,9 @@ export default function ChatView({
     }
     if (user) {
       fetchMyDMs()
+      fetchMyGroupChats()
     }
-  }, [fetchPublicChannels, fetchMyDMs, user])
+  }, [fetchPublicChannels, fetchMyDMs, fetchMyGroupChats, user])
 
   // Live background polling for public channels & group status changes.
   // Slower than before and paused while the tab is hidden to keep phones responsive.
@@ -2637,7 +2699,7 @@ export default function ChatView({
               </Button>
             </div>
 
-            {/* Filter Pills (All / DMs / Groups / Channels / Admin Vault) */}
+            {/* Filter Pills (All / DMs / Groups / Admin Vault) */}
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar text-[15px]">
               <button
                 type="button"
@@ -2682,31 +2744,11 @@ export default function ChatView({
               >
                 <Users className="h-3 w-3" />
                 <span>Groups</span>
-                {groups.length > 0 && (
+                {totalJoinedGroupsCount > 0 && (
                   <span className={`text-[11px] px-1 rounded-full font-bold ${
                     chatFilter === 'groups' ? 'bg-amber-200 text-amber-950' : 'bg-[#DCE7F7] text-[#3B6FE0]'
                   }`}>
-                    {groups.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setChatFilter('channels')}
-                className={`px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap transition flex items-center gap-1 cursor-pointer ${
-                  chatFilter === 'channels'
-                    ? 'bg-[#3B6FE0] text-white shadow-xs'
-                    : 'bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D]'
-                }`}
-              >
-                <Radio className="h-3 w-3" />
-                <span>Channels</span>
-                {channels.length > 0 && (
-                  <span className={`text-[11px] px-1 rounded-full font-bold ${
-                    chatFilter === 'channels' ? 'bg-amber-200 text-amber-950' : 'bg-[#DCE7F7] text-[#3B6FE0]'
-                  }`}>
-                    {channels.length}
+                    {totalJoinedGroupsCount}
                   </span>
                 )}
               </button>
@@ -2846,68 +2888,113 @@ export default function ChatView({
                   )
                 })}
 
-            {/* Private Group Chats (WhatsApp-style workspace) */}
-            {(chatFilter === 'all' || chatFilter === 'groups') && (
-              <div className="m-3 rounded-2xl border border-[#C9D8F5] bg-gradient-to-br from-[#EDF3FD] via-white to-[#FFF9E6] p-3 shadow-xs">
-                <div className="flex items-start gap-2.5">
-                  <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center shrink-0 shadow-xs">
-                    <Lock className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11.5px] font-extrabold text-[#0F1B2D]">Group Chats (Private &amp; Public)</span>
-                      <span className="rounded-full bg-[#FFF6D6] border border-[#E9D48A] text-[#8a6d12] px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide">
-                        New
-                      </span>
+            {/* Groups List (Shown in 'all' or 'groups' filters — only joined groups unless searching for public groups) */}
+            {(chatFilter === 'all' || chatFilter === 'groups') &&
+              myGroupChats
+                .filter((g) => {
+                  const q = searchQuery.trim().toLowerCase()
+                  if (!q) return true
+                  return (
+                    (g.name || '').toLowerCase().includes(q) ||
+                    (g.description || '').toLowerCase().includes(q) ||
+                    (g.lastMessage || '').toLowerCase().includes(q)
+                  )
+                })
+                .map((g) => (
+                  <div
+                    key={`gc-${g.id}`}
+                    onClick={() => {
+                      setGroupInitial({ groupId: g.id, inviteToken: null, callId: null, create: false })
+                      setPrivateGroupsOpen(true)
+                    }}
+                    className="p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#F6F9FF]"
+                  >
+                    <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm overflow-hidden">
+                      {g.avatarUrl ? (
+                        <img src={g.avatarUrl} alt={g.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <Users className="h-5 w-5 text-white/90" />
+                      )}
                     </div>
-                    <p className="mt-0.5 text-[12px] text-[#5F7291] leading-relaxed">
-                      WhatsApp-style private &amp; public groups with photos, videos, all documents, voice notes, polls,
-                      events, disappearing messages, group calls and admin controls.
-                    </p>
-                    <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!user) {
-                            onOpenAuth('login')
-                            return
-                          }
-                          setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })
-                          setPrivateGroupsOpen(true)
-                        }}
-                        className="h-8 px-3 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] hover:brightness-105 text-white text-[10.5px] font-extrabold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" /> Open Group Chats
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!user) {
-                            onOpenAuth('signup')
-                            return
-                          }
-                          setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: true })
-                          setPrivateGroupsOpen(true)
-                        }}
-                        className="h-8 px-2.5 rounded-xl border border-[#C9D8F5] bg-white hover:bg-[#F6F9FF] text-[#2A54BF] text-[10.5px] font-bold flex items-center gap-1 transition cursor-pointer"
-                      >
-                        <Plus className="h-3.5 w-3.5" /> New group
-                      </button>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[15px] font-bold text-[#0F1B2D] truncate flex items-center gap-1.5">
+                          {g.isPrivate === false ? (
+                            <Globe className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                          ) : (
+                            <Lock className="h-3.5 w-3.5 text-[#5F7291] shrink-0" />
+                          )}
+                          <span className="truncate">{g.name}</span>
+                        </span>
+                        {g.unreadCount > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#3B6FE0] text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                            {g.unreadCount > 99 ? '99+' : g.unreadCount}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[13px] text-[#5F7291] truncate mt-1">
+                        {g.lastMessage || g.description || `${g.memberCount || 1} members`}
+                      </p>
                     </div>
                   </div>
-                </div>
-              </div>
-            )}
+                ))}
 
-            {/* Groups List (Shown in 'all' or 'groups' filters) */}
+            {(chatFilter === 'all' || chatFilter === 'groups') &&
+              searchQuery.trim().length > 0 &&
+              publicGroupChats
+                .filter(
+                  (pg) =>
+                    !pg.isMember &&
+                    ((pg.name || '').toLowerCase().includes(searchQuery.trim().toLowerCase()) ||
+                      (pg.description || '').toLowerCase().includes(searchQuery.trim().toLowerCase()))
+                )
+                .map((pg) => (
+                  <div
+                    key={`pub-${pg.id}`}
+                    className="p-3 sm:p-3.5 transition flex items-center gap-3 hover:bg-[#F6F9FF]"
+                  >
+                    <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm overflow-hidden">
+                      {pg.avatarUrl ? (
+                        <img src={pg.avatarUrl} alt={pg.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <Globe className="h-5 w-5 text-white/90" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{pg.name}</span>
+                        <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0">
+                          Public
+                        </span>
+                      </div>
+                      <p className="text-[12.5px] text-[#5F7291] truncate mt-0.5">
+                        {pg.memberCount} member{pg.memberCount === 1 ? '' : 's'}
+                        {pg.description ? ` · ${pg.description}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={joiningPublicGroupId === pg.id}
+                      onClick={() => handleJoinPublicGroupFromList(pg.id)}
+                      className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {joiningPublicGroupId === pg.id ? 'Joining…' : pg.requireApproval ? 'Request' : 'Join'}
+                    </button>
+                  </div>
+                ))}
+
             {(chatFilter === 'all' || chatFilter === 'groups') &&
               groups
-                .filter((grp) =>
-                  grp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  grp.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  (grp.desc && grp.desc.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                  (grp.lastMessage && grp.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()))
-                )
+                .filter((grp) => {
+                  const q = searchQuery.trim().toLowerCase()
+                  if (!q) return Boolean(grp.hasJoined)
+                  return (
+                    grp.name.toLowerCase().includes(q) ||
+                    grp.category.toLowerCase().includes(q) ||
+                    (grp.desc && grp.desc.toLowerCase().includes(q)) ||
+                    (grp.lastMessage && grp.lastMessage.toLowerCase().includes(q))
+                  )
+                })
                 .map((grp) => {
                   const isSelected = activeChatOpen && activeTab === 'groups' && activeGroup?.id === grp.id
                   return (
@@ -2953,60 +3040,6 @@ export default function ChatView({
                         </div>
                         <p className="text-[13px] text-[#5F7291] truncate mt-1">
                           {grp.lastMessage || grp.desc}
-                        </p>
-                      </div>
-                    </div>
-                  )
-                })}
-
-            {/* Channels List (Shown in 'all' or 'channels' filters) */}
-            {(chatFilter === 'all' || chatFilter === 'channels') &&
-              channels
-                .filter((chan) =>
-                  chan.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  (chan.desc && chan.desc.toLowerCase().includes(searchQuery.toLowerCase())) ||
-                  (chan.lastMessage && chan.lastMessage.toLowerCase().includes(searchQuery.toLowerCase()))
-                )
-                .map((chan) => {
-                  const isSelected = activeChatOpen && activeTab === 'channels' && activeBroadcast?.id === chan.id
-                  return (
-                    <div
-                      key={chan.id}
-                      onClick={() => openChannelChat(chan)}
-                      className={`p-3 sm:p-3.5 cursor-pointer transition flex items-start gap-3 hover:bg-[#F6F9FF] ${
-                        isSelected ? 'bg-[#F6F9FF] border-l-4 border-l-[#3B6FE0]' : ''
-                      }`}
-                    >
-                      <div className="relative h-11 w-11 rounded-2xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm">
-                        <Radio className="h-5 w-5 text-white/90" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{chan.name}</span>
-                          <span className="text-[12px] text-[#5F7291] shrink-0 font-medium">{chan.lastTime || 'Active'}</span>
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-[#3B6FE0]">
-                            {chan.badgeText}
-                          </span>
-                          {chan.status === 'SUSPENDED' && (
-                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900">
-                              Suspended
-                            </span>
-                          )}
-                          {chan.status === 'BANNED' && (
-                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-900">
-                              Banned
-                            </span>
-                          )}
-                          {chan.hasSubscribed && (
-                            <span className="text-[11px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800">
-                              Subscribed ✓
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[13px] text-[#5F7291] truncate mt-1">
-                          {chan.lastMessage || chan.desc}
                         </p>
                       </div>
                     </div>
@@ -3179,7 +3212,7 @@ export default function ChatView({
             )}
 
             {/* Empty States when filtering specifically */}
-            {chatFilter === 'all' && dms.length === 0 && groups.length === 0 && channels.length === 0 && (
+            {chatFilter === 'all' && dms.length === 0 && totalJoinedGroupsCount === 0 && !searchQuery.trim() && (
               <div className="p-8 text-center text-[#5F7291]">
                 <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-[15px] font-semibold">No private chats yet</p>
@@ -3223,42 +3256,32 @@ export default function ChatView({
               </div>
             )}
 
-            {chatFilter === 'groups' && groups.length === 0 && (
+            {chatFilter === 'groups' && totalJoinedGroupsCount === 0 && !searchQuery.trim() && (
               <div className="p-8 text-center text-[#5F7291]">
                 <Users className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-[15px] font-semibold">No groups yet</p>
                 <p className="text-[13px] text-[#5F7291] mt-1">
-                  Create the first campus or lodge community group!
+                  Create a group or search for a public group to join.
                 </p>
                 <Button
                   size="sm"
-                  onClick={() => setCreateGroupOpen(true)}
+                  onClick={() => {
+                    if (!user) {
+                      onOpenAuth('signup')
+                      return
+                    }
+                    setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: true })
+                    setPrivateGroupsOpen(true)
+                  }}
                   className="mt-3 h-8 bg-[#3B6FE0] text-white text-[15px] font-semibold cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Create Group
                 </Button>
               </div>
             )}
-
-            {chatFilter === 'channels' && channels.length === 0 && (
-              <div className="p-8 text-center text-[#5F7291]">
-                <Radio className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
-                <p className="text-[15px] font-semibold">No channels yet</p>
-                <p className="text-[13px] text-[#5F7291] mt-1">
-                  Create an official channel to broadcast property vacancies and inspection alerts.
-                </p>
-                <Button
-                  size="sm"
-                  onClick={() => setCreateChannelOpen(true)}
-                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-[15px] font-semibold cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" /> Create Channel
-                </Button>
-              </div>
-            )}
           </div>
 
-          {/* Floating Action Button (FAB) for creating new DMs, Groups, or Channels — Socials only */}
+          {/* Floating Action Button (FAB) for creating new DMs or Groups — Socials only */}
           {active && <div className="absolute bottom-6 right-4 md:right-6 z-40">
             {/* Speed Dial Options Menu */}
             {fabOpen && (
@@ -3291,27 +3314,10 @@ export default function ChatView({
                   className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-[15px] font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >
                   <span className="text-[13px] font-bold text-[#3B6FE0]">
-                    New Group (Private / Public)
+                    New Group
                   </span>
                   <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-xs">
                     <Users className="h-4 w-4" />
-                  </div>
-                </button>
-
-                {/* Option 3: New Channel */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFabOpen(false)
-                    setCreateChannelOpen(true)
-                  }}
-                  className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-[15px] font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
-                >
-                  <span className="text-[13px] font-bold text-[#3B6FE0]">
-                    New Broadcast Channel
-                  </span>
-                  <div className="h-8 w-8 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shadow-xs">
-                    <Radio className="h-4 w-4" />
                   </div>
                 </button>
               </div>
@@ -3324,7 +3330,7 @@ export default function ChatView({
               className={`h-13 w-13 sm:h-14 sm:w-14 rounded-full bg-gradient-to-tr from-[#3B6FE0] via-[#2A54BF] to-[#2A54BF] text-white shadow-2xl shadow-[#3B6FE0]/50 flex items-center justify-center transition-all duration-300 hover:scale-110 active:scale-95 cursor-pointer focus:outline-none ring-4 ring-amber-400/30 ${
                 fabOpen ? 'bg-[#1E3355]' : ''
               }`}
-              title="Create new DM, Group, or Channel"
+              title="Create new DM or Group"
             >
               <MessageSquare className="h-6 w-6 stroke-[2.5]" />
             </button>
