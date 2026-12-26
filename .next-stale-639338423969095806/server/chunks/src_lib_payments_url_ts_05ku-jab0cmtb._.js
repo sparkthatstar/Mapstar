@@ -1,0 +1,3 @@
+module.exports=[44811,t=>{"use strict";t.s(["f",0,function(t){let r=(process.env.NEXT_PUBLIC_APP_URL||"").trim().replace(/\/+$/,"");if(r)try{let t=new URL(r);if(("https:"===t.protocol||"http:"===t.protocol)&&t.hostname&&!t.username&&!t.password)return t.origin}catch{}if(t)try{let r=new URL(t);if("https:"===r.protocol||"http:"===r.protocol)return r.origin}catch{}return null}])}];
+
+//# sourceMappingURL=src_lib_payments_url_ts_05ku-jab0cmtb._.js.map

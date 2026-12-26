@@ -5,6 +5,12 @@ import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.webkit.CookieManager;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import android.telecom.PhoneAccount;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
@@ -145,6 +151,7 @@ public class MainActivity extends BridgeActivity {
                 detail.put("channelId", prefs.getString("channelId", ""));
                 detail.put("video", "true".equals(prefs.getString("video", "false")));
                 detail.put("autoAnswer", prefs.getBoolean("autoAnswer", false));
+                detail.put("controlAction", prefs.getString("controlAction", ""));
                 prefs.edit().clear().apply();
                 return detail.toString();
             } catch (Exception e) {
@@ -395,6 +402,7 @@ public class MainActivity extends BridgeActivity {
                 .putString("channelId", channelId != null ? channelId : "")
                 .putString("video", video)
                 .putBoolean("autoAnswer", intent.getBooleanExtra("autoAnswer", false))
+                .putString("controlAction", intent.getStringExtra("callControl") != null ? intent.getStringExtra("callControl") : "")
                 .apply();
         } catch (Exception ignored) {}
     }
@@ -412,6 +420,39 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception ignored) {}
     }
 
+    /** POST accept/reject directly from native code with the WebView session
+     *  cookie, so answering/declining from the system UI or notification
+     *  takes effect on the server immediately even if the web layer is
+     *  still loading or never reaches the ringing state. */
+    private void nativeCallAction(String action, String callId) {
+        if (callId == null || callId.isEmpty()) return;
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL("https://mapstar1.vercel.app/api/call").openConnection();
+                conn.setRequestMethod("POST");
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                conn.setDoOutput(true);
+                String cookie = CookieManager.getInstance().getCookie("https://mapstar1.vercel.app");
+                if (cookie != null && !cookie.isEmpty()) {
+                    conn.setRequestProperty("Cookie", cookie);
+                }
+                conn.setRequestProperty("Content-Type", "application/json");
+                JSONObject body = new JSONObject();
+                body.put("action", action);
+                body.put("callId", callId);
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                conn.getResponseCode();
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
     private void handleCallIntent(Intent intent) {
         if (intent == null || intent.getExtras() == null) return;
         try {
@@ -419,10 +460,17 @@ public class MainActivity extends BridgeActivity {
             String callId = intent.getStringExtra("callId");
             if (callId != null && !callId.isEmpty()) {
                 savePendingCall(intent);
-                // Answer/decline actions must silence native ringing-now
-                // (the FGS keeps ringing until explicitly stopped).
-                if (intent.getBooleanExtra("autoAnswer", false) || callControl != null) {
+                // Answer/decline from outside the app: silence native ringing
+                // immediately AND tell the server directly from native code
+                // (with the WebView session cookie), so the action takes
+                // effect even if the web layer is still loading and would
+                // otherwise miss the control event.
+                if (intent.getBooleanExtra("autoAnswer", false)) {
                     stopNativeRingingSurfaces();
+                    nativeCallAction("accept", callId);
+                } else if ("reject".equals(callControl)) {
+                    stopNativeRingingSurfaces();
+                    nativeCallAction("reject", callId);
                 }
             }
             if (callControl != null && callId != null && !callId.isEmpty()) {

@@ -21,6 +21,7 @@ export interface NativeIncomingCall {
   channelId?: string
   video?: boolean
   autoAnswer?: boolean
+  controlAction?: string
 }
 
 const PENDING_CALL_KEY = 'mapstar_pending_native_call'

@@ -1209,8 +1209,20 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     const onIncoming = (e: Event) => applyIncoming((e as CustomEvent).detail)
     const onControl = (e: Event) => {
       const detail = (e as CustomEvent).detail || {}
-      if (detail.action === 'reject' && callStateRef.current === 'INCOMING_RINGING') {
-        handleRejectCall()
+      if (detail.action === 'reject') {
+        if (callStateRef.current === 'INCOMING_RINGING') {
+          handleRejectCall()
+        } else if (callStateRef.current === 'IDLE' && detail.callId) {
+          // Declined from outside before the ringing UI applied: reject
+          // server-side and discard any pending hand-off.
+          consumePendingNativeCall()
+          stopNativeRinging()
+          fetch('/api/call', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reject', callId: detail.callId }),
+          }).catch(() => {})
+        }
       } else if (
         detail.action === 'end' &&
         callStateRef.current !== 'IDLE' &&
@@ -1225,7 +1237,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
     // Cold-start hand-off: the bridge may have fired before this mounted.
     const pending = consumePendingNativeCall()
-    if (pending?.callId) {
+    if (pending?.controlAction === 'reject' && pending.callId) {
+      // Declined from outside before we ever rang: reject server-side and
+      // stay idle instead of flashing a ringing UI for a dead call.
+      stopNativeRinging()
+      fetch('/api/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reject', callId: pending.callId }),
+      }).catch(() => {})
+    } else if (pending?.callId) {
       queueMicrotask(() => applyIncoming(pending))
     }
 

@@ -1,0 +1,11 @@
+var R=require("../../../../chunks/[turbopack]_runtime.js")("server/app/api/webhooks/flutterwave/route.js")
+R.c("server/chunks/src_lib_kyc_store_ts_0gahuyedl4w-7._.js")
+R.c("server/chunks/src_lib_payments_store_ts_0xilkzyj7zgc7._.js")
+R.c("server/chunks/[root-of-the-server]__0n0i1rse688u9._.js")
+R.c("server/chunks/node_modules_next_dist_0n2og9jackhd2._.js")
+R.c("server/chunks/[root-of-the-server]__02l-qt89vn5hw._.js")
+R.c("server/chunks/_1x63lma9_rf8n._.js")
+R.c("server/chunks/src_lib_kyc_didit_ts_18gg6cwjngb8h._.js")
+R.c("server/chunks/_next-internal_server_app_api_webhooks_flutterwave_route_actions_0q-_w5ti9wri8.js")
+R.m(41560)
+module.exports=R.m(41560).exports
