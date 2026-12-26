@@ -158,9 +158,12 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
                 extras.putString("channelId", channelId);
                 extras.putString("video", video);
                 try {
+                    // Valid tel: URI (some OEM Telecom stacks reject the
+                    // connection when the address is a display name). The
+                    // caller's identity travels as the display name instead.
                     extras.putParcelable(
                         TelecomManager.EXTRA_INCOMING_CALL_ADDRESS,
-                        Uri.fromParts("tel", callerName, null));
+                        Uri.fromParts("tel", "+1000", null));
                 } catch (Exception ignored) {}
                 extras.putInt(
                     TelecomManager.EXTRA_INCOMING_VIDEO_STATE,

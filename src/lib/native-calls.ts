@@ -157,6 +157,42 @@ export function testNativeRing() {
   } catch {}
 }
 
+export interface NativeCallStatus {
+  notifications: boolean
+  manageOwnCalls: boolean
+  telecomRegistered: boolean
+  telecomEnabled: boolean
+  fullScreenIntent: boolean
+  batteryExempt: boolean
+}
+
+/** Snapshot of device-side ringing prerequisites (native bridge). */
+export function getNativeCallStatus(): NativeCallStatus | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = (window as any).MapstarNative?.getCallStatus?.()
+    if (typeof raw !== 'string' || !raw) return null
+    const p = JSON.parse(raw)
+    return {
+      notifications: Boolean(p.notifications),
+      manageOwnCalls: Boolean(p.manageOwnCalls),
+      telecomRegistered: Boolean(p.telecomRegistered),
+      telecomEnabled: Boolean(p.telecomEnabled),
+      fullScreenIntent: Boolean(p.fullScreenIntent),
+      batteryExempt: Boolean(p.batteryExempt),
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Open this app's system notification settings page. */
+export function openNativeNotificationSettings() {
+  try {
+    ;(window as any).MapstarNative?.openNotificationSettings?.()
+  } catch {}
+}
+
 /** Silence native ringing surfaces (used on answer/decline in the web
  *  overlay so sound/FGS stop immediately). No-op on web. */
 export function stopNativeRinging() {

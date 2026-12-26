@@ -5,6 +5,9 @@ import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.telecom.PhoneAccount;
+import android.telecom.PhoneAccountHandle;
+import android.telecom.TelecomManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -154,6 +157,76 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void stopRinging() {
             stopNativeRingingSurfaces();
+        }
+
+        /** Snapshot of everything closed-app ringing depends on, for the
+         *  in-app setup checklist. Booleans only — no private values. */
+        @JavascriptInterface
+        public String getCallStatus() {
+            try {
+                JSONObject status = new JSONObject();
+                boolean notifications = true;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notifications = checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+                }
+                status.put("notifications", notifications);
+                status.put("manageOwnCalls",
+                    checkSelfPermission(Manifest.permission.MANAGE_OWN_CALLS) == PackageManager.PERMISSION_GRANTED);
+                boolean registered = false;
+                boolean enabled = false;
+                try {
+                    TelecomManager tm = (TelecomManager) getSystemService(TELECOM_SERVICE);
+                    PhoneAccountHandle handle = MapstarConnectionService.getPhoneAccountHandle(MainActivity.this);
+                    if (tm != null) {
+                        PhoneAccount account = tm.getPhoneAccount(handle);
+                        registered = account != null;
+                        enabled = account != null && account.isEnabled();
+                    }
+                } catch (Exception ignored) {}
+                status.put("telecomRegistered", registered);
+                status.put("telecomEnabled", enabled);
+                boolean fsi = true;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    fsi = nm != null && nm.canUseFullScreenIntent();
+                }
+                status.put("fullScreenIntent", fsi);
+                boolean batteryExempt = true;
+                try {
+                    PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                    batteryExempt = pm == null || pm.isIgnoringBatteryOptimizations(getPackageName());
+                } catch (Exception ignored) {}
+                status.put("batteryExempt", batteryExempt);
+                return status.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        /** System notification settings page for this app. */
+        @JavascriptInterface
+        public void openNotificationSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent intent;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    } else {
+                        intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        intent.setData(Uri.parse("package:" + getPackageName()));
+                    }
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    try {
+                        Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        fallback.setData(Uri.parse("package:" + getPackageName()));
+                        fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(fallback);
+                    } catch (Exception ignored) {}
+                }
+            });
         }
 
         @JavascriptInterface

@@ -36,7 +36,7 @@ import { Separator } from '@/components/ui/separator'
 import { Badge } from '@/components/ui/badge'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { subscribeUserToPush } from '@/lib/notifications'
-import { getNativeAppVersion, openNativeBatterySettings, testNativeRing, openNativeFullScreenSettings } from '@/lib/native-calls'
+import { getNativeAppVersion, openNativeFullScreenSettings, getNativeCallStatus, openNativeNotificationSettings, type NativeCallStatus } from '@/lib/native-calls'
 
 // Direct APK download for the native Android app. Defaults to the APK served
 // from this site at /downloads/mapstar.apk (built via Android Studio — see
@@ -109,6 +109,16 @@ export default function SettingsView({
   const [apkUrl, setApkUrl] = useState(ANDROID_APK_URL)
   const [apkVersion, setApkVersion] = useState<{ versionName: string; versionCode: number } | null>(null)
   const [nativeAppVersion] = useState(() => getNativeAppVersion())
+  const [callStatus, setCallStatus] = useState<NativeCallStatus | null>(null)
+  useEffect(() => {
+    const refresh = () => {
+      const s = getNativeCallStatus()
+      if (s) setCallStatus(s)
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    return () => document.removeEventListener('visibilitychange', refresh)
+  }, [])
   useEffect(() => {
     let cancelled = false
     fetch('/downloads/version.json', { cache: 'no-store' })
@@ -977,25 +987,39 @@ export default function SettingsView({
             <div className="flex flex-col items-start gap-1.5">
               <button
                 type="button"
-                onClick={() => openNativeBatterySettings()}
-                className="text-[11px] font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline cursor-pointer"
-              >
-                Not ringing when the app is closed? Tap here to allow background ringing (battery exemption)
-              </button>
-              <button
-                type="button"
-                onClick={() => testNativeRing()}
-                className="text-[11px] font-semibold text-[#5F7291] dark:text-slate-400 hover:underline cursor-pointer"
-              >
-                Test incoming ring — tap, then lock your phone
-              </button>
-              <button
-                type="button"
                 onClick={() => openNativeFullScreenSettings()}
                 className="text-[11px] font-semibold text-[#5F7291] dark:text-slate-400 hover:underline cursor-pointer"
               >
                 Allow full-screen calls on the lock screen
               </button>
+              {callStatus && (
+                <div className="w-full space-y-1 pt-1 text-[11px] leading-relaxed">
+                  <p className="font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">Ringing setup on this device</p>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className={callStatus.notifications ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}>
+                      {callStatus.notifications ? '✓' : '✗'} Notifications allowed
+                    </span>
+                    {!callStatus.notifications && (
+                      <button type="button" onClick={() => openNativeNotificationSettings()} className="shrink-0 font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline cursor-pointer">
+                        Fix
+                      </button>
+                    )}
+                  </div>
+                  <p className={callStatus.telecomEnabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}>
+                    {callStatus.telecomEnabled ? '✓' : '✗'} Calling account enabled — if off, enable in your Phone app → Settings → Calling accounts → Mapstar
+                  </p>
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className={callStatus.fullScreenIntent ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}>
+                      {callStatus.fullScreenIntent ? '✓' : '✗'} Full-screen calls on lock screen
+                    </span>
+                    {!callStatus.fullScreenIntent && (
+                      <button type="button" onClick={() => openNativeFullScreenSettings()} className="shrink-0 font-bold text-[#3B6FE0] dark:text-[#7FA8FF] hover:underline cursor-pointer">
+                        Fix
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

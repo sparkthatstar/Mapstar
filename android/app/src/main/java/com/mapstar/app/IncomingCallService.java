@@ -107,6 +107,11 @@ public class IncomingCallService extends Service {
         try {
             startActivity(launch);
         } catch (Exception ignored) {}
+        // PendingIntent.send() is another sanctioned launch path on some
+        // OEMs where direct startActivity is BAL-blocked from background.
+        try {
+            contentIntent.send();
+        } catch (Exception ignored) {}
         return START_NOT_STICKY;
     }
 
