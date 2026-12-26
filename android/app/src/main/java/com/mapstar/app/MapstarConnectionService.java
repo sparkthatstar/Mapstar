@@ -1,5 +1,6 @@
 package com.mapstar.app;
 
+import android.app.NotificationManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -112,6 +113,10 @@ public class MapstarConnectionService extends ConnectionService {
             if (ended) return;
             ended = true;
             RingingAlert.stop();
+            try {
+                NotificationManager nm = (NotificationManager) MapstarConnectionService.this.getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) nm.cancel(9272);
+            } catch (Exception ignored) {}
             if (callId != null) activeConnections.remove(callId, this);
             try {
                 JSONObject detail = new JSONObject();
@@ -124,6 +129,10 @@ public class MapstarConnectionService extends ConnectionService {
         @Override
         public void onAnswer(int videoState) {
             RingingAlert.stop();
+            try {
+                NotificationManager nm = (NotificationManager) MapstarConnectionService.this.getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) nm.cancel(9272);
+            } catch (Exception ignored) {}
             launchApp(true, null);
             if (getState() != STATE_ACTIVE) {
                 setActive();

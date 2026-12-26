@@ -1,6 +1,7 @@
 package com.mapstar.app;
 
 import android.Manifest;
+import android.app.ActivityOptions;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -138,6 +139,24 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
     }
 
     /**
+     * PendingIntent for call actions with the Android 14+ background-activity
+     * -launch opt-out, so the full-screen intent / notification taps can
+     * launch the call UI over the lock screen even from background.
+     */
+    static PendingIntent callPendingIntent(Context context, int requestCode, Intent intent) {
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                ActivityOptions opts = ActivityOptions.makeBasic();
+                opts.setPendingIntentCreatorBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                return PendingIntent.getActivity(context, requestCode, intent, flags, opts);
+            } catch (Exception ignored) {}
+        }
+        return PendingIntent.getActivity(context, requestCode, intent, flags);
+    }
+
+    /**
      * Start ringing on a closed/backgrounded app: Telecom self-managed
      * connection first (system incoming-call UI, lock screen, Bluetooth),
      * confirmed after 1.5s, otherwise the foreground-service full-screen
@@ -180,6 +199,12 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     if (!MapstarConnectionService.hasActiveConnection(fbCallId)) {
                         startIncomingCallServiceOrFallback(context, fbCallId, fbCaller, fbChannel, fbVideo);
+                    } else {
+                        // Connection exists but some OEMs never render the
+                        // system call screen for self-managed accounts —
+                        // still post the visible full-screen notification so
+                        // the user always has an answer/decline surface.
+                        showCallFallbackNotification(context, fbCallId, fbCaller, fbChannel, fbVideo);
                     }
                 }, 1500);
                 return;
@@ -234,7 +259,7 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
             launch.putExtra("callerName", callerName);
             launch.putExtra("channelId", channelId);
             launch.putExtra("video", video);
-            PendingIntent contentPI = PendingIntent.getActivity(context, 200, launch, piFlags);
+            PendingIntent contentPI = callPendingIntent(context, 200, launch);
 
             Intent answerIntent = new Intent(context, MainActivity.class);
             answerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -243,13 +268,13 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
             answerIntent.putExtra("channelId", channelId);
             answerIntent.putExtra("video", video);
             answerIntent.putExtra("autoAnswer", true);
-            PendingIntent answerPI = PendingIntent.getActivity(context, 201, answerIntent, piFlags);
+            PendingIntent answerPI = callPendingIntent(context, 201, answerIntent);
 
             Intent declineIntent = new Intent(context, MainActivity.class);
             declineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             declineIntent.putExtra("callId", callId);
             declineIntent.putExtra("callControl", "reject");
-            PendingIntent declinePI = PendingIntent.getActivity(context, 202, declineIntent, piFlags);
+            PendingIntent declinePI = callPendingIntent(context, 202, declineIntent);
 
             Notification notification = new NotificationCompat.Builder(context, CALLS_CHANNEL)
                 .setSmallIcon(R.mipmap.ic_launcher)

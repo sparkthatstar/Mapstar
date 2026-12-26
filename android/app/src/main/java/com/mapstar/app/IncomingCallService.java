@@ -63,7 +63,7 @@ public class IncomingCallService extends Service {
         launch.putExtra("channelId", channelId);
         launch.putExtra("video", video ? "true" : "false");
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent contentIntent = PendingIntent.getActivity(this, 100, launch, piFlags);
+        PendingIntent contentIntent = MapstarFirebaseMessagingService.callPendingIntent(this, 100, launch);
 
         Intent answerIntent = new Intent(this, MainActivity.class);
         answerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -72,13 +72,13 @@ public class IncomingCallService extends Service {
         answerIntent.putExtra("channelId", channelId);
         answerIntent.putExtra("video", video ? "true" : "false");
         answerIntent.putExtra("autoAnswer", true);
-        PendingIntent answerPI = PendingIntent.getActivity(this, 101, answerIntent, piFlags);
+        PendingIntent answerPI = MapstarFirebaseMessagingService.callPendingIntent(this, 101, answerIntent);
 
         Intent declineIntent = new Intent(this, MainActivity.class);
         declineIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         declineIntent.putExtra("callId", callId);
         declineIntent.putExtra("callControl", "reject");
-        PendingIntent declinePI = PendingIntent.getActivity(this, 102, declineIntent, piFlags);
+        PendingIntent declinePI = MapstarFirebaseMessagingService.callPendingIntent(this, 102, declineIntent);
 
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
