@@ -13,6 +13,7 @@ import { db } from './db'
 export interface ApiSettings {
   turnEnabled: boolean
   flutterwaveEnabled: boolean
+  firebaseEnabled: boolean
   checkpointGb: number[]
   billingPeriodStart: string
   updatedAt: string
@@ -31,6 +32,7 @@ function defaults(): ApiSettings {
   return {
     turnEnabled: true,
     flutterwaveEnabled: true,
+    firebaseEnabled: true,
     checkpointGb: [...DEFAULT_CHECKPOINTS_GB],
     billingPeriodStart: '',
     updatedAt: '',
@@ -56,6 +58,7 @@ function sanitize(parsed: any): ApiSettings | null {
   return {
     turnEnabled: parsed.turnEnabled !== false,
     flutterwaveEnabled: parsed.flutterwaveEnabled !== false,
+    firebaseEnabled: parsed.firebaseEnabled !== false,
     checkpointGb: checkpoints.length ? checkpoints : [...DEFAULT_CHECKPOINTS_GB],
     billingPeriodStart,
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
@@ -82,7 +85,10 @@ export async function getApiSettings(force = false): Promise<ApiSettings> {
 
 export async function setApiSettings(
   patch: Partial<
-    Pick<ApiSettings, 'turnEnabled' | 'flutterwaveEnabled' | 'checkpointGb' | 'billingPeriodStart'>
+    Pick<
+      ApiSettings,
+      'turnEnabled' | 'flutterwaveEnabled' | 'firebaseEnabled' | 'checkpointGb' | 'billingPeriodStart'
+    >
   >,
   updatedBy: string
 ): Promise<ApiSettings> {
@@ -94,6 +100,10 @@ export async function setApiSettings(
       patch.flutterwaveEnabled !== undefined
         ? Boolean(patch.flutterwaveEnabled)
         : current.flutterwaveEnabled,
+    firebaseEnabled:
+      patch.firebaseEnabled !== undefined
+        ? Boolean(patch.firebaseEnabled)
+        : current.firebaseEnabled,
     checkpointGb: patch.checkpointGb
       ? sanitize({ checkpointGb: patch.checkpointGb })?.checkpointGb ?? current.checkpointGb
       : current.checkpointGb,
@@ -125,6 +135,14 @@ export async function setApiSettings(
 export async function isFlutterwaveEnabled(): Promise<boolean> {
   const settings = await getApiSettings().catch(() => null)
   return settings ? settings.flutterwaveEnabled : true
+}
+
+/** Global Firebase (FCM) gate — same fail-open semantics as the others.
+ *  Disabling stops native push sends server-side; the persistent watcher
+ *  and Web Push paths are unaffected. */
+export async function isFirebaseEnabled(): Promise<boolean> {
+  const settings = await getApiSettings().catch(() => null)
+  return settings ? settings.firebaseEnabled : true
 }
 
 /** Record one TURN credential issuance (usage proxy until the Cloudflare

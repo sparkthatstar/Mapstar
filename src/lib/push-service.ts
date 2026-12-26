@@ -2,6 +2,7 @@
 import webpush from 'web-push'
 import { after } from 'next/server'
 import { db } from '@/lib/db'
+import { isFirebaseEnabled } from '@/lib/api-settings'
 
 export function getVapidPublicKey(): string {
   // VAPID_PUBLIC_KEY (server-only) is read at runtime; NEXT_PUBLIC_* is baked
@@ -290,12 +291,8 @@ async function getFirebaseMessaging() {
  * iOS: VoIP push type → CallKit). Invalid tokens are pruned.
  */
 async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
-  const messaging = await getFirebaseMessaging()
   if (userIds.length === 0) return
-  if (!messaging) {
-    // Record init failures too — previously they were invisible (no attempt
-    // row), which made "FCM never sends" indistinguishable from "never tried".
-    console.warn('[FCM] messaging unavailable (unconfigured or unparseable service account) — skipping native send')
+  const writeDiag = async (results: string[], tokenCount: number) => {
     for (const uid of userIds) {
       await db.chatMessage
         .create({
@@ -307,13 +304,25 @@ async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
             content: JSON.stringify({
               at: new Date().toISOString(),
               isCall: Boolean(payload.isCall || payload.type === 'INCOMING_CALL'),
-              tokens: 0,
-              results: ['firebase-not-initialized'],
+              tokens: tokenCount,
+              results: results.slice(0, 10),
             }),
           },
         })
         .catch(() => {})
     }
+  }
+  if (!(await isFirebaseEnabled().catch(() => true))) {
+    console.warn('[FCM] disabled by admin (Star Power → API Management) — skipping native send')
+    await writeDiag(['firebase-disabled-by-admin'], 0)
+    return
+  }
+  const messaging = await getFirebaseMessaging()
+  if (!messaging) {
+    // Record init failures too — previously they were invisible (no attempt
+    // row), which made "FCM never sends" indistinguishable from "never tried".
+    console.warn('[FCM] messaging unavailable (unconfigured or unparseable service account) — skipping native send')
+    await writeDiag(['firebase-not-initialized'], 0)
     return
   }
 
@@ -386,24 +395,7 @@ async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
     ? res.responses.map((r) => (r.success ? 'ok' : r.error?.code || 'error'))
     : ['send-failed']
   console.warn('[FCM] send summary', { users: userIds, tokens: tokens.length, isCall, results: results.slice(0, 10) })
-  for (const uid of userIds) {
-    await db.chatMessage
-      .create({
-        data: {
-          channelId: 'system-fcm-diagnostics',
-          senderId: uid,
-          senderName: 'FCM diagnostic',
-          senderRole: 'MEMBER',
-          content: JSON.stringify({
-            at: new Date().toISOString(),
-            isCall,
-            tokens: tokens.length,
-            results: results.slice(0, 10),
-          }),
-        },
-      })
-      .catch(() => {})
-  }
+  await writeDiag(results, tokens.length)
 
   if (res) {
     const invalidTokens = tokens.filter((_, i) => {

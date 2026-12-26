@@ -38,6 +38,7 @@ import {
   Ban,
   XCircle,
   CreditCard,
+  Map,
   Phone,
   PhoneCall,
   PhoneIncoming,
@@ -197,6 +198,10 @@ export default function StarPowerView({
   const [loadingApiMgmt, setLoadingApiMgmt] = useState(false)
   const [togglingTurn, setTogglingTurn] = useState(false)
   const [togglingFw, setTogglingFw] = useState(false)
+  const [apiMgmtDetail, setApiMgmtDetail] = useState<
+    'turn' | 'flutterwave' | 'firebase' | 'supabase' | 'didit' | 'resend' | 'mapbox' | 'upstash' | null
+  >(null)
+  const [togglingFirebase, setTogglingFirebase] = useState(false)
   const [confirmResetBilling, setConfirmResetBilling] = useState(false)
   const [resettingBilling, setResettingBilling] = useState(false)
   const billingPeriodGb = Number(apiMgmt?.bandwidthGbPeriod || 0)
@@ -275,6 +280,28 @@ export default function StarPowerView({
       toast.error('Failed to update Flutterwave setting')
     } finally {
       setTogglingFw(false)
+    }
+  }
+
+  async function handleToggleFirebase(next: boolean) {
+    setTogglingFirebase(true)
+    try {
+      const res = await fetch('/api/admin/api-management', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set-firebase-enabled', enabled: next }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        toast.success(next ? 'Firebase push enabled globally' : 'Firebase push disabled — watcher + web push unaffected')
+        await fetchApiManagement()
+      } else {
+        toast.error(data.error || 'Failed to update Firebase setting')
+      }
+    } catch {
+      toast.error('Failed to update Firebase setting')
+    } finally {
+      setTogglingFirebase(false)
     }
   }
 
@@ -3695,6 +3722,85 @@ export default function StarPowerView({
               ========================================================================= */}
           {activeTab === 'api_management' && (
             <div className="space-y-5">
+              {apiMgmtDetail === null && (
+                <div className="space-y-3">
+                  <p className="text-xs text-slate-400">Integrated APIs — tap one to track and manage it.</p>
+                  <button type="button" onClick={() => setApiMgmtDetail('turn')} className="w-full flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-3.5 text-left hover:border-emerald-500/40 transition cursor-pointer">
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-slate-800 text-emerald-400 flex items-center justify-center"><Server className="h-5 w-5" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold text-white">Cloudflare TURN Relay</span>
+                      <span className="block text-[11px] text-slate-400">{apiMgmt?.turnEnabled === false ? 'Disabled globally' : `Enabled · ${Number(apiMgmt?.bandwidthGbPeriod || 0).toFixed(2)} GB this billing period`}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                  </button>
+                  <button type="button" onClick={() => setApiMgmtDetail('flutterwave')} className="w-full flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-3.5 text-left hover:border-emerald-500/40 transition cursor-pointer">
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-slate-800 text-sky-400 flex items-center justify-center"><CreditCard className="h-5 w-5" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold text-white">Flutterwave Payments</span>
+                      <span className="block text-[11px] text-slate-400">{apiMgmt?.flutterwaveEnabled === false ? 'Disabled globally' : `Enabled · ${formatNaira(apiMgmt?.flutterwaveStats?.totalVolumeNaira || 0)} held/released volume`}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                  </button>
+                  <button type="button" onClick={() => setApiMgmtDetail('firebase')} className="w-full flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-3.5 text-left hover:border-emerald-500/40 transition cursor-pointer">
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-slate-800 text-amber-400 flex items-center justify-center"><Flame className="h-5 w-5" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold text-white">Firebase Cloud Messaging</span>
+                      <span className="block text-[11px] text-slate-400">{apiMgmt?.firebaseEnabled === false ? 'Disabled globally' : apiMgmt?.firebaseProjectId ? `Configured · ${apiMgmt.firebaseProjectId}` : 'Not configured / unparseable key'}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                  </button>
+                  <button type="button" onClick={() => setApiMgmtDetail('supabase')} className="w-full flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-3.5 text-left hover:border-emerald-500/40 transition cursor-pointer">
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-slate-800 text-teal-400 flex items-center justify-center"><Database className="h-5 w-5" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold text-white">Supabase (Database, Auth & Realtime)</span>
+                      <span className="block text-[11px] text-slate-400">{dbStatus?.connected ? `Connected · ${dbStatus.latencyMs ?? '—'}ms` : 'Not connected'}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                  </button>
+                  <button type="button" onClick={() => setApiMgmtDetail('didit')} className="w-full flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-3.5 text-left hover:border-emerald-500/40 transition cursor-pointer">
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-slate-800 text-cyan-400 flex items-center justify-center"><ShieldCheck className="h-5 w-5" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold text-white">Didit Identity Verification</span>
+                      <span className="block text-[11px] text-slate-400">{apiMgmt?.diditConfigured ? 'Configured' : 'Not configured'}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                  </button>
+                  <button type="button" onClick={() => setApiMgmtDetail('resend')} className="w-full flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-3.5 text-left hover:border-emerald-500/40 transition cursor-pointer">
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-slate-800 text-rose-400 flex items-center justify-center"><Mail className="h-5 w-5" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold text-white">Resend Email</span>
+                      <span className="block text-[11px] text-slate-400">{apiMgmt?.resendConfigured ? 'Configured' : 'Not configured (dev console fallback)'}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                  </button>
+                  <button type="button" onClick={() => setApiMgmtDetail('mapbox')} className="w-full flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-3.5 text-left hover:border-emerald-500/40 transition cursor-pointer">
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-slate-800 text-indigo-400 flex items-center justify-center"><Map className="h-5 w-5" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold text-white">Mapbox Maps</span>
+                      <span className="block text-[11px] text-slate-400">{apiMgmt?.mapboxConfigured ? 'Configured' : 'Not configured'}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                  </button>
+                  <button type="button" onClick={() => setApiMgmtDetail('upstash')} className="w-full flex items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-3.5 text-left hover:border-emerald-500/40 transition cursor-pointer">
+                    <span className="h-10 w-10 shrink-0 rounded-xl bg-slate-800 text-lime-400 flex items-center justify-center"><Activity className="h-5 w-5" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-bold text-white">Upstash Redis (Rate Limiting)</span>
+                      <span className="block text-[11px] text-slate-400">{apiMgmt?.upstashConfigured ? 'Configured (distributed limits)' : 'Not configured (in-memory limits)'}</span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-slate-500 shrink-0" />
+                  </button>
+                </div>
+              )}
+              {apiMgmtDetail !== null && (
+                <button
+                  type="button"
+                  onClick={() => setApiMgmtDetail(null)}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-700 bg-slate-900/80 text-xs font-bold text-slate-200 hover:text-emerald-300 hover:border-emerald-500/40 transition cursor-pointer"
+                >
+                  ← All APIs
+                </button>
+              )}
+              {apiMgmtDetail === 'turn' && (
               <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-5">
                 <div className="flex items-center gap-2">
                   <Server className="h-4 w-4 text-emerald-400" />
@@ -3848,6 +3954,8 @@ export default function StarPowerView({
                 </div>
               </div>
 
+              )}
+              {apiMgmtDetail === 'flutterwave' && (
               <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-5">
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-emerald-400" />
@@ -3922,6 +4030,127 @@ export default function StarPowerView({
                   )}
                 </div>
               </div>
+              )}
+              {apiMgmtDetail === 'firebase' && (
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-5">
+                  <div className="flex items-center gap-2">
+                    <Flame className="h-4 w-4 text-amber-400" />
+                    <h3 className="text-base font-bold text-white">Firebase Cloud Messaging (FCM)</h3>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Native push delivery to the Android/iOS apps. Disabling stops native sends server-side;
+                    the persistent watcher and Web Push paths are unaffected.
+                  </p>
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+                    <div>
+                      <p className="text-sm font-bold text-white">Firebase push (global)</p>
+                      <p className="text-[11px] text-slate-400">
+                        {apiMgmt?.firebaseEnabled === false ? 'Disabled — native sends are blocked.' : 'Enabled — native sends are live.'}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={!!apiMgmt?.firebaseEnabled}
+                      onCheckedChange={handleToggleFirebase}
+                      disabled={loadingApiMgmt || togglingFirebase || !apiMgmt}
+                      aria-label="Toggle Firebase push globally"
+                      className="data-[state=checked]:bg-emerald-500"
+                    />
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5 text-xs">
+                    <p className={apiMgmt?.firebaseConfigured ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.firebaseConfigured ? '✓' : '✗'} Service account configured
+                    </p>
+                    <p className={apiMgmt?.firebaseParseOk ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.firebaseParseOk ? '✓' : '✗'} Service account parses (paste integrity)
+                    </p>
+                    <p className="text-slate-300">Project: <strong className="text-white">{apiMgmt?.firebaseProjectId || '—'}</strong> <span className="text-slate-500">(must be mapstar-pro)</span></p>
+                    <p className="text-slate-300">Tokens registered (all users): <strong className="text-white">{apiMgmt?.firebaseTotalTokens ?? 0}</strong></p>
+                    <p className="text-slate-300">
+                      Last attempt:{' '}
+                      {apiMgmt?.firebaseLastAttempt
+                        ? `${new Date(apiMgmt.firebaseLastAttempt.at).toLocaleString()} · ${(apiMgmt.firebaseLastAttempt.results || []).join(', ')}`
+                        : ' none recorded yet'}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {apiMgmtDetail === 'supabase' && (
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Database className="h-4 w-4 text-teal-400" />
+                    <h3 className="text-base font-bold text-white">Supabase — Database, Auth & Realtime</h3>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5 text-xs">
+                    <p className={dbStatus?.connected ? 'text-emerald-400' : 'text-rose-400'}>
+                      {dbStatus?.connected ? '✓' : '✗'} PostgreSQL connected{dbStatus?.latencyMs ? ` · ${dbStatus.latencyMs}ms` : ''}
+                    </p>
+                    <p className="text-slate-300">Users: <strong className="text-white">{dbStatus?.counts?.users ?? '—'}</strong> · Listings: <strong className="text-white">{dbStatus?.counts?.listings ?? '—'}</strong> · Chat messages: <strong className="text-white">{dbStatus?.counts?.chatMessages ?? '—'}</strong></p>
+                    <p className="text-slate-500">Primary data store, auth sessions, and Realtime call pokes. Managed in the Database Hub.</p>
+                  </div>
+                  <Button size="sm" variant="outline" className="border-slate-700 text-xs text-slate-200 cursor-pointer" onClick={() => setActiveTab('database')}>
+                    Open Database Hub
+                  </Button>
+                </div>
+              )}
+              {apiMgmtDetail === 'didit' && (
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 text-cyan-400" />
+                    <h3 className="text-base font-bold text-white">Didit — Identity Verification</h3>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5 text-xs">
+                    <p className={apiMgmt?.diditConfigured ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.diditConfigured ? '✓' : '✗'} API key + workflow configured
+                    </p>
+                    <p className="text-slate-300">Applications: <strong className="text-white">{verifications.length}</strong> · Pending: <strong className="text-white">{verifications.filter((v: any) => v.status === 'PENDING').length}</strong></p>
+                  </div>
+                  <Button size="sm" variant="outline" className="border-slate-700 text-xs text-slate-200 cursor-pointer" onClick={() => setActiveTab('verifications')}>
+                    Open Applications to List Properties
+                  </Button>
+                </div>
+              )}
+              {apiMgmtDetail === 'resend' && (
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-rose-400" />
+                    <h3 className="text-base font-bold text-white">Resend — Transactional Email</h3>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5 text-xs">
+                    <p className={apiMgmt?.resendConfigured ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.resendConfigured ? '✓' : '✗'} API key configured
+                    </p>
+                    <p className="text-slate-500">Used for account/auth and verification emails. When unset, messages fall back to server-console logging (dev mode). No toggle — email is core account infrastructure.</p>
+                  </div>
+                </div>
+              )}
+              {apiMgmtDetail === 'mapbox' && (
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Map className="h-4 w-4 text-indigo-400" />
+                    <h3 className="text-base font-bold text-white">Mapbox — Maps</h3>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5 text-xs">
+                    <p className={apiMgmt?.mapboxConfigured ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.mapboxConfigured ? '✓' : '✗'} Access token configured
+                    </p>
+                    <p className="text-slate-500">Used for the listings map. Public client token — set in Vercel env as NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN.</p>
+                  </div>
+                </div>
+              )}
+              {apiMgmtDetail === 'upstash' && (
+                <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2">
+                    <Activity className="h-4 w-4 text-lime-400" />
+                    <h3 className="text-base font-bold text-white">Upstash Redis — Rate Limiting</h3>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5 text-xs">
+                    <p className={apiMgmt?.upstashConfigured ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.upstashConfigured ? '✓' : '✗'} Distributed rate limiting configured
+                    </p>
+                    <p className="text-slate-500">When unset, rate limits fall back to per-instance memory. Set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN in Vercel.</p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

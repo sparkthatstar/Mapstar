@@ -13,6 +13,7 @@ import {
   resolveBillingPeriod,
 } from '@/lib/api-settings'
 import { getCloudflareApiDiagnostics } from '@/lib/cloudflare-turn'
+import { getFirebaseProjectId, isFirebaseConfigParseable } from '@/lib/push-service'
 
 export const dynamic = 'force-dynamic'
 
@@ -163,9 +164,33 @@ export async function GET(req: NextRequest) {
     breakdown: p.breakdown ?? null,
   }))
 
+  const envSet = (n: string) => Boolean(process.env[n]?.trim())
+  const firebaseTotalTokens = await db.chatMessage
+    .count({ where: { channelId: 'system-fcm-tokens' } })
+    .catch(() => 0)
+  let firebaseLastAttempt: any = null
+  try {
+    const row = await db.chatMessage.findFirst({
+      where: { channelId: 'system-fcm-diagnostics' },
+      orderBy: { createdAt: 'desc' },
+      select: { content: true },
+    })
+    if (row) firebaseLastAttempt = JSON.parse(row.content)
+  } catch {}
+
   return NextResponse.json({
     ok: true,
     turnEnabled: settings ? settings.turnEnabled : true,
+    firebaseEnabled: settings ? settings.firebaseEnabled : true,
+    firebaseConfigured: envSet('FIREBASE_SERVICE_ACCOUNT_JSON'),
+    firebaseParseOk: isFirebaseConfigParseable(),
+    firebaseProjectId: getFirebaseProjectId(),
+    firebaseTotalTokens,
+    firebaseLastAttempt,
+    diditConfigured: envSet('DIDIT_API_KEY') && envSet('DIDIT_WORKFLOW_ID'),
+    resendConfigured: envSet('RESEND_API_KEY'),
+    mapboxConfigured: envSet('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN'),
+    upstashConfigured: envSet('UPSTASH_REDIS_REST_URL') && envSet('UPSTASH_REDIS_REST_TOKEN'),
     flutterwaveEnabled: settings ? settings.flutterwaveEnabled : true,
     flutterwaveConfigured: isFlutterwaveConfigured(),
     flutterwaveWebhookConfigured: isFlutterwaveWebhookConfigured(),
@@ -243,6 +268,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'enabled (boolean) is required' }, { status: 400 })
       }
       const settings = await setApiSettings({ flutterwaveEnabled: body.enabled }, admin.label)
+      return NextResponse.json({ success: true, settings })
+    }
+
+    if (action === 'set-firebase-enabled') {
+      if (typeof body.enabled !== 'boolean') {
+        return NextResponse.json({ error: 'enabled (boolean) is required' }, { status: 400 })
+      }
+      const settings = await setApiSettings({ firebaseEnabled: body.enabled }, admin.label)
       return NextResponse.json({ success: true, settings })
     }
 
