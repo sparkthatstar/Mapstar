@@ -24,36 +24,48 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
 
 /**
  * Persistent foreground service that watches for incoming calls while the
- * app is closed — the guarantee underneath FCM.
+ * app is closed — the guarantee underneath FCM, modelled on how modern
+ * messengers stay reachable without burning battery:
  *
- * FCM is Android's wake-up doorbell, but some OEMs (Transsion/XOS, Samsung
- * battery savers) delay or drop it for sideloaded apps. This service stays
- * alive as a foreground service (START_STICKY, specialUse type) and polls
- * the backend every ~8s for a ringing call addressed to the signed-in user,
- * using a per-device token minted by the web layer at login. When a call
- * appears it starts the exact same ringing surfaces as an FCM push
- * (Telecom → FGS → full-screen notification).
+ *  - Primary: ONE long-lived Supabase Realtime WebSocket (Phoenix protocol)
+ *    subscribed to this user's call topic. The server broadcasts
+ *    'incoming-call' / 'call-ended' events the instant they happen; the
+ *    socket costs a tiny 30s heartbeat and zero polling while connected.
+ *  - Backstop: HTTP poll of /api/native/incoming — every 10s while the
+ *    socket is down (reconnecting), every 120s while it is up (reconcile +
+ *    disappearance detection). FCM high-priority pushes remain a third,
+ *    instant wake path when Google's delivery works.
  *
- * Credentials (userId + device token) live in SharedPreferences
- * "mapstar_call_service", written by the JS bridge at login and cleared at
- * logout. Polling stops itself when no credential is present.
+ * Credentials (userId + device token + Supabase URL/anon key) live in
+ * SharedPreferences "mapstar_call_service", written by the JS bridge at
+ * login and cleared at logout. The foreground notification is totally
+ * suppressed (IMPORTANCE_NONE + secret visibility) — invisible plumbing.
+ * START_STICKY + boot/resume/FCM/WorkManager revival paths (see
+ * MainActivity/BootReceiver/WatcherRevivalWorker) re-establish it.
  */
 public class PersistentCallService extends Service {
 
     // Hidden channel: IMPORTANCE_NONE + secret visibility, so the mandatory
     // foreground-service notification is totally suppressed — no shade
-    // entry, no lock-screen entry, no badge. This is invisible backend
-    // plumbing, not a user alert. (Channel settings are immutable once
-    // created, hence a fresh id whenever the visibility policy changes.)
+    // entry, no lock-screen entry, no badge. (Channel settings are immutable
+    // once created, hence a fresh id whenever the policy changes.)
     private static final String CHANNEL_ID = "call_presence_hidden";
     private static final int NOTIFICATION_ID = 9701;
     private static final String PREFS = "mapstar_call_service";
     private static final String ENDPOINT = "https://mapstar1.vercel.app/api/native/incoming";
-    private static final long POLL_MS = 2000L;
-    private static final long MAX_BACKOFF_MS = 60000L;
+    private static final long POLL_MS = 10_000L;
+    private static final long POLL_CONNECTED_MS = 120_000L;
+    private static final long MAX_BACKOFF_MS = 60_000L;
 
     /** Start the watcher if a login credential is stored. Safe to call from
      *  anywhere (activity, FCM service, boot receiver); failures are
@@ -75,9 +87,17 @@ public class PersistentCallService extends Service {
     private HandlerThread thread;
     private Handler handler;
     private Runnable pollTask;
+    private Runnable heartbeatTask;
     private String lastRingingCallId;
     private int consecutiveErrors = 0;
     private int consecutiveNulls = 0;
+
+    private OkHttpClient wsClient;
+    private WebSocket ws;
+    private volatile boolean wsConnected = false;
+    private String wsConfigKey;
+    private int wsReconnectAttempts = 0;
+    private int heartbeatRef = 100;
 
     @Override
     public void onCreate() {
@@ -121,6 +141,25 @@ public class PersistentCallService extends Service {
             pollTask = this::pollOnce;
             handler.post(pollTask);
         }
+        ensureWebSocket();
+        if (handler != null && heartbeatTask == null) {
+            heartbeatTask = () -> {
+                try {
+                    if (ws != null && wsConnected) {
+                        JSONObject hb = new JSONObject();
+                        hb.put("topic", "phoenix");
+                        hb.put("event", "heartbeat");
+                        hb.put("payload", new JSONObject());
+                        hb.put("ref", String.valueOf(heartbeatRef++));
+                        ws.send(hb.toString());
+                    }
+                } catch (Exception ignored) {}
+                if (handler != null && heartbeatTask != null) {
+                    handler.postDelayed(heartbeatTask, 30_000L);
+                }
+            };
+            handler.postDelayed(heartbeatTask, 30_000L);
+        }
         return START_STICKY;
     }
 
@@ -143,9 +182,142 @@ public class PersistentCallService extends Service {
             .build();
     }
 
+    // ------------------------------------------------------------------
+    // Supabase Realtime WebSocket (primary wake path)
+    // ------------------------------------------------------------------
+
+    private void ensureWebSocket() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+            String userId = prefs.getString("userId", null);
+            String supaUrl = prefs.getString("supabaseUrl", null);
+            String supaKey = prefs.getString("supabaseAnonKey", null);
+            if (userId == null || userId.isEmpty() || supaUrl == null || supaKey == null
+                || supaUrl.isEmpty() || supaKey.isEmpty()) {
+                return;
+            }
+            String configKey = supaUrl + "|" + supaKey + "|" + userId;
+            if (wsConnected && configKey.equals(wsConfigKey)) return;
+
+            closeWebSocket();
+            wsConfigKey = configKey;
+
+            String wsBase = supaUrl.trim()
+                .replaceFirst("^https://", "wss://")
+                .replaceFirst("^http://", "ws://");
+            if (wsBase.endsWith("/")) wsBase = wsBase.substring(0, wsBase.length() - 1);
+            String wsUrl = wsBase + "/realtime/v1/websocket?apikey="
+                + URLEncoder.encode(supaKey, "UTF-8") + "&vsn=2.0.0";
+
+            OkHttpClient client = new OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(0, TimeUnit.MILLISECONDS)
+                .pingInterval(30, TimeUnit.SECONDS)
+                .build();
+            wsClient = client;
+            final String topic = "mapstar-user-calls-" + userId;
+            Request request = new Request.Builder().url(wsUrl).build();
+            ws = client.newWebSocket(request, new WebSocketListener() {
+                @Override
+                public void onOpen(WebSocket webSocket, Response response) {
+                    wsConnected = true;
+                    wsReconnectAttempts = 0;
+                    try {
+                        JSONObject join = new JSONObject();
+                        join.put("topic", topic);
+                        join.put("event", "phx_join");
+                        join.put("payload", new JSONObject().put("config", new JSONObject()
+                            .put("broadcast", new JSONObject().put("ack", false).put("self", false))
+                            .put("presence", new JSONObject().put("key", userId))));
+                        join.put("ref", "1");
+                        join.put("join_ref", "1");
+                        webSocket.send(join.toString());
+                    } catch (Exception ignored) {}
+                }
+
+                @Override
+                public void onMessage(WebSocket webSocket, String text) {
+                    handleRealtimeMessage(text);
+                }
+
+                @Override
+                public void onFailure(WebSocket webSocket, Throwable t, Response response) {
+                    wsConnected = false;
+                    scheduleReconnect();
+                }
+
+                @Override
+                public void onClosed(WebSocket webSocket, int code, String reason) {
+                    wsConnected = false;
+                    scheduleReconnect();
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private void scheduleReconnect() {
+        if (handler == null) return;
+        int attempt = Math.min(wsReconnectAttempts++, 5);
+        long delay = Math.min(MAX_BACKOFF_MS, 2000L << attempt);
+        handler.postDelayed(this::ensureWebSocket, delay);
+    }
+
+    private void closeWebSocket() {
+        try {
+            if (ws != null) ws.cancel();
+        } catch (Exception ignored) {}
+        ws = null;
+        wsConnected = false;
+        try {
+            if (wsClient != null) {
+                wsClient.dispatcher().executorService().shutdown();
+            }
+        } catch (Exception ignored) {}
+        wsClient = null;
+    }
+
+    private void handleRealtimeMessage(String text) {
+        try {
+            JSONObject msg = new JSONObject(text);
+            String event = msg.optString("event", "");
+            JSONObject payload = msg.optJSONObject("payload");
+            if (payload != null && payload.has("payload")) {
+                JSONObject inner = payload.optJSONObject("payload");
+                if (inner != null) payload = inner;
+            }
+            if (payload == null) return;
+
+            if ("incoming-call".equals(event)) {
+                String callId = payload.optString("callId", "");
+                if (!callId.isEmpty() && !callId.equals(lastRingingCallId) && lastRingingCallId == null) {
+                    lastRingingCallId = callId;
+                    MapstarFirebaseMessagingService.startRingingFromPush(
+                        this,
+                        callId,
+                        payload.optString("callerName", "Mapstar User"),
+                        payload.optString("channelId", ""),
+                        payload.optBoolean("video", false) ? "true" : "false"
+                    );
+                }
+            } else if ("call-ended".equals(event)) {
+                String callId = payload.optString("callId", "");
+                if (lastRingingCallId != null
+                    && (callId.isEmpty() || callId.equals(lastRingingCallId))) {
+                    MapstarFirebaseMessagingService.stopRingingFromPush(this, lastRingingCallId);
+                    lastRingingCallId = null;
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // ------------------------------------------------------------------
+    // HTTP poll backstop (sparse while the socket is healthy)
+    // ------------------------------------------------------------------
+
     private void pollOnce() {
         long delay = POLL_MS;
         try {
+            ensureWebSocket();
             SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
             String userId = prefs.getString("userId", null);
             String token = prefs.getString("deviceToken", null);
@@ -195,7 +367,8 @@ public class PersistentCallService extends Service {
                     // Call disappeared server-side (caller hung up or ring
                     // timed out): stop the ringing surfaces promptly instead
                     // of letting them ring on. Two consecutive null checks
-                    // (~4s at 2s polling) tolerates a transient hiccup.
+                    // tolerates a transient query hiccup. (With the socket
+                    // up, 'call-ended' broadcasts normally stop it first.)
                     consecutiveNulls++;
                     if (lastRingingCallId != null && consecutiveNulls >= 2) {
                         MapstarFirebaseMessagingService.stopRingingFromPush(this, lastRingingCallId);
@@ -212,7 +385,9 @@ public class PersistentCallService extends Service {
             delay = Math.min(MAX_BACKOFF_MS, POLL_MS << Math.min(consecutiveErrors, 3));
         }
         if (handler != null && pollTask != null) {
-            handler.postDelayed(pollTask, delay);
+            // Socket healthy: poll is only a sparse reconciliation backstop.
+            long scheduled = wsConnected ? POLL_CONNECTED_MS : delay;
+            handler.postDelayed(pollTask, scheduled);
         }
     }
 
@@ -229,8 +404,12 @@ public class PersistentCallService extends Service {
 
     @Override
     public void onDestroy() {
+        closeWebSocket();
         if (handler != null && pollTask != null) {
             handler.removeCallbacks(pollTask);
+        }
+        if (handler != null && heartbeatTask != null) {
+            handler.removeCallbacks(heartbeatTask);
         }
         if (thread != null) {
             thread.quit();

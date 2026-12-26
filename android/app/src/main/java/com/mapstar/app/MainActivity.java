@@ -241,6 +241,19 @@ public class MainActivity extends BridgeActivity {
             });
         }
 
+        /** Store Supabase Realtime config for the persistent watcher socket. */
+        @JavascriptInterface
+        public void storeRealtimeConfig(String url, String anonKey) {
+            try {
+                if (url == null || anonKey == null || url.isEmpty() || anonKey.isEmpty()) return;
+                getSharedPreferences("mapstar_call_service", MODE_PRIVATE).edit()
+                    .putString("supabaseUrl", url)
+                    .putString("supabaseAnonKey", anonKey)
+                    .apply();
+                PersistentCallService.start(MainActivity.this);
+            } catch (Exception ignored) {}
+        }
+
         @JavascriptInterface
         public void testIncomingRing() {
             runOnUiThread(() -> {

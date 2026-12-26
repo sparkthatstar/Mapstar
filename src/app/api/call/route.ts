@@ -29,6 +29,35 @@ function isSafeDmForCall(channelId: string, callerId: string, calleeId: string):
   return participants.includes(callerId) && participants.includes(calleeId) && participants.length === 2
 }
 
+function userCallTopic(userId: string): string {
+  return `mapstar-user-calls-${userId}`
+}
+
+/** Fire-and-forget Supabase Realtime broadcast (public channels, same
+ *  topics the web overlay subscribes to). Wakes peers instantly instead of
+ *  waiting for their next poll; failures are silent by design. */
+async function broadcastCallRealtime(topic: string, event: string, payload: Record<string, any>) {
+  try {
+    const base = (process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim().replace(/\/+$/, '')
+    const key = (
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      ''
+    ).trim()
+    if (!base || !key) return
+    await fetch(`${base}/realtime/v1/broadcast`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ messages: [{ topic, event, payload }] }),
+      signal: AbortSignal.timeout(5000),
+    })
+  } catch {}
+}
+
 async function getAuthenticatedCallUser() {
   try {
     const sessionUser = await getUserSession()
@@ -900,7 +929,15 @@ export async function POST(req: NextRequest) {
       // the instance can be frozen once the response is sent, which silently
       // kills a fire-and-forget promise.
       after(async () => {
-        await notifyUsersOutsideApp([resolvedCalleeId], {
+        await Promise.allSettled([
+          broadcastCallRealtime(userCallTopic(resolvedCalleeId), 'incoming-call', {
+            callId: newCallId,
+            callerId: user.id,
+            callerName: user.fullName || user.email || 'Mapstar User',
+            channelId: targetChannelId,
+            video: Boolean(video),
+          }),
+          notifyUsersOutsideApp([resolvedCalleeId], {
           title: `📞 Incoming Call from ${user.fullName || user.email || 'Mapstar User'}`,
           body: 'Tap Answer to speak or Decline.',
           url: `/?tab=chat&channelId=${encodeURIComponent(targetChannelId)}&callId=${encodeURIComponent(newCallId)}`,
@@ -910,7 +947,8 @@ export async function POST(req: NextRequest) {
           callId: newCallId,
           callerName: user.fullName || user.email || 'Mapstar User',
           video: Boolean(video),
-        }).catch(() => {})
+          }).catch(() => {}),
+        ])
       })
 
       // B+C+E. Secondary delivery channels (resolved-id stream, email/phone
@@ -1189,6 +1227,9 @@ export async function POST(req: NextRequest) {
 
       // Automatically dismiss ringing banner on receiver and caller devices
       after(async () => {
+        for (const pid of rejectPartyIds) {
+          await broadcastCallRealtime(userCallTopic(pid), 'call-ended', { callId })
+        }
         await dismissCallNotificationOnDevices(rejectPartyIds, callId).catch(() => {})
       })
 
@@ -1308,6 +1349,9 @@ export async function POST(req: NextRequest) {
 
       // Automatically dismiss active ringing banner from both phone screens
       after(async () => {
+        for (const pid of endPartyIds) {
+          await broadcastCallRealtime(userCallTopic(pid), 'call-ended', { callId })
+        }
         await dismissCallNotificationOnDevices(endPartyIds, callId).catch(() => {})
       })
 

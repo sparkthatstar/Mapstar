@@ -302,6 +302,16 @@ export async function initNativeCalling(userId?: string): Promise<boolean> {
 
     await PushNotifications.register().catch(() => {})
 
+    // Supabase Realtime config for the watcher's persistent socket.
+    try {
+      const bridge = (window as any).MapstarNative
+      const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const supaKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      if (bridge?.storeRealtimeConfig && supaUrl && supaKey) {
+        bridge.storeRealtimeConfig(supaUrl, supaKey)
+      }
+    } catch {}
+
     // Persistent watcher credential (closed-app ringing without FCM).
     await ensurePersistentRingToken()
 
