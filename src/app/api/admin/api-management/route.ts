@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/admin-auth'
 import { getUserSession } from '@/lib/user-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
-import { getApiSettings, setApiSettings, getTurnUsageCounts, getTurnBandwidth } from '@/lib/api-settings'
+import {
+  getApiSettings,
+  setApiSettings,
+  getTurnUsageCounts,
+  getTurnBandwidth,
+  getTurnBandwidthSince,
+  resolveBillingPeriod,
+} from '@/lib/api-settings'
 import { getCloudflareApiDiagnostics } from '@/lib/cloudflare-turn'
 
 export const dynamic = 'force-dynamic'
@@ -63,9 +70,19 @@ export async function GET(req: NextRequest) {
   ])
 
   const checkpoints = settings?.checkpointGb ?? [1, 5, 10, 25]
-  const crossedCheckpoints = checkpoints.filter((t) => bandwidth.monthGb >= t)
+  const period = resolveBillingPeriod(
+    settings ?? {
+      turnEnabled: true,
+      checkpointGb: checkpoints,
+      billingPeriodStart: '',
+      updatedAt: '',
+      updatedBy: '',
+    }
+  )
+  const bandwidthGbPeriod = await getTurnBandwidthSince(period.start).catch(() => 0)
+  const crossedCheckpoints = checkpoints.filter((t) => bandwidthGbPeriod >= t)
   const warning = crossedCheckpoints.length
-    ? `Bandwidth checkpoint reached: ${Math.max(...crossedCheckpoints)} GB (month-to-date ${bandwidth.monthGb.toFixed(2)} GB relayed)`
+    ? `Bandwidth checkpoint reached: ${Math.max(...crossedCheckpoints)} GB (${bandwidthGbPeriod.toFixed(2)} GB relayed this billing period)`
     : null
 
   return NextResponse.json({
@@ -79,6 +96,10 @@ export async function GET(req: NextRequest) {
     credentialsIssued7d: usage.last7d,
     bandwidthGbMonth: bandwidth.monthGb,
     bandwidthGb30d: bandwidth.last30dGb,
+    bandwidthGbPeriod,
+    billingPeriodStart: period.start.toISOString(),
+    billingPeriodEnd: period.end.toISOString(),
+    billingScaleMaxGb: Math.max(1000, Math.ceil(bandwidthGbPeriod / 100) * 100),
     crossedCheckpoints,
     warning,
     cloudflareApiDiagnostics: getCloudflareApiDiagnostics(),
@@ -120,6 +141,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'enabled (boolean) is required' }, { status: 400 })
       }
       const settings = await setApiSettings({ turnEnabled: body.enabled }, admin.label)
+      return NextResponse.json({ success: true, settings })
+    }
+
+    if (action === 'reset-billing-period') {
+      // Manual reset: a new billing period starts now (usage before this
+      // moment no longer counts toward the period total). The period then
+      // auto-rolls monthly from this anchor.
+      const settings = await setApiSettings(
+        { billingPeriodStart: new Date().toISOString() },
+        admin.label
+      )
       return NextResponse.json({ success: true, settings })
     }
 

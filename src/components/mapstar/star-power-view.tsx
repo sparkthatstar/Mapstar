@@ -195,6 +195,11 @@ export default function StarPowerView({
   const [apiMgmt, setApiMgmt] = useState<any>(null)
   const [loadingApiMgmt, setLoadingApiMgmt] = useState(false)
   const [togglingTurn, setTogglingTurn] = useState(false)
+  const [confirmResetBilling, setConfirmResetBilling] = useState(false)
+  const [resettingBilling, setResettingBilling] = useState(false)
+  const billingPeriodGb = Number(apiMgmt?.bandwidthGbPeriod || 0)
+  const billingScaleMax = Math.max(1000, Math.ceil(billingPeriodGb / 100) * 100)
+  const billingPct = Math.min(100, (billingPeriodGb / billingScaleMax) * 100)
 
   // Fetch initial data when user is ADMIN
   useEffect(() => {
@@ -246,6 +251,29 @@ export default function StarPowerView({
       toast.error('Failed to update TURN setting')
     } finally {
       setTogglingTurn(false)
+    }
+  }
+
+  async function handleResetBillingPeriod() {
+    setResettingBilling(true)
+    try {
+      const res = await fetch('/api/admin/api-management', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset-billing-period' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        toast.success('Billing period reset — usage counter restarted from 0')
+        setConfirmResetBilling(false)
+        await fetchApiManagement()
+      } else {
+        toast.error(data.error || 'Failed to reset billing period')
+      }
+    } catch {
+      toast.error('Failed to reset billing period')
+    } finally {
+      setResettingBilling(false)
     }
   }
 
@@ -3710,6 +3738,67 @@ export default function StarPowerView({
                       {apiMgmt.cloudflareApiDiagnostics.lastError ? ` · last error: ${apiMgmt.cloudflareApiDiagnostics.lastError}` : ''}
                       {apiMgmt.cloudflareApiDiagnostics.lastSuccessAt ? ` · last success ${new Date(apiMgmt.cloudflareApiDiagnostics.lastSuccessAt).toLocaleString()}` : ''}
                     </p>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-slate-200">Billing period usage</p>
+                    <p className="text-xs text-slate-300">
+                      <strong className="text-white">{billingPeriodGb.toFixed(2)} GB</strong>
+                      {' / '}{billingScaleMax} GB
+                    </p>
+                  </div>
+                  <div className="h-3.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        billingPct >= 90
+                          ? 'bg-gradient-to-r from-amber-500 to-rose-500'
+                          : billingPct >= 75
+                            ? 'bg-gradient-to-r from-amber-400 to-orange-500'
+                            : billingPct >= 50
+                              ? 'bg-gradient-to-r from-emerald-400 to-amber-400'
+                              : 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                      }`}
+                      style={{ width: `${billingPct}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] text-slate-500">
+                    <span>0</span><span>250</span><span>500</span><span>750</span><span>{billingScaleMax} GB</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Period: {apiMgmt?.billingPeriodStart ? new Date(apiMgmt.billingPeriodStart).toLocaleDateString() : '—'}
+                    {' → '}
+                    {apiMgmt?.billingPeriodEnd ? new Date(apiMgmt.billingPeriodEnd).toLocaleDateString() : '—'}
+                    {' '}· auto-resets monthly; manual reset starts a new period now.
+                  </p>
+                  {!confirmResetBilling ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmResetBilling(true)}
+                      className="text-[11px] font-bold text-rose-300 hover:underline cursor-pointer"
+                    >
+                      Reset billing period
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span className="font-semibold text-rose-300">Reset usage counter to 0 now?</span>
+                      <button
+                        type="button"
+                        disabled={resettingBilling}
+                        onClick={handleResetBillingPeriod}
+                        className="rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold px-2.5 py-1 cursor-pointer disabled:opacity-50"
+                      >
+                        {resettingBilling ? 'Resetting…' : 'Yes, reset'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetBilling(false)}
+                        className="rounded-lg border border-slate-700 text-slate-300 font-bold px-2.5 py-1 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   )}
                 </div>
 

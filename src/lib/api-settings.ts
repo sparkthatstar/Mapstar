@@ -13,6 +13,7 @@ import { db } from './db'
 export interface ApiSettings {
   turnEnabled: boolean
   checkpointGb: number[]
+  billingPeriodStart: string
   updatedAt: string
   updatedBy: string
 }
@@ -29,6 +30,7 @@ function defaults(): ApiSettings {
   return {
     turnEnabled: true,
     checkpointGb: [...DEFAULT_CHECKPOINTS_GB],
+    billingPeriodStart: '',
     updatedAt: '',
     updatedBy: '',
   }
@@ -44,9 +46,15 @@ function sanitize(parsed: any): ApiSettings | null {
         .filter((n: number, i: number, arr: number[]) => i === 0 || n !== arr[i - 1])
         .slice(0, 10)
     : []
+  const billingPeriodStart =
+    typeof parsed.billingPeriodStart === 'string' &&
+    Number.isFinite(new Date(parsed.billingPeriodStart).getTime())
+      ? parsed.billingPeriodStart
+      : ''
   return {
     turnEnabled: parsed.turnEnabled !== false,
     checkpointGb: checkpoints.length ? checkpoints : [...DEFAULT_CHECKPOINTS_GB],
+    billingPeriodStart,
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : '',
   }
@@ -70,7 +78,7 @@ export async function getApiSettings(force = false): Promise<ApiSettings> {
 }
 
 export async function setApiSettings(
-  patch: Partial<Pick<ApiSettings, 'turnEnabled' | 'checkpointGb'>>,
+  patch: Partial<Pick<ApiSettings, 'turnEnabled' | 'checkpointGb' | 'billingPeriodStart'>>,
   updatedBy: string
 ): Promise<ApiSettings> {
   const current = await getApiSettings(true).catch(() => defaults())
@@ -80,6 +88,10 @@ export async function setApiSettings(
     checkpointGb: patch.checkpointGb
       ? sanitize({ checkpointGb: patch.checkpointGb })?.checkpointGb ?? current.checkpointGb
       : current.checkpointGb,
+    billingPeriodStart:
+      patch.billingPeriodStart !== undefined
+        ? (sanitize({ billingPeriodStart: patch.billingPeriodStart })?.billingPeriodStart ?? '')
+        : current.billingPeriodStart,
     updatedAt: new Date().toISOString(),
     updatedBy: updatedBy || 'admin',
   }
@@ -159,4 +171,53 @@ export async function getTurnBandwidth(): Promise<{ monthGb: number; last30dGb: 
 
   const [monthBytes, b30Bytes] = await Promise.all([sumSince(monthStart), sumSince(since30d)])
   return { monthGb: monthBytes / GB, last30dGb: b30Bytes / GB }
+}
+
+function addMonth(d: Date): Date {
+  const x = new Date(d)
+  x.setUTCMonth(x.getUTCMonth() + 1)
+  return x
+}
+
+/**
+ * Effective billing period: anchored at billingPeriodStart (or the current
+ * calendar month when unset / after a manual reset the anchor is the reset
+ * moment), auto-rolled forward monthly so the counter resets itself at each
+ * period boundary without any stored-state writes.
+ */
+export function resolveBillingPeriod(
+  settings: ApiSettings,
+  now: Date = new Date()
+): { start: Date; end: Date } {
+  const parsed = settings.billingPeriodStart ? new Date(settings.billingPeriodStart) : null
+  let start =
+    parsed && Number.isFinite(parsed.getTime())
+      ? parsed
+      : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  let end = addMonth(start)
+  while (now >= end) {
+    start = end
+    end = addMonth(start)
+  }
+  return { start, end }
+}
+
+/** Relayed GB accumulated since the given instant (billing-period usage). */
+export async function getTurnBandwidthSince(since: Date): Promise<number> {
+  const GB = 1024 * 1024 * 1024
+  const rows = await db.chatMessage
+    .findMany({
+      where: { channelId: USAGE_CHANNEL, createdAt: { gte: since } },
+      select: { content: true },
+      take: 10000,
+    })
+    .catch(() => [] as Array<{ content: string }>)
+  let bytes = 0
+  for (const row of rows) {
+    try {
+      const p = JSON.parse(row.content)
+      bytes += Number(p.totalBytes) || (Number(p.bytesSent) || 0) + (Number(p.bytesReceived) || 0)
+    } catch {}
+  }
+  return bytes / GB
 }
