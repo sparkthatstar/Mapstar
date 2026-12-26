@@ -16,6 +16,78 @@ interface IceServer {
 const CLOUDFLARE_TURN_CREDENTIALS_URL = 'https://speed.cloudflare.com/turn-creds'
 
 let cachedCloudflare: { servers: IceServer[]; expiresAt: number } | null = null
+let cachedCloudflareApi: { servers: IceServer[]; expiresAt: number } | null = null
+
+/**
+ * Official Cloudflare Calls TURN credentials via the account API:
+ *   POST /accounts/{accountId}/calls/turn/credentials  { ttl }
+ * Requires CLOUDFLARE_ACCOUNT_ID plus either CLOUDFLARE_API_TOKEN (Bearer,
+ * Calls:Edit permission) or the legacy CLOUDFLARE_AUTH_EMAIL +
+ * CLOUDFLARE_API_KEY pair. Credentials are cached until shortly before their
+ * TTL expires. Any failure returns [] — callers fall through to the next
+ * relay source.
+ */
+async function getCloudflareApiTurnServers(): Promise<IceServer[]> {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
+  if (!accountId) return []
+  if (cachedCloudflareApi && cachedCloudflareApi.expiresAt > Date.now()) {
+    return cachedCloudflareApi.servers
+  }
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim()
+  const authEmail = process.env.CLOUDFLARE_AUTH_EMAIL?.trim()
+  const authKey = process.env.CLOUDFLARE_API_KEY?.trim()
+  if (apiToken) {
+    headers.Authorization = `Bearer ${apiToken}`
+  } else if (authEmail && authKey) {
+    headers['X-Auth-Email'] = authEmail
+    headers['X-Auth-Key'] = authKey
+  } else {
+    return []
+  }
+
+  const requestedTtlRaw = Number(process.env.CLOUDFLARE_TURN_TTL || 86400)
+  const requestedTtl = Number.isFinite(requestedTtlRaw)
+    ? Math.min(604800, Math.max(60, Math.floor(requestedTtlRaw)))
+    : 86400
+
+  try {
+    const res = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/calls/turn/credentials`,
+      {
+        method: 'POST',
+        cache: 'no-store',
+        headers,
+        body: JSON.stringify({ ttl: requestedTtl }),
+        signal: AbortSignal.timeout(8000),
+      }
+    )
+    if (!res.ok) {
+      console.warn('[turn-credentials] Cloudflare Calls API HTTP', res.status)
+      return []
+    }
+    const data = await res.json()
+    const ice = data?.result?.iceServers
+    const urls = Array.isArray(ice?.urls) ? ice.urls : ice?.urls ? [ice.urls] : []
+    const username = data?.result?.username || ice?.username
+    const credential = data?.result?.credential || ice?.credential
+    if (urls.length === 0 || !username || !credential) {
+      console.warn('[turn-credentials] Cloudflare Calls API returned no usable credentials')
+      return []
+    }
+    const servers: IceServer[] = [{ urls, username, credential }]
+    const ttlSec = Number(data?.result?.ttl) || requestedTtl
+    cachedCloudflareApi = {
+      servers,
+      expiresAt: Date.now() + Math.max(60_000, (ttlSec - 300) * 1000),
+    }
+    return servers
+  } catch (err) {
+    console.warn('[turn-credentials] Cloudflare Calls API failed:', err)
+    return []
+  }
+}
 
 async function getCloudflareTurnServers(): Promise<IceServer[]> {
   if (cachedCloudflare && cachedCloudflare.expiresAt > Date.now()) {
@@ -55,10 +127,11 @@ async function getCloudflareTurnServers(): Promise<IceServer[]> {
  * lets two phones on different mobile carriers connect when both are behind
  * symmetric carrier-grade NAT.
  *
- * Configuration order:
- *   1. TURN_URLS + TURN_USERNAME + TURN_CREDENTIAL (static provider)
- *   2. TURN_CREDENTIALS_URL (provider endpoint returning iceServers)
- *   3. Cloudflare's public short-lived TURN credentials (default fallback)
+ * Configuration order (all sources are merged, deduped by first URL):
+ *   1. Cloudflare Calls API (CLOUDFLARE_ACCOUNT_ID + token) — ephemeral creds
+ *   2. TURN_URLS + TURN_USERNAME + TURN_CREDENTIAL (static provider)
+ *   3. TURN_CREDENTIALS_URL (provider endpoint returning iceServers)
+ *   4. Cloudflare speed-test short-lived TURN credentials (default fallback)
  *
  * Credentials are read on the server so they are never committed to the client
  * bundle.
@@ -94,18 +167,33 @@ export async function GET(req: NextRequest) {
   }
 
   const iceServers: IceServer[] = []
+  const seenFirstUrls = new Set<string>()
+  const appendServers = (list: IceServer[]) => {
+    for (const server of list) {
+      const firstUrl = Array.isArray(server.urls) ? server.urls[0] : server.urls
+      if (firstUrl && !seenFirstUrls.has(firstUrl)) {
+        seenFirstUrls.add(firstUrl)
+        iceServers.push(server)
+      }
+    }
+  }
 
+  // 1. Official Cloudflare Calls TURN (when account credentials configured):
+  //    fresh ephemeral credentials per TTL window, cached server-side.
+  appendServers(await getCloudflareApiTurnServers())
+
+  // 2. Static provider TURN from env.
   const urls = (process.env.TURN_URLS || process.env.NEXT_PUBLIC_TURN_URLS || '')
     .split(',')
     .map((url) => url.trim())
     .filter(Boolean)
   const username = process.env.TURN_USERNAME || process.env.NEXT_PUBLIC_TURN_USERNAME || ''
   const credential = process.env.TURN_CREDENTIAL || process.env.NEXT_PUBLIC_TURN_CREDENTIAL || ''
-
   if (urls.length > 0 && username && credential) {
-    iceServers.push({ urls, username, credential })
+    appendServers([{ urls, username, credential }])
   }
 
+  // 3. Upstream credentials endpoint, if configured.
   const upstream = process.env.TURN_CREDENTIALS_URL
   if (upstream) {
     try {
@@ -117,33 +205,25 @@ export async function GET(req: NextRequest) {
           : Array.isArray(data?.iceServers)
             ? data.iceServers
             : []
-        for (const server of list) {
-          if (server && server.urls) {
-            iceServers.push({
+        appendServers(
+          list
+            .filter((server: any) => server && server.urls)
+            .map((server: any) => ({
               urls: server.urls,
               username: server.username,
               credential: server.credential,
-            })
-          }
-        }
+            }))
+        )
       }
     } catch {
       // A missing relay must never break the call endpoint.
     }
   }
 
-  // Always append the Cloudflare relay as a fallback path too: if the custom
-  // TURN server is unreachable from a carrier network, candidates from the
-  // second relay often still connect. Deduped against identical URLs above.
-  const cloudflareServers = await getCloudflareTurnServers()
-  for (const server of cloudflareServers) {
-    const firstUrl = Array.isArray(server.urls) ? server.urls[0] : server.urls
-    const alreadyPresent = iceServers.some((s) => {
-      const existing = Array.isArray(s.urls) ? s.urls[0] : s.urls
-      return existing === firstUrl
-    })
-    if (!alreadyPresent) iceServers.push(server)
-  }
+  // 4. Cloudflare speed-test ephemeral relay as last-resort fallback: if the
+  // primary relays are unreachable from a carrier network, candidates from
+  // another relay often still connect.
+  appendServers(await getCloudflareTurnServers())
 
   return NextResponse.json(
     { iceServers },
