@@ -50,12 +50,14 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { toast } from 'sonner'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { MockListing, formatNaira } from '@/lib/mock-data'
+import WalletDashboard from '@/components/mapstar/wallet-dashboard'
 import {
   Dialog,
   DialogContent,
@@ -77,6 +79,47 @@ export default function StarPowerView({
 }: StarPowerViewProps) {
   const [activeTab, setActiveTab] = useState<StarPowerTab | null>(null)
   const [starLight, setStarLight] = useState(false)
+  const [starCreditsRateInput, setStarCreditsRateInput] = useState('0.01')
+  const [starCreditsCostInput, setStarCreditsCostInput] = useState('500')
+  const [savingStarCreditsConfig, setSavingStarCreditsConfig] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/fees')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.config) {
+          if (typeof d.config.starCreditsPerNaira === 'number') {
+            setStarCreditsRateInput(String(d.config.starCreditsPerNaira))
+          }
+          if (typeof d.config.starCreditsPerPremiumListing === 'number') {
+            setStarCreditsCostInput(String(d.config.starCreditsPerPremiumListing))
+          }
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  async function handleSaveStarCreditsConfig(e: React.FormEvent) {
+    e.preventDefault()
+    setSavingStarCreditsConfig(true)
+    try {
+      const res = await fetch('/api/fees', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          starCreditsPerNaira: Number(starCreditsRateInput),
+          starCreditsPerPremiumListing: Number(starCreditsCostInput),
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Failed to update Star Credits config')
+      toast.success('Star Credits configuration updated!')
+    } catch (err: any) {
+      toast.error(err?.message || 'Error saving Star Credits configuration')
+    } finally {
+      setSavingStarCreditsConfig(false)
+    }
+  }
 
   useEffect(() => {
     try {
@@ -1497,6 +1540,51 @@ export default function StarPowerView({
                   )
                 })}
               </div>
+
+              {/* Admin Super Wallet & Star Credits Rate Config */}
+              <div className="w-full max-w-5xl mt-8 space-y-4">
+                <WalletDashboard
+                  scope="super"
+                  title="Super Wallet (Flutterwave & Integrated Financial APIs)"
+                />
+                <form
+                  onSubmit={handleSaveStarCreditsConfig}
+                  className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-lg flex flex-col sm:flex-row sm:items-end gap-3"
+                >
+                  <div className="flex-1">
+                    <Label className="text-xs font-bold text-[#0F1B2D] dark:text-slate-200">
+                      Star Credits Granted per ₦1 Transacted
+                    </Label>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      value={starCreditsRateInput}
+                      onChange={(e) => setStarCreditsRateInput(e.target.value)}
+                      className="mt-1 h-9 text-xs rounded-xl"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <Label className="text-xs font-bold text-[#0F1B2D] dark:text-slate-200">
+                      Star Credits Cost per Premium Listing
+                    </Label>
+                    <Input
+                      type="number"
+                      min="1"
+                      value={starCreditsCostInput}
+                      onChange={(e) => setStarCreditsCostInput(e.target.value)}
+                      className="mt-1 h-9 text-xs rounded-xl"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={savingStarCreditsConfig}
+                    className="h-9 px-5 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer"
+                  >
+                    {savingStarCreditsConfig ? 'Saving…' : 'Save Star Credits Rate'}
+                  </Button>
+                </form>
+              </div>
             </section>
           )}
 
@@ -2494,30 +2582,6 @@ export default function StarPowerView({
                                 <div className="text-[10px] text-slate-400 truncate">
                                   {l.area}, {l.city} · {formatNaira(l.annualRent)}/yr
                                 </div>
-                                <div className="flex items-center justify-between pt-1">
-                                  <Badge
-                                    className={`text-[9px] font-bold ${
-                                      l.grade === 'GRADE_III' || l.physicallyVerified
-                                        ? 'bg-amber-400 text-amber-950 border-amber-200'
-                                        : l.grade === 'GRADE_II'
-                                        ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
-                                        : 'bg-slate-500/20 text-slate-300 border-slate-500/30'
-                                    }`}
-                                  >
-                                    {l.physicallyVerified ? '⭐ Physically Verified' : 'Standard Listing'}
-                                  </Badge>
-
-                                  {!l.physicallyVerified && (
-                                    <Button
-                                      size="sm"
-                                      onClick={() => handleUpgradeListingToGradeIII(l.id)}
-                                      disabled={upgradingListingId === l.id}
-                                      className="h-6 px-2 text-[10px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-lg cursor-pointer shadow-xs"
-                                    >
-                                      {upgradingListingId === l.id ? 'Verifying…' : 'Mark Verified'}
-                                    </Button>
-                                  )}
-                                </div>
                               </div>
                             ))}
                           </div>
@@ -2667,11 +2731,6 @@ export default function StarPowerView({
                             <Building className="h-6 w-6" />
                           </div>
                         )}
-                        {listing.physicallyVerified && (
-                          <span className="absolute bottom-1 left-1 bg-emerald-600/90 text-white p-0.5 rounded shadow-xs">
-                            <CheckCircle2 className="h-3 w-3" />
-                          </span>
-                        )}
                       </div>
 
                       <div className="min-w-0 space-y-1">
@@ -2734,19 +2793,6 @@ export default function StarPowerView({
                         <option value="COMING_SOON">🟠 Coming Soon</option>
                         <option value="DELISTED">🔴 Unavailable (Hold/Sold)</option>
                       </select>
-
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 border-slate-700 bg-slate-900 text-xs text-slate-300 hover:text-white cursor-pointer"
-                        onClick={() =>
-                          handleUpdateListing(listing.id, {
-                            physicallyVerified: !listing.physicallyVerified,
-                          })
-                        }
-                      >
-                        {listing.physicallyVerified ? 'Unverify' : 'Verify'}
-                      </Button>
 
                       <Button
                         size="sm"

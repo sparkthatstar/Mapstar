@@ -1,7 +1,8 @@
 'use client'
 
+import { useState, useEffect, useMemo } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { ShieldCheck, Camera, Droplet, Zap, Toilet, Car, Sparkles, Building2, ChevronRight, Bookmark, Tag, Truck, Gavel, BedDouble } from 'lucide-react'
+import { Camera, Droplet, Zap, Toilet, Car, Sparkles, Building2, ChevronRight, Bookmark, Tag, Truck, Gavel, BedDouble, Video } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 import { getCategoryMeta, normalizeCategory } from '@/lib/categories'
 import { formatAuctionTimeLeft, isVehicleAuction } from '@/lib/auction'
@@ -25,7 +26,6 @@ const STATUS_LABEL: Record<string, { label: string; color: string; dot: string }
   COMING_SOON: { label: 'Coming Soon', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
   UNDER_INSPECTION: { label: 'In Inspection', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
   RECENTLY_LET: { label: 'Recently Let', color: STATUS_NEUTRAL_COLOR, dot: STATUS_NEUTRAL_DOT },
-  VERIFIED: { label: 'Verified Listing', color: STATUS_AVAILABLE_COLOR, dot: 'bg-[#16A34A] dark:bg-emerald-400' },
 }
 
 export default function ListingCard({ listing, selected, onSelect, isSaved = false, onToggleSave }: ListingCardProps) {
@@ -34,6 +34,31 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
   const categoryMeta = getCategoryMeta(category)
   const isAuction = category === 'CARS' && isVehicleAuction(listing.details)
   const photoCount = listing.photoUrls && listing.photoUrls.length > 0 ? listing.photoUrls.length : listing.photoCount || 0
+
+  const mediaSlides = useMemo(() => {
+    const items: Array<{ type: 'image' | 'video'; url: string }> = []
+    if (Array.isArray(listing.photoUrls)) {
+      for (const u of listing.photoUrls) {
+        if (u) items.push({ type: 'image', url: u })
+      }
+    }
+    if (listing.videoUrl) {
+      items.push({ type: 'video', url: listing.videoUrl })
+    }
+    return items
+  }, [listing.photoUrls, listing.videoUrl])
+
+  const [slideIdx, setSlideIdx] = useState(0)
+
+  useEffect(() => {
+    if (mediaSlides.length <= 1) return
+    const timer = setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % mediaSlides.length)
+    }, 3500)
+    return () => clearInterval(timer)
+  }, [mediaSlides.length])
+
+  const activeSlide = mediaSlides[slideIdx % Math.max(1, mediaSlides.length)]
 
   return (
     <div
@@ -45,17 +70,31 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
       }`}
     >
       <div className="flex gap-3.5 items-stretch">
-        {/* Uniform Rounded Thumbnail */}
+        {/* Uniform Rounded Thumbnail (auto-cycling photos & video) */}
         <div className="relative h-[132px] w-[124px] sm:h-[136px] sm:w-[136px] shrink-0 overflow-hidden rounded-[16px] bg-gradient-to-br from-[#F4F7FC] via-[#EAF0FE] to-[#F4F7FC] dark:from-[#0B1220] dark:via-[#14223B] dark:to-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex items-center justify-center">
-          {listing.photoUrls && listing.photoUrls[0] ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={listing.photoUrls[0]}
-              alt={listing.title}
-              loading="lazy"
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
-            />
+          {activeSlide ? (
+            activeSlide.type === 'video' ? (
+              <video
+                key={activeSlide.url}
+                src={activeSlide.url}
+                muted
+                autoPlay
+                loop
+                playsInline
+                preload="metadata"
+                className="absolute inset-0 h-full w-full object-cover object-center"
+              />
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                key={activeSlide.url}
+                src={activeSlide.url}
+                alt={listing.title}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-cover object-center transition-all duration-500 group-hover:scale-105"
+              />
+            )
           ) : (
             <Building2 className="h-9 w-9 text-[#1D3E8A]/30 dark:text-[#6E9BF8]/30 group-hover:text-[#1D3E8A] dark:group-hover:text-[#6E9BF8] transition duration-300" />
           )}
@@ -144,11 +183,6 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
               {isAuction && (
                 <Badge variant="outline" className="h-5 rounded-full text-[10px] gap-1 px-2 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300">
                   <Gavel className="h-2.5 w-2.5" /> {formatAuctionTimeLeft(listing.details?.auctionEndsAt)}
-                </Badge>
-              )}
-              {listing.physicallyVerified && (
-                <Badge variant="outline" className="h-5 rounded-full text-[10px] gap-1 px-2 border-[#DCE7F7] bg-[#EAF0FE] text-[#1D3E8A] dark:border-[#223250] dark:text-[#7FA8FF] dark:bg-[#16233A]">
-                  <ShieldCheck className="h-3 w-3" /> Verified
                 </Badge>
               )}
               {listing.fairPriceBadge && (

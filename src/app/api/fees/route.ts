@@ -37,6 +37,12 @@ export async function PATCH(req: NextRequest) {
     if (typeof body.stampDutyPercent === 'number') patch.stampDutyPercent = body.stampDutyPercent
     if (typeof body.firstAgreementFreePerLandlord === 'boolean') patch.firstAgreementFreePerLandlord = body.firstAgreementFreePerLandlord
     if (typeof body.firstTimeLandlordListingCap === 'number') patch.firstTimeLandlordListingCap = body.firstTimeLandlordListingCap
+    if (typeof body.starCreditsPerNaira === 'number' && body.starCreditsPerNaira >= 0) {
+      patch.starCreditsPerNaira = body.starCreditsPerNaira
+    }
+    if (typeof body.starCreditsPerPremiumListing === 'number' && body.starCreditsPerPremiumListing >= 1) {
+      patch.starCreditsPerPremiumListing = Math.round(body.starCreditsPerPremiumListing)
+    }
 
     if (patch.successFeePercent !== undefined && (patch.successFeePercent < 0 || patch.successFeePercent > 20)) {
       return NextResponse.json({ error: 'successFeePercent must be 0–20' }, { status: 400 })

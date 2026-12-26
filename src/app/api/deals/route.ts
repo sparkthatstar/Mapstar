@@ -137,6 +137,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden: Only deal participants can update this deal' }, { status: 403 })
     }
 
+    if (action === 'RECORD_BANK_TRANSFER') {
+      if (deal.buyerId !== user.id && deal.sellerId !== user.id && user.role !== 'ADMIN') {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
+      if (deal.status === 'CANCELLED') {
+        return NextResponse.json({ error: 'Cancelled deals cannot be updated.' }, { status: 400 })
+      }
+      const updated = await db.deal.update({
+        where: { id: dealId },
+        data: {
+          paymentMethod: 'BANK_TRANSFER',
+          paidAt: new Date(),
+          status: 'INSPECTION_COMPLETED',
+        },
+      })
+      return NextResponse.json({
+        ok: true,
+        deal: updated,
+        message: 'Bank transfer recorded. Note: Mapstar can neither account for nor verify this purchase.',
+      })
+    }
+
     if (action === 'CANCEL') {
       if (deal.status === 'DEAL_COMPLETED') {
         return NextResponse.json({ error: 'Completed deals cannot be cancelled' }, { status: 400 })

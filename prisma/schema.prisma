@@ -37,6 +37,7 @@ model User {
   ninVerified  Boolean  @default(false)
   bvnVerified  Boolean  @default(false)
   canSellCars  Boolean  @default(true)
+  starCredits  Int      @default(0)
   avatarUrl    String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @default(now()) @updatedAt
@@ -288,6 +289,8 @@ model FeeConfig {
   featuredBoost14DayNaira    Int      @default(12000)
   verifiedAgentAnnualNaira   Int      @default(10000)
   referralBountyNaira        Int      @default(1000)
+  starCreditsPerNaira        Float    @default(0.01)
+  starCreditsPerPremiumListing Int    @default(500)
   fairPriceTolerancePercent  Float    @default(10.0)
   stampDutyPercent           Float    @default(0.78)
   firstAgreementFreePerLandlord Boolean @default(true)
@@ -401,8 +404,12 @@ model Deal {
   buyer       User            @relation("BuyerDeals", fields: [buyerId], references: [id])
   sellerId    String
   seller      User            @relation("SellerDeals", fields: [sellerId], references: [id])
-  agreedPrice Int
-  completedAt DateTime?
+  agreedPrice        Int
+  paymentMethod      String?
+  paymentRef         String?
+  paidAt             DateTime?
+  starCreditsAwarded Int             @default(0)
+  completedAt        DateTime?
   cancelledAt DateTime?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @default(now()) @updatedAt
@@ -411,6 +418,33 @@ model Deal {
   @@index([buyerId, status])
   @@index([sellerId, status])
   @@index([listingId])
+}
+
+model Wallet {
+  id           String   @id @default(cuid())
+  userId       String
+  provider     String
+  balanceNaira Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  @@unique([userId, provider])
+  @@index([userId])
+}
+
+model WithdrawalRequest {
+  id            String   @id @default(cuid())
+  userId        String
+  provider      String
+  amountNaira   Int
+  bankName      String
+  accountNumber String
+  accountName   String
+  status        String   @default("PENDING")
+  reference     String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
 }
 
 // ---------------------------------------------------------------------

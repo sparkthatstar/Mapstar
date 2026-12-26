@@ -1111,11 +1111,6 @@ export default function MapView({
                   )
                 })()}
 
-                {activeLodge.physicallyVerified && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/80 dark:border-amber-800/70 px-1.5 py-0.5 text-[9px] font-bold dark:text-amber-300 uppercase">
-                    <ShieldCheck className="h-3 w-3 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Verified
-                  </span>
-                )}
                 {activeLodge.featured && (
                   <span className="rounded-md bg-yellow-100/90 text-yellow-900 border border-yellow-300 px-1.5 py-0.5 text-[9px] font-bold uppercase">
                     ⭐ Featured

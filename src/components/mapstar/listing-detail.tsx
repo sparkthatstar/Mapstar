@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import {
   Star, Shield, ShieldCheck, Video, Camera, Droplet, Zap, Toilet, Wifi, Car, Sparkles,
   Home, MapPin, FileText, Calendar, CheckCircle2, AlertCircle, Building2, Navigation,
   ChevronLeft, ChevronRight, Bookmark, MessageSquare, Tag, Package, Truck, Gavel, Clock, Loader2,
+  Maximize2, Minimize2,
 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
@@ -47,6 +48,8 @@ interface ListingDetailProps {
 
 export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller, onViewSellerProfile, onStartDeal, currentUser, onBidPlaced, onRequireAuth }: ListingDetailProps) {
   const [activeMediaIdx, setActiveMediaIdx] = useState(0)
+  const [fullscreenMedia, setFullscreenMedia] = useState(false)
+  const touchStartXRef = useRef<number | null>(null)
   const [bidAmount, setBidAmount] = useState('')
   const [placingBid, setPlacingBid] = useState(false)
 
@@ -109,16 +112,23 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 
   const currentMedia = mediaItems[activeMediaIdx] || mediaItems[0]
 
+  const isAgentCategory = category === 'REAL_ESTATE' || category === 'CARS'
+  const contactButtonLabel = isAgentCategory ? 'Message Agent' : 'Message Seller'
+
   // Status text only — houses are not color-coded by status.
   const statusColor =
     'bg-[#EAF0FE] text-[#2A54BF] border border-[#DCE7F7] dark:bg-[#16233A] dark:text-[#6E9BF8] dark:border-[#223250]'
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[92vh] p-0 overflow-hidden bg-white dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl transition-colors [&>button]:z-30 [&>button]:bg-black/50 [&>button]:hover:bg-black/75 [&>button]:text-white [&>button]:p-1.5 [&>button]:rounded-full [&>button]:shadow-md">
         <ScrollArea className="max-h-[92vh]">
           {/* Unified Photo & Video walkthrough carousel / Header Banner */}
-          <div className="relative h-64 sm:h-76 bg-black border-b border-[#DCE7F7] dark:border-[#223250] overflow-hidden flex items-center justify-center group">
+          <div
+            onClick={() => mediaItems.length > 0 && setFullscreenMedia(true)}
+            className="relative h-64 sm:h-76 bg-black border-b border-[#DCE7F7] dark:border-[#223250] overflow-hidden flex items-center justify-center group cursor-pointer"
+          >
             {mediaItems.length > 0 ? (
               <>
                 {currentMedia.type === 'video' ? (
@@ -144,6 +154,19 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     className="w-full h-full object-cover transition-all duration-300"
                   />
                 )}
+
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setFullscreenMedia(true)
+                  }}
+                  className="absolute bottom-3 right-3 h-8 px-2.5 rounded-full bg-black/65 hover:bg-black/85 text-white text-[11px] font-semibold flex items-center gap-1 backdrop-blur-md z-20 cursor-pointer"
+                  title="View full screen"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                  <span>Full Screen</span>
+                </button>
 
                 {/* Left & Right Carousel Controls */}
                 {mediaItems.length > 1 && (
@@ -263,11 +286,6 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 
             {/* Badges */}
             <div className="flex flex-wrap gap-1.5 mb-5">
-              {listing.physicallyVerified && (
-                <Badge variant="outline" className="gap-1 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:bg-[#16233A] dark:text-[#6E9BF8]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Physically verified
-                </Badge>
-              )}
               {listing.fairPriceBadge && (
                 <Badge variant="outline" className="gap-1 border-[#DCE7F7] bg-[#EAF0FE] text-[#2A54BF] dark:border-[#223250] dark:bg-[#16233A] dark:text-[#6E9BF8]">
                   <Sparkles className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Fair Price Certified
@@ -466,23 +484,13 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             )}
 
             {/* Availability */}
-            <section className="mb-6 grid grid-cols-2 gap-3">
+            <section className="mb-6">
               <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-3.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-1 flex items-center gap-1">
                   <Calendar className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Available from
                 </div>
                 <div className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">
                   {new Date(listing.availableFrom).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </div>
-              </div>
-              <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-3.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-1 flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Verification Status
-                </div>
-                <div className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">
-                  {listing.lastVerifiedAt
-                    ? `Verified ${new Date(listing.lastVerifiedAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}`
-                    : 'Pending physical verification'}
                 </div>
               </div>
             </section>
@@ -496,7 +504,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 disabled={listing.status === 'RECENTLY_LET'}
               >
                 <MessageSquare className="h-4 w-4" />
-                <span>{listing.category === 'CARS' ? 'Message Seller' : 'Message Agent'}</span>
+                <span>{contactButtonLabel}</span>
               </Button>
               <a
                 href={`https://www.google.com/maps/dir/?api=1&destination=${listing.latitude},${listing.longitude}&travelmode=driving`}
@@ -535,9 +543,9 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             </div>
             <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#2E4A68] dark:text-[#7F9CC4]">
               <span>
-                {listing.category === 'CARS'
-                  ? `Seller: ${listing.sellerName || 'Mapstar Seller'}`
-                  : `Agent: ${listing.sellerName || 'Mapstar Agent'}`}
+                {isAgentCategory
+                  ? `Agent: ${listing.sellerName || 'Mapstar Agent'}`
+                  : `Seller: ${listing.sellerName || 'Mapstar Seller'}`}
               </span>
               {listing.rating !== null && listing.rating !== undefined && (
                 <span className="inline-flex items-center gap-0.5 font-semibold text-[#2A54BF] dark:text-[#6E9BF8]">
@@ -559,6 +567,85 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
         </ScrollArea>
       </DialogContent>
     </Dialog>
+
+    {/* Fullscreen Media Lightbox with Swipe & Contract Button */}
+    {fullscreenMedia && mediaItems.length > 0 && (
+      <div
+        className="fixed inset-0 z-[120] bg-black/95 flex items-center justify-center select-none"
+        onTouchStart={(e) => {
+          touchStartXRef.current = e.touches[0]?.clientX ?? null
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartXRef.current === null) return
+          const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current
+          const diff = endX - touchStartXRef.current
+          if (Math.abs(diff) > 45 && mediaItems.length > 1) {
+            if (diff < 0) {
+              setActiveMediaIdx((prev) => (prev < mediaItems.length - 1 ? prev + 1 : 0))
+            } else {
+              setActiveMediaIdx((prev) => (prev > 0 ? prev - 1 : mediaItems.length - 1))
+            }
+          }
+          touchStartXRef.current = null
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setFullscreenMedia(false)}
+          className="absolute top-4 right-4 z-30 h-10 px-3.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 backdrop-blur-md cursor-pointer"
+          title="Contract media"
+        >
+          <Minimize2 className="h-4 w-4" />
+          <span>Contract</span>
+        </button>
+
+        <div className="absolute top-4 left-4 z-30 px-3 py-1.5 rounded-full bg-white/10 text-white text-xs font-mono">
+          {activeMediaIdx + 1} / {mediaItems.length}
+        </div>
+
+        {mediaItems.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={() => setActiveMediaIdx((prev) => (prev > 0 ? prev - 1 : mediaItems.length - 1))}
+              className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-30 h-11 w-11 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer"
+              title="Previous"
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMediaIdx((prev) => (prev < mediaItems.length - 1 ? prev + 1 : 0))}
+              className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-30 h-11 w-11 rounded-full bg-white/15 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer"
+              title="Next"
+            >
+              <ChevronRight className="h-6 w-6" />
+            </button>
+          </>
+        )}
+
+        <div className="w-full h-full flex items-center justify-center p-4 sm:p-12">
+          {currentMedia?.type === 'video' ? (
+            <video
+              key={`fs-${currentMedia.url}`}
+              src={currentMedia.url}
+              controls
+              autoPlay
+              playsInline
+              className="max-w-full max-h-full object-contain rounded-lg"
+            />
+          ) : (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={currentMedia?.url}
+              alt={`${listing.title} fullscreen`}
+              className="max-w-full max-h-full object-contain rounded-lg"
+            />
+          )}
+        </div>
+      </div>
+    )}
+    </>
   )
 }
 

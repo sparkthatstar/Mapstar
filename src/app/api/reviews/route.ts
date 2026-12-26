@@ -119,6 +119,14 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    const MAPSTAR_METHODS = new Set(['FLUTTERWAVE', 'PAYSTACK', 'ESCROW'])
+    if (!deal.paymentMethod || !MAPSTAR_METHODS.has(deal.paymentMethod)) {
+      return NextResponse.json(
+        { error: 'Verified reviews are only available for deals transacted through Mapstar (Direct Purchase or Escrow).' },
+        { status: 403 }
+      )
+    }
+
     const isBuyer = deal.buyerId === user.id
     const isSeller = deal.sellerId === user.id
     if (!isBuyer && !isSeller) {

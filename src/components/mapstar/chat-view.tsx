@@ -68,6 +68,7 @@ import {
 } from '@/components/ui/dialog'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import UserProfileDialog, { UserProfileData } from '@/components/mapstar/user-profile-dialog'
+import PinnedDealBanner from '@/components/mapstar/pinned-deal-banner'
 import EmojiPicker from '@/components/mapstar/emoji-picker'
 import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
 import GroupChatWorkspace from '@/components/mapstar/group-chat-workspace'
@@ -3278,6 +3279,22 @@ export default function ChatView({
                     </button>
                   )}
                 </div>
+              )}
+
+              {activeTab === 'dms' && activeDM && user && (
+                <PinnedDealBanner
+                  currentUserId={user.id}
+                  currentUserRole={user.role}
+                  otherUserId={
+                    activeDM.otherUserId ||
+                    activeDM.channelId
+                      ?.replace('dm-', '')
+                      .split('__')
+                      .find((p: string) => p !== user.id)
+                  }
+                  listingId={activeDM.listingId}
+                  onOpenListingDetail={onOpenListingDetail}
+                />
               )}
 
               {/* Admin DM Surveillance Context Banner */}

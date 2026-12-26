@@ -44,6 +44,7 @@ import {
 import { toast } from 'sonner'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
+import WalletDashboard from '@/components/mapstar/wallet-dashboard'
 
 interface MeViewProps {
   user: AuthedUser | null
@@ -89,6 +90,9 @@ export default function MeView({
   const [submittingReview, setSubmittingReview] = useState(false)
   const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
   const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
+  const [starCredits, setStarCredits] = useState(0)
+  const [starCreditsCost, setStarCreditsCost] = useState(500)
+  const [redeemingId, setRedeemingId] = useState<string | null>(null)
 
   const fetchMyAppeals = useCallback(async () => {
     setLoadingAppeals(true)
@@ -181,6 +185,29 @@ export default function MeView({
       fetchPhonePrivacy()
     }
   }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals, fetchPhonePrivacy])
+
+  async function handleRedeemPremium(listingId: string) {
+    setRedeemingId(listingId)
+    try {
+      const res = await fetch('/api/wallets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'redeem_premium', listingId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.ok) {
+        toast.success(data.message || 'Upgraded to Premium Listing!')
+        if (typeof data.starCredits === 'number') setStarCredits(data.starCredits)
+        setMyListings((prev) => prev.map((l) => (l.id === listingId ? { ...l, featured: true } : l)))
+      } else {
+        toast.error(data.error || 'Could not redeem Star Credits')
+      }
+    } catch {
+      toast.error('Network error while redeeming Star Credits')
+    } finally {
+      setRedeemingId(null)
+    }
+  }
 
   async function handleDelist(listingId: string) {
     setDelistingId(listingId)
@@ -397,6 +424,9 @@ export default function MeView({
     (user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED')
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
 
+  const isAgentOrAdmin =
+    user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED' || user.role === 'AGENT'
+
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#F8FAFC] dark:bg-[#080F1C]">
       <div className="max-w-2xl mx-auto space-y-6">
@@ -430,11 +460,23 @@ export default function MeView({
           </div>
         )}
 
-        {/* Profile Card */}
-        <div className="relative overflow-hidden bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+        {/* Wallet Dashboard (Prominent for Agents & Admin) */}
+        {isAgentOrAdmin && (
+          <WalletDashboard
+            scope={user.role === 'ADMIN' ? 'super' : 'user'}
+            title={user.role === 'ADMIN' ? 'Super Wallet Balance' : 'Total Wallet Balance'}
+            onWalletLoaded={({ starCredits: sc, starCreditsPerPremiumListing: cost }) => {
+              setStarCredits(sc)
+              setStarCreditsCost(cost)
+            }}
+          />
+        )}
+
+        {/* Profile Card (Minimized for Agents & Admin so Wallet space takes priority) */}
+        <div className={`relative overflow-hidden bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl ${isAgentOrAdmin ? 'p-4 sm:p-5' : 'p-6 sm:p-8'}`}>
           <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#C9A227]/80 to-transparent" />
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
-            <div className="h-20 w-20 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white text-2xl font-bold shadow-lg shadow-[#3B6FE0]/25 ring-2 ring-[#C9A227]/45 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1322] border border-[#E4C35A]/40 shrink-0">
+          <div className={`flex ${isAgentOrAdmin ? 'items-center gap-3.5' : 'flex-col sm:flex-row items-center sm:items-start gap-5'}`}>
+            <div className={`${isAgentOrAdmin ? 'h-12 w-12 rounded-xl text-lg' : 'h-20 w-20 rounded-2xl text-2xl'} bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white font-bold shadow-lg shadow-[#3B6FE0]/25 ring-2 ring-[#C9A227]/45 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1322] border border-[#E4C35A]/40 shrink-0`}>
               {(user.fullName || user.email || '?').charAt(0).toUpperCase()}
             </div>
 
@@ -820,25 +862,50 @@ export default function MeView({
                       </p>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                      {item.city}{item.state ? `, ${item.state}` : ''} · ₦{Number(item.price || 0).toLocaleString()}
+                      {item.city}{item.state ? `, ${item.state}` : ''} · ₦{Number(item.price || item.annualRent || 0).toLocaleString()}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={delistingId === item.id}
-                    onClick={() => handleDelist(item.id)}
-                    className="h-8 px-2.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-xl shrink-0"
-                  >
-                    {delistingId === item.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {item.featured ? (
+                      <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px]">
+                        ★ Premium
+                      </Badge>
                     ) : (
-                      <>
-                        <Trash2 className="h-3.5 w-3.5 mr-1" /> Delist
-                      </>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={redeemingId === item.id || starCredits < starCreditsCost}
+                        onClick={() => handleRedeemPremium(item.id)}
+                        title={`Redeem ${starCreditsCost} Star Credits for Premium Listing`}
+                        className="h-8 px-2.5 text-[11px] text-amber-700 border-amber-300 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-800/60 rounded-xl cursor-pointer"
+                      >
+                        {redeemingId === item.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <>
+                            <Sparkles className="h-3 w-3 mr-1" /> Boost ({starCreditsCost} pts)
+                          </>
+                        )}
+                      </Button>
                     )}
-                  </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={delistingId === item.id}
+                      onClick={() => handleDelist(item.id)}
+                      className="h-8 px-2.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-xl shrink-0"
+                    >
+                      {delistingId === item.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <>
+                          <Trash2 className="h-3.5 w-3.5 mr-1" /> Delist
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -876,7 +943,7 @@ export default function MeView({
                         {deal.category === 'CARS' ? 'Vehicle' : deal.category === 'REAL_ESTATE' ? 'Property' : 'Marketplace Item'} · Status: {deal.status}
                       </p>
                     </div>
-                    {isBuyer && deal.status === 'COMPLETED' && !alreadyReviewed && (
+                    {isBuyer && deal.status === 'DEAL_COMPLETED' && ['FLUTTERWAVE', 'PAYSTACK', 'ESCROW'].includes(deal.paymentMethod) && !alreadyReviewed && (
                       <Button
                         type="button"
                         size="sm"

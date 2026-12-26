@@ -1588,7 +1588,7 @@ export default function Home() {
         }}
         isSaved={selected ? savedListingIds.includes(selected.id) : false}
         onToggleSave={toggleSaveListing}
-        onMessageSeller={(listing) => {
+        onMessageSeller={async (listing) => {
           if (!user) {
             setAuthMode('login')
             setAuthOpen(true)
@@ -1603,21 +1603,33 @@ export default function Home() {
             toast.info('This is your own listing.')
             return
           }
+          // Stage 1 (Negotiation): Create or reuse active deal so it is pinned in the DM
+          fetch('/api/deals', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'CREATE', listingId: listing.id }),
+          }).catch(() => {})
+          const isAgentCat =
+            normalizeCategory(listing.category) === 'REAL_ESTATE' ||
+            normalizeCategory(listing.category) === 'CARS'
           setDetailOpen(false)
           setPendingDirectMessage({
             targetUserId: listing.sellerId,
-            targetName: listing.sellerName || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'Property Agent' : 'Seller'),
-            targetRole: (listing.sellerRole as any) || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'AGENT' : 'MEMBER'),
+            targetName: listing.sellerName || (isAgentCat ? 'Agent' : 'Seller'),
+            targetRole: (listing.sellerRole as any) || (isAgentCat ? 'AGENT' : 'MEMBER'),
             listing,
           })
           setBottomTab('chat')
         }}
         onViewSellerProfile={(listing) => {
           if (!listing.sellerId) return
+          const isAgentCat =
+            normalizeCategory(listing.category) === 'REAL_ESTATE' ||
+            normalizeCategory(listing.category) === 'CARS'
           setSellerProfileUser({
             id: listing.sellerId,
-            fullName: listing.sellerName || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'Property Agent' : 'Seller'),
-            role: listing.sellerRole || (normalizeCategory(listing.category) === 'REAL_ESTATE' ? 'AGENT' : 'MEMBER'),
+            fullName: listing.sellerName || (isAgentCat ? 'Agent' : 'Seller'),
+            role: listing.sellerRole || (isAgentCat ? 'AGENT' : 'MEMBER'),
           })
           setSellerProfileOpen(true)
         }}
@@ -1626,6 +1638,10 @@ export default function Home() {
             setAuthMode('login')
             setAuthOpen(true)
             toast.info('Please sign in to start a deal.')
+            return
+          }
+          if (!listing.sellerId) {
+            toast.error('Seller contact information is unavailable for this listing.')
             return
           }
           if (listing.sellerId === user.id) {
@@ -1643,13 +1659,18 @@ export default function Home() {
               toast.error(data.error || 'Could not start deal')
               return
             }
-            toast.success(
-              data.existing
-                ? 'You already have an active deal for this listing. View it in Me Ã¢â€ â€™ My Deals.'
-                : 'Deal initiated! Track progress and submit a review after completion in Me Ã¢â€ â€™ My Deals.'
-            )
+            const isAgentCat =
+              normalizeCategory(listing.category) === 'REAL_ESTATE' ||
+              normalizeCategory(listing.category) === 'CARS'
+            toast.success('Deal started in Negotiation! Pinned to your chat.')
             setDetailOpen(false)
-            setBottomTab('me')
+            setPendingDirectMessage({
+              targetUserId: listing.sellerId,
+              targetName: listing.sellerName || (isAgentCat ? 'Agent' : 'Seller'),
+              targetRole: (listing.sellerRole as any) || (isAgentCat ? 'AGENT' : 'MEMBER'),
+              listing,
+            })
+            setBottomTab('chat')
           } catch {
             toast.error('Network error while starting deal')
           }

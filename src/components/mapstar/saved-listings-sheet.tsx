@@ -186,11 +186,6 @@ export default function SavedListingsSheet({
               <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-[#EAF0FE] dark:bg-[#16233A] text-[#2A54BF] dark:text-[#6E9BF8]">
                 {typeLabel}
               </span>
-              {listing.grade && (
-                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-                  {listing.grade}
-                </span>
-              )}
               {sold && <SoldBadge />}
             </div>
           </div>

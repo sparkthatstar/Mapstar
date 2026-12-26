@@ -1,0 +1,496 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import {
+  Handshake,
+  XCircle,
+  ShoppingBag,
+  CheckCircle2,
+  Star,
+  CreditCard,
+  Shield,
+  Building2,
+  AlertTriangle,
+  Loader2,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
+import { toast } from 'sonner'
+
+interface PinnedDealBannerProps {
+  currentUserId: string
+  currentUserRole?: string
+  otherUserId?: string
+  listingId?: string
+  onOpenListingDetail?: (listingId: string) => void
+}
+
+const MAPSTAR_METHODS = new Set(['FLUTTERWAVE', 'PAYSTACK', 'ESCROW'])
+
+export default function PinnedDealBanner({
+  currentUserId,
+  currentUserRole,
+  otherUserId,
+  listingId,
+}: PinnedDealBannerProps) {
+  const [deal, setDeal] = useState<any | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [purchaseOpen, setPurchaseOpen] = useState(false)
+  const [delistPromptOpen, setDelistPromptOpen] = useState(false)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [reviewRating, setReviewRating] = useState(5)
+  const [reviewComment, setReviewComment] = useState('')
+
+  const loadMatchingDeal = useCallback(async () => {
+    if (!currentUserId || !otherUserId) {
+      setDeal(null)
+      return
+    }
+    try {
+      const res = await fetch('/api/deals')
+      if (!res.ok) return
+      const data = await res.json()
+      const deals: any[] = data.deals || []
+      const match = deals.find((d) => {
+        if (d.status === 'CANCELLED') return false
+        const samePair =
+          (d.buyerId === currentUserId && d.sellerId === otherUserId) ||
+          (d.sellerId === currentUserId && d.buyerId === otherUserId)
+        if (!samePair) return false
+        if (listingId && d.listingId === listingId) return true
+        return true
+      })
+      setDeal(match || null)
+    } catch {}
+  }, [currentUserId, otherUserId, listingId])
+
+  useEffect(() => {
+    loadMatchingDeal()
+  }, [loadMatchingDeal])
+
+  if (!deal) return null
+
+  const isBuyer = deal.buyerId === currentUserId
+  const isSeller = deal.sellerId === currentUserId || currentUserRole === 'ADMIN'
+  const listingTitle =
+    deal.listing?.property?.title ||
+    deal.listing?.details?.title ||
+    'Marketplace Deal'
+  const isPaid = Boolean(deal.paidAt)
+  const isCompleted = deal.status === 'DEAL_COMPLETED'
+  const isMapstarPaid = Boolean(deal.paymentMethod && MAPSTAR_METHODS.has(deal.paymentMethod))
+  const alreadyReviewed = Array.isArray(deal.reviews)
+    ? deal.reviews.some((r: any) => r.authorId === currentUserId)
+    : false
+
+  const stageNumber = isCompleted ? 3 : isPaid || deal.status === 'INSPECTION_COMPLETED' ? 2 : 1
+  const stageLabel =
+    stageNumber === 1 ? '1 · Negotiation' : stageNumber === 2 ? '2 · Purchase' : '3 · Finalised'
+
+  async function handleCancelDeal() {
+    setBusy(true)
+    try {
+      const res = await fetch('/api/deals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'CANCEL', dealId: deal.id }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Could not cancel deal')
+      toast.success('Deal cancelled and unpinned.')
+      setDeal(null)
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to cancel deal')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleFlutterwavePurchase() {
+    setBusy(true)
+    try {
+      const initRes = await fetch('/api/payments/flutterwave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'initialize', dealId: deal.id }),
+      })
+      const initData = await initRes.json()
+      if (!initRes.ok) throw new Error(initData.error || 'Flutterwave init failed')
+
+      if (initData.mode === 'live' && initData.paymentLink) {
+        window.open(initData.paymentLink, '_blank', 'noopener,noreferrer')
+        toast.info('Complete payment in the Flutterwave window, then refresh or verify.')
+        setPurchaseOpen(false)
+        return
+      }
+
+      // Sandbox / test checkout verification
+      const verifyRes = await fetch('/api/payments/flutterwave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          dealId: deal.id,
+          txRef: initData.txRef,
+        }),
+      })
+      const verifyData = await verifyRes.json()
+      if (!verifyRes.ok) throw new Error(verifyData.error || 'Payment verification failed')
+      toast.success(verifyData.message || 'Flutterwave payment completed!')
+      setPurchaseOpen(false)
+      await loadMatchingDeal()
+    } catch (err: any) {
+      toast.error(err?.message || 'Flutterwave payment failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleBankTransfer() {
+    setBusy(true)
+    try {
+      const res = await fetch('/api/deals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'RECORD_BANK_TRANSFER', dealId: deal.id }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to record bank transfer')
+      toast.info(data.message)
+      setPurchaseOpen(false)
+      await loadMatchingDeal()
+    } catch (err: any) {
+      toast.error(err?.message || 'Error recording transfer')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleFinaliseDeal() {
+    setBusy(true)
+    try {
+      const res = await fetch('/api/deals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'ADVANCE',
+          dealId: deal.id,
+          nextStatus: 'DEAL_COMPLETED',
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Could not finalise deal')
+      toast.success('Deal finalised!')
+      await loadMatchingDeal()
+      if (isSeller) {
+        setDelistPromptOpen(true)
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to finalise deal')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleDelistListing() {
+    setBusy(true)
+    try {
+      const res = await fetch(`/api/listings?listingId=${encodeURIComponent(deal.listingId)}`, {
+        method: 'DELETE',
+      })
+      if (!res.ok) throw new Error('Could not delist listing')
+      toast.success('Listing has been delisted.')
+      setDelistPromptOpen(false)
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to delist listing')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSubmitReview(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dealId: deal.id,
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to submit review')
+      toast.success('Verified review submitted!')
+      setReviewOpen(false)
+      setReviewComment('')
+      await loadMatchingDeal()
+    } catch (err: any) {
+      toast.error(err?.message || 'Review submission failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="px-4 py-2.5 bg-[#EAF0FE]/90 dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 min-w-0">
+          <Handshake className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-bold text-[#0F1B2D] dark:text-[#EAF2FF] truncate max-w-[180px] sm:max-w-[260px]">
+                {listingTitle}
+              </span>
+              <Badge className="bg-[#3B6FE0] text-white text-[10px] px-2 py-0">
+                {stageLabel}
+              </Badge>
+              <span className="font-mono font-bold text-[#2A54BF] dark:text-[#7FA8FF]">
+                ₦{Number(deal.agreedPrice || 0).toLocaleString()}
+              </span>
+              {deal.paymentMethod && (
+                <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                  {deal.paymentMethod === 'BANK_TRANSFER' ? 'Bank Transfer (Unverified)' : deal.paymentMethod}
+                </Badge>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!isCompleted && isBuyer && !isPaid && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => setPurchaseOpen(true)}
+              className="h-7 px-2.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg cursor-pointer"
+            >
+              <ShoppingBag className="h-3 w-3 mr-1" /> Purchase
+            </Button>
+          )}
+
+          {!isCompleted && isSeller && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={handleFinaliseDeal}
+              className="h-7 px-2.5 text-[11px] font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-lg cursor-pointer"
+            >
+              <CheckCircle2 className="h-3 w-3 mr-1" /> Finalise Deal
+            </Button>
+          )}
+
+          {isCompleted && isBuyer && isMapstarPaid && !alreadyReviewed && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setReviewOpen(true)}
+              className="h-7 px-2.5 text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg cursor-pointer"
+            >
+              <Star className="h-3 w-3 mr-1" /> Leave Review
+            </Button>
+          )}
+
+          {isCompleted && isBuyer && !isMapstarPaid && (
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+              Off-platform transfer (reviews unavailable)
+            </span>
+          )}
+
+          {!isCompleted && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={handleCancelDeal}
+              className="h-7 px-2 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
+            >
+              <XCircle className="h-3 w-3 mr-1" /> Cancel Deal
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Stage 2: Purchase Payment Options Modal */}
+      <Dialog open={purchaseOpen} onOpenChange={setPurchaseOpen}>
+        <DialogContent className="max-w-md bg-white dark:bg-[#0B1322] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base font-extrabold">Choose Payment Method</DialogTitle>
+            <DialogDescription className="text-xs">
+              {listingTitle} · ₦{Number(deal.agreedPrice || 0).toLocaleString()}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 mt-2">
+            {/* 1. Direct Purchase */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#5F7291]">
+                Direct Purchase (Earns Star Credits &amp; Verified Reviews)
+              </div>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={handleFlutterwavePurchase}
+                className="w-full justify-between h-11 bg-[#F5A623] hover:bg-[#E09416] text-slate-950 font-bold rounded-xl cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <CreditCard className="h-4 w-4" /> Pay with Flutterwave
+                </span>
+                <span className="text-[10px] bg-black/15 px-2 py-0.5 rounded-full">Active</span>
+              </Button>
+              <Button
+                type="button"
+                disabled
+                variant="outline"
+                className="w-full justify-between h-10 rounded-xl opacity-60"
+              >
+                <span className="flex items-center gap-2">
+                  <CreditCard className="h-4 w-4" /> Paystack
+                </span>
+                <Badge variant="outline" className="text-[10px]">Coming Soon</Badge>
+              </Button>
+            </div>
+
+            {/* 2. Escrow Protected Purchase */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#5F7291]">
+                Escrow Protected Purchase
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" disabled variant="outline" className="justify-between h-10 rounded-xl opacity-60 text-xs">
+                  <span className="flex items-center gap-1.5"><Shield className="h-3.5 w-3.5" /> EscrowPay</span>
+                  <span className="text-[9px]">Soon</span>
+                </Button>
+                <Button type="button" disabled variant="outline" className="justify-between h-10 rounded-xl opacity-60 text-xs">
+                  <span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" /> KetaPay</span>
+                  <span className="text-[9px]">Soon</span>
+                </Button>
+              </div>
+              <p className="text-[10px] text-[#5F7291]">More escrow providers coming soon.</p>
+            </div>
+
+            {/* 3. Direct Bank Transfer */}
+            <div className="p-3 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 space-y-2">
+              <div className="flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+                <div>
+                  <div className="font-bold">Direct Bank Transfer to Seller&apos;s Account</div>
+                  <p className="text-[11px] opacity-90 mt-0.5">
+                    Note: Mapstar can neither account for nor verify this purchase. Star Credits and verified reviews are not available for direct bank transfers.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={handleBankTransfer}
+                className="w-full h-9 text-xs font-semibold rounded-xl cursor-pointer"
+              >
+                <Building2 className="h-3.5 w-3.5 mr-1.5" /> Record Direct Bank Transfer
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Stage 3: Delist Listing Prompt after Finalising Deal */}
+      <Dialog open={delistPromptOpen} onOpenChange={setDelistPromptOpen}>
+        <DialogContent className="max-w-sm bg-white dark:bg-[#0B1322] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">Delist Listing?</DialogTitle>
+            <DialogDescription className="text-xs">
+              This deal has been finalised. Would you like to remove &ldquo;{listingTitle}&rdquo; from public listings now?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 mt-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDelistPromptOpen(false)}
+              className="flex-1 h-9 text-xs rounded-xl cursor-pointer"
+            >
+              Keep Listed
+            </Button>
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={handleDelistListing}
+              className="flex-1 h-9 text-xs bg-rose-600 hover:bg-rose-700 text-white rounded-xl cursor-pointer"
+            >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Trash2 className="h-3.5 w-3.5 mr-1" /> Yes, Delist</>}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Stage 3: Verified Review Modal (Mapstar transactions only) */}
+      <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+        <DialogContent className="max-w-md bg-white dark:bg-[#0B1322] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">Leave Verified Review</DialogTitle>
+            <DialogDescription className="text-xs">{listingTitle}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSubmitReview} className="space-y-4 mt-2">
+            <div>
+              <Label className="text-xs font-semibold">Rating</Label>
+              <div className="flex items-center gap-1.5 mt-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <Star
+                      className={`h-5 w-5 ${
+                        star <= reviewRating ? 'text-amber-400 fill-amber-400' : 'text-slate-300 dark:text-slate-600'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="deal-review-comment" className="text-xs font-semibold">
+                Comment (min 5 characters)
+              </Label>
+              <Textarea
+                id="deal-review-comment"
+                required
+                minLength={5}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Share your experience with this transaction..."
+                className="mt-1 text-xs rounded-xl min-h-[80px]"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={busy}
+              className="w-full h-10 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Submit Verified Review'}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}

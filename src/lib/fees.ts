@@ -23,6 +23,8 @@ export const DEFAULT_FEES = {
   stampDutyPercent: 0.78,
   firstAgreementFreePerLandlord: true,
   firstTimeLandlordListingCap: 2,
+  starCreditsPerNaira: 0.01,
+  starCreditsPerPremiumListing: 500,
 } as const
 
 export type FeeConfig = typeof DEFAULT_FEES
@@ -46,6 +48,8 @@ export async function getFeeConfig(): Promise<FeeConfig> {
       stampDutyPercent: row.stampDutyPercent,
       firstAgreementFreePerLandlord: row.firstAgreementFreePerLandlord,
       firstTimeLandlordListingCap: row.firstTimeLandlordListingCap,
+      starCreditsPerNaira: (row as any).starCreditsPerNaira ?? DEFAULT_FEES.starCreditsPerNaira,
+      starCreditsPerPremiumListing: (row as any).starCreditsPerPremiumListing ?? DEFAULT_FEES.starCreditsPerPremiumListing,
     }
   } catch {
     return { ...DEFAULT_FEES }
