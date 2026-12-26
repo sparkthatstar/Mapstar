@@ -33,3 +33,5 @@ Thumbs.db
 *.jks
 *.keystore
 keystore.properties
+
+.next-stale-*/
