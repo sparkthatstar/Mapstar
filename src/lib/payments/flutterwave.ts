@@ -244,6 +244,12 @@ export interface FlutterwaveTransaction {
   amount: number
   currency: string
   createdAt: string | null
+  // Provider fee fields (present on verified transactions): what Flutterwave
+  // itself collected, recorded for admin cost tracking.
+  appFee: number | null
+  chargedAmount: number | null
+  merchantFee: number | null
+  paymentType: string | null
 }
 
 function normalizeTransaction(data: any): FlutterwaveTransaction {
@@ -259,6 +265,10 @@ function normalizeTransaction(data: any): FlutterwaveTransaction {
   if (!id || !txRef || !status || !currency || !Number.isFinite(amount)) {
     throw new FlutterwaveError('Flutterwave returned an incomplete transaction record', 502, false)
   }
+  const numOrNull = (v: any) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? n : null
+  }
   return {
     id,
     txRef,
@@ -266,6 +276,10 @@ function normalizeTransaction(data: any): FlutterwaveTransaction {
     amount,
     currency,
     createdAt: typeof data.created_at === 'string' ? data.created_at : null,
+    appFee: numOrNull(data.app_fee),
+    chargedAmount: numOrNull(data.charged_amount),
+    merchantFee: numOrNull(data.merchant_fee),
+    paymentType: typeof data.payment_type === 'string' ? data.payment_type : null,
   }
 }
 

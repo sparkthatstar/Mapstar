@@ -37,6 +37,7 @@ import {
   PauseCircle,
   Ban,
   XCircle,
+  CreditCard,
   Phone,
   PhoneCall,
   PhoneIncoming,
@@ -195,6 +196,7 @@ export default function StarPowerView({
   const [apiMgmt, setApiMgmt] = useState<any>(null)
   const [loadingApiMgmt, setLoadingApiMgmt] = useState(false)
   const [togglingTurn, setTogglingTurn] = useState(false)
+  const [togglingFw, setTogglingFw] = useState(false)
   const [confirmResetBilling, setConfirmResetBilling] = useState(false)
   const [resettingBilling, setResettingBilling] = useState(false)
   const billingPeriodGb = Number(apiMgmt?.bandwidthGbPeriod || 0)
@@ -251,6 +253,28 @@ export default function StarPowerView({
       toast.error('Failed to update TURN setting')
     } finally {
       setTogglingTurn(false)
+    }
+  }
+
+  async function handleToggleFlutterwave(next: boolean) {
+    setTogglingFw(true)
+    try {
+      const res = await fetch('/api/admin/api-management', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set-flutterwave-enabled', enabled: next }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        toast.success(next ? 'Flutterwave payments enabled globally' : 'Flutterwave disabled — new checkouts and refunds are blocked')
+        await fetchApiManagement()
+      } else {
+        toast.error(data.error || 'Failed to update Flutterwave setting')
+      }
+    } catch {
+      toast.error('Failed to update Flutterwave setting')
+    } finally {
+      setTogglingFw(false)
     }
   }
 
@@ -3820,6 +3844,81 @@ export default function StarPowerView({
                     <p className="text-[11px] text-slate-500">
                       Last changed by {apiMgmt.updatedBy || 'admin'} · {new Date(apiMgmt.updatedAt).toLocaleString()}
                     </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-5">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-4 w-4 text-emerald-400" />
+                  <h3 className="text-base font-bold text-white">Flutterwave Payments</h3>
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Globally enable or disable Flutterwave. When OFF, new checkouts and refund initiations are
+                  blocked; webhooks/callbacks for already-paid transactions still settle into escrow so funds
+                  are never stranded, and admin releases (internal bookkeeping) remain available.
+                </p>
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
+                  <div>
+                    <p className="text-sm font-bold text-white">Flutterwave API (global)</p>
+                    <p className="text-[11px] text-slate-400">
+                      {apiMgmt?.flutterwaveEnabled === false ? 'Disabled — new checkouts and refunds are blocked.' : 'Enabled — checkout and refunds are available.'}
+                    </p>
+                  </div>
+                  <Switch
+                    checked={!!apiMgmt?.flutterwaveEnabled}
+                    onCheckedChange={handleToggleFlutterwave}
+                    disabled={loadingApiMgmt || togglingFw || !apiMgmt}
+                    aria-label="Toggle Flutterwave payments globally"
+                    className="data-[state=checked]:bg-emerald-500"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5">
+                    <p className="font-bold text-slate-200">Configuration</p>
+                    <p className={apiMgmt?.flutterwaveConfigured ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.flutterwaveConfigured ? '✓' : '✗'} Secret key configured
+                    </p>
+                    <p className={apiMgmt?.flutterwaveWebhookConfigured ? 'text-emerald-400' : 'text-rose-400'}>
+                      {apiMgmt?.flutterwaveWebhookConfigured ? '✓' : '✗'} Webhook secret configured
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5">
+                    <p className="font-bold text-slate-200">Money tracked (held/released)</p>
+                    <p className="text-slate-300">Volume: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.totalVolumeNaira || 0)}</strong></p>
+                    <p className="text-slate-300">Flutterwave fees collected: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.flutterwaveFeesNaira || 0)}</strong></p>
+                    <p className="text-slate-300">Mapstar fees retained: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.platformFeesNaira || 0)}</strong></p>
+                    <p className="text-slate-300">Stamp duty collected: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.stampDutyNaira || 0)}</strong></p>
+                    <p className="text-slate-300">Caution still held: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.cautionHeldNaira || 0)}</strong></p>
+                    <p className="text-slate-300">Landlord receivable (held): <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.landlordReceivableNaira || 0)}</strong></p>
+                    <p className="text-slate-500">Successful {apiMgmt?.flutterwaveStats?.successfulCount ?? 0} · Refunded {apiMgmt?.flutterwaveStats?.refundedCount ?? 0} · Pending {apiMgmt?.flutterwaveStats?.pendingCount ?? 0}</p>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-slate-200">Recent transactions — cost breakdown</p>
+                  {(apiMgmt?.recentTransactions || []).length === 0 ? (
+                    <p className="text-[11px] text-slate-500">No Flutterwave transactions yet.</p>
+                  ) : (
+                    (apiMgmt.recentTransactions as any[]).map((t: any) => (
+                      <div key={t.id} className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-mono text-slate-300 truncate">{t.reference}</span>
+                          <Badge className="bg-slate-800 text-slate-300 text-[10px] shrink-0">{t.status}</Badge>
+                        </div>
+                        <p className="text-xs text-slate-300">
+                          {formatNaira(t.amountNaira || 0)}
+                          {t.paidAt ? ` · ${new Date(t.paidAt).toLocaleString()}` : ` · ${new Date(t.createdAt).toLocaleString()}`}
+                        </p>
+                        {t.breakdown && (
+                          <p className="text-[11px] text-slate-500 leading-relaxed">
+                            Rent {formatNaira(t.breakdown.annualRent || 0)} · Caution {formatNaira(t.breakdown.cautionFee || 0)} · Stamp duty {formatNaira(t.breakdown.stampDuty || 0)} · Member service {formatNaira(t.breakdown.memberServiceFee || 0)} · Agreement {formatNaira(t.breakdown.agreementFee || 0)} · Mapstar success {formatNaira(t.breakdown.successFee || 0)} · Landlord receives {formatNaira(t.breakdown.totalLandlordReceives || 0)}
+                            {t.breakdown.providerFees?.appFee != null && <> · Flutterwave fee {formatNaira(t.breakdown.providerFees.appFee)}</>}
+                            {t.providerTransactionId && <> · FW tx {t.providerTransactionId}</>}
+                          </p>
+                        )}
+                        <p className="text-[10px] text-slate-600">Deal {t.dealId} · Buyer {t.buyerId || '—'} · Seller {t.sellerId || '—'}</p>
+                      </div>
+                    ))
                   )}
                 </div>
               </div>

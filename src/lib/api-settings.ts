@@ -12,6 +12,7 @@ import { db } from './db'
  */
 export interface ApiSettings {
   turnEnabled: boolean
+  flutterwaveEnabled: boolean
   checkpointGb: number[]
   billingPeriodStart: string
   updatedAt: string
@@ -29,6 +30,7 @@ let cache: { settings: ApiSettings; expiresAt: number } | null = null
 function defaults(): ApiSettings {
   return {
     turnEnabled: true,
+    flutterwaveEnabled: true,
     checkpointGb: [...DEFAULT_CHECKPOINTS_GB],
     billingPeriodStart: '',
     updatedAt: '',
@@ -53,6 +55,7 @@ function sanitize(parsed: any): ApiSettings | null {
       : ''
   return {
     turnEnabled: parsed.turnEnabled !== false,
+    flutterwaveEnabled: parsed.flutterwaveEnabled !== false,
     checkpointGb: checkpoints.length ? checkpoints : [...DEFAULT_CHECKPOINTS_GB],
     billingPeriodStart,
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
@@ -78,13 +81,19 @@ export async function getApiSettings(force = false): Promise<ApiSettings> {
 }
 
 export async function setApiSettings(
-  patch: Partial<Pick<ApiSettings, 'turnEnabled' | 'checkpointGb' | 'billingPeriodStart'>>,
+  patch: Partial<
+    Pick<ApiSettings, 'turnEnabled' | 'flutterwaveEnabled' | 'checkpointGb' | 'billingPeriodStart'>
+  >,
   updatedBy: string
 ): Promise<ApiSettings> {
   const current = await getApiSettings(true).catch(() => defaults())
   const next: ApiSettings = {
     turnEnabled:
       patch.turnEnabled !== undefined ? Boolean(patch.turnEnabled) : current.turnEnabled,
+    flutterwaveEnabled:
+      patch.flutterwaveEnabled !== undefined
+        ? Boolean(patch.flutterwaveEnabled)
+        : current.flutterwaveEnabled,
     checkpointGb: patch.checkpointGb
       ? sanitize({ checkpointGb: patch.checkpointGb })?.checkpointGb ?? current.checkpointGb
       : current.checkpointGb,
@@ -106,6 +115,16 @@ export async function setApiSettings(
   })
   cache = { settings: next, expiresAt: Date.now() + CACHE_TTL_MS }
   return next
+}
+
+/** Global Flutterwave gate (Star Power → API Management). Fail-open: a
+ *  settings-read error leaves payments enabled rather than blocking
+ *  checkouts on a transient DB hiccup. Gates NEW checkout/refund initiation
+ *  only — webhook/callback settlement of already-paid transactions is
+ *  deliberately never gated, so funds can't strand mid-flight. */
+export async function isFlutterwaveEnabled(): Promise<boolean> {
+  const settings = await getApiSettings().catch(() => null)
+  return settings ? settings.flutterwaveEnabled : true
 }
 
 /** Record one TURN credential issuance (usage proxy until the Cloudflare

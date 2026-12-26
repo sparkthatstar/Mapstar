@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
 import { getAdminSession } from '@/lib/admin-auth'
+import { isFlutterwaveConfigured, isFlutterwaveWebhookConfigured } from '@/lib/payments/flutterwave'
 import { getUserSession } from '@/lib/user-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import {
@@ -85,9 +87,101 @@ export async function GET(req: NextRequest) {
     ? `Bandwidth checkpoint reached: ${Math.max(...crossedCheckpoints)} GB (${bandwidthGbPeriod.toFixed(2)} GB relayed this billing period)`
     : null
 
+  // Flutterwave money tracking: aggregates over the most recent 1000
+  // Flutterwave payments (held/released volume, Flutterwave's own app fees
+  // recorded at verification, Mapstar-retained fees, stamp duty, caution
+  // still held, landlord receivable) + latest transactions with the full
+  // stored cost breakdown per payment.
+  const paymentRows = await db.payment
+    .findMany({
+      where: { provider: 'flutterwave' },
+      orderBy: { createdAt: 'desc' },
+      take: 1000,
+      select: {
+        id: true,
+        reference: true,
+        dealId: true,
+        amountNaira: true,
+        status: true,
+        breakdown: true,
+        providerTransactionId: true,
+        providerRef: true,
+        paidAt: true,
+        releasedAt: true,
+        refundedAt: true,
+        createdAt: true,
+        deal: { select: { buyerId: true, sellerId: true, listingId: true } },
+      },
+    })
+    .catch(() => [] as any[])
+
+  const num = (v: any) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? n : 0
+  }
+  let totalVolumeNaira = 0
+  let flutterwaveFeesNaira = 0
+  let platformFeesNaira = 0
+  let stampDutyNaira = 0
+  let cautionHeldNaira = 0
+  let landlordReceivableNaira = 0
+  let successfulCount = 0
+  let refundedCount = 0
+  let pendingCount = 0
+  for (const p of paymentRows as any[]) {
+    const b: any = p.breakdown || {}
+    const pf: any = b.providerFees || {}
+    if (p.status === 'HELD' || p.status === 'RELEASED') {
+      successfulCount++
+      totalVolumeNaira += num(p.amountNaira)
+      flutterwaveFeesNaira += num(pf.appFee)
+      platformFeesNaira += num(b.successFee) + num(b.memberServiceFee) + num(b.agreementFee)
+      stampDutyNaira += num(b.stampDuty)
+    }
+    if (p.status === 'HELD') {
+      cautionHeldNaira += num(b.cautionFee)
+      landlordReceivableNaira += num(b.totalLandlordReceives)
+    }
+    if (p.status === 'REFUNDED') refundedCount++
+    if (p.status === 'PENDING') pendingCount++
+  }
+  const recentTransactions = (paymentRows as any[]).slice(0, 15).map((p) => ({
+    id: p.id,
+    reference: p.reference,
+    providerTransactionId: p.providerTransactionId,
+    providerRef: p.providerRef,
+    status: p.status,
+    amountNaira: p.amountNaira,
+    paidAt: p.paidAt,
+    releasedAt: p.releasedAt,
+    refundedAt: p.refundedAt,
+    createdAt: p.createdAt,
+    dealId: p.dealId,
+    buyerId: p.deal?.buyerId ?? null,
+    sellerId: p.deal?.sellerId ?? null,
+    listingId: p.deal?.listingId ?? null,
+    breakdown: p.breakdown ?? null,
+  }))
+
   return NextResponse.json({
     ok: true,
     turnEnabled: settings ? settings.turnEnabled : true,
+    flutterwaveEnabled: settings ? settings.flutterwaveEnabled : true,
+    flutterwaveConfigured: isFlutterwaveConfigured(),
+    flutterwaveWebhookConfigured: isFlutterwaveWebhookConfigured(),
+    flutterwaveStats: {
+      totalVolumeNaira,
+      flutterwaveFeesNaira,
+      platformFeesNaira,
+      stampDutyNaira,
+      cautionHeldNaira,
+      landlordReceivableNaira,
+      successfulCount,
+      refundedCount,
+      pendingCount,
+      sampledTransactions: paymentRows.length,
+    },
+    recentTransactions,
     checkpointGb: checkpoints,
     updatedAt: settings?.updatedAt ?? '',
     updatedBy: settings?.updatedBy ?? '',
@@ -141,6 +235,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'enabled (boolean) is required' }, { status: 400 })
       }
       const settings = await setApiSettings({ turnEnabled: body.enabled }, admin.label)
+      return NextResponse.json({ success: true, settings })
+    }
+
+    if (action === 'set-flutterwave-enabled') {
+      if (typeof body.enabled !== 'boolean') {
+        return NextResponse.json({ error: 'enabled (boolean) is required' }, { status: 400 })
+      }
+      const settings = await setApiSettings({ flutterwaveEnabled: body.enabled }, admin.label)
       return NextResponse.json({ success: true, settings })
     }
 

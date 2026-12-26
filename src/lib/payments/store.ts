@@ -11,6 +11,7 @@ import {
   type FlutterwaveTransaction,
 } from '@/lib/payments/flutterwave'
 import { computeTenancyBreakdown, type TenancyBreakdown } from '@/lib/payments/tenancy'
+import { isFlutterwaveEnabled } from '@/lib/api-settings'
 
 export const PAYMENT_STATUSES = {
   PENDING: 'PENDING',
@@ -85,6 +86,9 @@ export async function initiateTenancyCheckout(input: {
   const config = getFlutterwaveConfig()
   if (!config || !config.webhookSecret) {
     return { ok: false, status: 503, error: 'Online payment is not configured yet.' }
+  }
+  if (!(await isFlutterwaveEnabled().catch(() => true))) {
+    return { ok: false, status: 503, error: 'Online payments are temporarily unavailable.' }
   }
 
   const deal = await db.deal.findUnique({
@@ -295,6 +299,18 @@ export async function reconcilePaymentByReference(input: {
           providerTransactionId: txn.id,
           providerRef: txn.txRef,
           failureReason: null,
+          // Record what Flutterwave itself collected (app fee etc.) inside
+          // the existing breakdown JSON for admin cost tracking.
+          breakdown: {
+            ...((payment.breakdown as any) || {}),
+            providerFees: {
+              appFee: txn.appFee,
+              chargedAmount: txn.chargedAmount,
+              merchantFee: txn.merchantFee,
+              paymentType: txn.paymentType,
+              recordedAt: new Date().toISOString(),
+            },
+          } as any,
         },
       })
       if (updated.count === 0) return false
@@ -428,6 +444,13 @@ export async function refundEscrowPayment(input: {
   const config = getFlutterwaveConfig()
   if (!config) {
     return { ok: false, status: 503, error: 'Online payment is not configured yet.' }
+  }
+  if (!(await isFlutterwaveEnabled().catch(() => true))) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Flutterwave payments are currently disabled. Re-enable them in Star Power → API Management to issue refunds.',
+    }
   }
 
   const claimed = await db.payment.updateMany({
