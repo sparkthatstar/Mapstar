@@ -135,12 +135,22 @@ export async function POST(req: NextRequest) {
           })
           const flwData = await flwRes.json().catch(() => ({}))
           if (flwRes.ok && flwData.status === 'success' && flwData.data?.link) {
+            const pubKey =
+              normalizeFlwKey(process.env.NEXT_PUBLIC_FLUTTERWAVE_PUBLIC_KEY) ||
+              normalizeFlwKey(process.env.FLUTTERWAVE_PUBLIC_KEY) ||
+              normalizeFlwKey(process.env.FLW_PUBLIC_KEY)
             return NextResponse.json({
               ok: true,
               mode: 'live',
               txRef,
               amount,
               paymentLink: flwData.data.link,
+              publicKey: pubKey.startsWith('FLWPUBK') ? pubKey : null,
+              customer: {
+                email: user.email,
+                name: user.fullName || user.email,
+              },
+              listingTitle: deal.listing?.property?.title || 'Mapstar Marketplace Purchase',
             })
           }
 
@@ -171,17 +181,17 @@ export async function POST(req: NextRequest) {
 
   if (action === 'verify') {
     const transactionId = body.transactionId ? String(body.transactionId).trim() : null
-    const txRef = String(body.txRef || `MAPSTAR_FLW_${deal.id}_${Date.now()}`).trim()
+    const txRef = String(body.txRef || '').trim()
     let paidAmount = deal.agreedPrice
 
-    if (secretKey && transactionId) {
+    if (secretKey && (transactionId || txRef)) {
       try {
-        const verifyRes = await fetch(
-          `https://api.flutterwave.com/v3/transactions/${encodeURIComponent(transactionId)}/verify`,
-          {
-            headers: { Authorization: `Bearer ${secretKey}` },
-          }
-        )
+        const verifyUrl = transactionId
+          ? `https://api.flutterwave.com/v3/transactions/${encodeURIComponent(transactionId)}/verify`
+          : `https://api.flutterwave.com/v3/transactions/verify_by_reference?tx_ref=${encodeURIComponent(txRef)}`
+        const verifyRes = await fetch(verifyUrl, {
+          headers: { Authorization: `Bearer ${secretKey}` },
+        })
         const verifyData = await verifyRes.json().catch(() => ({}))
         if (
           !verifyRes.ok ||
@@ -190,7 +200,7 @@ export async function POST(req: NextRequest) {
           Number(verifyData.data?.amount) < deal.agreedPrice
         ) {
           return NextResponse.json(
-            { error: 'Flutterwave payment verification failed or amount mismatch.' },
+            { error: 'Payment not yet confirmed by Flutterwave. If you just paid, wait a moment and tap Verify again.' },
             { status: 400 }
           )
         }
@@ -201,9 +211,9 @@ export async function POST(req: NextRequest) {
           { status: 502 }
         )
       }
-    } else if (secretKey && !transactionId) {
+    } else if (secretKey && !transactionId && !txRef) {
       return NextResponse.json(
-        { error: 'Flutterwave transactionId is required for live verification.' },
+        { error: 'Flutterwave transactionId or txRef is required for live verification.' },
         { status: 400 }
       )
     }

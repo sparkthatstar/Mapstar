@@ -51,6 +51,9 @@ export default function PinnedDealBanner({
   const [reviewOpen, setReviewOpen] = useState(false)
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
+  const [flwModalOpen, setFlwModalOpen] = useState(false)
+  const [flwPaymentLink, setFlwPaymentLink] = useState<string | null>(null)
+  const [flwTxRef, setFlwTxRef] = useState<string | null>(null)
 
   const loadMatchingDeal = useCallback(async () => {
     if (!currentUserId || !otherUserId) {
@@ -117,6 +120,52 @@ export default function PinnedDealBanner({
     }
   }
 
+  async function verifyFlutterwavePayment(txRef?: string | null, transactionId?: string | number | null) {
+    setBusy(true)
+    try {
+      const verifyRes = await fetch('/api/payments/flutterwave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          dealId: deal.id,
+          txRef: txRef || flwTxRef,
+          transactionId: transactionId ? String(transactionId) : undefined,
+        }),
+      })
+      const verifyData = await verifyRes.json()
+      if (!verifyRes.ok) throw new Error(verifyData.error || 'Payment verification failed')
+      toast.success(verifyData.message || 'Flutterwave payment completed!')
+      setFlwModalOpen(false)
+      setFlwPaymentLink(null)
+      setPurchaseOpen(false)
+      await loadMatchingDeal()
+    } catch (err: any) {
+      toast.error(err?.message || 'Flutterwave verification failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function loadFlutterwaveInlineScript(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (typeof window === 'undefined') return reject(new Error('Window unavailable'))
+      if ((window as any).FlutterwaveCheckout) return resolve()
+      const existing = document.querySelector('script[src="https://checkout.flutterwave.com/v3.js"]')
+      if (existing) {
+        existing.addEventListener('load', () => resolve(), { once: true })
+        existing.addEventListener('error', () => reject(new Error('Failed to load Flutterwave')), { once: true })
+        return
+      }
+      const script = document.createElement('script')
+      script.src = 'https://checkout.flutterwave.com/v3.js'
+      script.async = true
+      script.onload = () => resolve()
+      script.onerror = () => reject(new Error('Failed to load Flutterwave checkout script'))
+      document.body.appendChild(script)
+    })
+  }
+
   async function handleFlutterwavePurchase() {
     setBusy(true)
     try {
@@ -128,28 +177,49 @@ export default function PinnedDealBanner({
       const initData = await initRes.json()
       if (!initRes.ok) throw new Error(initData.error || 'Flutterwave init failed')
 
-      if (initData.mode === 'live' && initData.paymentLink) {
-        window.open(initData.paymentLink, '_blank', 'noopener,noreferrer')
-        toast.info('Complete payment in the Flutterwave window, then refresh or verify.')
-        setPurchaseOpen(false)
-        return
+      if (initData.mode === 'live') {
+        setFlwTxRef(initData.txRef || null)
+
+        // Prefer Flutterwave Inline in-page modal when public key is configured
+        if (initData.publicKey) {
+          try {
+            await loadFlutterwaveInlineScript()
+            setPurchaseOpen(false)
+            ;(window as any).FlutterwaveCheckout({
+              public_key: initData.publicKey,
+              tx_ref: initData.txRef,
+              amount: initData.amount,
+              currency: 'NGN',
+              payment_options: 'card, banktransfer, ussd',
+              customer: initData.customer || {},
+              customizations: {
+                title: 'Mapstar Direct Purchase',
+                description: initData.listingTitle || 'Mapstar Marketplace Purchase',
+              },
+              callback: async (response: any) => {
+                await verifyFlutterwavePayment(initData.txRef, response?.transaction_id)
+              },
+              onclose: () => {
+                setBusy(false)
+              },
+            })
+            return
+          } catch {
+            // Fall through to in-app iframe checkout modal
+          }
+        }
+
+        // In-app embedded checkout modal (never kicks user out of Mapstar)
+        if (initData.paymentLink) {
+          setFlwPaymentLink(initData.paymentLink)
+          setPurchaseOpen(false)
+          setFlwModalOpen(true)
+          return
+        }
       }
 
       // Sandbox / test checkout verification
-      const verifyRes = await fetch('/api/payments/flutterwave', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'verify',
-          dealId: deal.id,
-          txRef: initData.txRef,
-        }),
-      })
-      const verifyData = await verifyRes.json()
-      if (!verifyRes.ok) throw new Error(verifyData.error || 'Payment verification failed')
-      toast.success(verifyData.message || 'Flutterwave payment completed!')
-      setPurchaseOpen(false)
-      await loadMatchingDeal()
+      await verifyFlutterwavePayment(initData.txRef, null)
     } catch (err: any) {
       toast.error(err?.message || 'Flutterwave payment failed')
     } finally {
@@ -435,6 +505,52 @@ export default function PinnedDealBanner({
               className="flex-1 h-9 text-xs bg-rose-600 hover:bg-rose-700 text-white rounded-xl cursor-pointer"
             >
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <><Trash2 className="h-3.5 w-3.5 mr-1" /> Yes, Delist</>}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* In-App Flutterwave Checkout Modal */}
+      <Dialog open={flwModalOpen} onOpenChange={setFlwModalOpen}>
+        <DialogContent className="max-w-lg h-[82vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-[#0B1322] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl">
+          <DialogHeader className="px-5 pt-4 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <CreditCard className="h-4 w-4 text-amber-500" />
+              Flutterwave Secure Checkout
+            </DialogTitle>
+            <DialogDescription className="text-[11px]">
+              Complete your payment below inside Mapstar, then tap Verify Payment.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex-1 min-h-0 bg-white">
+            {flwPaymentLink && (
+              <iframe
+                src={flwPaymentLink}
+                title="Flutterwave Checkout"
+                className="w-full h-full border-0"
+                allow="payment *"
+              />
+            )}
+          </div>
+          <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080F1C] flex items-center justify-between gap-2 shrink-0">
+            {flwPaymentLink && (
+              <a
+                href={flwPaymentLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-semibold text-[#3B6FE0] hover:underline"
+              >
+                Open in browser
+              </a>
+            )}
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => verifyFlutterwavePayment(flwTxRef, null)}
+              className="ml-auto h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+            >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />}
+              Verify Payment
             </Button>
           </div>
         </DialogContent>

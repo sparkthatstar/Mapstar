@@ -183,12 +183,15 @@ export default function Home() {
   }, [savedStored, listingsData, listingsLoaded, listingsLoadSucceeded])
   const savedCount = savedEntries.length
 
-  // Post Listing button access: administrators and members who applied to
-  // list and were approved by an admin (verified agents) only.
+  // Post Listing button access: administrators, agents, landlords, and members
+  // who applied to list and were approved by an admin.
   const canPostListings = Boolean(
     user &&
       (!user.status || user.status === 'ACTIVE') &&
-      (user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED'),
+      (user.role === 'ADMIN' ||
+        user.role === 'AGENT' ||
+        user.role === 'LANDLORD' ||
+        user.agentApprovalStatus === 'APPROVED'),
   )
 
   // Saved-listings storage: guests use the legacy device-local key; signed-in

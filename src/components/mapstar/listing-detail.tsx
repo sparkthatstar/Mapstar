@@ -121,8 +121,14 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 
   return (
     <>
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[92vh] p-0 overflow-hidden bg-white dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl transition-colors [&>button]:z-30 [&>button]:bg-black/50 [&>button]:hover:bg-black/75 [&>button]:text-white [&>button]:p-1.5 [&>button]:rounded-full [&>button]:shadow-md">
+    <Dialog
+      open={open && !fullscreenMedia}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) setFullscreenMedia(false)
+        onOpenChange(nextOpen)
+      }}
+    >
+      <DialogContent className="max-w-3xl max-h-[92vh] p-0 overflow-hidden bg-white dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl transition-colors [&>button]:z-40 [&>button]:bg-black/60 [&>button]:hover:bg-black/85 [&>button]:text-white [&>button]:p-1.5 [&>button]:rounded-full [&>button]:shadow-md">
         <ScrollArea className="max-h-[92vh]">
           {/* Unified Photo & Video walkthrough carousel / Header Banner */}
           <div
@@ -132,14 +138,24 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             {mediaItems.length > 0 ? (
               <>
                 {currentMedia.type === 'video' ? (
-                  <div className="w-full h-full flex items-center justify-center bg-black">
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setFullscreenMedia(true)
+                    }}
+                    className="w-full h-full flex items-center justify-center bg-black cursor-pointer"
+                  >
                     <video
                       key={currentMedia.url}
                       src={currentMedia.url}
                       controls
                       playsInline
                       preload="metadata"
-                      className="w-full h-full max-h-76 object-contain"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setFullscreenMedia(true)
+                      }}
+                      className="w-full h-full max-h-76 object-contain cursor-pointer"
                     >
                       Your browser does not support the video tag.
                     </video>
@@ -151,7 +167,11 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                     alt={`${listing.title} - photo ${activeMediaIdx + 1}`}
                     loading="lazy"
                     decoding="async"
-                    className="w-full h-full object-cover transition-all duration-300"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setFullscreenMedia(true)
+                    }}
+                    className="w-full h-full object-cover transition-all duration-300 cursor-pointer"
                   />
                 )}
 
@@ -571,7 +591,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
     {/* Fullscreen Media Lightbox with Swipe & Contract Button */}
     {fullscreenMedia && mediaItems.length > 0 && (
       <div
-        className="fixed inset-0 z-[120] bg-black/95 flex items-center justify-center select-none"
+        className="fixed inset-0 z-[10050] bg-black/95 flex items-center justify-center select-none pointer-events-auto"
         onTouchStart={(e) => {
           touchStartXRef.current = e.touches[0]?.clientX ?? null
         }}

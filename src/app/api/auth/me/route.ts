@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
           role: (dbUser?.role as any) || user.role,
           status: (dbUser?.status as any) || user.status,
           canSellCars: dbUser?.canSellCars ?? true,
-          agentApprovalStatus: (dbUser?.agent?.approvalStatus as any) || null,
+          agentApprovalStatus: (dbUser?.agent?.approvalStatus as any) || (user as any).agentApprovalStatus || null,
         },
       },
       { headers: { 'Cache-Control': 'no-store' } }
