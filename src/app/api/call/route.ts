@@ -121,6 +121,7 @@ interface ActiveCallSession {
   connectedAt?: number
   endedAt?: number
   duration?: number
+  lastSeenAt?: number
   signals: CallSignal[]
 }
 
@@ -366,6 +367,7 @@ export async function GET(req: NextRequest) {
 
       // Check in-memory session first for instant sub-millisecond updates
       const mem = memCalls.get(callId)
+      if (mem) mem.lastSeenAt = Date.now()
 
       // Query latest call status from DB (isolated from candidate messages)
       const latestStatusMsg = await db.chatMessage.findFirst({
@@ -837,16 +839,50 @@ export async function POST(req: NextRequest) {
       // getting false "busy" with no call actually ongoing). Stale entries
       // are corrected/evicted in place.
       let busyReason: string | null = null
-      const durableStatusOf = async (cid: string): Promise<string> => {
-        const st = await db.chatMessage.findFirst({
-          where: { channelId: `call-${cid}`, content: { contains: '[CALL_STATUS:' } },
-          orderBy: { createdAt: 'desc' },
-          select: { content: true },
+      const durableInfoOf = async (cid: string): Promise<{ status: string; lastActivityAt: number }> => {
+        const [st, lastSignal, lastUsage] = await Promise.all([
+          db.chatMessage.findFirst({
+            where: { channelId: `call-${cid}`, content: { contains: '[CALL_STATUS:' } },
+            orderBy: { createdAt: 'desc' },
+            select: { content: true, createdAt: true },
+          }).catch(() => null),
+          db.chatMessage.findFirst({
+            where: { channelId: `call-${cid}`, content: { contains: '[CALL_SIGNAL:' } },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true },
+          }).catch(() => null),
+          db.chatMessage.findFirst({
+            where: { channelId: 'system-turn-usage', content: { contains: `"callId":"${cid}"` } },
+            orderBy: { createdAt: 'desc' },
+            select: { createdAt: true },
+          }).catch(() => null),
+        ])
+        let status = 'RINGING'
+        if (st) {
+          const sm = st.content.match(/\[CALL_STATUS:(\{.*\})\]/s)
+          if (sm) { try { status = JSON.parse(sm[1]).status || status } catch {} }
+        }
+        return {
+          status,
+          lastActivityAt: Math.max(
+            st?.createdAt?.getTime() || 0,
+            lastSignal?.createdAt?.getTime() || 0,
+            lastUsage?.createdAt?.getTime() || 0
+          ),
+        }
+      }
+      const expireStaleCall = async (cid: string) => {
+        await db.chatMessage.create({
+          data: {
+            channelId: `call-${cid}`,
+            senderId: user.id,
+            senderName: user.fullName || user.email || 'System',
+            senderRole: (user.role as any) || 'MEMBER',
+            content: `[CALL_STATUS:${JSON.stringify({ callId: cid, status: 'ENDED', endedAt: Date.now(), reason: 'stale' })}]`,
+          },
         }).catch(() => null)
-        if (!st) return 'RINGING'
-        const sm = st.content.match(/\[CALL_STATUS:(\{.*\})\]/s)
-        if (!sm) return 'RINGING'
-        try { return JSON.parse(sm[1]).status || 'RINGING' } catch { return 'RINGING' }
+        const m = memCalls.get(cid)
+        if (m) m.status = 'ENDED'
       }
       for (const [cid, existing] of memCalls.entries()) {
         if (now - existing.createdAt > 2 * 60 * 60 * 1000) { memCalls.delete(cid); continue }
@@ -856,13 +892,30 @@ export async function POST(req: NextRequest) {
         if (existing.status === 'ENDED' || existing.status === 'REJECTED' || existing.status === 'MISSED' || existing.status === 'BUSY') continue
         const age = now - existing.createdAt
         if (existing.status === 'RINGING' && age >= 45000) { existing.status = 'MISSED'; continue }
-        const durable = await durableStatusOf(cid).catch(() => existing.status)
+        const info = await durableInfoOf(cid).catch(() => ({
+          status: existing.status,
+          lastActivityAt: existing.lastSeenAt || existing.createdAt,
+        }))
+        const durable = info.status
         if (durable === 'ENDED' || durable === 'REJECTED' || durable === 'MISSED' || durable === 'BUSY') {
           existing.status = durable as typeof existing.status
           continue
         }
         if (durable === 'CONNECTED' || durable === 'RINGING') {
           if (durable === 'RINGING' && age >= 45000) { existing.status = 'MISSED'; continue }
+          if (durable === 'CONNECTED') {
+            const lastActivity = Math.max(
+              info.lastActivityAt,
+              existing.lastSeenAt || 0,
+              existing.connectedAt || existing.createdAt
+            )
+            if (now - lastActivity > 180000) {
+              // Orphaned CONNECTED record (a peer vanished without ending):
+              // expire it server-side so busy checks and the peer's UI converge.
+              await expireStaleCall(cid)
+              continue
+            }
+          }
           busyReason = involvesCallee && existing.callerId !== user.id
             ? 'User is busy on another call.'
             : 'You are already in a call.'
@@ -887,9 +940,20 @@ export async function POST(req: NextRequest) {
           let prev: any
           try { prev = JSON.parse(m[1]) } catch { continue }
           if (!prev?.callId || prev.callId === newCallId) continue
-          const prevStatus = await durableStatusOf(prev.callId).catch(() => 'RINGING')
+          const prevInfo = await durableInfoOf(prev.callId).catch(() => ({
+            status: 'RINGING',
+            lastActivityAt: row.createdAt.getTime(),
+          }))
           const prevAge = now - row.createdAt.getTime()
-          if (prevStatus === 'CONNECTED' || (prevStatus === 'RINGING' && prevAge < 40000)) {
+          if (prevInfo.status === 'CONNECTED') {
+            if (now - prevInfo.lastActivityAt > 180000) {
+              await expireStaleCall(prev.callId)
+              continue
+            }
+            busyReason = 'User is busy on another call.'
+            break
+          }
+          if (prevInfo.status === 'RINGING' && prevAge < 40000) {
             busyReason = 'User is busy on another call.'
             break
           }
@@ -1040,7 +1104,7 @@ export async function POST(req: NextRequest) {
       const bytesSent = clampBytes((body as any).bytesSent)
       const bytesReceived = clampBytes((body as any).bytesReceived)
       const totalBytes = bytesSent + bytesReceived
-      if (totalBytes > 0) {
+      {
         await db.chatMessage.create({
           data: {
             channelId: 'system-turn-usage',
@@ -1053,6 +1117,7 @@ export async function POST(req: NextRequest) {
               bytesSent,
               bytesReceived,
               totalBytes,
+              heartbeat: Boolean((body as any).heartbeat),
             }),
           },
         }).catch(() => null)
@@ -1109,6 +1174,7 @@ export async function POST(req: NextRequest) {
       const mem = memCalls.get(callId)
       if (mem) {
         mem.signals.push(signalData)
+        mem.lastSeenAt = Date.now()
       }
 
       return NextResponse.json({ success: true })

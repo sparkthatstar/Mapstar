@@ -313,7 +313,17 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           received += r.bytesReceived || 0
         }
       })
-      if (!relayUsed) return
+      if (!relayUsed) {
+        // Direct (non-relay) call: still heartbeat every report so the
+        // server can tell a live direct call apart from an orphaned
+        // CONNECTED record (stale-call expiry in the busy check).
+        await fetch('/api/call', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'turn-usage', callId: cid, bytesSent: 0, bytesReceived: 0, heartbeat: true }),
+        }).catch(() => {})
+        return
+      }
       const dSent = Math.max(0, sent - turnUsageRef.current.sent)
       const dReceived = Math.max(0, received - turnUsageRef.current.received)
       turnUsageRef.current = { sent, received }
@@ -663,12 +673,15 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                       }),
                     }).catch(() => {})
                   )
-                  .catch(() => handleEndCall(false))
+                  .catch(() => handleEndCall(true))
               } catch {
-                handleEndCall(false)
+                handleEndCall(true)
               }
             } else {
-              handleEndCall(false)
+              // ICE recovery exhausted: hang up FOR REAL (notify server so
+              // the peer ends too — a local-only end leaves the other side
+              // showing a phantom connected call and poisons busy checks).
+              handleEndCall(true)
             }
           }
         }, 6000)
