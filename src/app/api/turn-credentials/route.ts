@@ -167,20 +167,24 @@ export async function GET(req: NextRequest) {
   }
 
   const iceServers: IceServer[] = []
+  const sources: string[] = []
   const seenFirstUrls = new Set<string>()
-  const appendServers = (list: IceServer[]) => {
+  const appendServers = (list: IceServer[], sourceName: string) => {
+    let added = false
     for (const server of list) {
       const firstUrl = Array.isArray(server.urls) ? server.urls[0] : server.urls
       if (firstUrl && !seenFirstUrls.has(firstUrl)) {
         seenFirstUrls.add(firstUrl)
         iceServers.push(server)
+        added = true
       }
     }
+    if (added) sources.push(sourceName)
   }
 
   // 1. Official Cloudflare Calls TURN (when account credentials configured):
   //    fresh ephemeral credentials per TTL window, cached server-side.
-  appendServers(await getCloudflareApiTurnServers())
+  appendServers(await getCloudflareApiTurnServers(), 'cloudflare-api')
 
   // 2. Static provider TURN from env.
   const urls = (process.env.TURN_URLS || process.env.NEXT_PUBLIC_TURN_URLS || '')
@@ -190,7 +194,7 @@ export async function GET(req: NextRequest) {
   const username = process.env.TURN_USERNAME || process.env.NEXT_PUBLIC_TURN_USERNAME || ''
   const credential = process.env.TURN_CREDENTIAL || process.env.NEXT_PUBLIC_TURN_CREDENTIAL || ''
   if (urls.length > 0 && username && credential) {
-    appendServers([{ urls, username, credential }])
+    appendServers([{ urls, username, credential }], 'static-env')
   }
 
   // 3. Upstream credentials endpoint, if configured.
@@ -212,7 +216,8 @@ export async function GET(req: NextRequest) {
               urls: server.urls,
               username: server.username,
               credential: server.credential,
-            }))
+            })),
+          'upstream'
         )
       }
     } catch {
@@ -223,10 +228,10 @@ export async function GET(req: NextRequest) {
   // 4. Cloudflare speed-test ephemeral relay as last-resort fallback: if the
   // primary relays are unreachable from a carrier network, candidates from
   // another relay often still connect.
-  appendServers(await getCloudflareTurnServers())
+  appendServers(await getCloudflareTurnServers(), 'cloudflare-ephemeral')
 
   return NextResponse.json(
-    { iceServers },
+    { iceServers, sources },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   )
 }
