@@ -150,7 +150,7 @@ public class MapstarFirebaseMessagingService extends FirebaseMessagingService {
                 ActivityOptions opts = ActivityOptions.makeBasic();
                 opts.setPendingIntentCreatorBackgroundActivityStartMode(
                     ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
-                return PendingIntent.getActivity(context, requestCode, intent, flags, opts);
+                return PendingIntent.getActivity(context, requestCode, intent, flags, opts.toBundle());
             } catch (Exception ignored) {}
         }
         return PendingIntent.getActivity(context, requestCode, intent, flags);

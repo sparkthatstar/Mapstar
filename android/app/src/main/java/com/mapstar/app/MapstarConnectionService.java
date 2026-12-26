@@ -37,6 +37,10 @@ public class MapstarConnectionService extends ConnectionService {
     private static final String TAG = "MapstarConnectionService";
     private static final String ACCOUNT_ID = "mapstar";
 
+    // Application context captured from service entry points, for use by the
+    // static nested MapstarConnection class (which has no outer instance).
+    private static volatile Context appContext;
+
     // Live self-managed connections by callId (usually zero or one; a map so
     // a second incoming call can never silently displace the first, and a
     // remote dismiss can tear down exactly the right connection).
@@ -73,6 +77,7 @@ public class MapstarConnectionService extends ConnectionService {
     }
 
     public static void registerPhoneAccount(Context context) {
+        if (context != null) appContext = context.getApplicationContext();
         try {
             TelecomManager telecomManager = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
             if (telecomManager == null) return;
@@ -114,7 +119,8 @@ public class MapstarConnectionService extends ConnectionService {
             ended = true;
             RingingAlert.stop();
             try {
-                NotificationManager nm = (NotificationManager) MapstarConnectionService.this.getSystemService(NOTIFICATION_SERVICE);
+                NotificationManager nm = appContext != null
+                    ? (NotificationManager) appContext.getSystemService(NOTIFICATION_SERVICE) : null;
                 if (nm != null) nm.cancel(9272);
             } catch (Exception ignored) {}
             if (callId != null) activeConnections.remove(callId, this);
@@ -130,7 +136,8 @@ public class MapstarConnectionService extends ConnectionService {
         public void onAnswer(int videoState) {
             RingingAlert.stop();
             try {
-                NotificationManager nm = (NotificationManager) MapstarConnectionService.this.getSystemService(NOTIFICATION_SERVICE);
+                NotificationManager nm = appContext != null
+                    ? (NotificationManager) appContext.getSystemService(NOTIFICATION_SERVICE) : null;
                 if (nm != null) nm.cancel(9272);
             } catch (Exception ignored) {}
             launchApp(true, null);
@@ -184,6 +191,7 @@ public class MapstarConnectionService extends ConnectionService {
 
     @Override
     public Connection onCreateIncomingConnection(PhoneAccountHandle connectionManagerPhoneAccount, ConnectionRequest request) {
+        appContext = getApplicationContext();
         Bundle extras = request != null ? request.getExtras() : null;
         String callId = extras != null ? extras.getString("callId", "") : "";
         MapstarConnection connection = new MapstarConnection(callId);
