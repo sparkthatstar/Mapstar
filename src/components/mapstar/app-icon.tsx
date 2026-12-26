@@ -39,7 +39,7 @@ export function MapstarAppIcon({
       {/* Center dark medallion covering the static arrow + continuously rotating 3D gold arrow */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-[50.2%] top-[48.8%] h-[20.4%] w-[20.4%] -translate-x-1/2 -translate-y-1/2 rounded-full overflow-hidden flex items-center justify-center"
+        className="pointer-events-none absolute left-[50.2%] top-[48.8%] h-[21.5%] w-[21.5%] -translate-x-1/2 -translate-y-1/2 rounded-full overflow-hidden flex items-center justify-center"
         style={{
           background: 'radial-gradient(circle at 35% 30%, #071b4a 0%, #020c26 70%, #010718 100%)',
           boxShadow: 'inset 0 0 3px rgba(0, 0, 0, 0.75)',
@@ -47,23 +47,24 @@ export function MapstarAppIcon({
       >
         <svg
           viewBox="0 0 100 100"
-          className="h-[82%] w-[82%] animate-[spin_3.6s_linear_infinite]"
+          className="h-[94%] w-[94%] animate-[spin_3.6s_linear_infinite]"
+          style={{ filter: 'drop-shadow(0 0 2px rgba(255, 225, 110, 0.75))' }}
         >
           <defs>
             <linearGradient id="msArrowLight" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FFF7C2" />
-              <stop offset="45%" stopColor="#FFD84D" />
-              <stop offset="100%" stopColor="#E6A400" />
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="35%" stopColor="#FFE566" />
+              <stop offset="100%" stopColor="#F5B000" />
             </linearGradient>
             <linearGradient id="msArrowDark" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#F5B81D" />
-              <stop offset="100%" stopColor="#A96E00" />
+              <stop offset="0%" stopColor="#FFC72C" />
+              <stop offset="100%" stopColor="#B87700" />
             </linearGradient>
           </defs>
-          {/* Faceted 3D location/navigation arrow matching the Mapstar emblem */}
-          <polygon points="84,16 14,48 48,52" fill="url(#msArrowLight)" />
-          <polygon points="84,16 48,52 52,86" fill="url(#msArrowDark)" />
-          <polygon points="84,16 45,51 50,55" fill="#FFFBE0" opacity="0.7" />
+          {/* Bold faceted 3D location/navigation arrow matching the Mapstar emblem */}
+          <polygon points="92,8 6,42 44,56" fill="url(#msArrowLight)" stroke="#FFF7C2" strokeWidth="2.5" strokeLinejoin="round" />
+          <polygon points="92,8 44,56 58,94" fill="url(#msArrowDark)" stroke="#E59E00" strokeWidth="2" strokeLinejoin="round" />
+          <polygon points="92,8 41,54 47,60" fill="#FFFFFF" opacity="0.85" />
         </svg>
       </span>
     </span>
