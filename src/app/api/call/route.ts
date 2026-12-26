@@ -992,6 +992,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden: You are not a participant in this call.' }, { status: 403 })
     }
 
+    // 1b. TURN USAGE REPORT (client getStats relay-pair byte deltas, used
+    // for bandwidth tracking against admin checkpoints)
+    if (action === 'turn-usage') {
+      const clampBytes = (v: any) => {
+        const n = Number(v)
+        return Number.isFinite(n) && n > 0 ? Math.min(n, 1e12) : 0
+      }
+      const bytesSent = clampBytes((body as any).bytesSent)
+      const bytesReceived = clampBytes((body as any).bytesReceived)
+      const totalBytes = bytesSent + bytesReceived
+      if (totalBytes > 0) {
+        await db.chatMessage.create({
+          data: {
+            channelId: 'system-turn-usage',
+            senderId: user.id,
+            senderName: user.fullName || user.email || 'User',
+            senderRole: (user.role as any) || 'MEMBER',
+            content: JSON.stringify({
+              at: new Date().toISOString(),
+              callId,
+              bytesSent,
+              bytesReceived,
+              totalBytes,
+            }),
+          },
+        }).catch(() => null)
+      }
+      return NextResponse.json({ success: true })
+    }
+
     // 2. SEND WEBRTC SIGNAL (Offer, Answer, ICE Candidate)
     if (action === 'signal') {
       if (typeof type !== 'string' || !SIGNAL_TYPES.has(type)) {

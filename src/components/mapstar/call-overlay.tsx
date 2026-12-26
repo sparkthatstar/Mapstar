@@ -230,6 +230,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   // --------------------------------------------------------------------------
   const [isMinimized, setIsMinimized] = useState(false)
   const [outgoingRinging, setOutgoingRinging] = useState(false)
+  const turnUsageRef = useRef({ sent: 0, received: 0 })
 
   const cleanupCall = useCallback(() => {
     ringbackPlayer.stop()
@@ -279,8 +280,57 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     }
 
     lastSignalTimestampRef.current = 0
+    turnUsageRef.current = { sent: 0, received: 0 }
     restartAttemptsRef.current = 0
   }, [])
+
+  // Relayed-bandwidth reporting: delta of getStats relay-pair bytes since
+  // the last report, so Star Power can track TURN usage against checkpoints.
+  const reportTurnUsage = useCallback(async () => {
+    const pc = peerConnRef.current
+    const cid = callIdRef.current
+    if (!pc || !cid) return
+    try {
+      const stats = await pc.getStats()
+      let selectedPairId: string | null = null
+      stats.forEach((r: any) => {
+        if (r.type === 'candidate-pair' && (r.nominated || r.selected)) selectedPairId = r.id
+      })
+      let sent = 0
+      let received = 0
+      let relayUsed = false
+      stats.forEach((r: any) => {
+        if (r.type !== 'candidate-pair') return
+        if (selectedPairId && r.id !== selectedPairId) return
+        const local: any = r.localCandidateId ? stats.get(r.localCandidateId) : null
+        const remote: any = r.remoteCandidateId ? stats.get(r.remoteCandidateId) : null
+        if (local?.candidateType === 'relay' || remote?.candidateType === 'relay') {
+          relayUsed = true
+          sent += r.bytesSent || 0
+          received += r.bytesReceived || 0
+        }
+      })
+      if (!relayUsed) return
+      const dSent = Math.max(0, sent - turnUsageRef.current.sent)
+      const dReceived = Math.max(0, received - turnUsageRef.current.received)
+      turnUsageRef.current = { sent, received }
+      if (dSent + dReceived <= 0) return
+      await fetch('/api/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'turn-usage', callId: cid, bytesSent: dSent, bytesReceived: dReceived }),
+      }).catch(() => {})
+    } catch {}
+  }, [])
+
+  // Periodic TURN usage reporting while connected
+  useEffect(() => {
+    if (callState !== 'CONNECTED') return
+    const t = setInterval(() => {
+      reportTurnUsage().catch(() => {})
+    }, 15000)
+    return () => clearInterval(t)
+  }, [callState, reportTurnUsage])
 
   // --------------------------------------------------------------------------
   // End active call
@@ -290,6 +340,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       if (isEndingRef.current) return
       isEndingRef.current = true
 
+      await reportTurnUsage().catch(() => {})
       setCallState('ENDED')
       cleanupCall()
 

@@ -124,3 +124,39 @@ export async function getTurnUsageCounts(): Promise<{ last24h: number; last7d: n
   ])
   return { last24h, last7d }
 }
+
+/**
+ * Relayed-bandwidth aggregates from client-reported getStats() deltas
+ * (system-turn-usage rows carrying totalBytes). Credential-issuance rows
+ * written before byte reporting existed contribute 0 bytes. Sums are
+ * computed over at most 10k most-recent rows per window — ample at current
+ * call volumes; revisit with a rollup table if usage grows by orders of
+ * magnitude.
+ */
+export async function getTurnBandwidth(): Promise<{ monthGb: number; last30dGb: number }> {
+  const GB = 1024 * 1024 * 1024
+  const now = new Date()
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+  const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+
+  const sumSince = async (since: Date): Promise<number> => {
+    const rows = await db.chatMessage
+      .findMany({
+        where: { channelId: USAGE_CHANNEL, createdAt: { gte: since } },
+        select: { content: true },
+        take: 10000,
+      })
+      .catch(() => [] as Array<{ content: string }>)
+    let bytes = 0
+    for (const row of rows) {
+      try {
+        const p = JSON.parse(row.content)
+        bytes += Number(p.totalBytes) || (Number(p.bytesSent) || 0) + (Number(p.bytesReceived) || 0)
+      } catch {}
+    }
+    return bytes
+  }
+
+  const [monthBytes, b30Bytes] = await Promise.all([sumSince(monthStart), sumSince(since30d)])
+  return { monthGb: monthBytes / GB, last30dGb: b30Bytes / GB }
+}

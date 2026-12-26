@@ -3694,6 +3694,25 @@ export default function StarPowerView({
                   </div>
                 </div>
 
+                {apiMgmt?.warning && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-300">
+                    ⚠ {apiMgmt.warning}
+                  </div>
+                )}
+                <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5 text-xs">
+                  <p className="font-bold text-slate-200">Relayed bandwidth (client-reported)</p>
+                  <p className="text-slate-300">Month-to-date: <strong className="text-white">{Number(apiMgmt?.bandwidthGbMonth || 0).toFixed(2)} GB</strong></p>
+                  <p className="text-slate-300">Last 30 days: <strong className="text-white">{Number(apiMgmt?.bandwidthGb30d || 0).toFixed(2)} GB</strong></p>
+                  <p className="text-slate-500">Measured from relay candidate-pair byte counters reported by connected clients; Cloudflare account totals in the dashboard should track closely.</p>
+                  {apiMgmt?.cloudflareApiDiagnostics && (
+                    <p className="text-slate-500">
+                      Cloudflare API: {apiMgmt.cloudflareApiDiagnostics.configured ? 'configured' : 'not configured'}
+                      {apiMgmt.cloudflareApiDiagnostics.lastError ? ` · last error: ${apiMgmt.cloudflareApiDiagnostics.lastError}` : ''}
+                      {apiMgmt.cloudflareApiDiagnostics.lastSuccessAt ? ` · last success ${new Date(apiMgmt.cloudflareApiDiagnostics.lastSuccessAt).toLocaleString()}` : ''}
+                    </p>
+                  )}
+                </div>
+
                 <div className="space-y-2">
                   <p className="text-xs font-bold text-slate-200">Bandwidth warning checkpoints</p>
                   <div className="flex flex-wrap gap-1.5">
@@ -3704,8 +3723,9 @@ export default function StarPowerView({
                     ))}
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    When the Cloudflare Calls analytics API is connected, relay bandwidth usage will be
-                    tracked against these checkpoints and warning notifications raised as each is reached.
+                    Relayed bandwidth is tracked from client reports above; the warning banner fires
+                    when month-to-date usage crosses a checkpoint. Cloudflare account totals remain
+                    the billing source of truth.
                   </p>
                   {apiMgmt?.updatedAt && (
                     <p className="text-[11px] text-slate-500">

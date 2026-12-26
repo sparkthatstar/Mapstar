@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { getApiSettings, recordTurnCredentialIssuance } from '@/lib/api-settings'
+import { getCloudflareApiTurnServers } from '@/lib/cloudflare-turn'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,79 +18,6 @@ interface IceServer {
 const CLOUDFLARE_TURN_CREDENTIALS_URL = 'https://speed.cloudflare.com/turn-creds'
 
 let cachedCloudflare: { servers: IceServer[]; expiresAt: number } | null = null
-let cachedCloudflareApi: { servers: IceServer[]; expiresAt: number } | null = null
-
-/**
- * Official Cloudflare Calls TURN credentials via the account API:
- *   POST /accounts/{accountId}/calls/turn/credentials  { ttl }
- * Requires CLOUDFLARE_ACCOUNT_ID plus either CLOUDFLARE_API_TOKEN (Bearer,
- * Calls:Edit permission) or the legacy CLOUDFLARE_AUTH_EMAIL +
- * CLOUDFLARE_API_KEY pair. Credentials are cached until shortly before their
- * TTL expires. Any failure returns [] — callers fall through to the next
- * relay source.
- */
-async function getCloudflareApiTurnServers(): Promise<IceServer[]> {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
-  if (!accountId) return []
-  if (cachedCloudflareApi && cachedCloudflareApi.expiresAt > Date.now()) {
-    return cachedCloudflareApi.servers
-  }
-
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim()
-  const authEmail = process.env.CLOUDFLARE_AUTH_EMAIL?.trim()
-  const authKey = process.env.CLOUDFLARE_API_KEY?.trim()
-  if (apiToken) {
-    headers.Authorization = `Bearer ${apiToken}`
-  } else if (authEmail && authKey) {
-    headers['X-Auth-Email'] = authEmail
-    headers['X-Auth-Key'] = authKey
-  } else {
-    return []
-  }
-
-  const requestedTtlRaw = Number(process.env.CLOUDFLARE_TURN_TTL || 86400)
-  const requestedTtl = Number.isFinite(requestedTtlRaw)
-    ? Math.min(604800, Math.max(60, Math.floor(requestedTtlRaw)))
-    : 86400
-
-  try {
-    const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/calls/turn/credentials`,
-      {
-        method: 'POST',
-        cache: 'no-store',
-        headers,
-        body: JSON.stringify({ ttl: requestedTtl }),
-        signal: AbortSignal.timeout(8000),
-      }
-    )
-    if (!res.ok) {
-      console.warn('[turn-credentials] Cloudflare Calls API HTTP', res.status)
-      return []
-    }
-    const data = await res.json()
-    const ice = data?.result?.iceServers
-    const urls = Array.isArray(ice?.urls) ? ice.urls : ice?.urls ? [ice.urls] : []
-    const username = data?.result?.username || ice?.username
-    const credential = data?.result?.credential || ice?.credential
-    if (urls.length === 0 || !username || !credential) {
-      console.warn('[turn-credentials] Cloudflare Calls API returned no usable credentials')
-      return []
-    }
-    const servers: IceServer[] = [{ urls, username, credential }]
-    const ttlSec = Number(data?.result?.ttl) || requestedTtl
-    cachedCloudflareApi = {
-      servers,
-      expiresAt: Date.now() + Math.max(60_000, (ttlSec - 300) * 1000),
-    }
-    return servers
-  } catch (err) {
-    console.warn('[turn-credentials] Cloudflare Calls API failed:', err)
-    return []
-  }
-}
-
 async function getCloudflareTurnServers(): Promise<IceServer[]> {
   if (cachedCloudflare && cachedCloudflare.expiresAt > Date.now()) {
     return cachedCloudflare.servers

@@ -83,6 +83,12 @@ The `/api/turn-credentials` endpoint merges relay sources in this order
 All sources are optional and independently fail-soft: a missing/broken
 source never breaks the endpoint, and STUN-only still works on friendly NATs.
 
+Bandwidth tracking: clients report relay candidate-pair byte counters
+(`getStats()`) during connected calls to `POST /api/call {action:'turn-usage'}`;
+Star Power → **API Management** aggregates month/30-day GB and warns when
+checkpoints (default 1/5/10/25 GB) are crossed. The same tab holds the
+global TURN enable/disable toggle (`/api/admin/api-management`).
+
 ## Permissions
 
 Settings → **Device Access & Hardware Controls** → **Enable Voice & Video

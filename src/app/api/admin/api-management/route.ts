@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminSession } from '@/lib/admin-auth'
 import { getUserSession } from '@/lib/user-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
-import { getApiSettings, setApiSettings, getTurnUsageCounts } from '@/lib/api-settings'
+import { getApiSettings, setApiSettings, getTurnUsageCounts, getTurnBandwidth } from '@/lib/api-settings'
+import { getCloudflareApiDiagnostics } from '@/lib/cloudflare-turn'
 
 export const dynamic = 'force-dynamic'
 
@@ -55,20 +56,32 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized — administrator privileges required' }, { status: 401 })
   }
 
-  const [settings, usage] = await Promise.all([
+  const [settings, usage, bandwidth] = await Promise.all([
     getApiSettings(true).catch(() => null),
     getTurnUsageCounts().catch(() => ({ last24h: 0, last7d: 0 })),
+    getTurnBandwidth().catch(() => ({ monthGb: 0, last30dGb: 0 })),
   ])
+
+  const checkpoints = settings?.checkpointGb ?? [1, 5, 10, 25]
+  const crossedCheckpoints = checkpoints.filter((t) => bandwidth.monthGb >= t)
+  const warning = crossedCheckpoints.length
+    ? `Bandwidth checkpoint reached: ${Math.max(...crossedCheckpoints)} GB (month-to-date ${bandwidth.monthGb.toFixed(2)} GB relayed)`
+    : null
 
   return NextResponse.json({
     ok: true,
     turnEnabled: settings ? settings.turnEnabled : true,
-    checkpointGb: settings?.checkpointGb ?? [1, 5, 10, 25],
+    checkpointGb: checkpoints,
     updatedAt: settings?.updatedAt ?? '',
     updatedBy: settings?.updatedBy ?? '',
     ...sourceConfigured(),
     credentialsIssued24h: usage.last24h,
     credentialsIssued7d: usage.last7d,
+    bandwidthGbMonth: bandwidth.monthGb,
+    bandwidthGb30d: bandwidth.last30dGb,
+    crossedCheckpoints,
+    warning,
+    cloudflareApiDiagnostics: getCloudflareApiDiagnostics(),
   })
 }
 
