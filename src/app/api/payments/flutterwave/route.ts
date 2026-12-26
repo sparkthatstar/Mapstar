@@ -48,7 +48,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, alreadyPaid: true, deal })
   }
 
-  const rawKey = (process.env.FLUTTERWAVE_SECRET_KEY || '').trim().replace(/^['"]|['"]$/g, '').trim()
+  const rawKey = (process.env.FLUTTERWAVE_SECRET_KEY || process.env.FLW_SECRET_KEY || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .trim()
   const secretKey = rawKey
 
   if (secretKey && secretKey.startsWith('FLWPUBK')) {

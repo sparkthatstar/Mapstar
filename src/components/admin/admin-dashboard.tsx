@@ -821,7 +821,7 @@ function FeesTab() {
 
           <Section title="Landlord & Agent fees" subtitle="Fees applied on every listing">
             <FeeField label="Success fee (Mapstar commission)" unit="%" step={0.5} value={config.successFeePercent} onChange={(v) => patch('successFeePercent', v)} help="Percent of annual rent, charged on deposit release" />
-            <FeeField label="Verified agent annual subscription" unit="₦" value={config.verifiedAgentAnnualNaira} onChange={(v) => patch('verifiedAgentAnnualNaira', v)} help="Annual KYC refresh + verified badge" />
+            <FeeField label="Agent annual subscription" unit="₦" value={config.verifiedAgentAnnualNaira} onChange={(v) => patch('verifiedAgentAnnualNaira', v)} help="Annual KYC refresh + agent subscription" />
             <FeeField label="First-time landlord listing cap" unit="listings" value={config.firstTimeLandlordListingCap} onChange={(v) => patch('firstTimeLandlordListingCap', v)} help="New landlords limited to N listings until first tenancy completes" />
           </Section>
 
@@ -1313,7 +1313,7 @@ function UsersTab() {
   )
 }
 
-/* ---------------- Listing Applications & Verified Agents/Landlords ---------------- */
+/* ---------------- Listing Applications & Approved Agents/Landlords ---------------- */
 
 function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: number) => void }) {
   const [applications, setApplications] = useState<any[]>([])
@@ -1499,7 +1499,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
           </div>
         </div>
 
-        {/* Section 2: Verified Agents & Landlords */}
+        {/* Section 2: Approved Agents & Landlords */}
         <div className="space-y-3 pt-4 border-t border-slate-800">
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
@@ -1566,7 +1566,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
 
             {verifiedAccounts.length === 0 && !loading && (
               <div className="col-span-2 bg-[#070A12] border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs">
-                No verified agents or landlords found.
+                No approved agents or landlords found.
               </div>
             )}
           </div>

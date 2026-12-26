@@ -619,7 +619,7 @@ export default function MeView({
     user.role === 'ADMIN'
       ? 'Administrator'
       : user.agentApprovalStatus === 'APPROVED' || user.role === 'AGENT'
-      ? 'Mapstar-Verified Agent'
+      ? 'Property Agent'
       : 'Member'
 
   // Listing privileges: applied-and-approved accounts only (mirrors the
@@ -669,8 +669,8 @@ export default function MeView({
           </div>
         )}
 
-        {/* Wallet Dashboard (Prominent for Agents & Admin) */}
-        {isAgentOrAdmin && (
+        {/* Merged Profile & Wallet Card (or compact Profile Card for Members) */}
+        {isAgentOrAdmin ? (
           <WalletDashboard
             scope={user.role === 'ADMIN' ? 'super' : 'user'}
             title={user.role === 'ADMIN' ? 'Super Wallet Balance' : 'Total Wallet Balance'}
@@ -678,83 +678,68 @@ export default function MeView({
               setStarCredits(sc)
               setStarCreditsCost(cost)
             }}
-          />
-        )}
-
-        {/* Profile Card (Minimized for Agents & Admin so Wallet space takes priority) */}
-        <div className={`relative overflow-hidden bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl ${isAgentOrAdmin ? 'p-4 sm:p-5' : 'p-6 sm:p-8'}`}>
-          <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#C9A227]/80 to-transparent" />
-          <div className={`flex ${isAgentOrAdmin ? 'items-center gap-3.5' : 'flex-col sm:flex-row items-center sm:items-start gap-5'}`}>
-            <div className={`${isAgentOrAdmin ? 'h-12 w-12 rounded-xl text-lg' : 'h-20 w-20 rounded-2xl text-2xl'} bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white font-bold shadow-lg shadow-[#3B6FE0]/25 ring-2 ring-[#C9A227]/45 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1322] border border-[#E4C35A]/40 shrink-0`}>
-              {(user.fullName || user.email || '?').charAt(0).toUpperCase()}
-            </div>
-
-            <div className="flex-1 text-center sm:text-left min-w-0">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                <h1 className="text-xl font-extrabold text-slate-900 dark:text-white truncate">
-                  {user.fullName || 'Mapstar User'}
-                </h1>
-                <Badge className="w-fit mx-auto sm:mx-0 bg-amber-50 dark:bg-[#16233A]/80 text-[#3B6FE0] dark:text-[#7FA8FF] border-amber-200 dark:border-[#223250]/60 font-semibold text-[10px]">
-                  {roleLabel}
-                </Badge>
-              </div>
-
-              <div className="mt-2.5 space-y-1 text-xs text-slate-600 dark:text-slate-400">
-                <div className="flex items-center justify-center sm:justify-start gap-2">
-                  <Mail className="h-3.5 w-3.5 text-slate-400" />
-                  <span>{user.email}</span>
+            headerSlot={
+              <div className="flex items-center gap-3">
+                <div className="h-11 w-11 rounded-xl text-base bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white font-bold shadow-md shadow-[#3B6FE0]/25 ring-2 ring-[#C9A227]/50 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1322] border border-[#E4C35A]/40 shrink-0">
+                  {(user.fullName || user.email || '?').charAt(0).toUpperCase()}
                 </div>
-                {user.phone && (
-                  <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-center sm:justify-start gap-2">
-                      <Phone className="h-3.5 w-3.5 text-slate-400" />
-                      <span>{user.phone}</span>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
-                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        Phone Visibility:
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
+                      {user.fullName || 'Mapstar User'}
+                    </h1>
+                    <Badge className="bg-amber-50 dark:bg-[#16233A]/80 text-[#3B6FE0] dark:text-[#7FA8FF] border-amber-200 dark:border-[#223250]/60 font-semibold text-[10px]">
+                      {roleLabel}
+                    </Badge>
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      <Mail className="h-3 w-3 text-slate-400 shrink-0" />
+                      <span className="truncate">{user.email}</span>
+                    </span>
+                    {user.phone && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Phone className="h-3 w-3 text-slate-400 shrink-0" />
+                        <span>{user.phone}</span>
                       </span>
-                      <select
-                        value={phoneVisibility}
-                        disabled={savingPhonePrivacy}
-                        onChange={(e) => handleUpdatePhoneVisibility(e.target.value as any)}
-                        className="h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1220] text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
-                      >
-                        <option value="PRIVATE">Private (Only Me)</option>
-                        <option value="CONNECTIONS">Connections / Interactions</option>
-                        <option value="REGISTERED">Registered Users</option>
-                        <option value="EVERYONE">Everyone</option>
-                      </select>
-                    </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
-
-              {/* Dynamic Credibility & Verification Badges */}
-              <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                {isIdentityVerified ? (
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    {user.agentApprovalStatus === 'APPROVED' || user.role === 'AGENT' ? 'Verified Agent' : 'Verified Member'}
-                  </div>
-                ) : null}
+            }
+          />
+        ) : (
+          <div className="relative overflow-hidden bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 border-l-[4px] border-l-[#D4AF37] rounded-3xl shadow-xl p-5 sm:p-6">
+            <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#C9A227]/80 to-transparent" />
+            <div className="flex items-center gap-3.5">
+              <div className="h-12 w-12 rounded-xl text-lg bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white font-bold shadow-lg shadow-[#3B6FE0]/25 ring-2 ring-[#C9A227]/50 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1322] border border-[#E4C35A]/40 shrink-0">
+                {(user.fullName || user.email || '?').charAt(0).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
+                    {user.fullName || 'Mapstar User'}
+                  </h1>
+                  <Badge className="bg-amber-50 dark:bg-[#16233A]/80 text-[#3B6FE0] dark:text-[#7FA8FF] border-amber-200 dark:border-[#223250]/60 font-semibold text-[10px]">
+                    {roleLabel}
+                  </Badge>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate">{user.email}</span>
+                  </span>
+                  {user.phone && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                      <span>{user.phone}</span>
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-
-          <Separator className="my-6 bg-slate-100 dark:bg-slate-800" />
-
-          {/* Action buttons */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Button
-              variant="outline"
-              onClick={onLogout}
-              className="h-10 col-span-full border-slate-200 dark:border-slate-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold cursor-pointer"
-            >
-              <LogOut className="h-4 w-4 mr-2" /> Sign Out
-            </Button>
-          </div>
-        </div>
+        )}
 
         {/* Identity Verification (Didit KYC) */}
         {!isIdentityVerified && (

@@ -2340,7 +2340,7 @@ export default function StarPowerView({
           )}
 
           {/* =========================================================================
-              TAB 2: APPLICATIONS TO LIST PROPERTIES & VERIFIED AGENTS/LANDLORDS
+              TAB 2: APPLICATIONS TO LIST PROPERTIES & APPROVED AGENTS/LANDLORDS
              ========================================================================= */}
           {activeTab === 'verifications' && (
             <div className="space-y-6">
@@ -2455,7 +2455,7 @@ export default function StarPowerView({
                                 disabled={processingVerifId === app.id}
                                 className="h-8 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
                               >
-                                <BadgeCheck className="h-3.5 w-3.5 mr-1" /> Approve Verified Agent Rights
+                                <BadgeCheck className="h-3.5 w-3.5 mr-1" /> Approve Agent Rights
                               </Button>
                             )}
                             <Button
@@ -2471,7 +2471,7 @@ export default function StarPowerView({
                         )}
                         {app.status === 'APPROVED' && (
                           <span className="text-xs text-emerald-400 flex items-center gap-1 font-medium">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Approved — Manage in &apos;Verified Agents &amp; Landlords&apos; below
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Approved — Manage in &apos;Approved Agents &amp; Landlords&apos; below
                           </span>
                         )}
                         {app.status === 'REJECTED' && (
@@ -2495,13 +2495,13 @@ export default function StarPowerView({
                 )}
               </div>
 
-              {/* Classified Section: Verified Agents & Landlords */}
+              {/* Classified Section: Approved Agents & Landlords */}
               <div className="space-y-3 pt-4 border-t border-slate-800/80">
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                       <BadgeCheck className="h-4 w-4 text-emerald-400" />
-                      Verified Agents &amp; Landlords ({verifiedAccounts.length})
+                      Approved Agents &amp; Landlords ({verifiedAccounts.length})
                     </h4>
                     <p className="text-xs text-slate-400 mt-0.5">
                       Classified roster of accounts granted listing privileges. Privileges can be revoked here at any time.

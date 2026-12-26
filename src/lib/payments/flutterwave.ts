@@ -56,7 +56,7 @@ function readEnv(name: string): string {
 
 /** Returns provider config when the live secret key is present, else null. */
 export function getFlutterwaveConfig(): FlutterwaveConfig | null {
-  const secretKey = readEnv('FLUTTERWAVE_SECRET_KEY')
+  const secretKey = readEnv('FLUTTERWAVE_SECRET_KEY') || readEnv('FLW_SECRET_KEY')
   if (!secretKey) return null
   return {
     secretKey,

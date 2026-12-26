@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Wallet, ArrowUpRight, Sparkles, Loader2, CheckCircle2 } from 'lucide-react'
+import { Wallet, ArrowUpRight, Sparkles, Loader2, CheckCircle2, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -18,12 +18,14 @@ import { toast } from 'sonner'
 interface WalletDashboardProps {
   scope?: 'user' | 'super'
   title?: string
+  headerSlot?: React.ReactNode
   onWalletLoaded?: (data: { starCredits: number; starCreditsPerPremiumListing: number }) => void
 }
 
 export default function WalletDashboard({
   scope = 'user',
   title,
+  headerSlot,
   onWalletLoaded,
 }: WalletDashboardProps) {
   const [totalBalanceNaira, setTotalBalanceNaira] = useState(0)
@@ -31,7 +33,7 @@ export default function WalletDashboard({
   const [starCredits, setStarCredits] = useState(0)
   const [starCreditsCost, setStarCreditsCost] = useState(500)
   const [withdrawals, setWithdrawals] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
+  const [showBalance, setShowBalance] = useState(true)
 
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [provider, setProvider] = useState('FLUTTERWAVE')
@@ -42,7 +44,6 @@ export default function WalletDashboard({
   const [submitting, setSubmitting] = useState(false)
 
   const fetchWallets = useCallback(async () => {
-    setLoading(true)
     try {
       const url = scope === 'super' ? '/api/wallets?scope=super' : '/api/wallets'
       const res = await fetch(url)
@@ -59,9 +60,7 @@ export default function WalletDashboard({
           starCreditsPerPremiumListing: data.starCreditsPerPremiumListing ?? 500,
         })
       }
-    } catch {} finally {
-      setLoading(false)
-    }
+    } catch {}
   }, [scope, onWalletLoaded])
 
   useEffect(() => {
@@ -99,15 +98,30 @@ export default function WalletDashboard({
   }
 
   return (
-    <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+    <div className="relative overflow-hidden bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 border-l-[4px] border-l-[#D4AF37] rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#C9A227]/80 to-transparent" />
+      {headerSlot && (
+        <div className="pb-4 border-b border-slate-100 dark:border-slate-800/80">
+          {headerSlot}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
             <Wallet className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
             <span>{title || (scope === 'super' ? 'Admin Super Wallet' : 'Total Wallet Balance')}</span>
+            <button
+              type="button"
+              onClick={() => setShowBalance((prev) => !prev)}
+              aria-label={showBalance ? 'Hide balance' : 'Show balance'}
+              title={showBalance ? 'Hide balance' : 'Show balance'}
+              className="ml-1 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-[#5F7291] dark:text-[#93A7C4] cursor-pointer"
+            >
+              {showBalance ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            </button>
           </div>
           <div className="text-3xl font-black text-[#0F1B2D] dark:text-white mt-1 tracking-tight">
-            {loading ? '₦...' : `₦${totalBalanceNaira.toLocaleString()}`}
+            {showBalance ? `₦${totalBalanceNaira.toLocaleString()}` : '₦••••••'}
           </div>
         </div>
 
@@ -151,7 +165,7 @@ export default function WalletDashboard({
               )}
             </div>
             <div className="text-sm font-extrabold text-[#2A54BF] dark:text-[#7FA8FF]">
-              ₦{Number(w.balanceNaira || 0).toLocaleString()}
+              {showBalance ? `₦${Number(w.balanceNaira || 0).toLocaleString()}` : '₦••••'}
             </div>
             <div className="text-[9px] text-[#5F7291] dark:text-[#93A7C4]">{w.category}</div>
           </div>
