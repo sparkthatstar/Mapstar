@@ -48,7 +48,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, alreadyPaid: true, deal })
   }
 
-  const secretKey = process.env.FLUTTERWAVE_SECRET_KEY?.trim()
+  const rawKey = (process.env.FLUTTERWAVE_SECRET_KEY || '').trim().replace(/^['"]|['"]$/g, '').trim()
+  const secretKey = rawKey
+
+  if (secretKey && secretKey.startsWith('FLWPUBK')) {
+    return NextResponse.json(
+      { error: 'FLUTTERWAVE_SECRET_KEY is set to a Public Key (FLWPUBK...). Please replace it with your Secret Key (FLWSECK-...) in Vercel Environment Variables.' },
+      { status: 500 }
+    )
+  }
 
   if (action === 'initialize') {
     const txRef = `MAPSTAR_FLW_${deal.id}_${Date.now()}`
