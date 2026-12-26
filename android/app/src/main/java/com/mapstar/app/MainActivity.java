@@ -30,6 +30,11 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 /**
  * Capacitor bridge activity + native-call intent hub.
@@ -381,6 +386,18 @@ public class MainActivity extends BridgeActivity {
      *  previous login is stored. Safe to call repeatedly. */
     private void startCallWatchService() {
         PersistentCallService.start(this);
+        // Long-idle revival: periodic WorkManager ensures the watcher is
+        // re-established even if the OEM killed the sticky FGS days ago.
+        try {
+            PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(
+                WatcherRevivalWorker.class, 15, TimeUnit.MINUTES
+            ).build();
+            WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+                "mapstar-call-watch-revival",
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            );
+        } catch (Exception ignored) {}
     }
 
     /** Persist a native incoming-call hand-off so the web layer can consume

@@ -82,7 +82,10 @@ const STUN_URLS = [
 
 let cachedIceConfig: RTCConfiguration | null = null
 let cachedIceConfigAt = 0
-const ICE_CONFIG_TTL_MS = 20 * 60 * 1000
+// Short cache: TURN credentials are ephemeral (speed-test creds especially);
+// a long-open app handing out expired relay credentials fails ICE on new
+// calls. 60s effectively refetches per call while still coalescing bursts.
+const ICE_CONFIG_TTL_MS = 60 * 1000
 
 /**
  * A mobile network can leave a signaling request hanging indefinitely. Without
@@ -639,9 +642,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               callStateRef.current === 'CONNECTING' ||
               callStateRef.current === 'OUTGOING_CALLING')
           ) {
-            // Recovery first: ICE restart renegotiation (up to 2 attempts)
+            // Recovery first: ICE restart renegotiation (up to 3 attempts)
             // for network handovers / transient relay failures, hang up last.
-            if (restartAttemptsRef.current < 2) {
+            if (restartAttemptsRef.current < 3) {
               restartAttemptsRef.current += 1
               try {
                 pc.restartIce()
@@ -981,12 +984,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           if (data.call.status === 'CONNECTED') {
             ringbackPlayer.stop()
             incomingRingPlayer.stop()
+            setOutgoingRinging(true)
             if (
               callStateRef.current === 'OUTGOING_CALLING' ||
               callStateRef.current === 'CONNECTING' ||
               callStateRef.current === 'INCOMING_RINGING'
             ) {
-              setCallState('CONNECTED')
+              // Server-side CONNECTED only means "accepted" — media may not
+              // be flowing yet. Show CONNECTING until ICE actually connects
+              // (markConnected), never a false CONNECTED that then drops.
+              setCallState('CONNECTING')
             }
           }
         }
