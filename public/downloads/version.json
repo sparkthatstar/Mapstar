@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.24",
-  "versionCode": 1024,
+  "versionName": "1.0.25",
+  "versionCode": 1025,
   "url": "https://github.com/sparkthatstar/Mapstar/releases/download/android-latest/mapstar.apk",
-  "notes": "Automated Android build 24",
-  "sha256": "58aeef6019ed933cac783e98de4185966710424b653ccd8daee79639b7d66e3c"
+  "notes": "Automated Android build 25",
+  "sha256": "cb13e63c82b822478aa91723a93cef486ae2d27a4720ca18f8670154777a7f7b"
 }
