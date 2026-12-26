@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AlertTriangle,
   Camera,
@@ -20,6 +21,11 @@ import {
 } from 'lucide-react'
 import type { GroupChatUser, GroupDetail, GroupInviteInfo, GroupUserSearchResult } from './group-chat-types'
 import { GroupAvatar, apiJson, formatListTime } from './group-chat-ui'
+
+function PortalModal({ children }: { children: ReactNode }) {
+  if (typeof document === 'undefined') return null
+  return createPortal(children, document.body)
+}
 
 // =====================================================================
 // Create group modal
@@ -168,10 +174,11 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
   }
 
   return (
-    <div
-      className="absolute inset-0 z-[75] bg-[#0F1B2D]/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      onClick={() => !creating && onClose()}
-    >
+    <PortalModal>
+      <div
+        className="fixed inset-0 z-[90] bg-[#0F1B2D]/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+        onClick={() => !creating && onClose()}
+      >
       <div
         className="w-full sm:max-w-lg max-h-[94vh] rounded-t-3xl sm:rounded-2xl bg-white border border-[#DCE7F7] shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
@@ -514,7 +521,8 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </PortalModal>
   )
 }
 
@@ -600,10 +608,11 @@ export function InviteJoinModal({ token, onClose, onJoined, onOpenGroup }: Invit
   }
 
   return (
-    <div
-      className="absolute inset-0 z-[80] bg-[#0F1B2D]/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      onClick={onClose}
-    >
+    <PortalModal>
+      <div
+        className="fixed inset-0 z-[90] bg-[#0F1B2D]/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+        onClick={onClose}
+      >
       <div
         className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-white border border-[#DCE7F7] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
@@ -739,7 +748,8 @@ export function InviteJoinModal({ token, onClose, onJoined, onOpenGroup }: Invit
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </PortalModal>
   )
 }
 
@@ -790,10 +800,11 @@ export function JoinLinkPrompt({ onClose, onSubmitToken }: JoinLinkPromptProps) 
   }
 
   return (
-    <div
-      className="absolute inset-0 z-[78] bg-[#0F1B2D]/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      onClick={onClose}
-    >
+    <PortalModal>
+      <div
+        className="fixed inset-0 z-[90] bg-[#0F1B2D]/45 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+        onClick={onClose}
+      >
       <div
         className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-white border border-[#DCE7F7] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
@@ -842,7 +853,8 @@ export function JoinLinkPrompt({ onClose, onSubmitToken }: JoinLinkPromptProps) 
           </p>
         </div>
       </div>
-    </div>
+      </div>
+    </PortalModal>
   )
 }
 
