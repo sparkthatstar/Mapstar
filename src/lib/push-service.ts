@@ -190,16 +190,49 @@ let firebaseInitAttempted = false
  * quotes and un-escapes literal "\\n" sequences in the private key (a common
  * paste artifact from .env files). Returns null when unparseable.
  */
+function repairJsonStringControls(text: string): string {
+  // Escape raw control characters inside string literals (a common paste
+  // artifact when a PEM block is flattened into an env var) so JSON.parse
+  // can succeed.
+  let out = ''
+  let inStr = false
+  let esc = false
+  for (const ch of text) {
+    if (esc) { out += ch; esc = false; continue }
+    if (ch === '\\') { out += ch; esc = true; continue }
+    if (ch === '"') { inStr = !inStr; out += ch; continue }
+    if (inStr && ch === '\n') { out += '\\n'; continue }
+    if (inStr && ch === '\r') { out += '\\r'; continue }
+    if (inStr && ch === '\t') { out += '\\t'; continue }
+    out += ch
+  }
+  return out
+}
+
 function parseServiceAccount(raw: string): any | null {
   try {
-    let text = raw.trim()
+    const text = raw.trim().replace(/^\uFEFF/, '')
+    const candidates = [text]
     if (
       (text.startsWith('"') && text.endsWith('"')) ||
       (text.startsWith("'") && text.endsWith("'"))
     ) {
-      text = text.slice(1, -1)
+      candidates.push(text.slice(1, -1))
     }
-    const parsed = JSON.parse(text)
+    candidates.push(repairJsonStringControls(text))
+    let parsed: any
+    let parsedOk = false
+    for (const candidate of candidates) {
+      try {
+        parsed = JSON.parse(candidate)
+        parsedOk = true
+        break
+      } catch {}
+    }
+    if (!parsedOk) return null
+    if (typeof parsed === 'string') {
+      parsed = JSON.parse(parsed)
+    }
     if (parsed && typeof parsed.private_key === 'string' && parsed.private_key.includes('\\n')) {
       parsed.private_key = parsed.private_key.replace(/\\n/g, '\n')
     }
@@ -207,6 +240,14 @@ function parseServiceAccount(raw: string): any | null {
   } catch {
     return null
   }
+}
+
+/** Whether FIREBASE_SERVICE_ACCOUNT_JSON parses as service-account JSON.
+ *  Diagnostic only (boolean, no values exposed). */
+export function isFirebaseConfigParseable(): boolean {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
+  if (!raw) return false
+  return parseServiceAccount(raw) !== null
 }
 
 /**
@@ -250,7 +291,31 @@ async function getFirebaseMessaging() {
  */
 async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
   const messaging = await getFirebaseMessaging()
-  if (!messaging || userIds.length === 0) return
+  if (userIds.length === 0) return
+  if (!messaging) {
+    // Record init failures too — previously they were invisible (no attempt
+    // row), which made "FCM never sends" indistinguishable from "never tried".
+    console.warn('[FCM] messaging unavailable (unconfigured or unparseable service account) — skipping native send')
+    for (const uid of userIds) {
+      await db.chatMessage
+        .create({
+          data: {
+            channelId: 'system-fcm-diagnostics',
+            senderId: uid,
+            senderName: 'FCM diagnostic',
+            senderRole: 'MEMBER',
+            content: JSON.stringify({
+              at: new Date().toISOString(),
+              isCall: Boolean(payload.isCall || payload.type === 'INCOMING_CALL'),
+              tokens: 0,
+              results: ['firebase-not-initialized'],
+            }),
+          },
+        })
+        .catch(() => {})
+    }
+    return
+  }
 
   const rows = await db.chatMessage
     .findMany({
@@ -360,14 +425,15 @@ async function sendFcmToUsers(userIds: string[], payload: PushPayload) {
  *  Safe to expose (not a secret) — used to verify the service account
  *  matches the app's google-services.json project. */
 export function getFirebaseProjectId(): string | null {
-  try {
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
-    if (!raw) return null
-    const parsed = parseServiceAccount(raw)
-    return typeof parsed?.project_id === 'string' ? parsed.project_id : null
-  } catch {
-    return null
-  }
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()
+  if (!raw) return null
+  const parsed = parseServiceAccount(raw)
+  if (typeof parsed?.project_id === 'string') return parsed.project_id
+  // Last resort: even an otherwise-unparseable paste usually still contains
+  // the project_id field verbatim — surfacing it makes wrong-project and
+  // truncated pastes diagnosable from the status endpoint.
+  const m = raw.match(/"project_id"\s*:\s*"([^"]+)"/)
+  return m ? m[1] : null
 }
 
 /**

@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto'
 import {
   getVapidPublicKeyOrNull,
   getFirebaseProjectId,
+  isFirebaseConfigParseable,
   savePushSubscription,
   removePushSubscription,
   sendPushNotification,
@@ -96,6 +97,7 @@ export async function GET(req: NextRequest) {
       ok: true,
       testSent,
       firebaseConfigured: Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()),
+      firebaseParseOk: isFirebaseConfigParseable(),
       firebaseProjectId: getFirebaseProjectId(),
       vapidConfigured: getVapidPublicKeyOrNull() !== null,
       fcmTokens,
