@@ -6,6 +6,42 @@ import { SUPER_WALLET_USER_ID } from '@/app/api/wallets/route'
 
 export const dynamic = 'force-dynamic'
 
+function normalizeFlwKey(raw: string | undefined): string {
+  const cleaned = (raw || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/^Bearer\s+/i, '')
+    .trim()
+  if (
+    !cleaned ||
+    cleaned.includes('<<<') ||
+    cleaned.includes('[YOUR-') ||
+    cleaned.includes('<YOUR-') ||
+    cleaned === '""' ||
+    cleaned === "''"
+  ) {
+    return ''
+  }
+  return cleaned
+}
+
+function resolveFlwSecretCandidates(): Array<{ source: 'FLUTTERWAVE_SECRET_KEY' | 'FLW_SECRET_KEY'; key: string }> {
+  const raw: Array<{ source: 'FLUTTERWAVE_SECRET_KEY' | 'FLW_SECRET_KEY'; key: string }> = []
+  const primary = normalizeFlwKey(process.env.FLUTTERWAVE_SECRET_KEY)
+  const secondary = normalizeFlwKey(process.env.FLW_SECRET_KEY)
+  if (primary) raw.push({ source: 'FLUTTERWAVE_SECRET_KEY', key: primary })
+  if (secondary && secondary !== primary) raw.push({ source: 'FLW_SECRET_KEY', key: secondary })
+  // Prefer valid v3 FLWSECK-* keys first
+  return raw.sort((a, b) => Number(b.key.startsWith('FLWSECK')) - Number(a.key.startsWith('FLWSECK')))
+}
+
+function describeKeyFormat(key: string): string {
+  if (key.startsWith('FLWSECK_TEST-')) return 'FLWSECK_TEST-*'
+  if (key.startsWith('FLWSECK-')) return 'FLWSECK-*'
+  if (key.startsWith('FLWPUBK')) return 'FLWPUBK-* (Public Key)'
+  return `non-v3 format (len=${key.length})`
+}
+
 /**
  * POST /api/payments/flutterwave
  * - action: 'initialize' -> creates a Flutterwave payment link (or test checkout when FLUTTERWAVE_SECRET_KEY is not configured)
@@ -48,15 +84,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, alreadyPaid: true, deal })
   }
 
-  const rawKey = (process.env.FLUTTERWAVE_SECRET_KEY || process.env.FLW_SECRET_KEY || '')
-    .trim()
-    .replace(/^['"]|['"]$/g, '')
-    .trim()
-  const secretKey = rawKey
+  const candidates = resolveFlwSecretCandidates()
+  const v3Candidates = candidates.filter((c) => !c.key.startsWith('FLWPUBK'))
+  const secretKey = v3Candidates[0]?.key || ''
 
-  if (secretKey && secretKey.startsWith('FLWPUBK')) {
+  if (candidates.length > 0 && v3Candidates.length === 0) {
     return NextResponse.json(
-      { error: 'FLUTTERWAVE_SECRET_KEY is set to a Public Key (FLWPUBK...). Please replace it with your Secret Key (FLWSECK-...) in Vercel Environment Variables.' },
+      {
+        error: `${candidates[0].source} is set to a Public Key (FLWPUBK...). Replace it with your Flutterwave v3 Secret Key (FLWSECK-... or FLWSECK_TEST-...) in Vercel Environment Variables and redeploy.`,
+      },
       { status: 500 }
     )
   }
@@ -65,55 +101,62 @@ export async function POST(req: NextRequest) {
     const txRef = `MAPSTAR_FLW_${deal.id}_${Date.now()}`
     const amount = Number(body.amount) > 0 ? Math.round(Number(body.amount)) : deal.agreedPrice
 
-    if (secretKey) {
-      try {
-        const origin = req.headers.get('origin') || 'https://mapstar1.vercel.app'
-        const flwRes = await fetch('https://api.flutterwave.com/v3/payments', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${secretKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            tx_ref: txRef,
-            amount,
-            currency: 'NGN',
-            redirect_url: `${origin}/?flw_tx_ref=${encodeURIComponent(txRef)}&dealId=${encodeURIComponent(deal.id)}`,
-            customer: {
-              email: user.email,
-              name: user.fullName || user.email,
+    if (v3Candidates.length > 0) {
+      const origin = req.headers.get('origin') || 'https://mapstar1.vercel.app'
+      let lastError = 'Flutterwave payment initialization failed.'
+
+      for (const candidate of v3Candidates) {
+        try {
+          const flwRes = await fetch('https://api.flutterwave.com/v3/payments', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${candidate.key}`,
+              'Content-Type': 'application/json',
             },
-            customizations: {
-              title: 'Mapstar Direct Purchase',
-              description: deal.listing?.property?.title || 'Mapstar Marketplace Purchase',
-            },
-            meta: {
-              dealId: deal.id,
-              buyerId: deal.buyerId,
-              sellerId: deal.sellerId,
-            },
-          }),
-        })
-        const flwData = await flwRes.json().catch(() => ({}))
-        if (!flwRes.ok || flwData.status !== 'success' || !flwData.data?.link) {
-          return NextResponse.json(
-            { error: flwData.message || 'Flutterwave payment initialization failed.' },
-            { status: 502 }
-          )
+            body: JSON.stringify({
+              tx_ref: txRef,
+              amount,
+              currency: 'NGN',
+              redirect_url: `${origin}/?flw_tx_ref=${encodeURIComponent(txRef)}&dealId=${encodeURIComponent(deal.id)}`,
+              customer: {
+                email: user.email,
+                name: user.fullName || user.email,
+              },
+              customizations: {
+                title: 'Mapstar Direct Purchase',
+                description: deal.listing?.property?.title || 'Mapstar Marketplace Purchase',
+              },
+              meta: {
+                dealId: deal.id,
+                buyerId: deal.buyerId,
+                sellerId: deal.sellerId,
+              },
+            }),
+          })
+          const flwData = await flwRes.json().catch(() => ({}))
+          if (flwRes.ok && flwData.status === 'success' && flwData.data?.link) {
+            return NextResponse.json({
+              ok: true,
+              mode: 'live',
+              txRef,
+              amount,
+              paymentLink: flwData.data.link,
+            })
+          }
+
+          const msg = String(flwData.message || 'Flutterwave payment initialization failed.')
+          if (flwRes.status === 401 || /invalid authori[sz]ation key/i.test(msg)) {
+            lastError = `Flutterwave rejected ${candidate.source} (${describeKeyFormat(candidate.key)}): ${msg}. Ensure it is a valid v3 Secret Key (FLWSECK-... or FLWSECK_TEST-..., not a Public Key, Encryption Key, or v4 Client Secret) and redeploy after saving in Vercel.`
+            continue
+          }
+
+          return NextResponse.json({ error: msg }, { status: 502 })
+        } catch (err: any) {
+          lastError = err?.message || 'Failed to connect to Flutterwave.'
         }
-        return NextResponse.json({
-          ok: true,
-          mode: 'live',
-          txRef,
-          amount,
-          paymentLink: flwData.data.link,
-        })
-      } catch (err: any) {
-        return NextResponse.json(
-          { error: err?.message || 'Failed to connect to Flutterwave.' },
-          { status: 502 }
-        )
       }
+
+      return NextResponse.json({ error: lastError }, { status: 502 })
     }
 
     // Fallback test/sandbox checkout when FLUTTERWAVE_SECRET_KEY is not yet configured

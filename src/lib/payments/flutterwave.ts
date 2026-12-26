@@ -40,7 +40,11 @@ export class FlutterwaveError extends Error {
 }
 
 function readEnv(name: string): string {
-  const value = (process.env[name] || '').trim()
+  const value = (process.env[name] || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/^Bearer\s+/i, '')
+    .trim()
   if (!value) return ''
   if (
     value.includes('<<<') ||
@@ -56,11 +60,18 @@ function readEnv(name: string): string {
 
 /** Returns provider config when the live secret key is present, else null. */
 export function getFlutterwaveConfig(): FlutterwaveConfig | null {
-  const secretKey = readEnv('FLUTTERWAVE_SECRET_KEY') || readEnv('FLW_SECRET_KEY')
+  const primary = readEnv('FLUTTERWAVE_SECRET_KEY')
+  const secondary = readEnv('FLW_SECRET_KEY')
+  // Prefer a valid v3 FLWSECK key if one of the two env vars has a non-v3 or stale value
+  const secretKey =
+    (primary.startsWith('FLWSECK') ? primary : '') ||
+    (secondary.startsWith('FLWSECK') ? secondary : '') ||
+    primary ||
+    secondary
   if (!secretKey) return null
   return {
     secretKey,
-    webhookSecret: readEnv('FLUTTERWAVE_WEBHOOK_SECRET') || null,
+    webhookSecret: readEnv('FLUTTERWAVE_WEBHOOK_SECRET') || readEnv('FLW_SECRET_HASH') || null,
   }
 }
 
