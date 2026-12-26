@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
+import EmailVerificationPanel from '@/components/mapstar/email-verification-panel'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -30,13 +31,14 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null)
 
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.')
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.')
       return
     }
 
@@ -55,13 +57,29 @@ export default function SignupPage() {
         throw new Error(data.error || 'Failed to create account')
       }
 
-      router.push('/')
-      router.refresh()
+      if (data.requiresEmailVerification && data.email) {
+        setVerificationEmail(String(data.email))
+        setPassword('')
+        return
+      }
+
+      if (data.user) {
+        router.push('/')
+        router.refresh()
+        return
+      }
+
+      throw new Error('Verification email could not be sent. Please try again.')
     } catch (err: any) {
       setError(err.message || 'Signup failed. Please try again.')
     } finally {
       setLoading(false)
     }
+  }
+
+  function handleVerified() {
+    router.push('/')
+    router.refresh()
   }
 
   return (
@@ -82,18 +100,37 @@ export default function SignupPage() {
         </div>
         <div className="gold-rule mx-auto mt-3 w-28" />
         <h2 className="text-center text-xl font-bold tracking-tight text-[#0F1B2D] dark:text-white">
-          Create your account
+          {verificationEmail ? 'Verify your email' : 'Create your account'}
         </h2>
         <p className="mt-1 text-center text-xs text-[#5F7291] dark:text-[#93A7C4]">
-          Already have an account?{' '}
-          <Link href="/login" className="font-semibold text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200">
-            Sign in
-          </Link>
+          {verificationEmail ? (
+            'Enter the one-time code we emailed you to activate your account.'
+          ) : (
+            <>
+              Already have an account?{' '}
+              <Link href="/login" className="font-semibold text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200">
+                Sign in
+              </Link>
+            </>
+          )}
         </p>
       </div>
 
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="auth-card bg-white dark:bg-[#101A2B] py-8 px-4 sm:rounded-2xl sm:px-10">
+          {verificationEmail ? (
+            <EmailVerificationPanel
+              email={verificationEmail}
+              onVerified={handleVerified}
+              onBack={() => {
+                setVerificationEmail(null)
+                setEmail('')
+                setPassword('')
+                setError(null)
+              }}
+            />
+          ) : (
+          <>
           {error && (
             <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-950/40 p-3 text-xs dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 text-red-500 dark:text-red-400 mt-0.5" />
@@ -157,7 +194,7 @@ export default function SignupPage() {
 
             <div>
               <Label htmlFor="password" className="block text-xs font-medium text-[#0F1B2D] dark:text-[#EAF2FF]">
-                Password (min. 6 characters)
+                Password (min. 8 characters)
               </Label>
               <div className="mt-1 relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5F7291] dark:text-[#93A7C4]" />
@@ -165,7 +202,7 @@ export default function SignupPage() {
                   id="password"
                   type={showPassword ? 'text' : 'password'}
                   required
-                  minLength={6}
+                  minLength={8}
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -203,6 +240,8 @@ export default function SignupPage() {
               )}
             </Button>
           </form>
+          </>
+          )}
         </div>
       </div>
     </div>

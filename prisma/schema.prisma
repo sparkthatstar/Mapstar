@@ -36,6 +36,7 @@ model User {
   suspensionReason String?
   ninVerified  Boolean  @default(false)
   bvnVerified  Boolean  @default(false)
+  emailVerified Boolean @default(true)
   canSellCars  Boolean  @default(true)
   avatarUrl    String?
   createdAt    DateTime @default(now())
@@ -946,4 +947,20 @@ model RateLimitBucket {
   resetAt DateTime @db.Timestamptz(3)
 
   @@index([resetAt])
+}
+
+// Hashed, single-use email OTPs used for signup verification and password
+// resets. Raw codes are never stored; only an HMAC digest is persisted.
+model EmailOtp {
+  id         String    @id @default(cuid())
+  email      String
+  purpose    String
+  codeHash   String
+  expiresAt  DateTime  @db.Timestamptz(3)
+  attempts   Int       @default(0)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([email, purpose, createdAt])
+  @@index([expiresAt])
 }

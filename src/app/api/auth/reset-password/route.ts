@@ -78,6 +78,18 @@ export async function POST(req: NextRequest) {
       if (err?.message === 'Invalid or expired reset code. Please request a new one.') {
         return NextResponse.json({ error: 'Invalid or expired reset code' }, { status: 400 })
       }
+      if (err?.message === 'Too many incorrect reset attempts. Please request a new code.') {
+        return NextResponse.json(
+          { error: 'Too many incorrect attempts. Please request a new code.' },
+          { status: 400 }
+        )
+      }
+      if (err?.message === 'New password must be at least 8 characters.') {
+        return NextResponse.json(
+          { error: 'New password must be at least 8 characters long' },
+          { status: 400 }
+        )
+      }
       throw err
     }
 

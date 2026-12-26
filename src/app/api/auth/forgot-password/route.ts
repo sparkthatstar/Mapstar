@@ -44,15 +44,21 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Unknown emails intentionally resolve to null without throwing.
+    // Unknown emails intentionally resolve without sending anything. The
+    // caller always receives the same generic success response.
     await createPasswordResetRequest(email).catch((error) => {
-      console.error('Forgot password error:', error)
-      return null
+      console.error(
+        'Forgot password error:',
+        error instanceof Error ? error.message : 'unknown error'
+      )
     })
 
     return NextResponse.json(GENERIC_RESPONSE)
   } catch (error) {
-    console.error('Forgot password error:', error)
+    console.error(
+      'Forgot password error:',
+      error instanceof Error ? error.message : 'unknown error'
+    )
     return NextResponse.json({ error: 'Unable to process password reset request' }, { status: 500 })
   }
 }

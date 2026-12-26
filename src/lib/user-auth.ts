@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers'
-import { createHmac, createHash, scryptSync, randomBytes, randomInt, timingSafeEqual } from 'crypto'
+import { createHmac, createHash, scryptSync, randomBytes, timingSafeEqual } from 'crypto'
 import { db } from './db'
-import { sendEmail } from './email'
+import { issueEmailOtp, verifyEmailOtp, EmailOtpCooldownError } from './email-otp'
 
 export const USER_COOKIE_NAME = 'mapstar_user_session'
 
@@ -23,6 +23,7 @@ export interface AuthedUser {
   suspensionReason?: string | null
   ninVerified?: boolean
   bvnVerified?: boolean
+  emailVerified?: boolean
   canSellCars?: boolean
   agentApprovalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | null
   avatarUrl?: string | null
@@ -44,38 +45,10 @@ interface StoredUser extends AuthedUser {
   createdAt: string
 }
 
-interface PasswordResetRecord {
-  email: string
-  code: string // 6-digit verification code
-  token: string // URL reset token
-  expiresAt: number
-  createdAt: string
-}
-
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
-const RESET_TOKEN_TTL_MS = 15 * 60 * 1000 // 15 minutes
 
-// In-memory store for pending password reset requests (fallback) & session revocations
-const resetTokenStore = new Map<string, PasswordResetRecord>()
-const resetAttemptStore = new Map<string, { count: number; resetAt: number }>()
+// In-memory cache for server-side session revocations
 const revokedBeforeMap = new Map<string, number>()
-
-const MAX_RESET_ATTEMPTS = 10
-const RESET_ATTEMPT_WINDOW_MS = 15 * 60 * 1000
-
-function hashResetSecret(val: string): string {
-  return createHash('sha256').update(val).digest('hex')
-}
-
-function safeHashEquals(aHex: string, bHex: string): boolean {
-  try {
-    const a = Buffer.from(aHex, 'hex')
-    const b = Buffer.from(bHex, 'hex')
-    return a.length === b.length && timingSafeEqual(a, b)
-  } catch {
-    return false
-  }
-}
 
 export async function revokeUserSessions(userId: string, cutoffMs: number = Date.now()): Promise<void> {
   revokedBeforeMap.set(userId, cutoffMs)
@@ -115,15 +88,6 @@ async function isSessionRevoked(userId: string, issuedAt: number): Promise<boole
     }
   } catch {}
   return false
-}
-
-function cleanExpiredResetTokens(): void {
-  const now = Date.now()
-  for (const [key, val] of resetTokenStore.entries()) {
-    if (val.expiresAt <= now) {
-      resetTokenStore.delete(key)
-    }
-  }
 }
 
 function getSecret(): string {
@@ -278,6 +242,7 @@ export async function getUserSession(): Promise<AuthedUser | null> {
           suspensionReason: true,
           ninVerified: true,
           bvnVerified: true,
+          emailVerified: true,
           avatarUrl: true,
           createdAt: true,
           updatedAt: true,
@@ -285,6 +250,10 @@ export async function getUserSession(): Promise<AuthedUser | null> {
       })
       if (!dbUser) {
         // Account no longer exists: never trust stale cookie claims.
+        return null
+      }
+      if ((dbUser as any).emailVerified === false) {
+        // Unverified accounts must complete email OTP verification first.
         return null
       }
       const status = ((dbUser as any).status as string) || 'ACTIVE'
@@ -302,6 +271,7 @@ export async function getUserSession(): Promise<AuthedUser | null> {
         suspensionReason: (dbUser as any).suspensionReason || null,
         ninVerified: !!dbUser.ninVerified,
         bvnVerified: !!dbUser.bvnVerified,
+        emailVerified: (dbUser as any).emailVerified !== false,
         avatarUrl: dbUser.avatarUrl,
         createdAt: dbUser.createdAt.toISOString(),
         updatedAt: dbUser.updatedAt.toISOString(),
@@ -323,6 +293,7 @@ export async function getUserSession(): Promise<AuthedUser | null> {
         if (
           adminUser &&
           adminUser.role === 'ADMIN' &&
+          adminUser.emailVerified !== false &&
           adminUser.status !== 'BANNED' &&
           adminUser.status !== 'SUSPENDED'
         ) {
@@ -357,6 +328,7 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
       suspensionReason: (dbUser as any).suspensionReason || null,
       ninVerified: dbUser.ninVerified,
       bvnVerified: dbUser.bvnVerified,
+      emailVerified: (dbUser as any).emailVerified !== false,
       avatarUrl: dbUser.avatarUrl,
       passwordHash: dbUser.passwordHash || '',
       createdAt: dbUser.createdAt.toISOString(),
@@ -370,7 +342,7 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
       const rows = await db.$queryRaw<any[]>`
         SELECT "id", "email", "fullName", "phone", "role"::text AS "role",
                "status", "suspensionReason", "ninVerified", "bvnVerified",
-               "avatarUrl", "passwordHash", "createdAt"
+               "emailVerified", "avatarUrl", "passwordHash", "createdAt"
         FROM "User"
         WHERE "email" = ${normalized}
         LIMIT 1
@@ -387,6 +359,7 @@ export async function findUserByEmail(email: string): Promise<StoredUser | null>
         suspensionReason: r.suspensionReason || null,
         ninVerified: !!r.ninVerified,
         bvnVerified: !!r.bvnVerified,
+        emailVerified: r.emailVerified !== false,
         avatarUrl: r.avatarUrl,
         passwordHash: r.passwordHash || '',
         createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
@@ -442,6 +415,9 @@ export async function registerUser(data: {
         phone: sanitizedPhone,
         role,
         passwordHash,
+        // New accounts must verify ownership of their email via OTP before
+        // a session is issued. Existing accounts were grandfathered as true.
+        emailVerified: false,
       },
     })
 
@@ -453,6 +429,7 @@ export async function registerUser(data: {
       role: created.role as any,
       ninVerified: created.ninVerified,
       bvnVerified: created.bvnVerified,
+      emailVerified: false,
       avatarUrl: created.avatarUrl,
     }
   } catch (err: any) {
@@ -498,12 +475,14 @@ export async function authenticateUser(email: string, password: string): Promise
             role: 'ADMIN',
             ninVerified: true,
             bvnVerified: true,
+            emailVerified: true,
             passwordHash: hash,
           },
           update: {
             role: 'ADMIN',
             ninVerified: true,
             bvnVerified: true,
+            emailVerified: true,
             passwordHash: hash,
           },
         })
@@ -527,9 +506,10 @@ export async function authenticateUser(email: string, password: string): Promise
       const newHash = hashPassword(password)
       await db.user.update({
         where: { id: user.id },
-        data: { role: 'ADMIN', passwordHash: newHash },
+        data: { role: 'ADMIN', passwordHash: newHash, emailVerified: true },
       })
       user.role = 'ADMIN' as any
+      user.emailVerified = true
     } catch {}
   }
 
@@ -640,173 +620,100 @@ export async function updateUserRole(
 }
 
 // ---------------------------------------------------------------------
-// Password Reset (Forgot Password) Management
+// Email verification & Password Reset (OTP) Management
 // ---------------------------------------------------------------------
 
-export async function createPasswordResetRequest(email: string): Promise<{
-  code: string
-  token: string
-  expiresAt: number
-} | null> {
+/**
+ * Marks an account's email as verified after a valid signup OTP and returns
+ * the sanitized account record.
+ */
+export async function markEmailVerified(email: string): Promise<AuthedUser | null> {
+  const normalizedEmail = (email || '').trim().toLowerCase()
+  if (!normalizedEmail) return null
+
+  try {
+    const updated = await db.user.update({
+      where: { email: normalizedEmail },
+      data: { emailVerified: true },
+    })
+    return {
+      id: updated.id,
+      email: updated.email,
+      fullName: updated.fullName,
+      phone: updated.phone,
+      role: updated.role as any,
+      status: (updated as any).status || 'ACTIVE',
+      suspensionReason: (updated as any).suspensionReason || null,
+      ninVerified: updated.ninVerified,
+      bvnVerified: updated.bvnVerified,
+      emailVerified: true,
+      avatarUrl: updated.avatarUrl,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    }
+  } catch (err: any) {
+    console.error('markEmailVerified database error:', err)
+    throw err
+  }
+}
+
+/**
+ * Issues a 6-digit password reset OTP via the configured SMTP transport.
+ * Unknown emails resolve without side effects so callers can keep a uniform
+ * response and avoid account enumeration.
+ */
+export async function createPasswordResetRequest(email: string): Promise<void> {
   const normalizedEmail = email.trim().toLowerCase()
   const user = await findUserByEmail(normalizedEmail)
 
   // Never reveal whether an account exists for this email address.
   if (!user) {
-    return null
+    return
   }
 
-  cleanExpiredResetTokens()
-
-  const code = randomInt(100000, 1000000).toString()
-  const token = randomBytes(24).toString('hex')
-  const expiresAt = Date.now() + RESET_TOKEN_TTL_MS
-
-  resetTokenStore.set(normalizedEmail, {
-    email: normalizedEmail,
-    code,
-    token,
-    expiresAt,
-    createdAt: new Date().toISOString(),
-  })
-  resetAttemptStore.delete(normalizedEmail)
-
-  // Persist hashed reset token in PostgreSQL so serverless instances share state
   try {
-    await db.chatMessage.create({
-      data: {
-        channelId: 'system-password-resets',
-        senderId: user.id,
-        senderName: 'System',
-        senderRole: 'MEMBER' as any,
-        content: `[RESET_TOKEN:${JSON.stringify({
-          email: normalizedEmail,
-          codeHash: hashResetSecret(code),
-          tokenHash: hashResetSecret(token),
-          expiresAt,
-        })}]`,
-      },
-    })
-  } catch {}
-
-  const subject = 'Reset Your Mapstar Password'
-  const message = `Hello ${user.fullName || 'Mapstar User'},\n\nYour 6-digit password reset code is: ${code}\nAlternatively, use token: ${token}\nThis code expires in 15 minutes.`
-
-  try {
-    await sendEmail({
-      to: normalizedEmail,
-      subject,
-      body: message,
+    await issueEmailOtp({
+      email: normalizedEmail,
+      purpose: 'PASSWORD_RESET',
+      name: user.fullName,
+      enforceCooldown: true,
     })
   } catch (err) {
-    // Log server-side only; the API response stays uniform for all emails.
-    console.error('Password reset email delivery failed:', err)
-  }
-
-  return { code, token, expiresAt }
-}
-
-function isResetAttemptLimited(normalizedEmail: string): boolean {
-  const rec = resetAttemptStore.get(normalizedEmail)
-  if (!rec) return false
-  if (rec.resetAt <= Date.now()) {
-    resetAttemptStore.delete(normalizedEmail)
-    return false
-  }
-  return rec.count >= MAX_RESET_ATTEMPTS
-}
-
-function recordResetAttemptFailure(normalizedEmail: string): void {
-  const now = Date.now()
-  const rec = resetAttemptStore.get(normalizedEmail)
-  if (!rec || rec.resetAt <= now) {
-    resetAttemptStore.set(normalizedEmail, {
-      count: 1,
-      resetAt: now + RESET_ATTEMPT_WINDOW_MS,
-    })
-  } else {
-    rec.count += 1
-  }
-}
-
-export async function verifyResetCode(email: string, codeOrToken: string): Promise<boolean> {
-  const normalizedEmail = email.trim().toLowerCase()
-  const trimmed = codeOrToken.trim()
-
-  cleanExpiredResetTokens()
-
-  if (!normalizedEmail || !trimmed || isResetAttemptLimited(normalizedEmail)) {
-    return false
-  }
-
-  let matched = false
-
-  const record = resetTokenStore.get(normalizedEmail)
-  if (record && record.expiresAt > Date.now()) {
-    const candidateHash = hashResetSecret(trimmed)
-    if (
-      safeHashEquals(hashResetSecret(record.code), candidateHash) ||
-      safeHashEquals(hashResetSecret(record.token), candidateHash)
-    ) {
-      matched = true
+    // Existing in-flight code within the cooldown window: keep the generic
+    // success response without sending a duplicate email.
+    if (err instanceof EmailOtpCooldownError) {
+      return
     }
+    // Log server-side only; the API response stays uniform for all emails.
+    console.error(
+      'Password reset email delivery failed:',
+      err instanceof Error ? err.message : 'unknown error'
+    )
   }
-
-  if (!matched) {
-    try {
-      const candidateHash = hashResetSecret(trimmed)
-      const rows = await db.chatMessage.findMany({
-        where: {
-          channelId: 'system-password-resets',
-          content: { contains: `"email":"${normalizedEmail}"` },
-        },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-        select: { content: true },
-      })
-      for (const row of rows) {
-        const m = row.content.match(/\[RESET_TOKEN:(.*?)\]/)
-        if (m?.[1]) {
-          try {
-            const parsed = JSON.parse(m[1])
-            if (
-              parsed.email === normalizedEmail &&
-              parsed.expiresAt > Date.now() &&
-              (safeHashEquals(String(parsed.codeHash || ''), candidateHash) ||
-                safeHashEquals(String(parsed.tokenHash || ''), candidateHash))
-            ) {
-              matched = true
-              break
-            }
-          } catch {}
-        }
-      }
-    } catch {}
-  }
-
-  if (!matched) {
-    recordResetAttemptFailure(normalizedEmail)
-    return false
-  }
-
-  resetAttemptStore.delete(normalizedEmail)
-  return true
 }
 
 export async function resetPasswordWithCode(
   email: string,
-  codeOrToken: string,
+  code: string,
   newPassword: string
 ): Promise<AuthedUser> {
   const normalizedEmail = email.trim().toLowerCase()
 
-  const isValid = await verifyResetCode(normalizedEmail, codeOrToken)
-  if (!isValid) {
-    throw new Error('Invalid or expired reset code. Please request a new one.')
-  }
-
   if (newPassword.length < 8) {
     throw new Error('New password must be at least 8 characters.')
+  }
+
+  const verdict = await verifyEmailOtp({
+    email: normalizedEmail,
+    purpose: 'PASSWORD_RESET',
+    code,
+  })
+
+  if (!verdict.ok) {
+    if (verdict.reason === 'locked' || verdict.attemptsRemaining === 0) {
+      throw new Error('Too many incorrect reset attempts. Please request a new code.')
+    }
+    throw new Error('Invalid or expired reset code. Please request a new one.')
   }
 
   const newHash = hashPassword(newPassword)
@@ -814,14 +721,13 @@ export async function resetPasswordWithCode(
   try {
     const updated = await db.user.update({
       where: { email: normalizedEmail },
-      data: { passwordHash: newHash },
+      data: {
+        passwordHash: newHash,
+        // Possession of the emailed code proves ownership of the address.
+        emailVerified: true,
+      },
     })
 
-    resetTokenStore.delete(normalizedEmail)
-    resetAttemptStore.delete(normalizedEmail)
-    await db.chatMessage.deleteMany({
-      where: { channelId: 'system-password-resets', senderId: updated.id },
-    }).catch(() => {})
     await revokeUserSessions(updated.id, Date.now() - 1)
 
     return {
@@ -830,9 +736,14 @@ export async function resetPasswordWithCode(
       fullName: updated.fullName,
       phone: updated.phone,
       role: updated.role as any,
+      status: (updated as any).status || 'ACTIVE',
+      suspensionReason: (updated as any).suspensionReason || null,
       ninVerified: updated.ninVerified,
       bvnVerified: updated.bvnVerified,
+      emailVerified: true,
       avatarUrl: updated.avatarUrl,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
     }
   } catch (err: any) {
     console.error('resetPasswordWithCode database error:', err)
