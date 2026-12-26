@@ -20,6 +20,33 @@ function cleanHeader(value: string): string {
   return String(value || '').replace(/[\r\n]+/g, ' ').trim()
 }
 
+/**
+ * Reads an environment variable, trims surrounding whitespace and strips a
+ * single matching pair of wrapping quotes (a common dashboard paste mistake).
+ * Values are never logged.
+ */
+function readEnv(name: string): string {
+  const raw = (process.env[name] || '').trim()
+  if (raw.length >= 2) {
+    const first = raw[0]
+    const last = raw[raw.length - 1]
+    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+      return raw.slice(1, -1).trim()
+    }
+  }
+  return raw
+}
+
+function extractAddress(value: string): string {
+  const cleaned = cleanHeader(value)
+  const angle = cleaned.match(/<([^<>]+)>/)
+  return (angle ? angle[1] : cleaned).trim()
+}
+
+function isValidEmailAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+}
+
 function normalizeRecipients(to: string | string[]): string[] {
   const list = Array.isArray(to) ? to : [to]
   return list
@@ -29,7 +56,7 @@ function normalizeRecipients(to: string | string[]): string[] {
 }
 
 function smtpHost(): string {
-  return (process.env.SMTP_HOST || '').trim()
+  return readEnv('SMTP_HOST')
 }
 
 export function isSmtpConfigured(): boolean {
@@ -37,13 +64,13 @@ export function isSmtpConfigured(): boolean {
 }
 
 function smtpPort(): number {
-  const parsed = Number((process.env.SMTP_PORT || '').trim())
+  const parsed = Number(readEnv('SMTP_PORT'))
   if (Number.isFinite(parsed) && parsed > 0 && parsed <= 65535) return Math.floor(parsed)
   return 587
 }
 
 function smtpSecure(port: number): boolean {
-  const raw = (process.env.SMTP_SECURE || '').trim().toLowerCase()
+  const raw = readEnv('SMTP_SECURE').toLowerCase()
   if (raw === 'true' || raw === '1' || raw === 'yes') return true
   if (raw === 'false' || raw === '0' || raw === 'no') return false
   return port === 465
@@ -53,7 +80,7 @@ function smtpRequireTls(secure: boolean): boolean {
   // STARTTLS is required by default on non-implicit-TLS connections. Local
   // test SMTP servers without TLS must explicitly set SMTP_REQUIRE_TLS=false.
   if (secure) return false
-  return (process.env.SMTP_REQUIRE_TLS || '').trim().toLowerCase() !== 'false'
+  return readEnv('SMTP_REQUIRE_TLS').toLowerCase() !== 'false'
 }
 
 function formatFrom(raw: string, fallbackEmail?: string): string {
@@ -70,11 +97,10 @@ function formatFrom(raw: string, fallbackEmail?: string): string {
 
 function smtpFrom(): string {
   const from =
-    process.env.SMTP_FROM ||
-    process.env.MAPSTAR_FROM_EMAIL ||
-    process.env.SMTP_USER ||
-    ''
-  return formatFrom(from, process.env.SMTP_USER?.trim())
+    readEnv('SMTP_FROM') ||
+    readEnv('MAPSTAR_FROM_EMAIL') ||
+    readEnv('SMTP_USER')
+  return formatFrom(from, readEnv('SMTP_USER'))
 }
 
 /**
@@ -112,10 +138,9 @@ export async function sendEmail({
     const host = smtpHost()
     const port = smtpPort()
     const secure = smtpSecure(port)
-    const user = (process.env.SMTP_USER || '').trim()
-    const pass = process.env.SMTP_PASS || ''
-    const rejectUnauthorized =
-      (process.env.SMTP_REJECT_UNAUTHORIZED || '').trim().toLowerCase() !== 'false'
+    const user = readEnv('SMTP_USER')
+    const pass = readEnv('SMTP_PASS')
+    const rejectUnauthorized = readEnv('SMTP_REJECT_UNAUTHORIZED').toLowerCase() !== 'false'
 
     try {
       const transporter = nodemailer.createTransport({
@@ -157,12 +182,24 @@ export async function sendEmail({
   }
 
   // 2. Resend fallback (legacy configuration)
-  const apiKey = process.env.RESEND_API_KEY?.trim()
+  const apiKey = readEnv('RESEND_API_KEY')
   if (apiKey) {
+    const configuredFrom = readEnv('MAPSTAR_FROM_EMAIL')
+    const from = configuredFrom
+      ? formatFrom(configuredFrom)
+      : 'Mapstar <onboarding@resend.dev>'
+
+    if (!isValidEmailAddress(extractAddress(from))) {
+      console.error(
+        '[EMAIL] MAPSTAR_FROM_EMAIL is not a valid sender address. Use ' +
+          '"Mapstar <no-reply@yourdomain.com>" with a domain verified in Resend, ' +
+          'or leave it unset to test with onboarding@resend.dev.'
+      )
+      throw new Error('MAPSTAR_FROM_EMAIL is not a valid sender address.')
+    }
+
     try {
       const resend = new Resend(apiKey)
-      const from =
-        process.env.MAPSTAR_FROM_EMAIL?.trim() || 'Mapstar <onboarding@resend.dev>'
 
       const { data, error } = await resend.emails.send({
         from,
@@ -177,6 +214,7 @@ export async function sendEmail({
         console.error('[EMAIL] Failed to send email via Resend:', {
           name: error.name,
           message: error.message,
+          statusCode: (error as any).statusCode,
         })
         throw new Error(
           `Failed to send email via Resend: ${error.message || JSON.stringify(error)}`
@@ -189,6 +227,12 @@ export async function sendEmail({
         transport: 'resend',
       }
     } catch (err: any) {
+      if (
+        typeof err?.message === 'string' &&
+        err.message.startsWith('Failed to send email via Resend:')
+      ) {
+        throw err
+      }
       console.error(
         '[EMAIL] Unexpected error sending email via Resend:',
         err?.message || err
