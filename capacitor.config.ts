@@ -7,6 +7,7 @@ const config: CapacitorConfig = {
   // The native shells load the deployed web app (Next.js API routes cannot be
   // static-exported into the bundle). JS native bridges (push, calling) run
   // inside this WebView via src/lib/native-calls.ts.
+  // Synced with latest web/UI release.
   webDir: 'public',
   server: {
     url: 'https://mapstar1.vercel.app',
