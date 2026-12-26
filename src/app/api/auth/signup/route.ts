@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import {
-  registerUser,
-  createUserSessionCookie,
-  USER_COOKIE_NAME,
-  USER_COOKIE_OPTIONS,
-} from '@/lib/user-auth'
+import { registerUser } from '@/lib/user-auth'
+import { issueEmailOtp } from '@/lib/email-otp'
+import { db } from '@/lib/db'
 import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
@@ -91,16 +88,40 @@ export async function POST(req: NextRequest) {
       fullName: fullName.trim(),
       email: trimmedEmail,
       password,
-      phone: sanitizedPhone,
+      phone: sanitizedPhone || undefined,
       role: 'MEMBER',
     })
 
-    const sessionCookie = createUserSessionCookie(user)
-    const response = NextResponse.json({ ok: true, user })
+    // Send the email OTP before returning. The account remains unverified and
+    // no session cookie is issued until the code is entered.
+    try {
+      await issueEmailOtp({
+        email: trimmedEmail,
+        purpose: 'SIGNUP_VERIFY',
+        name: user.fullName,
+      })
+    } catch (sendError) {
+      console.error(
+        'Signup verification email failed:',
+        sendError instanceof Error ? sendError.message : 'unknown error'
+      )
+      // Roll back the brand-new unverified account so the user can retry
+      // instead of being blocked by "email already exists".
+      await db.user
+        .deleteMany({ where: { id: user.id, emailVerified: false } })
+        .catch(() => {})
+      return NextResponse.json(
+        { error: 'Could not send the verification email. Please try again.' },
+        { status: 502 }
+      )
+    }
 
-    response.cookies.set(USER_COOKIE_NAME, sessionCookie, USER_COOKIE_OPTIONS)
-
-    return response
+    return NextResponse.json({
+      ok: true,
+      requiresEmailVerification: true,
+      email: user.email,
+      message: 'We sent a 6-digit verification code to your email address.',
+    })
   } catch (error: any) {
     console.error('Signup error:', error)
     const message = typeof error?.message === 'string' ? error.message : ''

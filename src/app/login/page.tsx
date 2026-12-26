@@ -19,6 +19,7 @@ import {
 import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import AccountAppealPortal, { SanctionedUserInfo } from '@/components/mapstar/account-appeal-portal'
+import EmailVerificationPanel from '@/components/mapstar/email-verification-panel'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -31,6 +32,7 @@ export default function LoginPage() {
     user: SanctionedUserInfo
     appealToken: string
   } | null>(null)
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null)
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
@@ -54,6 +56,11 @@ export default function LoginPage() {
           })
           return
         }
+        if (data.requiresEmailVerification && data.email) {
+          setSanctionedInfo(null)
+          setVerificationEmail(String(data.email))
+          return
+        }
         throw new Error(data.error || 'Invalid email or password')
       }
 
@@ -64,6 +71,11 @@ export default function LoginPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  function handleVerified() {
+    router.push('/')
+    router.refresh()
   }
 
   async function handleReinstatedSignIn() {
@@ -82,7 +94,11 @@ export default function LoginPage() {
         router.push('/')
         router.refresh()
       } else {
+        const data = await res.json().catch(() => ({}))
         setSanctionedInfo(null)
+        if (data.requiresEmailVerification && data.email) {
+          setVerificationEmail(String(data.email))
+        }
       }
     } catch {
       setSanctionedInfo(null)
@@ -111,13 +127,19 @@ export default function LoginPage() {
         </div>
         <div className="gold-rule mx-auto mt-3 w-28" />
         <h2 className="text-center text-xl font-bold tracking-tight text-[#0F1B2D] dark:text-white">
-          Sign in to your account
+          {verificationEmail ? 'Verify your email' : 'Sign in to your account'}
         </h2>
         <p className="mt-1 text-center text-xs text-[#5F7291] dark:text-[#93A7C4]">
-          Or{' '}
-          <Link href="/signup" className="font-semibold text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200">
-            create a new account
-          </Link>
+          {verificationEmail ? (
+            'Enter the one-time code we emailed you to finish signing in.'
+          ) : (
+            <>
+              Or{' '}
+              <Link href="/signup" className="font-semibold text-[#3B6FE0] hover:text-[#A9821A] dark:text-[#7FA8FF] dark:hover:text-amber-200">
+                create a new account
+              </Link>
+            </>
+          )}
         </p>
       </div>
 
@@ -132,6 +154,17 @@ export default function LoginPage() {
                 setError(null)
               }}
               onReinstated={handleReinstatedSignIn}
+            />
+          ) : verificationEmail ? (
+            <EmailVerificationPanel
+              email={verificationEmail}
+              onVerified={handleVerified}
+              onBack={() => {
+                setVerificationEmail(null)
+                setPassword('')
+                setError(null)
+              }}
+              backLabel="Back to sign in"
             />
           ) : (
           <>

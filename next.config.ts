@@ -58,6 +58,7 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  serverExternalPackages: ["nodemailer"],
   reactStrictMode: false,
   // Next 16: eslint build config removed (lint runs separately); allowedDevOrigins is top-level.
   allowedDevOrigins: [
