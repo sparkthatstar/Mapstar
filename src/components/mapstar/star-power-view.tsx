@@ -7,6 +7,7 @@ import {
   Database,
   Trash2,
   Shield,
+  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,

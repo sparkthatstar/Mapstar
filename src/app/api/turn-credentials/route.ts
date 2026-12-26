@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { getApiSettings, recordTurnCredentialIssuance } from '@/lib/api-settings'
-import { getCloudflareApiTurnServers } from '@/lib/cloudflare-turn'
+import { getCloudflareApiTurnServers, getCloudflareApiDiagnostics } from '@/lib/cloudflare-turn'
 
 export const dynamic = 'force-dynamic'
 
@@ -183,7 +183,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { iceServers, sources, turnEnabled: true },
+    { iceServers, sources, turnEnabled: true, cloudflareApi: getCloudflareApiDiagnostics() },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   )
 }
