@@ -27,6 +27,7 @@ import {
   PhoneCall,
   Lock,
   Phone,
+  CheckCheck,
   Download,
   Smartphone,
 } from 'lucide-react'
@@ -102,6 +103,10 @@ export default function SettingsView({
   const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
   const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
 
+  // Read receipts privacy state
+  const [readReceipts, setReadReceipts] = useState(true)
+  const [savingReadReceipts, setSavingReadReceipts] = useState(false)
+
   // Android APK update check: /downloads/version.json is published by the CI
   // pipeline (.github/workflows/android-apk.yml) with each automated build.
   // Inside the native app we compare it with the installed version (bridge)
@@ -150,10 +155,42 @@ export default function SettingsView({
         }
       })
       .catch(() => {})
+    fetch('/api/privacy/read-receipts')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && typeof data?.enabled === 'boolean') {
+          setReadReceipts(data.enabled)
+        }
+      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
   }, [user?.id])
+
+  async function handleToggleReadReceipts(next: boolean) {
+    const prev = readReceipts
+    setReadReceipts(next)
+    setSavingReadReceipts(true)
+    try {
+      const res = await fetch('/api/privacy/read-receipts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: next }),
+      })
+      if (res.ok) {
+        toast.success(next ? 'Read receipts turned on' : 'Read receipts turned off')
+      } else {
+        setReadReceipts(prev)
+        toast.error('Failed to update read receipts setting')
+      }
+    } catch {
+      setReadReceipts(prev)
+      toast.error('Network error updating read receipts')
+    } finally {
+      setSavingReadReceipts(false)
+    }
+  }
 
   async function handleUpdatePhoneVisibility(next: 'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE') {
     setPhoneVisibility(next)
@@ -468,33 +505,64 @@ export default function SettingsView({
           </div>
 
           {user ? (
-            <div className="p-4 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
-                  <Phone className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
-                  <span>Phone Number Visibility</span>
+            <div className="space-y-3">
+              <div className="p-4 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
+                    <Phone className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+                    <span>Phone Number Visibility</span>
+                  </div>
+                  <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
+                    {phoneVisibility === 'PRIVATE'
+                      ? 'Private: Only you can view your phone number.'
+                      : phoneVisibility === 'CONNECTIONS'
+                      ? 'Connections: Only users you have messaged or transacted with can reveal it.'
+                      : phoneVisibility === 'REGISTERED'
+                      ? 'Registered Users: Signed-in Mapstar members can request to reveal it.'
+                      : 'Everyone: Visitors can request to reveal it (rate-limited).'}
+                  </p>
                 </div>
-                <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
-                  {phoneVisibility === 'PRIVATE'
-                    ? 'Private: Only you can view your phone number.'
-                    : phoneVisibility === 'CONNECTIONS'
-                    ? 'Connections: Only users you have messaged or transacted with can reveal it.'
-                    : phoneVisibility === 'REGISTERED'
-                    ? 'Registered Users: Signed-in Mapstar members can request to reveal it.'
-                    : 'Everyone: Visitors can request to reveal it (rate-limited).'}
-                </p>
+                <select
+                  value={phoneVisibility}
+                  disabled={savingPhonePrivacy}
+                  onChange={(e) => handleUpdatePhoneVisibility(e.target.value as any)}
+                  className="h-9 px-3 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#101A2B] text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] cursor-pointer shrink-0"
+                >
+                  <option value="PRIVATE">Private (Only Me)</option>
+                  <option value="CONNECTIONS">Connections / Interactions</option>
+                  <option value="REGISTERED">Registered Users</option>
+                  <option value="EVERYONE">Everyone</option>
+                </select>
               </div>
-              <select
-                value={phoneVisibility}
-                disabled={savingPhonePrivacy}
-                onChange={(e) => handleUpdatePhoneVisibility(e.target.value as any)}
-                className="h-9 px-3 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#101A2B] text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] cursor-pointer shrink-0"
-              >
-                <option value="PRIVATE">Private (Only Me)</option>
-                <option value="CONNECTIONS">Connections / Interactions</option>
-                <option value="REGISTERED">Registered Users</option>
-                <option value="EVERYONE">Everyone</option>
-              </select>
+
+              <div className="p-4 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
+                    <CheckCheck className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+                    <span>Read Receipts</span>
+                  </div>
+                  <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
+                    If turned off, you won&apos;t send or see read receipts in direct messages. Read receipts are always sent for group chats.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={readReceipts}
+                  aria-label="Toggle read receipts"
+                  disabled={savingReadReceipts}
+                  onClick={() => handleToggleReadReceipts(!readReceipts)}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-60 ${
+                    readReceipts ? 'bg-[#3B6FE0]' : 'bg-[#C9D8EE] dark:bg-[#223250]'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                      readReceipts ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
           ) : (
             <div className="p-4 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex items-center justify-between gap-3">

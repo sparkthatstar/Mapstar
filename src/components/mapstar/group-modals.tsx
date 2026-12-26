@@ -186,8 +186,8 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
               <div className="text-[13px] font-extrabold text-[#0F1B2D]">New group chat</div>
               <div className="text-[10px] text-[#5F7291]">
                 {isPrivate
-                  ? 'Private space for your people · invite only'
-                  : 'Public community group · open for anyone on Mapstar to join'}
+                  ? 'Private group · hidden from search, join by invite or admin'
+                  : 'Public group · discoverable in search with all group features'}
               </div>
             </div>
           </div>
@@ -231,7 +231,7 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
                 </span>
                 <div className="min-w-0">
                   <div className="text-[11.5px] font-extrabold text-[#0F1B2D]">Private Group</div>
-                  <div className="text-[9.5px] text-[#5F7291] leading-snug">Invite link or admin approval</div>
+                  <div className="text-[9.5px] text-[#5F7291] leading-snug">Hidden from search · invite only</div>
                 </div>
               </button>
 
@@ -256,7 +256,7 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
                 </span>
                 <div className="min-w-0">
                   <div className="text-[11.5px] font-extrabold text-[#0F1B2D]">Public Group</div>
-                  <div className="text-[9.5px] text-[#5F7291] leading-snug">Visible to everyone · all features</div>
+                  <div className="text-[9.5px] text-[#5F7291] leading-snug">Found when people search · all features</div>
                 </div>
               </button>
             </div>

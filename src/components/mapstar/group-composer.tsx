@@ -143,6 +143,7 @@ export default function GroupComposer({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const lastTypingSentRef = useRef(0)
 
+  const messagesAllowed = detail.isAdmin || detail.allowMemberMessages !== false
   const mediaAllowed = detail.isAdmin || detail.allowMemberMedia
   const pollsAllowed = detail.isAdmin || detail.allowMemberPolls
   const eventsAllowed = detail.isAdmin || detail.allowMemberEvents
@@ -1096,6 +1097,10 @@ export default function GroupComposer({
           >
             <Send className="h-3.5 w-3.5" /> Send
           </button>
+        </div>
+      ) : !messagesAllowed ? (
+        <div className="h-10 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] px-3 flex items-center justify-center text-xs font-semibold text-[#5F7291]">
+          Only admins can send messages
         </div>
       ) : (
         <div className="flex items-end gap-1.5 sm:gap-2">

@@ -155,6 +155,9 @@ export default function GroupInfoPanel({
   const [allowMemberMedia, setAllowMemberMedia] = useState(detail.allowMemberMedia)
   const [allowMemberPins, setAllowMemberPins] = useState(detail.allowMemberPins)
   const [allowMemberCalls, setAllowMemberCalls] = useState(detail.allowMemberCalls)
+  const [allowMemberMessages, setAllowMemberMessages] = useState(detail.allowMemberMessages !== false)
+  const [allowMemberEdit, setAllowMemberEdit] = useState(Boolean(detail.allowMemberEdit))
+  const [isPrivate, setIsPrivate] = useState(detail.isPrivate)
   const [disappearingSeconds, setDisappearingSeconds] = useState(detail.disappearingSeconds)
   const [savingSettings, setSavingSettings] = useState(false)
 
@@ -170,6 +173,9 @@ export default function GroupInfoPanel({
     setAllowMemberMedia(d.allowMemberMedia)
     setAllowMemberPins(d.allowMemberPins)
     setAllowMemberCalls(d.allowMemberCalls)
+    setAllowMemberMessages(d.allowMemberMessages !== false)
+    setAllowMemberEdit(Boolean(d.allowMemberEdit))
+    setIsPrivate(d.isPrivate)
     setDisappearingSeconds(d.disappearingSeconds)
   }, [])
 
@@ -478,27 +484,35 @@ export default function GroupInfoPanel({
     }
   }
 
+  const canEditInfo = detail.isAdmin || Boolean(detail.allowMemberEdit)
+
   const saveSettings = async () => {
     setSavingSettings(true)
     try {
+      const payload: Record<string, any> = {
+        action: 'update',
+        groupId,
+        name: editName,
+        description: editDescription,
+        avatarUrl: editAvatarUrl || null,
+        disappearingSeconds,
+      }
+      if (detail.isAdmin) {
+        payload.isPrivate = isPrivate
+        payload.maxMembers = Number(maxMembers)
+        payload.requireApproval = requireApproval
+        payload.allowMemberInvites = allowMemberInvites
+        payload.allowMemberPolls = allowMemberPolls
+        payload.allowMemberEvents = allowMemberEvents
+        payload.allowMemberMedia = allowMemberMedia
+        payload.allowMemberPins = allowMemberPins
+        payload.allowMemberCalls = allowMemberCalls
+        payload.allowMemberMessages = allowMemberMessages
+        payload.allowMemberEdit = allowMemberEdit
+      }
       const data = await apiJson('/api/groups', {
         method: 'POST',
-        body: JSON.stringify({
-          action: 'update',
-          groupId,
-          name: editName,
-          description: editDescription,
-          avatarUrl: editAvatarUrl || null,
-          maxMembers: Number(maxMembers),
-          requireApproval,
-          allowMemberInvites,
-          allowMemberPolls,
-          allowMemberEvents,
-          allowMemberMedia,
-          allowMemberPins,
-          allowMemberCalls,
-          disappearingSeconds,
-        }),
+        body: JSON.stringify(payload),
       })
       if (data?.group) {
         onDetailChange(data.group)
@@ -1296,8 +1310,8 @@ export default function GroupInfoPanel({
 
               {/* Group info */}
               <section>
-                <SectionTitle icon={<Pencil className="h-3.5 w-3.5" />} label={detail.isAdmin ? 'Group profile' : 'About this group'} />
-                {detail.isAdmin ? (
+                <SectionTitle icon={<Pencil className="h-3.5 w-3.5" />} label={canEditInfo ? 'Group profile' : 'About this group'} />
+                {canEditInfo ? (
                   <div className="space-y-2.5">
                     <div className="flex items-center gap-3">
                       <div className="relative">
@@ -1354,6 +1368,17 @@ export default function GroupInfoPanel({
                         className="w-full rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] px-2.5 py-2 text-[11.5px] outline-none focus:border-[#3B6FE0] resize-none"
                       />
                     </Field>
+                    {!detail.isAdmin && canEditInfo && (
+                      <button
+                        type="button"
+                        disabled={savingSettings}
+                        onClick={saveSettings}
+                        className="w-full h-9 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[11.5px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-60 transition cursor-pointer"
+                      >
+                        {savingSettings ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                        Save group info
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-[#DCE7F7] bg-white p-3 flex items-start gap-3">
@@ -1369,11 +1394,11 @@ export default function GroupInfoPanel({
                 )}
               </section>
 
-              {/* Admin group controls */}
+              {/* Admin group controls (WhatsApp-style Group Permissions) */}
               {detail.isAdmin && (
                 <section>
-                  <SectionTitle icon={<Settings className="h-3.5 w-3.5" />} label="Limits, permissions & privacy" />
-                  <div className="space-y-2.5 rounded-2xl border border-[#DCE7F7] bg-white p-3">
+                  <SectionTitle icon={<Settings className="h-3.5 w-3.5" />} label="Group permissions" />
+                  <div className="space-y-3 rounded-2xl border border-[#DCE7F7] bg-white p-3">
                     <div className="grid grid-cols-2 gap-2">
                       <Field label="Member limit">
                         <input
@@ -1403,53 +1428,86 @@ export default function GroupInfoPanel({
                       Disappearing messages apply to new messages and join requests; old messages remain until deleted.
                       {detail.disappearingSeconds > 0 ? ` Current: ${formatDisappearing(detail.disappearingSeconds)}.` : ''}
                     </p>
-                    <div className="space-y-1.5 pt-1">
+
+                    <div className="space-y-1.5 pt-1 border-t border-[#EDF3FD]">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#5F7291] pt-1">
+                        Members can
+                      </div>
                       <ToggleRow
-                        label="Approve new members"
-                        hint="Invite links create join requests that admins approve or decline."
-                        checked={requireApproval}
-                        onChange={setRequireApproval}
+                        label="Edit group settings"
+                        hint="Includes the name, icon, description, and disappearing message timer."
+                        checked={allowMemberEdit}
+                        onChange={setAllowMemberEdit}
                       />
                       <ToggleRow
-                        label="Members can invite"
+                        label="Send messages"
+                        hint="Turn off to allow only group admins to send messages."
+                        checked={allowMemberMessages}
+                        onChange={setAllowMemberMessages}
+                      />
+                      <ToggleRow
+                        label="Add other members"
                         hint="Allow members to create invite links that follow the approval setting."
                         checked={allowMemberInvites}
                         onChange={setAllowMemberInvites}
                       />
                       <ToggleRow
-                        label="Members can share media"
+                        label="Share media"
                         hint="Photos, videos, documents, GIFs and stickers."
                         checked={allowMemberMedia}
                         onChange={setAllowMemberMedia}
                       />
                       <ToggleRow
-                        label="Members can create polls"
+                        label="Create polls"
                         checked={allowMemberPolls}
                         onChange={setAllowMemberPolls}
                       />
                       <ToggleRow
-                        label="Members can create events"
+                        label="Create events"
                         checked={allowMemberEvents}
                         onChange={setAllowMemberEvents}
                       />
                       <ToggleRow
-                        label="Members can pin messages"
+                        label="Pin messages"
                         checked={allowMemberPins}
                         onChange={setAllowMemberPins}
                       />
                       <ToggleRow
-                        label="Members can start calls"
+                        label="Start calls"
                         checked={allowMemberCalls}
                         onChange={setAllowMemberCalls}
                       />
                     </div>
-                    <div className="rounded-xl bg-[#F6F9FF] border border-[#EDF3FD] px-2.5 py-2 text-[9.5px] text-[#5F7291] flex items-start gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0 mt-0.5" />
-                      <span>
-                        Groups are private and invite-only. Every message, call, poll and file is restricted to approved
-                        members by server-side checks and Supabase RLS policies.
-                      </span>
+
+                    <div className="space-y-1.5 pt-2 border-t border-[#EDF3FD]">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#5F7291]">
+                        Admins can
+                      </div>
+                      <ToggleRow
+                        label="Approve new members"
+                        hint="Require admin approval before new members can join."
+                        checked={requireApproval}
+                        onChange={setRequireApproval}
+                      />
+                      <ToggleRow
+                        label="Public group (discoverable in search)"
+                        hint="When on, people can find this group in search. When off, it is private and hidden from search. All features remain the same."
+                        checked={!isPrivate}
+                        onChange={(pub) => setIsPrivate(!pub)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setTab('members')}
+                        className="w-full rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] hover:bg-[#EAF2FF] px-2.5 py-2 flex items-center justify-between text-left transition cursor-pointer"
+                      >
+                        <div>
+                          <div className="text-[11px] font-bold text-[#0F1B2D]">Edit group admins</div>
+                          <div className="text-[9.5px] text-[#5F7291]">Promote or dismiss admins in the Members tab.</div>
+                        </div>
+                        <ShieldCheck className="h-4 w-4 text-[#3B6FE0] shrink-0" />
+                      </button>
                     </div>
+
                     <button
                       type="button"
                       disabled={savingSettings}

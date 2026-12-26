@@ -4,6 +4,7 @@ import { getUserSession, verifyAppealToken } from '@/lib/user-auth'
 import { getAdminSession } from '@/lib/admin-auth'
 import { notifyUsersOutsideApp } from '@/lib/push-service'
 import { getUserPhoneVisibility, hasUserInteraction } from '@/lib/phone-privacy'
+import { getUserReadReceipts, getUsersReadReceiptsMap } from '@/lib/read-receipts-privacy'
 import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +21,7 @@ const RESERVED_CHANNEL_IDS = new Set([
   'system-password-resets',
   'system-phone-privacy',
   'system-phone-reveal-logs',
+  'system-read-receipts',
   'system-session-revocation',
 ])
 
@@ -1395,6 +1397,12 @@ export async function GET(req: NextRequest) {
           }
         }
 
+        const readReceiptsMap = await getUsersReadReceiptsMap([
+          currentUser.id,
+          ...dmItems.map((i) => i.otherUserId).filter(Boolean) as string[],
+        ])
+        const myReceiptsEnabled = readReceiptsMap.get(currentUser.id) !== false
+
         const myDms = dmItems.map((item) => {
           const u = item.otherUserId ? userMap.get(item.otherUserId) : null
           const latest = item.latestMessage
@@ -1404,6 +1412,9 @@ export async function GET(req: NextRequest) {
             : undefined
           const myReceipt = receiptMap.get(`dmr-${item.channelId}:${currentUser.id}`)
           const latestTime = new Date(latest.createdAt).getTime()
+          const peerReceiptsEnabled = item.otherUserId
+            ? readReceiptsMap.get(item.otherUserId) !== false
+            : true
 
           let lastMessageStatus: 'read' | 'delivered' | 'sent' | undefined
           if (fromMe) {
@@ -1411,7 +1422,7 @@ export async function GET(req: NextRequest) {
             const peerDeliveredMs = peerReceipt?.deliveredAt
               ? new Date(peerReceipt.deliveredAt).getTime()
               : 0
-            if (peerReadMs >= latestTime) lastMessageStatus = 'read'
+            if (myReceiptsEnabled && peerReceiptsEnabled && peerReadMs >= latestTime) lastMessageStatus = 'read'
             else if (peerDeliveredMs >= latestTime) lastMessageStatus = 'delivered'
             else lastMessageStatus = 'sent'
           }
@@ -1538,21 +1549,27 @@ export async function GET(req: NextRequest) {
     let dmReceipt: { peerDeliveredAt: string | null; peerReadAt: string | null } | null = null
     if (channelId.startsWith('dm-') && currentUser && !latestOnly) {
       await upsertDmReceipt(channelId, currentUser.id, 'read')
-      const peerRow = await db.chatMessage
-        .findFirst({
-          where: {
-            channelId: `dmr-${channelId}`,
-            senderId: { not: currentUser.id },
-          },
-          select: { content: true },
-        })
-        .catch(() => null)
+      const [peerRow, myReceiptsEnabled] = await Promise.all([
+        db.chatMessage
+          .findFirst({
+            where: {
+              channelId: `dmr-${channelId}`,
+              senderId: { not: currentUser.id },
+            },
+            select: { senderId: true, content: true },
+          })
+          .catch(() => null),
+        getUserReadReceipts(currentUser.id),
+      ])
       if (peerRow) {
         const parsed = extractBracketJson(peerRow.content, 'DM_RECEIPT')
         if (parsed) {
+          const peerReceiptsEnabled = peerRow.senderId
+            ? await getUserReadReceipts(peerRow.senderId)
+            : true
           dmReceipt = {
             peerDeliveredAt: parsed.deliveredAt || null,
-            peerReadAt: parsed.readAt || null,
+            peerReadAt: myReceiptsEnabled && peerReceiptsEnabled ? parsed.readAt || null : null,
           }
         }
       }
