@@ -28,6 +28,7 @@ import {
   Star,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import IntegrityScoreCard, { type IntegrityScoreData } from '@/components/mapstar/integrity-score-card'
 import { requestCallMediaPermission } from '@/lib/native-calls'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 
@@ -77,6 +78,7 @@ export default function UserProfileDialog({
   const [reportDetails, setReportDetails] = useState('')
   const [submittingReport, setSubmittingReport] = useState(false)
   const [reputation, setReputation] = useState<{ REAL_ESTATE?: any; CARS?: any }>({})
+  const [integrity, setIntegrity] = useState<IntegrityScoreData | null>(null)
   const [reviews, setReviews] = useState<any[]>([])
   const [reviewTab, setReviewTab] = useState<'REAL_ESTATE' | 'CARS'>('REAL_ESTATE')
   const [revealedPhone, setRevealedPhone] = useState<string | null>(null)
@@ -152,6 +154,7 @@ export default function UserProfileDialog({
             }
           }
           setReputation(map)
+          setIntegrity(data?.integrity || null)
         }
       })
       .catch(() => {})
@@ -493,6 +496,9 @@ export default function UserProfileDialog({
                   : 'Member on Mapstar Marketplace.')}
             </p>
           </div>
+
+          {/* Mapstar Integrity Score (MIS) */}
+          {integrity && <IntegrityScoreCard userId={profileUser.id} initialData={integrity} compact />}
 
           {/* Contact Details */}
           <div className="p-3 bg-white dark:bg-[#0B1220] rounded-2xl border border-[#DCE7F7]/70 dark:border-[#14213A] space-y-2.5">

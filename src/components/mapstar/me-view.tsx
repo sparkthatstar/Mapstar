@@ -48,6 +48,7 @@ import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { formatNaira } from '@/lib/mock-data'
 import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
 import WalletDashboard from '@/components/mapstar/wallet-dashboard'
+import IntegrityScoreCard from '@/components/mapstar/integrity-score-card'
 
 interface MeViewProps {
   user: AuthedUser | null
@@ -679,32 +680,35 @@ export default function MeView({
               setStarCreditsCost(cost)
             }}
             headerSlot={
-              <div className="flex items-center gap-3">
-                <div className="h-11 w-11 rounded-xl text-base bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white font-bold shadow-md shadow-[#3B6FE0]/25 ring-2 ring-[#C9A227]/50 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1322] border border-[#E4C35A]/40 shrink-0">
-                  {(user.fullName || user.email || '?').charAt(0).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
-                      {user.fullName || 'Mapstar User'}
-                    </h1>
-                    <Badge className="bg-amber-50 dark:bg-[#16233A]/80 text-[#3B6FE0] dark:text-[#7FA8FF] border-amber-200 dark:border-[#223250]/60 font-semibold text-[10px]">
-                      {roleLabel}
-                    </Badge>
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="h-11 w-11 rounded-xl text-base bg-gradient-to-br from-[#3B6FE0] via-[#2A54BF] to-[#1E3355] flex items-center justify-center text-white font-bold shadow-md shadow-[#3B6FE0]/25 ring-2 ring-[#C9A227]/50 ring-offset-2 ring-offset-white dark:ring-offset-[#0B1322] border border-[#E4C35A]/40 shrink-0">
+                    {(user.fullName || user.email || '?').charAt(0).toUpperCase()}
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      <Mail className="h-3 w-3 text-slate-400 shrink-0" />
-                      <span className="truncate">{user.email}</span>
-                    </span>
-                    {user.phone && (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Phone className="h-3 w-3 text-slate-400 shrink-0" />
-                        <span>{user.phone}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">
+                        {user.fullName || 'Mapstar User'}
+                      </h1>
+                      <Badge className="bg-amber-50 dark:bg-[#16233A]/80 text-[#3B6FE0] dark:text-[#7FA8FF] border-amber-200 dark:border-[#223250]/60 font-semibold text-[10px]">
+                        {roleLabel}
+                      </Badge>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <Mail className="h-3 w-3 text-slate-400 shrink-0" />
+                        <span className="truncate">{user.email}</span>
                       </span>
-                    )}
+                      {user.phone && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Phone className="h-3 w-3 text-slate-400 shrink-0" />
+                          <span>{user.phone}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
+                <IntegrityScoreCard userId={user.id} compact />
               </div>
             }
           />

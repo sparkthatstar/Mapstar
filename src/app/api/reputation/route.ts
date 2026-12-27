@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { LISTING_CATEGORIES, type ListingCategoryType } from '@/lib/categories'
+import { computeAgentMIS } from '@/lib/integrity/score'
 
 export const dynamic = 'force-dynamic'
 
@@ -118,6 +119,8 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const integrity = await computeAgentMIS(userId).catch(() => null)
+
     return NextResponse.json({
       ok: true,
       user: {
@@ -130,6 +133,7 @@ export async function GET(req: NextRequest) {
       },
       agent: user.agent || null,
       credibility,
+      integrity,
     })
   } catch (err: any) {
     console.error('GET /api/reputation error:', err)

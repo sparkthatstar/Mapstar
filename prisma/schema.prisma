@@ -37,6 +37,7 @@ model User {
   ninVerified  Boolean  @default(false)
   bvnVerified  Boolean  @default(false)
   emailVerified Boolean @default(true)
+  phoneVerifiedAt DateTime?
   canSellCars  Boolean  @default(true)
   starCredits  Int      @default(0)
   avatarUrl    String?
@@ -506,6 +507,7 @@ model Review {
   comment         String
   isAnonymous     Boolean         @default(false)
   createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @default(now()) @updatedAt
 
   @@unique([dealId, authorId, revieweeId])
   @@index([propertyId])
@@ -997,4 +999,45 @@ model EmailOtp {
 
   @@index([email, purpose, createdAt])
   @@index([expiresAt])
+}
+
+model DealAttribution {
+  id          String   @id @default(cuid())
+  dealId      String
+  agentUserId String
+  shareRatio  Float    @default(1.0)
+  createdAt   DateTime @default(now())
+
+  @@unique([dealId, agentUserId])
+  @@index([agentUserId])
+}
+
+model IntegrityPenalty {
+  id           String    @id @default(cuid())
+  userId       String
+  severity     String
+  deduction    Int
+  reason       String
+  confirmedBy  String
+  confirmedAt  DateTime  @default(now())
+  revokedAt    DateTime?
+  revokedBy    String?
+  appealStatus String    @default("NONE")
+  appealNotes  String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, confirmedAt])
+}
+
+model IntegrityScoreSnapshot {
+  id             String   @id @default(cuid())
+  userId         String
+  modelVersion   String   @default("v2.1")
+  mis            Int
+  confidence     Float
+  confidenceBand String
+  components     Json
+  computedAt     DateTime @default(now())
+
+  @@index([userId, computedAt])
 }
