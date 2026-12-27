@@ -66,6 +66,8 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
       className={`group relative w-full text-left rounded-[22px] p-3.5 transition-all duration-200 cursor-pointer overflow-hidden border border-l-[3.5px] ${
         selected
           ? 'bg-[#F0F5FF] border-[#3B6FE0] border-l-[#D4AF37] ring-1 ring-[#3B6FE0]/40 shadow-[0_10px_28px_-10px_rgba(15,27,45,0.22)] dark:bg-[#101A2B] dark:border-[#2A54BF] dark:border-l-[#D4AF37] -translate-y-0.5'
+          : listing.featured
+          ? 'bg-gradient-to-br from-[#FFFCF2] via-white to-[#FFF7DF] border-[#D4AF37]/80 border-l-[#D4AF37] ring-1 ring-[#D4AF37]/30 shadow-[0_10px_30px_-8px_rgba(212,175,55,0.28)] hover:shadow-[0_14px_34px_-8px_rgba(212,175,55,0.38)] hover:-translate-y-0.5 dark:from-[#141D31] dark:via-[#0E1729] dark:to-[#1C160B] dark:border-[#D4AF37]/60 dark:border-l-[#D4AF37]'
           : 'bg-white border-white/90 border-l-[#D4AF37] shadow-[0_6px_22px_-8px_rgba(15,27,45,0.12)] hover:shadow-[0_10px_28px_-8px_rgba(15,27,45,0.18)] hover:-translate-y-0.5 dark:bg-[#0D1626] dark:border-[#223250] dark:border-l-[#D4AF37] dark:hover:bg-[#132036]'
       }`}
     >
@@ -97,12 +99,6 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
             )
           ) : (
             <Building2 className="h-9 w-9 text-[#1D3E8A]/30 dark:text-[#6E9BF8]/30 group-hover:text-[#1D3E8A] dark:group-hover:text-[#6E9BF8] transition duration-300" />
-          )}
-
-          {listing.featured && (
-            <div className="absolute top-2 left-2 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#B08A1E] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white shadow-sm z-10">
-              FEATURED
-            </div>
           )}
 
           {/* Circular White Bookmark Button */}

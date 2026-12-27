@@ -49,6 +49,7 @@ export interface MockListing {
   legalFee: number
   agentFee: number
   availableFrom: string
+  lastRenewedAt?: string
   vacatingDate?: string
   comingSoon: boolean
   featured: boolean

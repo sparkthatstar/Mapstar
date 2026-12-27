@@ -223,6 +223,7 @@ model Listing {
   legalFee            Int           @default(0)
   agentFee            Int           @default(0)
   availableFrom       DateTime      @default(now())
+  lastRenewedAt       DateTime?
   vacatingDate        DateTime?
   comingSoon          Boolean       @default(false)
   featured            Boolean       @default(false)

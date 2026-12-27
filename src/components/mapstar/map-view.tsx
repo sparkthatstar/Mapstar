@@ -1074,7 +1074,11 @@ export default function MapView({
          ========================================================================= */}
       {activeLodge && (
         <div className="absolute bottom-3 left-3 right-3 z-30 pointer-events-none flex justify-center">
-          <div className="pointer-events-auto relative w-full max-w-xl rounded-2xl bg-white/95 dark:bg-[#101A2B]/95 p-3 sm:p-4 shadow-xl dark:shadow-2xl border border-[#DCE7F7] dark:border-[#223250] backdrop-blur-xl text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200 transition-colors">
+          <div className={`pointer-events-auto relative w-full max-w-xl rounded-2xl p-3 sm:p-4 backdrop-blur-xl text-[#0F1B2D] dark:text-[#EAF2FF] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200 transition-colors border ${
+            activeLodge.featured
+              ? 'bg-gradient-to-br from-[#FFFCF2]/95 via-white/95 to-[#FFF7DF]/95 dark:from-[#141D31]/95 dark:via-[#101A2B]/95 dark:to-[#1C160B]/95 border-[#D4AF37]/80 shadow-[0_10px_30px_-8px_rgba(212,175,55,0.3)]'
+              : 'bg-white/95 dark:bg-[#101A2B]/95 border-[#DCE7F7] dark:border-[#223250] shadow-xl dark:shadow-2xl'
+          }`}>
             {/* Dismiss / Close button */}
             <button
               onClick={() => {
@@ -1119,11 +1123,6 @@ export default function MapView({
                   )
                 })()}
 
-                {activeLodge.featured && (
-                  <span className="rounded-md bg-yellow-100/90 text-yellow-900 border border-yellow-300 px-1.5 py-0.5 text-[9px] font-bold uppercase">
-                    ⭐ Featured
-                  </span>
-                )}
               </div>
 
               <h4 className="text-sm sm:text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF] truncate leading-snug">
@@ -1166,13 +1165,6 @@ export default function MapView({
                   <Navigation className="h-3.5 w-3.5" />
                   <span>Directions</span>
                 </a>
-
-                <button
-                  onClick={() => onSelect(activeLodge.id)}
-                  className="rounded-xl btn-blue-luxe hover:brightness-105 text-white px-3 py-1.5 text-xs font-semibold shadow-md shadow-[#3B6FE0]/30 transition cursor-pointer"
-                >
-                  Inspect
-                </button>
               </div>
             </div>
           </div>

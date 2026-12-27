@@ -156,6 +156,8 @@ export default function MeView({
   const [starCredits, setStarCredits] = useState(0)
   const [starCreditsCost, setStarCreditsCost] = useState(500)
   const [redeemingId, setRedeemingId] = useState<string | null>(null)
+  const [renewingId, setRenewingId] = useState<string | null>(null)
+  const [renewingAll, setRenewingAll] = useState(false)
   const [kycStatus, setKycStatus] = useState<{
     configured: boolean
     verified: boolean
@@ -389,6 +391,36 @@ export default function MeView({
       toast.error('Network error starting identity verification.')
     } finally {
       setStartingKyc(false)
+    }
+  }
+
+  async function handleRenewListing(listingId?: string) {
+    if (listingId) {
+      setRenewingId(listingId)
+    } else {
+      setRenewingAll(true)
+    }
+    try {
+      const res = await fetch('/api/listings/renew', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(listingId ? { listingId } : { all: true }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.ok) {
+        toast.success(data.message || 'Listing renewed!')
+        const ts = data.lastRenewedAt || new Date().toISOString()
+        setMyListings((prev) =>
+          prev.map((l) => (!listingId || l.id === listingId ? { ...l, lastRenewedAt: ts } : l))
+        )
+      } else {
+        toast.error(data.error || 'Could not renew listing')
+      }
+    } catch {
+      toast.error('Network error while renewing listing')
+    } finally {
+      setRenewingId(null)
+      setRenewingAll(false)
     }
   }
 
@@ -1082,12 +1114,28 @@ export default function MeView({
         {/* My Listings (listing-privileged users only) */}
         {canPostListings && (
         <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Building className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
               My Listings ({myListings.length})
             </h3>
+            {myListings.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={renewingAll}
+                onClick={() => handleRenewListing()}
+                className="h-8 px-3 text-[11px] font-bold border-[#3B6FE0]/40 text-[#2A54BF] hover:bg-[#EAF0FE] dark:border-[#2E5CCB]/60 dark:text-[#7FA8FF] dark:hover:bg-[#16233A] rounded-xl cursor-pointer"
+              >
+                {renewingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                Renew All
+              </Button>
+            )}
           </div>
+          <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
+            Renewing listings confirms they are still available and helps improve listing visibility.
+          </p>
           {myListings.length === 0 ? (
             <p className="text-xs text-slate-500 dark:text-slate-400">
               You have no active listings yet.
@@ -1113,8 +1161,24 @@ export default function MeView({
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {item.city}{item.state ? `, ${item.state}` : ''} · ₦{Number(item.price || item.annualRent || 0).toLocaleString()}
                     </p>
+                    {item.lastRenewedAt && (
+                      <p className="text-[10px] text-emerald-700 dark:text-emerald-400 truncate mt-0.5">
+                        Last renewed: {new Date(item.lastRenewedAt).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={renewingId === item.id || renewingAll}
+                      onClick={() => handleRenewListing(item.id)}
+                      title="Confirm availability and improve visibility"
+                      className="h-8 px-2.5 text-[11px] text-[#2A54BF] border-[#DCE7F7] hover:bg-[#EAF0FE] dark:text-[#7FA8FF] dark:border-[#223250] rounded-xl cursor-pointer"
+                    >
+                      {renewingId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Renew'}
+                    </Button>
                     {item.featured ? (
                       <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px]">
                         ★ Premium

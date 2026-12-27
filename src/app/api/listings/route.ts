@@ -273,6 +273,7 @@ export async function GET(req: NextRequest) {
           legalFee: 0,
           agentFee: 0,
           availableFrom: l.availableFrom ? l.availableFrom.toISOString() : new Date().toISOString(),
+          lastRenewedAt: l.lastRenewedAt ? l.lastRenewedAt.toISOString() : undefined,
           vacatingDate: undefined,
           comingSoon: false,
           featured: l.featured,
@@ -325,6 +326,7 @@ export async function GET(req: NextRequest) {
         legalFee: l.legalFee,
         agentFee: l.agentFee,
         availableFrom: l.availableFrom ? l.availableFrom.toISOString() : new Date().toISOString(),
+        lastRenewedAt: l.lastRenewedAt ? l.lastRenewedAt.toISOString() : undefined,
         vacatingDate: l.vacatingDate ? l.vacatingDate.toISOString() : undefined,
         comingSoon: l.comingSoon,
         featured: l.featured,
@@ -381,6 +383,12 @@ export async function GET(req: NextRequest) {
       break
     case 'newest':
     default:
+      results.sort((a, b) => {
+        if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1
+        const aTime = a.lastRenewedAt ? new Date(a.lastRenewedAt).getTime() : 0
+        const bTime = b.lastRenewedAt ? new Date(b.lastRenewedAt).getTime() : 0
+        return bTime - aTime
+      })
       break
   }
 

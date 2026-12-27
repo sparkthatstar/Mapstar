@@ -221,11 +221,6 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
               <Building2 className="h-20 w-20 text-[#2A54BF]/25 dark:text-[#6E9BF8]/30" />
             )}
 
-            {listing.featured && (
-              <div className="absolute top-4 left-4 rounded-md bg-gradient-to-r from-[#3B6FE0] to-[#2A54BF] px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-white shadow-lg shadow-[#3B6FE0]/30 z-10">
-                FEATURED LODGE
-              </div>
-            )}
             <div className={`absolute top-4 right-14 rounded-md px-2.5 py-1 text-xs font-semibold ${statusColor} z-10 shadow-sm backdrop-blur-xs`}>
               {listing.status.replace('_', ' ')}
             </div>
@@ -504,14 +499,30 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
               </div>
             )}
 
-            {/* Availability */}
-            <section className="mb-6">
+            {/* Availability & Last Renewed */}
+            <section className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-3.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-1 flex items-center gap-1">
                   <Calendar className="h-3 w-3 text-[#2A54BF] dark:text-[#6E9BF8]" /> Available from
                 </div>
                 <div className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">
                   {new Date(listing.availableFrom).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}
+                </div>
+              </div>
+              <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#0B1220] p-3.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-1 flex items-center gap-1">
+                  <Clock className="h-3 w-3 text-emerald-600 dark:text-emerald-400" /> Last renewed on
+                </div>
+                <div className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">
+                  {listing.lastRenewedAt
+                    ? new Date(listing.lastRenewedAt).toLocaleString('en-NG', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : 'Not yet renewed'}
                 </div>
               </div>
             </section>

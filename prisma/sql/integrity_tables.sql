@@ -1,6 +1,7 @@
 -- Idempotent Mapstar Agent Integrity Score (MIS) schema additions
 ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "phoneVerifiedAt" TIMESTAMP(3);
 ALTER TABLE "Review" ADD COLUMN IF NOT EXISTS "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "lastRenewedAt" TIMESTAMP(3);
 
 CREATE TABLE IF NOT EXISTS "DealAttribution" (
   "id" TEXT NOT NULL,

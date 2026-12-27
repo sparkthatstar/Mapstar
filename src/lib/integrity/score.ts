@@ -66,6 +66,7 @@ export interface MisEvidenceInput {
     workflowComplianceRate: number
     distinctBuyerInquiries: number
     fastResponseRate: number
+    listingRenewalRate?: number
   }
   penalties: Array<{
     confirmed: boolean
@@ -151,7 +152,10 @@ export function computeConductScore(
         Math.min(1, verifiedDealsCount / 3)
       : 0
 
-  return clamp(0, 50, workflowScore + responseScore)
+  // Small availability-renewal signal (max +3 pts within the 50-pt Conduct cap)
+  const renewalScore = 3 * clamp(0, 1, conduct.listingRenewalRate ?? 0) * Math.min(1, verifiedDealsCount / 3)
+
+  return clamp(0, 50, workflowScore + responseScore + renewalScore)
 }
 
 export function computePenaltyScore(penalties: MisEvidenceInput['penalties']): number {
@@ -354,7 +358,7 @@ export async function computeAgentMIS(userId: string): Promise<MisResult | null>
   })
   if (!user) return null
 
-  const [deals, reviews, latestKyc, dmMessages, penalties] = await Promise.all([
+  const [deals, reviews, latestKyc, dmMessages, penalties, activeListings] = await Promise.all([
     db.deal.findMany({
       where: { sellerId: userId },
       include: {
@@ -408,6 +412,15 @@ export async function computeAgentMIS(userId: string): Promise<MisResult | null>
         select: { severity: true, deduction: true, confirmedAt: true },
       })
       .catch(() => []) ?? Promise.resolve([]),
+    db.listing
+      .findMany({
+        where: {
+          status: { not: 'DELISTED' },
+          OR: [{ sellerId: userId }, { property: { agent: { userId } } }],
+        },
+        select: { lastRenewedAt: true },
+      })
+      .catch(() => []),
   ])
 
   const verifiedMethods = new Set(['FLUTTERWAVE', 'PAYSTACK', 'ESCROW'])
@@ -502,7 +515,12 @@ export async function computeAgentMIS(userId: string): Promise<MisResult | null>
     ? 0
     : Math.max(0, (now - new Date(user.createdAt).getTime()) / MS_PER_YEAR)
 
-  const result = calculateMISFromEvidence({
+    const fourteenDaysAgo = now - 14 * 24 * 60 * 60 * 1000
+    const renewedCount = activeListings.filter(
+      (l: any) => l.lastRenewedAt && new Date(l.lastRenewedAt).getTime() >= fourteenDaysAgo
+    ).length
+
+    const result = calculateMISFromEvidence({
     deals: evidenceDeals,
     reviews: evidenceReviews,
     activeYears,
@@ -519,6 +537,7 @@ export async function computeAgentMIS(userId: string): Promise<MisResult | null>
       workflowComplianceRate: completedDeals > 0 ? compliantDeals / completedDeals : 0,
       distinctBuyerInquiries: distinctInquiries,
       fastResponseRate: distinctInquiries > 0 ? fastReplies / distinctInquiries : 0,
+      listingRenewalRate: activeListings.length > 0 ? renewedCount / activeListings.length : 0,
     },
     penalties: (penalties || []).map((p: any) => ({
       confirmed: true,
