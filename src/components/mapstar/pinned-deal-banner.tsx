@@ -324,6 +324,7 @@ export default function PinnedDealBanner({
       })
       if (!res.ok) throw new Error('Could not delist listing')
       toast.success('Listing has been delisted.')
+      window.dispatchEvent(new CustomEvent('mapstar:listings-changed'))
       setDelistPromptOpen(false)
       setFinalisedDeal(null)
     } catch (err: any) {

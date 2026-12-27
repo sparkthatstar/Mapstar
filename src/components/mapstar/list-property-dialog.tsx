@@ -281,6 +281,7 @@ export default function ListPropertyDialog({
         if (!res.ok) throw new Error(data.error || 'Failed to publish vehicle listing')
 
         onListingCreated(data.listing, data.user)
+        window.dispatchEvent(new CustomEvent('mapstar:listings-changed'))
         setSuccess(true)
         setTimeout(() => {
           setSuccess(false)
@@ -343,6 +344,7 @@ export default function ListPropertyDialog({
         if (!res.ok) throw new Error(data.error || `Failed to publish ${categoryMeta.singularLabel}`)
 
         onListingCreated(data.listing, data.user)
+        window.dispatchEvent(new CustomEvent('mapstar:listings-changed'))
         setSuccess(true)
         setTimeout(() => {
           setSuccess(false)
@@ -406,6 +408,7 @@ export default function ListPropertyDialog({
       if (!res.ok) throw new Error(data.error || 'Failed to publish listing')
 
       onListingCreated(data.listing, data.user)
+      window.dispatchEvent(new CustomEvent('mapstar:listings-changed'))
       setSuccess(true)
 
       setTimeout(() => {

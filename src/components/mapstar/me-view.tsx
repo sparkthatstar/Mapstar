@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   User,
   Shield,
@@ -195,9 +195,12 @@ export default function MeView({
     } catch {}
   }, [])
 
+  const myListingsFetchedAtRef = useRef(0)
+
   const fetchMyListings = useCallback(async () => {
+    myListingsFetchedAtRef.current = Date.now()
     try {
-      const res = await fetch('/api/listings?mine=true')
+      const res = await fetch('/api/listings?mine=true', { cache: 'no-store' })
       if (res.ok) {
         const data = await res.json()
         setMyListings(data.listings || [])
@@ -289,6 +292,34 @@ export default function MeView({
       })
     }
   }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals, fetchPhonePrivacy, fetchKycStatus])
+
+  // Actively track the agent's listings while Me is open: refetch when the
+  // app regains focus/visibility, immediately when a listing is created or
+  // delisted anywhere in the app ('mapstar:listings-changed'), and every
+  // 30s as a backstop (e.g. admin moderation or status changes from deals).
+  useEffect(() => {
+    if (!user) return
+    const refresh = () => {
+      if (Date.now() - myListingsFetchedAtRef.current < 5000) return
+      fetchMyListings()
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+    const onChanged = () => fetchMyListings()
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('mapstar:listings-changed', onChanged)
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') refresh()
+    }, 30000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('mapstar:listings-changed', onChanged)
+      clearInterval(t)
+    }
+  }, [user?.id, fetchMyListings])
 
   // Keep the local user object in sync once Didit confirms the identity.
   useEffect(() => {

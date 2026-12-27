@@ -383,12 +383,16 @@ export async function GET(req: NextRequest) {
       break
     case 'newest':
     default:
-      results.sort((a, b) => {
-        if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1
-        const aTime = a.lastRenewedAt ? new Date(a.lastRenewedAt).getTime() : 0
-        const bTime = b.lastRenewedAt ? new Date(b.lastRenewedAt).getTime() : 0
-        return bTime - aTime
-      })
+      // My Listings keeps DB creation order (newest first) so a just-posted
+      // listing is immediately visible instead of buried below renewed ones.
+      if (!mineOnly) {
+        results.sort((a, b) => {
+          if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1
+          const aTime = a.lastRenewedAt ? new Date(a.lastRenewedAt).getTime() : 0
+          const bTime = b.lastRenewedAt ? new Date(b.lastRenewedAt).getTime() : 0
+          return bTime - aTime
+        })
+      }
       break
   }
 
