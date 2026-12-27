@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { registerUser } from '@/lib/user-auth'
+import { registerUser, findUserByEmail } from '@/lib/user-auth'
 import { issueEmailOtp } from '@/lib/email-otp'
 import { db } from '@/lib/db'
 import { checkRateLimit } from '@/lib/rate-limit'
@@ -84,13 +84,28 @@ export async function POST(req: NextRequest) {
     }
 
     // Default regular user role is MEMBER (cannot self-assign ADMIN)
-    const user = await registerUser({
+    const registration = {
       fullName: fullName.trim(),
       email: trimmedEmail,
       password,
       phone: sanitizedPhone || undefined,
-      role: 'MEMBER',
-    })
+      role: 'MEMBER' as const,
+    }
+    let user: Awaited<ReturnType<typeof registerUser>>
+    try {
+      user = await registerUser(registration)
+    } catch (firstError: any) {
+      if (firstError?.message !== 'An account with this email already exists') throw firstError
+      // A previous signup attempt may have died after creating the
+      // unverified account but before OTP delivery/rollback (e.g. a
+      // serverless timeout during SMTP). No session is ever issued to
+      // unverified accounts, so clear the stale row and retry once
+      // instead of blocking this email forever with a 409.
+      const stale = await findUserByEmail(trimmedEmail).catch(() => null)
+      if (!stale || stale.emailVerified !== false) throw firstError
+      await db.user.deleteMany({ where: { id: stale.id, emailVerified: false } })
+      user = await registerUser(registration)
+    }
 
     // Send the email OTP before returning. The account remains unverified and
     // no session cookie is issued until the code is entered.

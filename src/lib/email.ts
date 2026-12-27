@@ -121,10 +121,13 @@ function smtpFrom(): string {
 /**
  * Sends a transactional email.
  *
- * Transport priority:
+ * Transport priority (each configured transport is tried in turn; failures
+ * fall through to the next instead of aborting delivery):
  *   1. SMTP — configured via SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER,
- *      SMTP_PASS, SMTP_FROM (recommended for OTP verification).
- *   2. Resend — fallback when SMTP_HOST is unset and RESEND_API_KEY is set.
+ *      SMTP_PASS, SMTP_FROM (recommended for OTP verification), plus an
+ *      optional secondary SMTP account (SMTP_FALLBACK_*).
+ *   2. Resend — tried whenever RESEND_API_KEY is set and SMTP delivery
+ *      failed (or SMTP is not configured at all).
  *   3. Dev console log — only outside production when no transport is set.
  *
  * Secrets are read from the environment only and never logged.
@@ -147,6 +150,9 @@ export async function sendEmail({
   }
   const cleanReplyTo = replyTo ? cleanHeader(replyTo) : undefined
   const safeHtml = html || body.replace(/\n/g, '<br/>')
+
+  let smtpFailure: string | null = null
+  let resendFailure: string | null = null
 
   // 1. SMTP transport (nodemailer) with optional secondary fallback SMTP (e.g. backup Gmail)
   if (isSmtpConfigured()) {
@@ -181,6 +187,11 @@ export async function sendEmail({
         : fallbackPort === 465
 
     const configs = [primaryConfig]
+    if ((fallbackUser || fallbackPass) && !(fallbackHost && fallbackUser && fallbackPass)) {
+      console.warn(
+        '[EMAIL] Secondary SMTP fallback credentials are set but no usable host could be resolved; set SMTP_FALLBACK_HOST (or use a Gmail fallback user).'
+      )
+    }
     if (fallbackHost && fallbackUser && fallbackPass) {
       configs.push({
         host: fallbackHost,
@@ -206,9 +217,12 @@ export async function sendEmail({
           auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
           requireTLS: smtpRequireTls(cfg.secure),
           tls: { rejectUnauthorized },
-          connectionTimeout: 15000,
-          greetingTimeout: 10000,
-          socketTimeout: 20000,
+          // Keep each attempt short so the whole fallback chain fits inside
+          // a serverless function time budget; a hanging primary must not
+          // starve the fallback transports.
+          connectionTimeout: 8000,
+          greetingTimeout: 8000,
+          socketTimeout: 15000,
         })
 
         const info = await transporter.sendMail({
@@ -219,6 +233,7 @@ export async function sendEmail({
           html: safeHtml,
           replyTo: cleanReplyTo,
         })
+        await transporter.close().catch(() => {})
 
         return {
           success: true,
@@ -236,9 +251,12 @@ export async function sendEmail({
       }
     }
 
-    throw new Error(
-      `Failed to send email via SMTP (${lastCode}${lastResponseCode ? ` / ${lastResponseCode}` : ''}).`
-    )
+    // Record and fall through: Resend (below) still gets its chance when
+    // configured. Previously this threw immediately, making Resend
+    // unreachable whenever SMTP_HOST was set — a misconfigured primary
+    // SMTP then broke OTP delivery even with a working Resend setup.
+    smtpFailure = `Failed to send email via SMTP (${lastCode}${lastResponseCode ? ` / ${lastResponseCode}` : ''}).`
+    console.error('[EMAIL] All SMTP transports failed; trying next transport:', smtpFailure)
   }
 
   // 2. Resend fallback (legacy configuration)
@@ -255,9 +273,10 @@ export async function sendEmail({
           '"Mapstar <no-reply@yourdomain.com>" with a domain verified in Resend, ' +
           'or leave it unset to test with onboarding@resend.dev.'
       )
-      throw new Error('MAPSTAR_FROM_EMAIL is not a valid sender address.')
+      resendFailure = 'MAPSTAR_FROM_EMAIL is not a valid sender address.'
     }
 
+    if (!resendFailure) {
     try {
       const resend = new Resend(apiKey)
 
@@ -276,30 +295,30 @@ export async function sendEmail({
           message: error.message,
           statusCode: (error as any).statusCode,
         })
-        throw new Error(
-          `Failed to send email via Resend: ${error.message || JSON.stringify(error)}`
-        )
-      }
-
-      return {
-        success: true,
-        id: data?.id,
-        transport: 'resend',
+        resendFailure = `Failed to send email via Resend: ${error.message || JSON.stringify(error)}`
+      } else {
+        return {
+          success: true,
+          id: data?.id,
+          transport: 'resend',
+        }
       }
     } catch (err: any) {
-      if (
-        typeof err?.message === 'string' &&
-        err.message.startsWith('Failed to send email via Resend:')
-      ) {
-        throw err
-      }
       console.error(
         '[EMAIL] Unexpected error sending email via Resend:',
         err?.message || err
       )
-      throw err
+      resendFailure = `Failed to send email via Resend: ${err?.message || 'unknown error'}`
+    }
     }
   }
+
+  // Every configured transport failed (or none was configured).
+  if (smtpFailure && resendFailure) {
+    throw new Error(`${smtpFailure} Resend fallback also failed: ${resendFailure}`)
+  }
+  if (smtpFailure) throw new Error(smtpFailure)
+  if (resendFailure) throw new Error(resendFailure)
 
   // 3. Dev-mode fallback: server-console only, never in production.
   if (process.env.NODE_ENV === 'production') {
