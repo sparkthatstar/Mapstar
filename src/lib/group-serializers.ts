@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { getGroupAdminPerms } from '@/lib/group-admin-perms'
@@ -250,7 +251,7 @@ export async function getGroupDetail(groupId: string, userId: string, membership
   const now = Date.now()
 
   // Only expose active (non-revoked) invites that are still usable to admins.
-  const invites = isAdmin
+  let invites = isAdmin
     ? group.invites
         .filter((inv) => {
           if (inv.expiresAt && inv.expiresAt.getTime() <= now) return false
@@ -270,6 +271,39 @@ export async function getGroupDetail(groupId: string, userId: string, membership
           url: `/?groupInvite=${inv.token}`,
         }))
     : []
+
+  // Ensure every group has a constant invite link by default (unless an admin explicitly revoked it).
+  if (isAdmin && invites.length === 0) {
+    const totalInvites = await db.groupInvite.count({ where: { groupId } })
+    if (totalInvites === 0) {
+      const created = await db.groupInvite.create({
+        data: {
+          groupId,
+          token: crypto.randomBytes(18).toString('base64url'),
+          createdById: userId,
+          expiresAt: null,
+          maxUses: null,
+        },
+        include: {
+          createdBy: { select: { id: true, fullName: true, email: true } },
+        },
+      })
+      invites = [
+        {
+          id: created.id,
+          token: created.token,
+          createdAt: created.createdAt,
+          expiresAt: created.expiresAt,
+          maxUses: created.maxUses,
+          uses: created.uses,
+          revokedAt: created.revokedAt,
+          createdById: created.createdById,
+          createdByName: created.createdBy?.fullName || created.createdBy?.email || 'Admin',
+          url: `/?groupInvite=${created.token}`,
+        },
+      ]
+    }
+  }
 
   return {
     id: group.id,

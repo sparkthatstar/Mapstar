@@ -122,8 +122,6 @@ export default function GroupInfoPanel({
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   const [labelEditing, setLabelEditing] = useState<string | null>(null)
   const [labelValue, setLabelValue] = useState('')
-  const [inviteExpiry, setInviteExpiry] = useState('168')
-  const [inviteMaxUses, setInviteMaxUses] = useState('')
   const [creatingInvite, setCreatingInvite] = useState(false)
 
   // Add member search (admins)
@@ -394,30 +392,34 @@ export default function GroupInfoPanel({
   }
 
   // ------------------------------------------------------------------
-  // Invites
+  // Invites (admin-only constant group link)
   // ------------------------------------------------------------------
-  const createInvite = async () => {
+  const createInvite = async (isChange = false) => {
     setCreatingInvite(true)
     try {
-      const payload: any = {
-        action: 'create-invite',
-        groupId,
-        expiresInHours: inviteExpiry === 'never' ? 0 : Number(inviteExpiry),
-      }
-      if (inviteMaxUses.trim()) payload.maxUses = Number(inviteMaxUses)
-      const data = await apiJson('/api/groups', { method: 'POST', body: JSON.stringify(payload) })
+      const data = await apiJson('/api/groups', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'create-invite', groupId }),
+      })
       const invite: GroupInviteInfo | undefined = data?.invite
       if (invite) {
         const fullUrl = `${window.location.origin}${invite.url || `/?groupInvite=${invite.token}`}`
         const copied = await copyText(fullUrl)
-        onToast(copied ? 'Invite link created and copied to clipboard.' : 'Invite link created.')
+        onToast(
+          copied
+            ? isChange
+              ? 'Group link changed and copied to clipboard.'
+              : 'Group link created and copied to clipboard.'
+            : isChange
+              ? 'Group link changed.'
+              : 'Group link created.'
+        )
       } else {
-        onToast('Invite link created.')
+        onToast(isChange ? 'Group link changed.' : 'Group link created.')
       }
-      setInviteMaxUses('')
       await refreshDetail()
     } catch (err: any) {
-      onToast(err?.message || 'Could not create invite link.', 'err')
+      onToast(err?.message || 'Could not update group link.', 'err')
     } finally {
       setCreatingInvite(false)
     }
@@ -753,87 +755,87 @@ export default function GroupInfoPanel({
                 </section>
               )}
 
-              {/* Invite links */}
-              {(detail.isAdmin || detail.allowMemberInvites) && (
+              {/* Constant Group Invite Link (Admins only) */}
+              {detail.isAdmin && (
                 <section>
-                  <SectionTitle icon={<Link2 className="h-3.5 w-3.5" />} label="Invite links" />
+                  <SectionTitle icon={<Link2 className="h-3.5 w-3.5" />} label="Group link" />
                   <div className="rounded-2xl border border-[#DCE7F7] bg-[#F6F9FF] p-2.5 space-y-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <select
-                        value={inviteExpiry}
-                        onChange={(e) => setInviteExpiry(e.target.value)}
-                        className="h-8 rounded-xl border border-[#DCE7F7] bg-white px-2 text-[10.5px] font-semibold text-[#0F1B2D] outline-none focus:border-[#3B6FE0] cursor-pointer"
-                        title="Invite expiry"
-                      >
-                        <option value="1">Expires in 1 hour</option>
-                        <option value="24">Expires in 24 hours</option>
-                        <option value="168">Expires in 7 days</option>
-                        <option value="720">Expires in 30 days</option>
-                        <option value="never">Never expires</option>
-                      </select>
-                      <input
-                        type="number"
-                        min={1}
-                        max={10000}
-                        value={inviteMaxUses}
-                        onChange={(e) => setInviteMaxUses(e.target.value)}
-                        placeholder="Max uses (optional)"
-                        className="h-8 w-[128px] rounded-xl border border-[#DCE7F7] bg-white px-2 text-[10.5px] text-[#0F1B2D] outline-none focus:border-[#3B6FE0]"
-                      />
-                      <button
-                        type="button"
-                        disabled={creatingInvite}
-                        onClick={createInvite}
-                        className="h-8 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white px-3 text-[10.5px] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                      >
-                        {creatingInvite ? <Loader2 className="h-3 w-3 animate-spin" /> : <Link2 className="h-3 w-3" />}
-                        Create link
-                      </button>
-                    </div>
-                    {detail.requireApproval && (
-                      <p className="text-[9.5px] text-[#5F7291]">
-                        New members who join with a link wait for admin approval before they can see messages.
-                      </p>
-                    )}
-                    {detail.invites.length > 0 && (
-                      <div className="space-y-1.5 pt-1">
-                        {detail.invites.map((inv) => (
-                          <div
-                            key={inv.id}
-                            className="flex items-center gap-1.5 rounded-xl bg-white border border-[#DCE7F7] px-2 py-1.5"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="text-[10px] font-bold text-[#0F1B2D] truncate">
-                                {inv.maxUses ? `${inv.uses}/${inv.maxUses} uses` : `${inv.uses} use${inv.uses === 1 ? '' : 's'}`}
-                                {' · '}
-                                {inv.expiresAt ? `expires ${formatEventDate(inv.expiresAt)}` : 'never expires'}
+                    {detail.invites.length > 0 ? (
+                      (() => {
+                        const inv = detail.invites[0]
+                        const fullUrl =
+                          typeof window !== 'undefined'
+                            ? `${window.location.origin}${inv.url || `/?groupInvite=${inv.token}`}`
+                            : inv.url || `/?groupInvite=${inv.token}`
+                        return (
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-1.5 rounded-xl bg-white border border-[#DCE7F7] px-2.5 py-2">
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[10.5px] font-bold text-[#0F1B2D] truncate">
+                                  {fullUrl}
+                                </div>
+                                <div className="text-[9px] text-[#5F7291] truncate">
+                                  Constant group link · {inv.uses} join{inv.uses === 1 ? '' : 's'}
+                                </div>
                               </div>
-                              <div className="text-[9px] text-[#5F7291] truncate">
-                                by {inv.createdByName} · {formatListTime(inv.createdAt)}
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() => copyInvite(inv)}
+                                className="h-7 px-2.5 rounded-lg bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                                title="Copy group link"
+                              >
+                                <Copy className="h-3 w-3" />
+                                Copy
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => copyInvite(inv)}
-                              className="h-7 w-7 rounded-lg hover:bg-[#F6F9FF] text-[#3B6FE0] flex items-center justify-center cursor-pointer"
-                              title="Copy invite link"
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                            </button>
-                            {(detail.isAdmin || inv.createdById === loginId) && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={creatingInvite}
+                                onClick={() => createInvite(true)}
+                                className="h-8 flex-1 rounded-xl border border-[#DCE7F7] bg-white hover:bg-[#EDF3FF] text-[#0F1B2D] px-3 text-[10.5px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                              >
+                                {creatingInvite ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="h-3 w-3 text-[#3B6FE0]" />
+                                )}
+                                Change link
+                              </button>
                               <button
                                 type="button"
                                 disabled={busy === `invite-${inv.id}`}
                                 onClick={() => revokeInvite(inv)}
-                                className="h-7 w-7 rounded-lg hover:bg-rose-50 text-[#5F7291] hover:text-rose-600 flex items-center justify-center disabled:opacity-50 cursor-pointer"
-                                title="Revoke invite link"
+                                className="h-8 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 px-3 text-[10.5px] font-bold flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                                title="Revoke group link"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 className="h-3 w-3" />
+                                Revoke
                               </button>
-                            )}
+                            </div>
                           </div>
-                        ))}
+                        )
+                      })()
+                    ) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10.5px] text-[#5F7291]">
+                          No active group link. Only admins can create one.
+                        </span>
+                        <button
+                          type="button"
+                          disabled={creatingInvite}
+                          onClick={() => createInvite(false)}
+                          className="h-8 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white px-3 text-[10.5px] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          {creatingInvite ? <Loader2 className="h-3 w-3 animate-spin" /> : <Link2 className="h-3 w-3" />}
+                          Create link
+                        </button>
                       </div>
+                    )}
+                    {detail.requireApproval && (
+                      <p className="text-[9.5px] text-[#5F7291]">
+                        New members who join with this link wait for admin approval before they can see messages.
+                      </p>
                     )}
                   </div>
                 </section>
@@ -1444,12 +1446,6 @@ export default function GroupInfoPanel({
                         hint="Turn off to allow only group admins to send messages."
                         checked={allowMemberMessages}
                         onChange={setAllowMemberMessages}
-                      />
-                      <ToggleRow
-                        label="Add other members"
-                        hint="Allow members to create invite links that follow the approval setting."
-                        checked={allowMemberInvites}
-                        onChange={setAllowMemberInvites}
                       />
                       <ToggleRow
                         label="Share media"

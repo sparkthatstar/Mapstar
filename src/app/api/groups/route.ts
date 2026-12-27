@@ -393,6 +393,14 @@ export async function POST(req: NextRequest) {
               content: `${userName} created the group${description ? ` — ${description}` : ''}`,
             },
           },
+          invites: {
+            create: {
+              token: crypto.randomBytes(18).toString('base64url'),
+              createdById: userId,
+              expiresAt: null,
+              maxUses: null,
+            },
+          },
         },
         include: { members: { select: { userId: true } } },
       })
@@ -948,33 +956,23 @@ export async function POST(req: NextRequest) {
     if (action === 'create-invite') {
       const groupId = String(body.groupId || '')
       const membership = await requireMembership(groupId, userId)
-      const group = await requireGroup(groupId)
-      if (membership.role !== 'ADMIN' && !group.allowMemberInvites) {
-        throw new GroupApiError('Only admins can create invite links for this group.', 403)
+      await requireGroup(groupId)
+      if (membership.role !== 'ADMIN') {
+        throw new GroupApiError('Only group admins can create or change the group invite link.', 403)
       }
-      const expiresInHours = body.expiresInHours === null || body.expiresInHours === undefined
-        ? 24 * 7
-        : Number(body.expiresInHours)
-      if (!Number.isFinite(expiresInHours) || expiresInHours < 0 || expiresInHours > 24 * 365) {
-        throw new GroupApiError('Invalid invite expiry.', 400)
-      }
-      const expiresAt = expiresInHours === 0 ? null : new Date(Date.now() + expiresInHours * 3600 * 1000)
-      let maxUses: number | null = null
-      if (body.maxUses !== undefined && body.maxUses !== null && body.maxUses !== '') {
-        const parsed = Math.floor(Number(body.maxUses))
-        if (!Number.isFinite(parsed) || parsed < 1 || parsed > 10000) {
-          throw new GroupApiError('Max uses must be between 1 and 10000.', 400)
-        }
-        maxUses = parsed
-      }
+      // Keep a single constant group link: revoke any prior active link when admin creates/changes it.
+      await db.groupInvite.updateMany({
+        where: { groupId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      })
       const token = crypto.randomBytes(18).toString('base64url')
       const invite = await db.groupInvite.create({
         data: {
           groupId,
           token,
           createdById: userId,
-          expiresAt,
-          maxUses,
+          expiresAt: null,
+          maxUses: null,
         },
       })
       return NextResponse.json({
@@ -997,8 +995,8 @@ export async function POST(req: NextRequest) {
       const invite = await db.groupInvite.findUnique({ where: { id: inviteId } })
       if (!invite) throw new GroupApiError('Invite link not found.', 404)
       const membership = await requireMembership(invite.groupId, userId)
-      if (membership.role !== 'ADMIN' && invite.createdById !== userId) {
-        throw new GroupApiError('You can only revoke invite links you created.', 403)
+      if (membership.role !== 'ADMIN') {
+        throw new GroupApiError('Only group admins can revoke the group invite link.', 403)
       }
       await db.groupInvite.update({ where: { id: inviteId }, data: { revokedAt: new Date() } })
       return NextResponse.json({ success: true })

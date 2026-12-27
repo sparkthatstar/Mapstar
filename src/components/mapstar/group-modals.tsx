@@ -449,12 +449,6 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
                   onChange={setRequireApproval}
                 />
                 <ToggleRow
-                  label="Members can invite"
-                  hint="Members may create invite links (still subject to approval)."
-                  checked={perms.allowMemberInvites}
-                  onChange={(v) => setPerms((p) => ({ ...p, allowMemberInvites: v }))}
-                />
-                <ToggleRow
                   label="Members can share media"
                   hint="Photos, videos, documents, voice notes, GIFs and stickers."
                   checked={perms.allowMemberMedia}
