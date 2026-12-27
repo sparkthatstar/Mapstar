@@ -132,6 +132,9 @@ export async function POST(req: NextRequest) {
         clientMessage = `${detail} Please check your SMTP credentials and port settings.`
       } else if (detail.includes('OTP signing secret is not configured')) {
         clientMessage = 'Server OTP signing secret is not configured.'
+      } else if (detail.includes('does not exist') || detail.includes('EmailOtp')) {
+        clientMessage =
+          'Server email verification storage is not migrated yet. Run prisma/sql/email_otp.sql in Supabase, then try again.'
       }
 
       return NextResponse.json(

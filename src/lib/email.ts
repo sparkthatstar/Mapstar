@@ -118,6 +118,135 @@ function smtpFrom(): string {
   return formatFrom(from, smtpUser())
 }
 
+function pickEnv(names: string[]): string {
+  for (const name of names) {
+    const value = readEnv(name)
+    if (value) return value
+  }
+  return ''
+}
+
+function providerSmtpHost(user: string): string {
+  const u = user.trim().toLowerCase()
+  if (u.endsWith('@gmail.com') || u.endsWith('@googlemail.com')) return 'smtp.gmail.com'
+  if (u.endsWith('@outlook.com') || u.endsWith('@hotmail.com') || u.endsWith('@live.com')) {
+    return 'smtp-mail.outlook.com'
+  }
+  if (u.endsWith('@yahoo.com')) return 'smtp.mail.yahoo.com'
+  if (u.endsWith('@icloud.com') || u.endsWith('@me.com')) return 'smtp.mail.icloud.com'
+  return ''
+}
+
+/** Resolve a consistent port/secure pair: explicit PORT wins, then explicit
+ *  SECURE (true → 465), otherwise submission defaults (587 + STARTTLS). */
+function resolvePortSecure(
+  portValue: string,
+  secureValue: string
+): { port: number; secure: boolean } {
+  const rawSecure = secureValue.trim().toLowerCase()
+  const explicitSecure =
+    rawSecure === 'true' || rawSecure === '1' || rawSecure === 'yes'
+      ? true
+      : rawSecure === 'false' || rawSecure === '0' || rawSecure === 'no'
+      ? false
+      : undefined
+  const parsed = Number(portValue)
+  const hasPort = Number.isFinite(parsed) && parsed > 0 && parsed <= 65535
+  const port = hasPort ? Math.floor(parsed) : explicitSecure === true ? 465 : 587
+  const secure = explicitSecure ?? port === 465
+  return { port, secure }
+}
+
+function safeSmtpFrom(raw: string, fallbackUser: string): string {
+  const formatted = formatFrom(raw, fallbackUser)
+  return isValidEmailAddress(extractAddress(formatted))
+    ? formatted
+    : formatFrom(fallbackUser, fallbackUser)
+}
+
+interface SmtpConfig {
+  host: string
+  port: number
+  secure: boolean
+  user: string
+  pass: string
+  from: string
+}
+
+/**
+ * Builds the SMTP transport chain in priority order: primary, then the
+ * optional secondary (fallback) account. Each is included only when usable,
+ * and the fallback also works standalone if the primary is not configured.
+ */
+function buildSmtpConfigs(): SmtpConfig[] {
+  const configs: SmtpConfig[] = []
+
+  const primaryHost = smtpHost()
+  if (primaryHost) {
+    const { port, secure } = resolvePortSecure(
+      pickEnv(['SMTP_PORT', 'EMAIL_PORT']),
+      pickEnv(['SMTP_SECURE', 'EMAIL_SECURE'])
+    )
+    configs.push({
+      host: primaryHost,
+      port,
+      secure,
+      user: smtpUser(),
+      pass: smtpPass(),
+      from: safeSmtpFrom(smtpFrom(), smtpUser()),
+    })
+  }
+
+  const fallbackUser = pickEnv([
+    'SMTP_FALLBACK_USER',
+    'GMAIL_FALLBACK_USER',
+    'FALLBACK_SMTP_USER',
+    'SMTP_BACKUP_USER',
+    'GMAIL_BACKUP_USER',
+    'BACKUP_SMTP_USER',
+  ])
+  const fallbackPass = pickEnv([
+    'SMTP_FALLBACK_PASS',
+    'GMAIL_FALLBACK_APP_PASSWORD',
+    'FALLBACK_SMTP_PASS',
+    'SMTP_BACKUP_PASS',
+    'GMAIL_BACKUP_APP_PASSWORD',
+    'BACKUP_SMTP_PASS',
+  ])
+  const fallbackHost =
+    pickEnv([
+      'SMTP_FALLBACK_HOST',
+      'FALLBACK_SMTP_HOST',
+      'SMTP_BACKUP_HOST',
+      'GMAIL_FALLBACK_HOST',
+    ]) || providerSmtpHost(fallbackUser)
+
+  if ((fallbackUser || fallbackPass) && !(fallbackHost && fallbackUser && fallbackPass)) {
+    console.warn(
+      '[EMAIL] Secondary SMTP fallback is partially configured (needs host + user + pass). Set SMTP_FALLBACK_HOST/USER/PASS; host auto-resolves for Gmail/Outlook/Yahoo/iCloud users.'
+    )
+  }
+
+  if (fallbackHost && fallbackUser && fallbackPass) {
+    const { port, secure } = resolvePortSecure(
+      pickEnv(['SMTP_FALLBACK_PORT', 'FALLBACK_SMTP_PORT', 'SMTP_BACKUP_PORT']),
+      pickEnv(['SMTP_FALLBACK_SECURE', 'FALLBACK_SMTP_SECURE', 'SMTP_BACKUP_SECURE'])
+    )
+    const fallbackFromRaw =
+      pickEnv(['SMTP_FALLBACK_FROM', 'FALLBACK_SMTP_FROM', 'SMTP_BACKUP_FROM']) || fallbackUser
+    configs.push({
+      host: fallbackHost,
+      port,
+      secure,
+      user: fallbackUser,
+      pass: fallbackPass,
+      from: safeSmtpFrom(fallbackFromRaw, fallbackUser),
+    })
+  }
+
+  return configs
+}
+
 /**
  * Sends a transactional email.
  *
@@ -154,61 +283,20 @@ export async function sendEmail({
   let smtpFailure: string | null = null
   let resendFailure: string | null = null
 
-  // 1. SMTP transport (nodemailer) with optional secondary fallback SMTP (e.g. backup Gmail)
-  if (isSmtpConfigured()) {
-    const primaryConfig = {
-      host: smtpHost(),
-      port: smtpPort(),
-      secure: smtpSecure(smtpPort()),
-      user: smtpUser(),
-      pass: smtpPass(),
-      from: smtpFrom(),
-    }
-
-    const fallbackUser = readEnv('SMTP_FALLBACK_USER') || readEnv('GMAIL_FALLBACK_USER')
-    const fallbackPass = readEnv('SMTP_FALLBACK_PASS') || readEnv('GMAIL_FALLBACK_APP_PASSWORD')
-    const explicitFallbackHost = readEnv('SMTP_FALLBACK_HOST')
-    const fallbackHost =
-      explicitFallbackHost ||
-      (fallbackUser.toLowerCase().endsWith('@gmail.com') || fallbackUser.toLowerCase().endsWith('@googlemail.com')
-        ? 'smtp.gmail.com'
-        : '')
-    const fallbackPortRaw = Number(readEnv('SMTP_FALLBACK_PORT'))
-    const fallbackPort =
-      Number.isFinite(fallbackPortRaw) && fallbackPortRaw > 0 && fallbackPortRaw <= 65535
-        ? Math.floor(fallbackPortRaw)
-        : 587
-    const fallbackSecureRaw = readEnv('SMTP_FALLBACK_SECURE').toLowerCase()
-    const fallbackSecure =
-      fallbackSecureRaw === 'true' || fallbackSecureRaw === '1' || fallbackSecureRaw === 'yes'
-        ? true
-        : fallbackSecureRaw === 'false' || fallbackSecureRaw === '0' || fallbackSecureRaw === 'no'
-        ? false
-        : fallbackPort === 465
-
-    const configs = [primaryConfig]
-    if ((fallbackUser || fallbackPass) && !(fallbackHost && fallbackUser && fallbackPass)) {
-      console.warn(
-        '[EMAIL] Secondary SMTP fallback credentials are set but no usable host could be resolved; set SMTP_FALLBACK_HOST (or use a Gmail fallback user).'
-      )
-    }
-    if (fallbackHost && fallbackUser && fallbackPass) {
-      configs.push({
-        host: fallbackHost,
-        port: fallbackPort,
-        secure: fallbackSecure,
-        user: fallbackUser,
-        pass: fallbackPass,
-        from: formatFrom(readEnv('SMTP_FALLBACK_FROM') || fallbackUser, fallbackUser),
-      })
-    }
-
+  // 1. SMTP transports (nodemailer): primary first, then the secondary
+  //    fallback account. The fallback engages on ANY primary failure —
+  //    auth errors, connection/timeout failures, and provider
+  //    rate-limit/quota rejections alike — and also works standalone when
+  //    only fallback credentials are configured.
+  const smtpConfigs = buildSmtpConfigs()
+  if (smtpConfigs.length > 0) {
     const rejectUnauthorized = readEnv('SMTP_REJECT_UNAUTHORIZED').toLowerCase() !== 'false'
     let lastCode = 'SMTP_ERROR'
     let lastResponseCode: number | undefined
 
-    for (let i = 0; i < configs.length; i++) {
-      const cfg = configs[i]
+    for (let i = 0; i < smtpConfigs.length; i++) {
+      const cfg = smtpConfigs[i]
+      const label = i === 0 ? 'primary' : 'fallback'
       try {
         const transporter = nodemailer.createTransport({
           host: cfg.host,
@@ -217,9 +305,13 @@ export async function sendEmail({
           auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
           requireTLS: smtpRequireTls(cfg.secure),
           tls: { rejectUnauthorized },
-          connectionTimeout: 15000,
-          greetingTimeout: 10000,
-          socketTimeout: 20000,
+          // Bounded per-attempt timeouts so a hanging/throttled primary
+          // cannot starve the fallback within the function time budget.
+          // (Provider rate-limit rejections return fast errors and fall
+          // through immediately regardless.)
+          connectionTimeout: 10000,
+          greetingTimeout: 8000,
+          socketTimeout: 15000,
         })
 
         const info = await transporter.sendMail({
@@ -242,7 +334,7 @@ export async function sendEmail({
       } catch (err: any) {
         lastCode = typeof err?.code === 'string' ? err.code : 'SMTP_ERROR'
         lastResponseCode = typeof err?.responseCode === 'number' ? err.responseCode : undefined
-        console.error(`[EMAIL] SMTP${i > 0 ? ' fallback' : ''} send failed:`, {
+        console.error(`[EMAIL] SMTP ${label} send failed:`, {
           code: lastCode,
           command: typeof err?.command === 'string' ? err.command : undefined,
           responseCode: lastResponseCode,
@@ -251,9 +343,7 @@ export async function sendEmail({
     }
 
     // Record and fall through: Resend (below) still gets its chance when
-    // configured. Previously this threw immediately, making Resend
-    // unreachable whenever SMTP_HOST was set — a misconfigured primary
-    // SMTP then broke OTP delivery even with a working Resend setup.
+    // configured.
     smtpFailure = `Failed to send email via SMTP (${lastCode}${lastResponseCode ? ` / ${lastResponseCode}` : ''}).`
     console.error('[EMAIL] All SMTP transports failed; trying next transport:', smtpFailure)
   }
