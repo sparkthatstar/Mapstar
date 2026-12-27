@@ -226,7 +226,7 @@ export async function POST(req: NextRequest) {
         category: 'REAL_ESTATE' as const,
         propertyId: l.propertyId,
         sellerId: ownerUser?.id || l.sellerId || null,
-        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || 'Mapstar Agent',
+        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || 'Mapstar Seller',
         sellerRole: ownerUser?.role || 'AGENT',
         details,
         title: l.property.title,

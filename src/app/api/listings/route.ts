@@ -296,7 +296,7 @@ export async function GET(req: NextRequest) {
         category: 'REAL_ESTATE',
         propertyId: l.propertyId,
         sellerId: ownerUser?.id || l.sellerId || null,
-        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || 'Mapstar Agent',
+        sellerName: ownerUser?.agent?.agencyName || ownerUser?.fullName || 'Mapstar Seller',
         sellerRole: ownerUser?.role || 'AGENT',
         sellerApprovalStatus: ownerUser?.agent?.approvalStatus || l.property?.agent?.approvalStatus || null,
         details,
@@ -463,7 +463,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              'Only approved Property Agents and Administrators can publish real estate listings. Please apply for Agent approval under "Me".',
+              'Only approved sellers and Administrators can publish real estate listings. Please apply for seller approval under "Me".',
           },
           { status: 403 }
         )

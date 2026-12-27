@@ -206,7 +206,7 @@ export default function SettingsDialog({
             ) : (
               <div className="space-y-2">
                 <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mb-3">
-                  Sign in to save lodges, contact landlords directly, and chat with verified agents.
+                  Sign in to save listings, contact sellers directly, and chat with verified sellers.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <Button
@@ -348,7 +348,7 @@ export default function SettingsDialog({
                         )}
                       </div>
                       <p className="text-[10.5px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
-                        Get instant alerts on price reductions and agent message replies.
+                        Get instant alerts on price reductions and seller message replies.
                       </p>
                     </div>
                   </div>
@@ -418,7 +418,7 @@ export default function SettingsDialog({
           <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-[#16233A] border border-amber-200 dark:border-[#223250] text-[11px] text-[#3B6FE0] dark:text-[#7FA8FF] flex items-start gap-2">
             <Scale className="h-4 w-4 shrink-0 mt-0.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
             <span>
-              <strong>Regulated Fees Guarantee:</strong> Agent inspection and finding fees are legally capped at 5%. Direct landlord tenancies are 100% free of agent charges.
+              <strong>Transparent Fees Guarantee:</strong> Every listing shows its full fee breakdown upfront, so you always know what you&apos;ll pay before you commit.
             </span>
           </div>
         </div>

@@ -74,7 +74,7 @@ export default function UserProfileDialog({
   onOpenAuth,
 }: UserProfileDialogProps) {
   const [showReportForm, setShowReportForm] = useState(false)
-  const [reportReason, setReportReason] = useState('Scam or fake lodge listing')
+  const [reportReason, setReportReason] = useState('Scam or fake listing')
   const [reportDetails, setReportDetails] = useState('')
   const [submittingReport, setSubmittingReport] = useState(false)
   const [reputation, setReputation] = useState<{ REAL_ESTATE?: any; CARS?: any }>({})
@@ -121,7 +121,7 @@ export default function UserProfileDialog({
   useEffect(() => {
     setShowReportForm(false)
     setReportDetails('')
-    setReportReason('Scam or fake lodge listing')
+    setReportReason('Scam or fake listing')
   }, [open, profileUser?.id])
 
   useEffect(() => {
@@ -183,7 +183,7 @@ export default function UserProfileDialog({
 
   const isMe = currentUser?.id === profileUser.id
   // Members cannot start a DM or call with Mapstar Admin. Admin can contact
-  // users, and landlords/agents keep listing-support access.
+  // users, and approved sellers keep listing-support access.
   // Only Admin can contact another Admin. Every other role is blocked from
   // messaging or calling a Mapstar Admin account.
   const isMemberBlockedFromAdmin =
@@ -437,7 +437,7 @@ export default function UserProfileDialog({
                 onChange={(e) => setReportReason(e.target.value)}
                 className="w-full h-8 px-2.5 rounded-xl bg-white dark:bg-[#0B1220] border border-rose-200 dark:border-rose-900/60 text-xs text-[#0F1B2D] dark:text-slate-100 outline-none"
               >
-                <option value="Scam or fake lodge listing">Scam or fake lodge listing</option>
+                <option value="Scam or fake listing">Scam or fake listing</option>
                 <option value="Harassment or abusive language">Harassment or abusive language</option>
                 <option value="Spam or unauthorized advertising">Spam or unauthorized advertising</option>
                 <option value="Impersonation or fake identity">Impersonation or fake identity</option>
@@ -492,7 +492,7 @@ export default function UserProfileDialog({
             <p className="text-xs text-[#0F1B2D] dark:text-[#EAF2FF] leading-relaxed">
               {profileUser.bio ||
                 (profileUser.role === 'AGENT'
-                  ? 'Property Agent on Mapstar Marketplace.'
+                  ? 'Verified Seller on Mapstar Marketplace.'
                   : 'Member on Mapstar Marketplace.')}
             </p>
           </div>
@@ -581,7 +581,7 @@ export default function UserProfileDialog({
             <div className="p-2.5 bg-white dark:bg-[#0B1220] rounded-2xl border border-[#DCE7F7]/70 dark:border-[#14213A]">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#3B6FE0] dark:text-[#7FA8FF]">
                 <Building className="h-3.5 w-3.5" />
-                <span>Property Agent</span>
+                <span>Property Seller</span>
               </div>
               <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-1">
                 {reputation.REAL_ESTATE?.reviewCount > 0
@@ -635,7 +635,7 @@ export default function UserProfileDialog({
             </div>
             {reviews.length === 0 ? (
               <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
-                No verified {reviewTab === 'CARS' ? 'vehicle' : 'property'} reviews yet.
+                No verified {reviewTab === 'CARS' ? 'vehicle' : 'property'} seller reviews yet.
               </p>
             ) : (
               <div className="space-y-1.5 max-h-28 overflow-y-auto">

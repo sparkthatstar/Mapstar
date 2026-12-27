@@ -93,7 +93,7 @@ function cleanChatPreview(content: string): string {
     return '📞 Voice call'
   }
   return content
-    .replace(/\[LODGE:[^\]]+\]/g, '🏠 Lodge attachment')
+    .replace(/\[LODGE:[^\]]+\]/g, '🏠 Listing attachment')
     .replace(/\[REPLY:.*?\]/g, '')
     .replace(/\[[^\]]*\]/g, '')
     .trim()
@@ -280,7 +280,7 @@ async function authorizeChannelAccess(params: {
   // Agent support channel: only the relevant user
   if (channelId.startsWith('agent_support_')) {
     if (channelId !== `agent_support_${userId}`) {
-      return { allowed: false, status: 403, error: 'Forbidden: You can only access your own agent support thread.' }
+      return { allowed: false, status: 403, error: 'Forbidden: You can only access your own support thread.' }
     }
     return { allowed: true }
   }
@@ -1060,7 +1060,7 @@ export async function GET(req: NextRequest) {
               listingsCount: listings.length,
               listings: listings.map((l) => ({
                 id: l.id,
-                title: l.property?.title || 'Property listing',
+                title: l.property?.title || 'Listing',
                 area: l.property?.area || '',
                 city: l.property?.city || '',
                 annualRent: l.annualRent,
@@ -1738,7 +1738,7 @@ export async function POST(req: NextRequest) {
 
       const welcomeContent = channelType === 'channel'
         ? `[PUBLIC BROADCAST CHANNEL] Welcome to "${cleanName}"! Official vacancy drops, verified notices, and property updates will be broadcasted here.`
-        : `[PUBLIC GROUP CREATED] Welcome to "${cleanName}"! This is a public community group open to all students, members, landlords, and agents on Mapstar.`
+        : `[PUBLIC GROUP CREATED] Welcome to "${cleanName}"! This is a public community group open to all members on Mapstar.`
 
       // 1. Write the metadata entry to channels-directory
       await db.chatMessage.create({

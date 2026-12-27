@@ -175,7 +175,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
               },
               {
                 id: 'agent_chats',
-                label: 'Agent/Landlord Chats',
+                label: 'Seller Support Chats',
                 icon: Sparkles,
               },
               {
@@ -237,7 +237,7 @@ export default function AdminDashboard({ adminEmail }: AdminDashboardProps) {
               id: 'listing_applications',
               label: pendingListingAppsCount > 0 ? `Applications (${pendingListingAppsCount})` : 'Applications',
             },
-            { id: 'agent_chats', label: 'Agent Chats' },
+            { id: 'agent_chats', label: 'Seller Chats' },
             {
               id: 'reports',
               label: openComplaintsCount > 0 ? `Complaints (${openComplaintsCount})` : 'Complaints',
@@ -406,7 +406,7 @@ function OverviewTab({
       <div className="p-6">
         <h1 className="text-xl font-bold text-white tracking-tight">Welcome back, Admin</h1>
         <p className="text-sm text-slate-400 mt-1">
-          Monitor and control Supabase cloud storage, lodge listings, and fee regulations.
+          Monitor and control Supabase cloud storage, listings, and fee regulations.
         </p>
 
         {/* Supabase Database Connection Card */}
@@ -469,7 +469,7 @@ function OverviewTab({
                 className="h-8 text-xs bg-[#78350F] dark:bg-[#B45309] hover:bg-[#854D0E] dark:hover:bg-[#C2783B] text-white font-semibold shadow-md shadow-[#78350F]/25 cursor-pointer transition"
               >
                 <Database className="h-3.5 w-3.5 mr-1.5" />
-                {seeding ? 'Seeding...' : 'Seed Anchor Lodges'}
+                {seeding ? 'Seeding...' : 'Seed Sample Listings'}
               </Button>
             </div>
           </div>
@@ -513,7 +513,7 @@ function OverviewTab({
               </div>
               <DialogTitle className="sr-only">Supabase Connection Settings</DialogTitle>
               <DialogDescription className="text-amber-100/80 text-xs">
-                Connect Mapstar to your live Supabase project to store properties, lodge listings, and member agreements.
+                Connect Mapstar to your live Supabase project to store listings, properties, and member agreements.
               </DialogDescription>
             </div>
 
@@ -632,7 +632,7 @@ function OverviewTab({
             accent={openComplaintsCount > 0 ? "bg-rose-950/70 border border-rose-800/60 text-rose-400" : "bg-[#2A1810] border border-[#523018] text-amber-400"}
           />
           <StatCard label="Coming soon (orange)" value={String(stats.comingSoon)} icon={<Building className="h-4 w-4" />} accent="bg-amber-950/60 border border-amber-800/40 text-amber-400" />
-          <StatCard label="Total annual rent value" value={formatNaira(stats.totalRentValue)} icon={<DollarSign className="h-4 w-4" />} accent="bg-[#2A1810] border border-[#523018] text-amber-400" wide />
+          <StatCard label="Total listing value" value={formatNaira(stats.totalRentValue)} icon={<DollarSign className="h-4 w-4" />} accent="bg-[#2A1810] border border-[#523018] text-amber-400" wide />
         </div>
 
         {/* Quick actions */}
@@ -656,7 +656,7 @@ function OverviewTab({
           />
           <ActionCard
             title="Customer Complaints & Disputes"
-            description="Triage illegal agency fees, fake lodges, caution fee deductions, and facility failures reported by members."
+            description="Triage unfair fees, fake listings, refund disputes, and item issues reported by members."
             cta="Open complaints center"
             icon={<LifeBuoy className="h-5 w-5" />}
             onClick={() => onNavigate('reports')}
@@ -811,37 +811,37 @@ function FeesTab() {
 
       <ScrollArea className="flex-1 px-6 py-4">
         <div className="max-w-3xl space-y-6">
-          <Section title="Member fees" subtitle="Charged per successful tenancy match">
+          <Section title="Member fees" subtitle="Charged per successful transaction">
             <FeeField label="Member service fee" unit="₦" value={config.memberServiceFeeNaira} onChange={(v) => patch('memberServiceFeeNaira', v)} help="Covers escrow + verification + dispute desk" />
-            <FeeField label="Agreement + e-sign fee" unit="₦" value={config.agreementFeeNaira} onChange={(v) => patch('agreementFeeNaira', v)} help="Per tenancy agreement. First agreement free per landlord if toggle on." />
-            <FeeToggle label="First agreement free per landlord" checked={config.firstAgreementFreePerLandlord} onChange={(v) => patch('firstAgreementFreePerLandlord', v)} />
+            <FeeField label="Agreement + e-sign fee" unit="₦" value={config.agreementFeeNaira} onChange={(v) => patch('agreementFeeNaira', v)} help="Per deal agreement. First agreement free per seller if toggle on." />
+            <FeeToggle label="First agreement free per seller" checked={config.firstAgreementFreePerLandlord} onChange={(v) => patch('firstAgreementFreePerLandlord', v)} />
           </Section>
 
           <Separator />
 
-          <Section title="Landlord & Agent fees" subtitle="Fees applied on every listing">
-            <FeeField label="Success fee (Mapstar commission)" unit="%" step={0.5} value={config.successFeePercent} onChange={(v) => patch('successFeePercent', v)} help="Percent of annual rent, charged on deposit release" />
-            <FeeField label="Agent annual subscription" unit="₦" value={config.verifiedAgentAnnualNaira} onChange={(v) => patch('verifiedAgentAnnualNaira', v)} help="Annual KYC refresh + agent subscription" />
-            <FeeField label="First-time landlord listing cap" unit="listings" value={config.firstTimeLandlordListingCap} onChange={(v) => patch('firstTimeLandlordListingCap', v)} help="New landlords limited to N listings until first tenancy completes" />
+          <Section title="Seller fees" subtitle="Fees applied on every listing">
+            <FeeField label="Success fee (Mapstar commission)" unit="%" step={0.5} value={config.successFeePercent} onChange={(v) => patch('successFeePercent', v)} help="Percent of listing price, charged on payment release" />
+            <FeeField label="Seller annual subscription" unit="₦" value={config.verifiedAgentAnnualNaira} onChange={(v) => patch('verifiedAgentAnnualNaira', v)} help="Annual KYC refresh + seller subscription" />
+            <FeeField label="First-time seller listing cap" unit="listings" value={config.firstTimeLandlordListingCap} onChange={(v) => patch('firstTimeLandlordListingCap', v)} help="New sellers limited to N listings until their first transaction completes" />
           </Section>
 
           <Separator />
 
           <Section title="Government & tax" subtitle="Auto-routed from agreement signing flow">
-            <FeeField label="Stamp duty rate (FIRS)" unit="%" step={0.01} value={config.stampDutyPercent} onChange={(v) => patch('stampDutyPercent', v)} help="Federal rate — applied to annual rent" />
+            <FeeField label="Stamp duty rate (FIRS)" unit="%" step={0.01} value={config.stampDutyPercent} onChange={(v) => patch('stampDutyPercent', v)} help="Federal rate — applied to listing price" />
           </Section>
 
           <Separator />
 
           <Section title="Featured placements & bounties" subtitle="Monetization levers">
             <FeeField label="Featured boost — 7 days" unit="₦" value={config.featuredBoost7DayNaira} onChange={(v) => patch('featuredBoost7DayNaira', v)} help="Pin gets cyan ring + carousel placement" />
-            <FeeField label="Featured boost — 14 days" unit="₦" value={config.featuredBoost14DayNaira} onChange={(v) => patch('featuredBoost14DayNaira', v)} help="Better value for landlords in a hurry" />
-            <FeeField label="Referral bounty ('Refer a Lodge')" unit="₦" value={config.referralBountyNaira} onChange={(v) => patch('referralBountyNaira', v)} help="Paid when flagged lodge is successfully onboarded" />
+            <FeeField label="Featured boost — 14 days" unit="₦" value={config.featuredBoost14DayNaira} onChange={(v) => patch('featuredBoost14DayNaira', v)} help="Better value for sellers in a hurry" />
+            <FeeField label="Referral bounty ('Refer a Listing')" unit="₦" value={config.referralBountyNaira} onChange={(v) => patch('referralBountyNaira', v)} help="Paid when flagged listing is successfully onboarded" />
           </Section>
 
           <Separator />
 
-          <Section title="Fair Price engine" subtitle="Computes median rent per area + property type">
+          <Section title="Fair Price engine" subtitle="Computes median price per area + property type">
             <FeeField label="Fair Price tolerance" unit="%" step={1} value={config.fairPriceTolerancePercent} onChange={(v) => patch('fairPriceTolerancePercent', v)} help="Listings within ±N% of median get the Fair Price badge" />
           </Section>
 
@@ -1037,7 +1037,7 @@ function ListingsTab() {
               <tr className="text-left text-[10px] uppercase tracking-wide text-slate-500">
                 <th className="px-3 py-2 font-semibold">Listing</th>
                 <th className="px-3 py-2 font-semibold hidden sm:table-cell">Location</th>
-                <th className="px-3 py-2 font-semibold text-right">Rent</th>
+                <th className="px-3 py-2 font-semibold text-right">Price</th>
                 <th className="px-3 py-2 font-semibold">Status</th>
                 <th className="px-3 py-2 font-semibold">Flags</th>
                 <th className="px-3 py-2 font-semibold text-right">Actions</th>
@@ -1236,12 +1236,12 @@ function UsersTab() {
     <ScrollArea className="h-[calc(100vh-120px)]">
       <div className="p-6">
         <h1 className="text-xl font-bold text-slate-900">User management</h1>
-        <p className="text-sm text-slate-500 mt-1">View and moderate landlords, agents, and members.</p>
+        <p className="text-sm text-slate-500 mt-1">View and moderate sellers, buyers, and members.</p>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4 mb-5">
           <StatCard label="Total users" value={String(users.length)} icon={<Users className="h-4 w-4" />} accent="bg-slate-100 text-slate-700" />
-          <StatCard label="Landlords" value={String(users.filter((u) => u.role === 'LANDLORD').length)} icon={<Building className="h-4 w-4" />} accent="bg-emerald-50 text-emerald-700" />
-          <StatCard label="Agents" value={String(users.filter((u) => u.role === 'AGENT').length)} icon={<Shield className="h-4 w-4" />} accent="bg-amber-100 text-amber-900" />
+          <StatCard label="Property Sellers" value={String(users.filter((u) => u.role === 'LANDLORD').length)} icon={<Building className="h-4 w-4" />} accent="bg-emerald-50 text-emerald-700" />
+          <StatCard label="Verified Sellers" value={String(users.filter((u) => u.role === 'AGENT').length)} icon={<Shield className="h-4 w-4" />} accent="bg-amber-100 text-amber-900" />
           <StatCard label="Pending KYC" value={String(users.filter((u) => !u.verified).length)} icon={<Flag className="h-4 w-4" />} accent="bg-amber-50 text-amber-700" />
         </div>
 
@@ -1394,10 +1394,10 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
           <div>
             <h1 className="text-xl font-bold text-white flex items-center gap-2">
               <Shield className="h-5 w-5 text-amber-400" />
-              Applications to List Properties
+              Applications to Sell
             </h1>
             <p className="text-xs text-slate-400 mt-1">
-              Identity verification is handled through applications reviewed by admins. Admin reviews applications to list properties as Landlord or Agent.
+              Identity verification is handled through applications reviewed by admins. Admin reviews applications to sell or list items on Mapstar.
             </p>
           </div>
           <Button
@@ -1458,7 +1458,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-900/40 p-2.5 rounded-lg text-xs border border-slate-800/60">
                   <div>
-                    <span className="text-[10px] text-slate-500 uppercase block">Business / Property</span>
+                    <span className="text-[10px] text-slate-500 uppercase block">Business / Listing</span>
                     <span className="text-slate-200 truncate block">{app.businessName || '—'}</span>
                   </div>
                   <div>
@@ -1475,7 +1475,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
                       disabled={processingId === app.id}
                       className="h-7 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
                     >
-                      <Shield className="h-3 w-3 mr-1" /> Approve Property Agent
+                      <Shield className="h-3 w-3 mr-1" /> Approve Seller
                     </Button>
                     <Button
                       size="sm"
@@ -1504,10 +1504,10 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
           <div>
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
               <Building className="h-4 w-4 text-emerald-400" />
-              Approved Property Agents ({verifiedAccounts.length})
+              Approved Sellers ({verifiedAccounts.length})
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Approved property agent accounts. Listing privileges can be revoked below, reverting the account to Member.
+              Approved seller accounts. Listing privileges can be revoked below, reverting the account to Member.
             </p>
           </div>
 
@@ -1566,7 +1566,7 @@ function ListingApplicationsTab({ onCountChange }: { onCountChange?: (count: num
 
             {verifiedAccounts.length === 0 && !loading && (
               <div className="col-span-2 bg-[#070A12] border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-xs">
-                No approved agents or landlords found.
+                No approved sellers found.
               </div>
             )}
           </div>
@@ -1674,10 +1674,10 @@ function AgentLandlordChatsTab() {
         <div>
           <h1 className="text-xl font-bold text-white flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-amber-400" />
-            Agent &amp; Landlord Chats
+            Seller Support Chats
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Communicate with approved property listers regarding physical inspections, and manually upgrade listings to Grade III.
+            Communicate with approved sellers regarding physical inspections, and manually upgrade listings to Grade III.
           </p>
         </div>
         <Button
@@ -1731,7 +1731,7 @@ function AgentLandlordChatsTab() {
 
             {threads.length === 0 && !loading && (
               <div className="p-6 text-center text-xs text-slate-500">
-                No active agent/landlord chats.
+                No active seller chats.
               </div>
             )}
           </div>
@@ -1780,7 +1780,7 @@ function AgentLandlordChatsTab() {
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1">
                       <Building className="h-3.5 w-3.5 text-amber-400" />
-                      Property Listings ({selectedThread.listings.length})
+                      Listings ({selectedThread.listings.length})
                     </span>
                     <span className="text-slate-500 text-[10px]">
                       Confirm listing on-site
@@ -1793,7 +1793,7 @@ function AgentLandlordChatsTab() {
                         key={l.id}
                         className="bg-[#090D18] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
                       >
-                        <div className="font-bold text-white truncate">{l.title || 'Property'}</div>
+                        <div className="font-bold text-white truncate">{l.title || 'Listing'}</div>
                         <div className="text-[10px] text-slate-400 truncate">
                           {l.area}, {l.city} · {formatNaira(l.annualRent)}/yr
                         </div>
@@ -1867,7 +1867,7 @@ function AgentLandlordChatsTab() {
                 <Input
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
-                  placeholder="Type response to agent/landlord..."
+                  placeholder="Type response to seller..."
                   className="flex-1 h-9 text-xs bg-[#070A12] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
                 />
                 <Button
@@ -1881,7 +1881,7 @@ function AgentLandlordChatsTab() {
             </>
           ) : (
             <div className="h-full flex items-center justify-center text-xs text-slate-500">
-              Select an agent or landlord conversation on the left.
+              Select a seller conversation on the left.
             </div>
           )}
         </div>
@@ -1913,11 +1913,11 @@ interface ComplaintTicket {
 }
 
 const CATEGORY_MAP: Record<string, { label: string; badgeClass: string }> = {
-  EXCESS_FEES: { label: 'Illegal Agent Fee (>5%)', badgeClass: 'bg-amber-950/80 border-amber-600/70 text-amber-300' },
-  FAKE_LISTING: { label: 'Fake Lodge / Fraud', badgeClass: 'bg-rose-950/80 border-rose-600/70 text-rose-300' },
-  CAUTION_FEE: { label: 'Caution Fee Dispute', badgeClass: 'bg-blue-950/80 border-blue-600/70 text-blue-300' },
+  EXCESS_FEES: { label: 'Unfair / Excess Fees', badgeClass: 'bg-amber-950/80 border-amber-600/70 text-amber-300' },
+  FAKE_LISTING: { label: 'Fake Listing / Fraud', badgeClass: 'bg-rose-950/80 border-rose-600/70 text-rose-300' },
+  CAUTION_FEE: { label: 'Payment / Deposit Dispute', badgeClass: 'bg-blue-950/80 border-blue-600/70 text-blue-300' },
   FACILITY_FAILURE: { label: 'Facility Breakdown', badgeClass: 'bg-purple-950/80 border-purple-600/70 text-purple-300' },
-  AGENT_CONDUCT: { label: 'Agent Conduct / Harassment', badgeClass: 'bg-orange-950/80 border-orange-600/70 text-orange-300' },
+  AGENT_CONDUCT: { label: 'Seller Conduct / Harassment', badgeClass: 'bg-orange-950/80 border-orange-600/70 text-orange-300' },
   OTHER: { label: 'General Dispute / App Issue', badgeClass: 'bg-slate-900 border-slate-700 text-slate-300' },
 }
 
@@ -2072,7 +2072,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
               </Badge>
             </div>
             <p className="text-sm text-slate-400 mt-1">
-              Review and address customer service complaints filed by members, landlords, and agents.
+              Review and address customer service complaints filed by members and sellers.
             </p>
           </div>
           <Button
@@ -2121,7 +2121,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
             <div className="relative flex-1">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
               <Input
-                placeholder="Search ticket #MAP, member, lodge name, email, or accused agent..."
+                placeholder="Search ticket #MAP, member, listing name, email, or accused seller..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 h-9 text-xs bg-[#090D18] border-slate-800 text-white placeholder:text-slate-500 focus:border-[#78350F]"
@@ -2133,11 +2133,11 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
               className="h-9 px-3 rounded-md text-xs bg-[#090D18] border border-slate-800 text-slate-300 focus:border-[#78350F] outline-none cursor-pointer"
             >
               <option value="ALL">All Categories</option>
-              <option value="EXCESS_FEES">Illegal Agent Fees (&gt;5%)</option>
-              <option value="FAKE_LISTING">Fake Lodge / Fraud</option>
-              <option value="CAUTION_FEE">Caution Fee Dispute</option>
+              <option value="EXCESS_FEES">Unfair / Excess Fees</option>
+              <option value="FAKE_LISTING">Fake Listing / Fraud</option>
+              <option value="CAUTION_FEE">Payment / Deposit Dispute</option>
               <option value="FACILITY_FAILURE">Facility Breakdown</option>
-              <option value="AGENT_CONDUCT">Agent Conduct</option>
+              <option value="AGENT_CONDUCT">Seller Conduct</option>
               <option value="OTHER">Other Issues</option>
             </select>
           </div>
@@ -2277,7 +2277,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
 
                     {/* Affected Lodge */}
                     <div className="p-2.5 rounded-xl bg-[#090D18] border border-slate-800/80">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Lodge / Property</span>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Listing / Item</span>
                       <div className="font-semibold text-white">
                         {ticket.lodgeName || <span className="text-slate-500 italic">Not specified</span>}
                       </div>
@@ -2285,7 +2285,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
 
                     {/* Accused Person */}
                     <div className="p-2.5 rounded-xl bg-[#090D18] border border-slate-800/80">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Accused Landlord / Agent</span>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">Accused Seller / Party</span>
                       <div className="font-semibold text-white">
                         {ticket.accusedPerson || <span className="text-slate-500 italic">Not specified</span>}
                       </div>
@@ -2425,8 +2425,8 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-400">
                 {targetStatus === 'RESOLVED'
-                  ? 'Record dispute settlement, excess fee refund confirmation, or disciplinary action against landlord/agent.'
-                  : 'Specify reason for dismissal (e.g. non-violating tenancy dispute or unsubstantiated claim).'}
+                  ? 'Record dispute settlement, excess fee refund confirmation, or disciplinary action against the seller.'
+                  : 'Specify reason for dismissal (e.g. non-violating transaction dispute or unsubstantiated claim).'}
               </DialogDescription>
             </DialogHeader>
 
@@ -2436,7 +2436,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                   <div className="font-semibold text-white">{resolvingTicket.subject}</div>
                   <div className="text-slate-400">
                     Complainant: <span className="text-slate-200">{resolvingTicket.userName}</span>
-                    {resolvingTicket.lodgeName && <> · Lodge: <span className="text-slate-200">{resolvingTicket.lodgeName}</span></>}
+                    {resolvingTicket.lodgeName && <> · Listing: <span className="text-slate-200">{resolvingTicket.lodgeName}</span></>}
                     {resolvingTicket.disputedAmount ? <> · Disputed: <span className="text-amber-400 font-bold">{formatNaira(resolvingTicket.disputedAmount)}</span></> : null}
                   </div>
                 </div>
@@ -2450,7 +2450,7 @@ function ReportsTab({ onCountChange }: { onCountChange?: (count: number) => void
                     rows={3}
                     placeholder={
                       targetStatus === 'RESOLVED'
-                        ? 'e.g., Landlord agreed to refund excess agency fee of ₦38,888 within 24 hours. Formal warning issued.'
+                        ? 'e.g., Seller agreed to refund excess fee of ₦38,888 within 24 hours. Formal warning issued.'
                         : 'e.g., Reviewed documentation; charges complied with lease terms agreed before inspection.'
                     }
                     value={resolutionNotes}
@@ -2537,7 +2537,7 @@ function AnalyticsTab() {
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div>
                   <div className="text-lg font-bold text-slate-900">{formatNaira(c.avgRent)}</div>
-                  <div className="text-[10px] uppercase tracking-wide text-slate-500">Avg rent</div>
+                  <div className="text-[10px] uppercase tracking-wide text-slate-500">Avg price</div>
                 </div>
                 <div>
                   <div className="text-lg font-bold text-red-600">{c.verified}</div>
@@ -2902,7 +2902,7 @@ function AppealsTab({ onCountChange }: { onCountChange?: (count: number) => void
                   placeholder={
                     resolvingAction === 'APPROVE'
                       ? 'e.g. Corrective steps verified. Group reinstated with standard monitoring.'
-                      : 'e.g. Tenancy fee violations confirmed. Ban upheld.'
+                      : 'e.g. Fee violations confirmed. Ban upheld.'
                   }
                   className="w-full p-2.5 rounded-xl bg-[#090D18] border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 outline-none"
                 />
@@ -2982,11 +2982,11 @@ function PaymentsTab() {
   async function runAction(payment: any, action: 'RELEASE' | 'REFUND' | 'VERIFY') {
     if (actionId) return
     const amount = formatNaira(Number(payment.amountNaira) || 0)
-    const title = payment.deal?.listing?.property?.title || 'this tenancy'
+    const title = payment.deal?.listing?.property?.title || 'this transaction'
     if (action === 'RELEASE') {
       if (
         !window.confirm(
-          `Release ${amount} to the landlord/agent for ${title}? This marks the deal completed.`
+          `Release ${amount} to the seller for ${title}? This marks the deal completed.`
         )
       ) {
         return
@@ -3052,7 +3052,7 @@ function PaymentsTab() {
           <div>
             <h2 className="text-lg font-bold text-white">Payments &amp; Escrow</h2>
             <p className="text-xs text-slate-400 mt-1">
-              Flutterwave tenancy escrow: verify payments, release funds after inspection/handover, or refund held funds.
+              Flutterwave escrow payments: verify payments, release funds after inspection/handover, or refund held funds.
             </p>
           </div>
           <Button
@@ -3087,7 +3087,7 @@ function PaymentsTab() {
 
         {payments.length === 0 ? (
           <div className="rounded-xl border border-slate-800 bg-[#070A12] p-8 text-center text-sm text-slate-400">
-            No tenancy payments yet. Real-estate “Start Deal” checkouts will appear here.
+            No escrow payments yet. Real-estate “Start Deal” checkouts will appear here.
           </div>
         ) : (
           <div className="space-y-3">
@@ -3095,7 +3095,7 @@ function PaymentsTab() {
               const pStatus = String(payment.status || 'PENDING')
               const breakdown = (payment.breakdown || {}) as Record<string, any>
               const listing = payment.deal?.listing
-              const title = listing?.property?.title || 'Tenancy listing'
+              const title = listing?.property?.title || 'Transaction listing'
               const busy = Boolean(actionId && actionId.startsWith(payment.id + ':'))
               const statusCls =
                 pStatus === 'HELD'
@@ -3127,7 +3127,7 @@ function PaymentsTab() {
                       </div>
                       <div className="text-[11px] text-slate-400 mt-1">
                         Buyer: {payment.deal?.buyer?.fullName || payment.deal?.buyer?.email || '—'} (
-                        {payment.deal?.buyer?.email || '—'}) · Landlord/Agent:{' '}
+                        {payment.deal?.buyer?.email || '—'}) · Seller:{' '}
                         {payment.deal?.seller?.fullName || payment.deal?.seller?.email || '—'} (
                         {payment.deal?.seller?.email || '—'})
                       </div>
@@ -3169,8 +3169,8 @@ function PaymentsTab() {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
-                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Annual rent</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.annualRent) || 0)}</div></div>
-                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Caution fee</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.cautionFee) || 0)}</div></div>
+                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Property price</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.annualRent) || 0)}</div></div>
+                    <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Deposit</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.cautionFee) || 0)}</div></div>
                     <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Stamp duty</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.stampDuty) || 0)}</div></div>
                     <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Service fee</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.memberServiceFee) || 0)}</div></div>
                     <div className="rounded-lg bg-[#0B1220] border border-slate-800 p-2"><div className="text-slate-500">Agreement fee</div><div className="text-slate-200 font-semibold">{formatNaira(Number(breakdown.agreementFee) || 0)}</div></div>
@@ -3628,7 +3628,7 @@ function OmniChatVaultTab() {
                   rows={3}
                   value={modReason}
                   onChange={(e) => setModReason(e.target.value)}
-                  placeholder="e.g. Tenancy fee violations, unverified lodge listings, hate speech, or scam solicitation."
+                  placeholder="e.g. Fee violations, unverified listings, hate speech, or scam solicitation."
                   className="w-full p-2.5 rounded-xl bg-[#090D18] border border-slate-700 text-xs text-slate-100 placeholder:text-slate-500 focus:border-amber-500 outline-none"
                 />
               </div>

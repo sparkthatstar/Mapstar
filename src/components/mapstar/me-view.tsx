@@ -63,7 +63,7 @@ function paymentStatusLabel(status: string): string {
     case 'HELD':
       return 'Paid · held in escrow'
     case 'RELEASED':
-      return 'Released to landlord/agent'
+      return 'Released to seller'
     case 'REFUNDING':
       return 'Refund processing'
     case 'REFUNDED':
@@ -575,7 +575,7 @@ export default function MeView({
   async function handleApplyListing(e: React.FormEvent) {
     e.preventDefault()
     if (!propertyAddress.trim()) {
-      toast.error('Please provide a property or office address.')
+      toast.error('Please provide a business or office address.')
       return
     }
 
@@ -625,7 +625,7 @@ export default function MeView({
             Log in to view your profile
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 mb-6 leading-relaxed">
-            Access your saved listings, applications, and verified tenancy agreements.
+            Access your saved listings, applications, and verified agreements.
           </p>
 
           <div className="space-y-2.5">
@@ -652,7 +652,7 @@ export default function MeView({
     user.role === 'ADMIN'
       ? 'Administrator'
       : user.agentApprovalStatus === 'APPROVED' || user.role === 'AGENT'
-      ? 'Property Agent'
+      ? 'Verified Seller'
       : 'Member'
 
   // Listing privileges: applied-and-approved accounts only (mirrors the
@@ -907,7 +907,7 @@ export default function MeView({
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            Need assistance with a lodge, tenancy dispute, or agent conduct? Contact our dispute team directly or submit a formal ticket below.
+            Need assistance with a listing, transaction dispute, or seller conduct? Contact our dispute team directly or submit a formal ticket below.
           </p>
 
           {/* Quick Contact Buttons */}
@@ -970,11 +970,11 @@ export default function MeView({
                     required
                   >
                     <option value="">-- Select a Category --</option>
-                    <option value="Illegal / Excess Agency Fees (>5%)">🚨 Illegal / Excess Agency Fees (&gt;5%)</option>
-                    <option value="Fake Lodge / Scam / Ghost Listing">⚠️ Fake Lodge / Scam / Ghost Listing</option>
-                    <option value="Facility Failure (Light / Borehole / Security)">💧 Light / Borehole / Facility Failure</option>
-                    <option value="Caution Deposit Dispute">⚖️ Caution Deposit / Rent Refund Dispute</option>
-                    <option value="Agent or Landlord Harassment / Misconduct">🛡️ Agent or Landlord Misconduct</option>
+                    <option value="Unfair / Excess Fees">🚨 Unfair / Excess Fees</option>
+                    <option value="Fake Listing / Scam / Misleading Item">⚠️ Fake Listing / Scam / Misleading Item</option>
+                    <option value="Item / Service Not as Described">📦 Item / Service Not as Described</option>
+                    <option value="Payment / Deposit / Refund Dispute">⚖️ Payment / Deposit / Refund Dispute</option>
+                    <option value="Seller Harassment / Misconduct">🛡️ Seller Harassment / Misconduct</option>
                     <option value="App Support & Account Help">💬 App Support & Account Help</option>
                     <option value="OTHER">📝 Other (Please specify)</option>
                   </select>
@@ -996,15 +996,15 @@ export default function MeView({
                   </div>
                 )}
 
-                {/* Lodge / Property Name (Optional) */}
+                {/* Listing / Item Name (Optional) */}
                 <div>
                   <label className="text-[11px] font-bold text-slate-800 dark:text-slate-200 block mb-1">
-                    Lodge or Property Name (Optional)
+                    Listing / Item Name (Optional)
                   </label>
                   <Input
                     value={complaintLodge}
                     onChange={(e) => setComplaintLodge(e.target.value)}
-                    placeholder="e.g. Amadi Villa, Eziobodo"
+                    placeholder="e.g. iPhone 15 Pro or 2-bedroom flat"
                     className="h-9 text-xs rounded-xl bg-white dark:bg-[#0B1220] border-slate-300 dark:border-slate-700"
                   />
                 </div>
@@ -1017,7 +1017,7 @@ export default function MeView({
                   <Input
                     value={complaintSubject}
                     onChange={(e) => setComplaintSubject(e.target.value)}
-                    placeholder="e.g. Agent demanded 15% agency fee instead of 5%"
+                    placeholder="e.g. Seller requested payment outside the app"
                     className="h-9 text-xs rounded-xl bg-white dark:bg-[#0B1220] border-slate-300 dark:border-slate-700"
                     required
                   />
@@ -1297,17 +1297,17 @@ export default function MeView({
                             </div>
                             {payment.status === 'PENDING' && (
                               <p className="text-[10px] text-amber-600 dark:text-amber-400">
-                                Complete checkout to secure this tenancy. Funds stay in Mapstar escrow until handover is confirmed.
+                                Complete checkout to secure this purchase. Funds stay in Mapstar escrow until handover is confirmed.
                               </p>
                             )}
                             {payment.status === 'HELD' && (
                               <p className="text-[10px] text-emerald-700 dark:text-emerald-400">
-                                Funds are held in escrow. Mapstar releases them to the landlord/agent after inspection and handover.
+                                Funds are held in escrow. Mapstar releases them to the seller after inspection and handover.
                               </p>
                             )}
                             {payment.status === 'RELEASED' && (
                               <p className="text-[10px] text-blue-700 dark:text-blue-400">
-                                Escrow funds have been released to the landlord/agent.
+                                Escrow funds have been released to the seller.
                               </p>
                             )}
                             {payment.status === 'REFUNDED' && (
@@ -1395,7 +1395,7 @@ export default function MeView({
                 <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Payment Receipt
               </DialogTitle>
               <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-                {receiptDeal?.listing?.property?.title || receiptDeal?.listing?.title || 'Tenancy Deal'}
+                {receiptDeal?.listing?.property?.title || receiptDeal?.listing?.title || 'Transaction Deal'}
               </DialogDescription>
             </DialogHeader>
             {(() => {
@@ -1421,8 +1421,8 @@ export default function MeView({
                     </Badge>
                   </div>
                   <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0F172A] p-3 space-y-2">
-                    {row('Annual rent', b.annualRent)}
-                    {row('Caution fee', b.cautionFee)}
+                    {row('Property price', b.annualRent)}
+                    {row('Deposit', b.cautionFee)}
                     {row('Stamp duty', b.stampDuty)}
                     {row('Member service fee', b.memberServiceFee)}
                     {row('Agreement + e-sign fee', b.agreementFee)}
@@ -1452,7 +1452,7 @@ export default function MeView({
                     )}
                   </div>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                    Funds are held with Flutterwave until Mapstar confirms inspection/handover. The landlord receives annual rent less the Mapstar success fee; statutory stamp duty and service fees are included in the total above.
+                    Funds are held with Flutterwave until Mapstar confirms inspection/handover. The seller receives the property price less the Mapstar success fee; statutory stamp duty and service fees are included in the total above.
                   </p>
                 </div>
               )
@@ -1467,7 +1467,7 @@ export default function MeView({
             className="w-full h-10 rounded-2xl bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white text-xs font-bold shadow-md shadow-[#3B6FE0]/20 cursor-pointer"
           >
             <Building className="h-4 w-4 mr-2" />
-            Apply to List Properties
+            Apply to Sell on Mapstar
           </Button>
         )}
       </div>
@@ -1509,7 +1509,7 @@ export default function MeView({
                 id="review-comment"
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
-                placeholder="Share your honest experience with this agent or seller..."
+                placeholder="Share your honest experience with this seller..."
                 className="mt-1 text-xs rounded-xl min-h-[80px]"
               />
             </div>
@@ -1529,21 +1529,21 @@ export default function MeView({
         <DialogContent className="max-w-md bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Building className="h-5 w-5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Apply to List Properties
+              <Building className="h-5 w-5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Apply to Sell on Mapstar
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
-              Submit your property or agency details. Once approved by a Mapstar admin, the &apos;+ Post Listing&apos; button will unlock.
+              Submit your business or property details. Once approved by a Mapstar admin, the &apos;+ Post Listing&apos; button will unlock.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleApplyListing} className="space-y-4 mt-2">
             <div>
               <Label htmlFor="business-input" className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Agency Name / CAC Registration
+                Business Name / CAC Registration
               </Label>
               <Input
                 id="business-input"
-                placeholder="e.g. Prime Realty Ventures, Abuja"
+                placeholder="e.g. Prime Ventures Ltd, Abuja"
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 className="mt-1 h-9 text-xs rounded-xl"
@@ -1552,11 +1552,11 @@ export default function MeView({
 
             <div>
               <Label htmlFor="address-input" className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Office Address / Location *
+                Business / Listing Address *
               </Label>
               <Input
                 id="address-input"
-                placeholder="e.g. Plot 4, Back of School Gate, Eziobodo, Owerri"
+                placeholder="e.g. 12 Market Road, Owerri"
                 value={propertyAddress}
                 onChange={(e) => setPropertyAddress(e.target.value)}
                 className="mt-1 h-9 text-xs rounded-xl"
@@ -1570,7 +1570,7 @@ export default function MeView({
               </Label>
               <Textarea
                 id="notes-input"
-                placeholder="Number of rooms, deed or caretaker details, or license information for faster admin verification..."
+                placeholder="Business details, product categories, or license information for faster admin verification..."
                 rows={2}
                 value={listingNotes}
                 onChange={(e) => setListingNotes(e.target.value)}

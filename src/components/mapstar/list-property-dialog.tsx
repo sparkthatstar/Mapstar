@@ -367,7 +367,7 @@ export default function ListPropertyDialog({
 
     const rentNum = parseInt(annualRent, 10)
     if (isNaN(rentNum) || rentNum <= 0) {
-      setError('Please specify a valid annual rent in Naira.')
+      setError('Please specify a valid asking price in Naira.')
       return
     }
 
@@ -468,11 +468,11 @@ export default function ListPropertyDialog({
                   Listing Approval Required
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-                  To protect members from fake listings and unauthorized middleman fees, properties on Mapstar can only be published by approved Landlords, Verified Agents, or Administrators.
+                  To protect members from fake listings and unauthorized middleman fees, properties on Mapstar can only be published by approved sellers or Administrators.
                 </p>
               </div>
               <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 text-left text-xs text-amber-800 dark:text-amber-300">
-                <strong>How to get approved:</strong> Apply for Landlord or Agent verification in your profile under <strong>&apos;Me&apos;</strong>. Mapstar administrators verify identity and approve your listing privileges promptly.
+                <strong>How to get approved:</strong> Apply for seller verification in your profile under <strong>&apos;Me&apos;</strong>. Mapstar administrators verify identity and approve your listing privileges promptly.
               </div>
               <Button
                 onClick={() => onOpenChange(false)}
@@ -678,8 +678,8 @@ export default function ListPropertyDialog({
                         <span className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] leading-tight line-clamp-2">
                           {catId === 'REAL_ESTATE'
                             ? canPostProperty
-                              ? 'Approved Agent · Rentals'
-                              : 'Requires Agent Approval'
+                              ? 'Approved Seller · Property'
+                              : 'Requires Seller Approval'
                             : meta.description}
                         </span>
                       </button>
@@ -691,10 +691,10 @@ export default function ListPropertyDialog({
               {category === 'REAL_ESTATE' && !canPostProperty ? (
                 <div className="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 space-y-2 text-xs">
                   <p className="font-bold text-[#78350F] dark:text-amber-300">
-                    Property Agent Approval Required
+                    Property Seller Approval Required
                   </p>
                   <p className="text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
-                    Only administrator-approved Property Agents can publish real estate listings. Apply under <strong>&quot;Me&quot;</strong> → <strong>Apply to List</strong>, or switch to <strong>Vehicle</strong> above to list a car right away.
+                    Only administrator-approved sellers can publish real estate listings. Apply under <strong>&quot;Me&quot;</strong> → <strong>Apply to List</strong>, or switch to <strong>Vehicle</strong> above to list a car right away.
                   </p>
                 </div>
               ) : category === 'CARS' ? (
@@ -1070,7 +1070,7 @@ export default function ListPropertyDialog({
               {/* BASIC DETAILS */}
               <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
                 <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] block">
-                  3. Lodge Details
+                  3. Property Details
                 </Label>
 
                 <div className="space-y-1">
@@ -1080,7 +1080,7 @@ export default function ListPropertyDialog({
                   <Input
                     id="prop-title"
                     required
-                    placeholder="e.g. Clean Self-Con with constant borehole water near FUTO gate"
+                    placeholder="e.g. Modern 2-bedroom apartment with constant water supply"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     className="h-9 text-xs bg-[#F6F9FF] dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
@@ -1179,7 +1179,7 @@ export default function ListPropertyDialog({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <Label htmlFor="prop-rent" className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
-                      Annual Rent (₦)
+                      Asking Price (₦)
                     </Label>
                     <Input
                       id="prop-rent"
@@ -1194,7 +1194,7 @@ export default function ListPropertyDialog({
 
                   <div className="space-y-1">
                     <Label htmlFor="prop-agent-fee" className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
-                      Agent Fee (₦)
+                      Service Fee (₦)
                     </Label>
                     <Input
                       id="prop-agent-fee"

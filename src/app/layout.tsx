@@ -17,10 +17,10 @@ const orbitron = Orbitron({
 });
 
 export const metadata: Metadata = {
-  title: "Mapstar — Find lodges in Nigeria. Skip the agent fees.",
+  title: "Mapstar — Nigeria's verified marketplace for everything.",
   description:
-    "Live map of verified lodges and rentals across Nigeria. Green = available now, gold = coming soon. Direct-from-landlord rentals, escrow deposits, e-signed agreements, and capped agent fees.",
-  keywords: ["Mapstar", "Nigeria", "Owerri", "Enugu", "lodges", "rent", "self-con", "flats", "students", "FUTO", "IMSU", "UNN", "ESUT"],
+    "Discover verified listings for property, vehicles, electronics, fashion, home goods & more across Nigeria. Chat with sellers, pay securely, and trade with confidence.",
+  keywords: ["Mapstar", "marketplace", "Nigeria", "buy and sell", "property", "vehicles", "electronics", "fashion", "home goods", "online marketplace"],
   authors: [{ name: "Mapstar" }],
   manifest: "/manifest.json",
   icons: {

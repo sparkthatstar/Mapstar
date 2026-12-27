@@ -192,8 +192,7 @@ export default function Home() {
   }, [savedStored, listingsData, listingsLoaded, listingsLoadSucceeded])
   const savedCount = savedEntries.length
 
-  // Post Listing button access: administrators, agents, landlords, and members
-  // who applied to list and were approved by an admin.
+  // Post Listing button access: administrators and approved sellers/members.
   const canPostListings = Boolean(
     user &&
       (!user.status || user.status === 'ACTIVE') &&
@@ -1066,7 +1065,7 @@ export default function Home() {
               <div className="mt-0.5 flex items-center gap-2">
                 <span className="h-[2px] w-5 sm:w-7 rounded-full bg-gradient-to-r from-[#C9A227]/0 to-[#C9A227]" />
                 <p className="text-[11px] sm:text-[12px] text-blue-100/90 font-medium italic truncate">
-                  Properties, Vehicles &amp; Marketplace
+                  Buy, Sell &amp; Discover on Mapstar
                 </p>
                 <span className="h-[2px] w-5 sm:w-7 rounded-full bg-gradient-to-l from-[#C9A227]/0 to-[#C9A227]" />
               </div>
@@ -1252,7 +1251,7 @@ export default function Home() {
                     )}
                     {smartPreview.withoutAgent && (
                       <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] font-medium">
-                        No Agent
+                        Direct Seller
                       </span>
                     )}
                   </div>
@@ -1422,7 +1421,7 @@ export default function Home() {
                       </span>
                       <span className="hidden sm:inline text-slate-400 dark:text-slate-600">Ã‚Â·</span>
                       <span className="shrink-0 hidden sm:inline">
-                        <strong className="text-[#0F1B2D] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'lodge' : 'lodges'}
+                        <strong className="text-[#0F1B2D] dark:text-white font-bold">{filtered.length}</strong> {filtered.length === 1 ? 'listing' : 'listings'}
                       </span>
                     </div>
                   </div>
@@ -1615,7 +1614,7 @@ export default function Home() {
             setListPropertyOpen(true)
           } else {
             handleTabChange('me')
-            toast.info('Post Listing unlocks once your agent/landlord application is approved. Apply in Me.')
+            toast.info('Post Listing unlocks once your seller application is approved. Apply in Me.')
           }
         }}
         isLoggedIn={Boolean(user)}
@@ -1662,7 +1661,7 @@ export default function Home() {
           if (!user) {
             setAuthMode('login')
             setAuthOpen(true)
-            toast.info('Please sign in to message the seller or agent.')
+            toast.info('Please sign in to message the seller.')
             return
           }
           if (!listing.sellerId) {
@@ -1688,27 +1687,21 @@ export default function Home() {
               window.dispatchEvent(new CustomEvent('mapstar:deal-created'))
             }
           } catch {}
-          const isAgentCat =
-            normalizeCategory(listing.category) === 'REAL_ESTATE' ||
-            normalizeCategory(listing.category) === 'CARS'
           setDetailOpen(false)
           setPendingDirectMessage({
             targetUserId: listing.sellerId,
-            targetName: listing.sellerName || (isAgentCat ? 'Agent' : 'Seller'),
-            targetRole: (listing.sellerRole as any) || (isAgentCat ? 'AGENT' : 'MEMBER'),
+            targetName: listing.sellerName || 'Seller',
+            targetRole: (listing.sellerRole as any) || 'MEMBER',
             listing,
           })
           setBottomTab('chat')
         }}
         onViewSellerProfile={(listing) => {
           if (!listing.sellerId) return
-          const isAgentCat =
-            normalizeCategory(listing.category) === 'REAL_ESTATE' ||
-            normalizeCategory(listing.category) === 'CARS'
           setSellerProfileUser({
             id: listing.sellerId,
-            fullName: listing.sellerName || (isAgentCat ? 'Agent' : 'Seller'),
-            role: listing.sellerRole || (isAgentCat ? 'AGENT' : 'MEMBER'),
+            fullName: listing.sellerName || 'Seller',
+            role: listing.sellerRole || 'MEMBER',
           })
           setSellerProfileOpen(true)
         }}
@@ -1738,15 +1731,12 @@ export default function Home() {
               toast.error(data.error || 'Could not start deal')
               return
             }
-            const isAgentCat =
-              normalizeCategory(listing.category) === 'REAL_ESTATE' ||
-              normalizeCategory(listing.category) === 'CARS'
             toast.success('Deal started in Negotiation! Pinned to your chat.')
             setDetailOpen(false)
             setPendingDirectMessage({
               targetUserId: listing.sellerId,
-              targetName: listing.sellerName || (isAgentCat ? 'Agent' : 'Seller'),
-              targetRole: (listing.sellerRole as any) || (isAgentCat ? 'AGENT' : 'MEMBER'),
+              targetName: listing.sellerName || 'Seller',
+              targetRole: (listing.sellerRole as any) || 'MEMBER',
               listing,
             })
             setBottomTab('chat')

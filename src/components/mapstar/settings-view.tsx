@@ -59,24 +59,24 @@ interface FaqItem {
 
 const FAQS: FaqItem[] = [
   {
-    question: 'How do I know if a property or seller is verified?',
+    question: 'How do I know if a listing or seller is verified?',
     answer:
-      'Mapstar uses evidence-based credibility profiles and identity verification. Property agents undergo approval and identity checks, and buyers/renters can view verified deal history and transaction-gated reviews before messaging an agent or seller.',
+      'Mapstar uses evidence-based credibility profiles and identity verification. Sellers complete identity checks, and buyers can view verified deal history and transaction-gated reviews before messaging a seller.',
   },
   {
-    question: 'How are caution fees protected and refunded?',
+    question: 'How are deposits protected and refunded?',
     answer:
-      'Caution deposits are legally held in trust to cover verified physical damage at move-out. Landlords must present itemized receipts of actual damage within 14 days of tenancy expiration, or refund the caution deposit in full to the member.',
+      'Deposits are held securely in trust to cover verified damage or disputes. Sellers must provide itemized evidence within 14 days, or the deposit is refunded in full.',
   },
   {
-    question: 'Can I contact landlords directly without paying agency fees?',
+    question: 'Can I buy or sell directly on Mapstar without hidden fees?',
     answer:
-      'Yes! Direct landlord listings on Mapstar carry zero agency fees (0%). You only pay the annual rent, caution fee, and legal agreement fee with direct in-app inquiry access.',
+      'Yes. Every listing on Mapstar shows its full fee breakdown upfront, so there are no hidden charges — you always see exactly what you pay before you commit.',
   },
   {
     question: 'How does the in-app voice calling work?',
     answer:
-      'Mapstar features built-in voice calling using WebRTC technology. You can talk to verified agents and landlords directly from the lodge detail page without sharing your personal phone number or spending mobile airtime.',
+      'Mapstar features built-in voice calling using WebRTC technology. You can talk to verified sellers directly from the listing detail page without sharing your personal phone number or spending mobile airtime.',
   },
 ]
 
@@ -699,7 +699,7 @@ export default function SettingsView({
                       )}
                     </div>
                     <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
-                      Receive instant alerts on lodge price cuts, new vacancies, and landlord replies.
+                      Receive instant alerts on listing price cuts, new offers, and seller replies.
                     </p>
                   </div>
                 </div>
@@ -766,7 +766,7 @@ export default function SettingsView({
                       )}
                     </div>
                     <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
-                      Required to place and receive encrypted voice calls with verified landlords, agents, and members.
+                      Required to place and receive encrypted voice calls with verified sellers and members.
                     </p>
                   </div>
                 </div>
@@ -833,7 +833,7 @@ export default function SettingsView({
                       )}
                     </div>
                     <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-tight mt-0.5">
-                      Required to place and receive video calls with verified landlords, agents, and members.
+                      Required to place and receive video calls with verified sellers and members.
                     </p>
                   </div>
                 </div>
@@ -889,14 +889,14 @@ export default function SettingsView({
               </h2>
             </div>
             <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
-              Nigeria&apos;s verified lodge network and student tenancy platform. Built to bring safety, fairness, and transparent fee standards to campus accommodation.
+              Nigeria&apos;s verified marketplace for property, vehicles, electronics, fashion, home goods &amp; more. Built to bring safety, fairness, and transparent pricing to every transaction.
             </p>
           </div>
 
           {/* Core Rights & Consumer Protections */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
-              <Scale className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Member Rights & Fee Regulations
+              <Scale className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Member Rights &amp; Protections
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -905,25 +905,25 @@ export default function SettingsView({
                   <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Transparent Upfront Fees
                 </span>
                 <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
-                  Every listing shows its full fee breakdown — rent, agent fee, legal and caution fees — before you commit, so there are no surprises.
+                  Every listing shows its full fee breakdown — price, service fees, and deposits — before you commit, so there are no surprises.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-1">
                 <span className="text-xs font-extrabold text-[#0F1B2D] dark:text-white flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Caution Deposit Trust
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> Secure Deposit Protection
                 </span>
                 <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
-                  Caution fees must be held securely and refunded in full within 14 days of move-out unless verified damage is proven with receipts.
+                  Deposits are held securely and refunded in full within 14 days of return or delivery unless verified damage or dispute is proven with evidence.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/70 dark:border-[#223250] space-y-1">
                 <span className="text-xs font-extrabold text-[#0F1B2D] dark:text-white flex items-center gap-1.5">
-                  <Building className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" /> 0% Fee Direct Landlord Lodges
+                  <Building className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Direct Seller Access
                 </span>
                 <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
-                  Direct landlord tenancies carry 0% agent fee. Members connect straight to verified property owners with transparent pricing.
+                  Members connect straight to verified sellers and owners with transparent pricing and no hidden charges.
                 </p>
               </div>
 
@@ -932,7 +932,7 @@ export default function SettingsView({
                   <Sparkles className="h-4 w-4 text-amber-500" /> Verified Credibility
                 </span>
                 <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
-                  Properties and vehicle sellers build evidence-based trust through identity verification, confirmed deals, and transaction-gated reviews.
+                  Sellers build evidence-based trust through identity verification, confirmed deals, and transaction-gated reviews.
                 </p>
               </div>
             </div>

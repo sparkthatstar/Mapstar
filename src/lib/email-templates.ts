@@ -91,7 +91,7 @@ export function renderOtpEmail({
             <tr>
               <td style="background:linear-gradient(135deg,#071636 0%,#0D2352 55%,#16346E 100%);padding:26px 28px;text-align:left;">
                 <div style="font-size:22px;font-weight:800;letter-spacing:0.08em;color:#FFFFFF;">MAPSTAR <span style="color:#FFC93C;font-style:italic;">PRO</span></div>
-                <div style="margin-top:4px;font-size:12px;color:#BFD3F7;">Properties, Vehicles &amp; Marketplace</div>
+                <div style="margin-top:4px;font-size:12px;color:#BFD3F7;">Buy, Sell &amp; Discover on Mapstar</div>
               </td>
             </tr>
             <tr>

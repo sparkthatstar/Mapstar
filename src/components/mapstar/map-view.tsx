@@ -1052,7 +1052,7 @@ export default function MapView({
           <button
             type="button"
             onClick={() => triggerScan()}
-            title="Radar Scan: Send glassy waves & highlight lodges for 30s (or long-press/right-click map)"
+            title="Radar Scan: Send glassy waves & highlight listings for 30s (or long-press/right-click map)"
             className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-all shadow-md cursor-pointer ${
               isScanning
                 ? 'bg-sky-600 text-white ring-4 ring-sky-400/40 animate-pulse'

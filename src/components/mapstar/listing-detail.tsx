@@ -113,10 +113,9 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
 
   const currentMedia = mediaItems[activeMediaIdx] || mediaItems[0]
 
-  const isAgentCategory = category === 'REAL_ESTATE' || category === 'CARS'
-  const contactButtonLabel = isAgentCategory ? 'Message Agent' : 'Message Seller'
+  const contactButtonLabel = 'Message Seller'
 
-  // Status text only — houses are not color-coded by status.
+  // Status text only — listings are not color-coded by status.
   const statusColor =
     'bg-[#EAF0FE] text-[#2A54BF] border border-[#DCE7F7] dark:bg-[#16233A] dark:text-[#6E9BF8] dark:border-[#223250]'
 
@@ -292,9 +291,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                       ? bidCount > 0
                         ? `current bid (${bidCount} bid${bidCount === 1 ? '' : 's'})`
                         : 'starting bid'
-                      : category === 'REAL_ESTATE'
-                        ? 'annual rent'
-                        : categoryMeta.priceLabel}
+                      : categoryMeta.priceLabel}
                   </div>
                 </div>
               </div>
@@ -458,21 +455,21 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 {/* Fee breakdown */}
                 <section className="mb-6">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-3 flex items-center gap-1.5">
-                    <FileText className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Transparent Regulated Fee Schedule
+                    <FileText className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" /> Transparent Fee Breakdown
                   </h4>
                   <div className="rounded-xl border border-[#DCE7F7] dark:border-[#223250] overflow-hidden bg-[#F6F9FF] dark:bg-[#0B1220]">
-                    <FeeRow label="Annual rent" value={formatNaira(listing.annualRent)} bold />
-                    <FeeRow label="Agent fee" value={formatNaira(listing.agentFee)} />
+                    <FeeRow label="Property price" value={formatNaira(listing.annualRent)} bold />
+                    <FeeRow label="Service fee" value={formatNaira(listing.agentFee)} />
                     <FeeRow label="Legal fee" value={formatNaira(listing.legalFee)} />
                     {fees && (
                       <>
                         <FeeRow label="Stamp duty (FIRS 0.78%)" value={formatNaira(fees.stampDuty)} />
                         <FeeRow label="Member service fee" value={formatNaira(fees.memberServiceFee)} />
-                        <FeeRow label="Agreement + e-sign fee" value={formatNaira(fees.agreementFee)} hint="First agreement free per landlord" />
+                        <FeeRow label="Agreement + e-sign fee" value={formatNaira(fees.agreementFee)} hint="First agreement free for eligible sellers" />
                       </>
                     )}
                     <div className="bg-[#EAF0FE] dark:bg-[#16233A] px-4 py-3 flex items-center justify-between border-t border-[#DCE7F7] dark:border-[#223250]">
-                      <span className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">Total payable by member</span>
+                      <span className="text-sm font-semibold text-[#0F1B2D] dark:text-[#EAF2FF]">Total payable</span>
                       <span className="text-xl font-extrabold text-[#2A54BF] dark:text-[#6E9BF8]">
                         {formatNaira(fees?.totalMemberPays ?? listing.annualRent + listing.cautionFee + listing.legalFee + listing.agentFee)}
                       </span>
@@ -480,7 +477,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                   </div>
                   <p className="text-[10px] text-[#2E4A68] dark:text-[#7F9CC4] mt-2 flex items-start gap-1">
                     <AlertCircle className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8] mt-0.5 shrink-0" />
-                    Escrow funds are held securely until digital agreement e-signing and key handover.
+                    Escrow funds are held securely until digital agreement e-signing and handover.
                   </p>
                 </section>
               </>
@@ -575,9 +572,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
             </div>
             <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#2E4A68] dark:text-[#7F9CC4]">
               <span>
-                {isAgentCategory
-                  ? `Agent: ${listing.sellerName || 'Mapstar Agent'}`
-                  : `Seller: ${listing.sellerName || 'Mapstar Seller'}`}
+                Seller: {listing.sellerName || 'Mapstar Seller'}
               </span>
               {listing.rating !== null && listing.rating !== undefined && (
                 <span className="inline-flex items-center gap-0.5 font-semibold text-[#2A54BF] dark:text-[#6E9BF8]">

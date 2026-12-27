@@ -146,7 +146,7 @@ export default function PermissionDialog({
             Enable Location &amp; Microphone
           </DialogTitle>
           <DialogDescription className="text-xs text-[#5F7291] dark:text-slate-400 leading-relaxed">
-            Grant permission to unlock live audio calls with landlords, campus lodge proximity, and phone screen ringing alerts.
+            Grant permission to unlock live audio calls with sellers, nearby listings, and phone screen ringing alerts.
           </DialogDescription>
         </DialogHeader>
 

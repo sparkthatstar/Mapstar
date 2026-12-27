@@ -69,28 +69,28 @@ interface CustomerServiceViewProps {
 const COMPLAINT_CATEGORIES = [
   {
     id: 'EXCESS_FEES',
-    label: '🚨 Illegal / Excess Agency Fees (>5%)',
-    desc: 'An agent charged past the legal 5% cap or demanded unapproved inspection fees',
+    label: '🚨 Unfair / Excess Fees',
+    desc: 'A seller charged hidden or unapproved fees outside the agreed price',
   },
   {
     id: 'FRAUD_SCAM',
-    label: '⚠️ Fake Lodge / Ghost Listing / Scam',
-    desc: 'Lodge does not physically exist, deceptive photos, or impersonating an owner',
+    label: '⚠️ Fake Listing / Scam / Misleading Item',
+    desc: 'Item or property does not exist, deceptive photos, or impersonating a seller',
   },
   {
     id: 'FACILITY_FAILURE',
-    label: '💧 Light / Borehole / Facility Failure',
-    desc: 'Promised water, prepaid meter, or security failure without landlord remedy',
+    label: '📦 Item / Service Not as Described',
+    desc: 'Item or service differs from the listing description or lacks expected quality',
   },
   {
     id: 'CAUTION_DISPUTE',
-    label: '⚖️ Caution Fee / Rent Refund Dispute',
-    desc: 'Landlord refusing to refund legal caution deposit or unexpired rent balance',
+    label: '⚖️ Payment / Deposit / Refund Dispute',
+    desc: 'Seller refusing to refund a deposit or settle an agreed refund balance',
   },
   {
     id: 'AGENT_CONDUCT',
-    label: '🛡️ Unverified Agent Harassment / Conduct',
-    desc: 'Intimidation, unauthorized lockouts, or breach of Mapstar conduct standards',
+    label: '🛡️ Seller Harassment / Misconduct',
+    desc: 'Intimidation, abusive behaviour, or breach of Mapstar conduct standards',
   },
   {
     id: 'GENERAL_SUPPORT',
@@ -412,7 +412,7 @@ export default function CustomerServiceView({
         {/* Quick Emergency Hotlines */}
         <div className="flex items-center gap-1.5 shrink-0">
           <a
-            href="https://wa.me/2348000000000?text=Hello%20Mapstar%20Dispute%20Desk%2C%20I%20need%20assistance%20with%20a%20lodge%20dispute"
+            href="https://wa.me/2348000000000?text=Hello%20Mapstar%20Dispute%20Desk%2C%20I%20need%20assistance%20with%20a%20marketplace%20dispute"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
@@ -528,7 +528,7 @@ export default function CustomerServiceView({
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                <span>Chat with Mapstar Agent</span>
+                <span>Chat with Mapstar Support</span>
               </button>
             )}
           </div>
@@ -579,7 +579,7 @@ export default function CustomerServiceView({
                   <Input
                     value={ticketSearch}
                     onChange={(e) => setTicketSearch(e.target.value)}
-                    placeholder="Search by ticket #, member, phone, lodge, or accused..."
+                    placeholder="Search by ticket #, member, phone, listing, or accused..."
                     className="pl-8 h-8 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl w-full"
                   />
                 </div>
@@ -669,8 +669,8 @@ export default function CustomerServiceView({
                           </div>
 
                           <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                            <span className="text-[10px] uppercase font-bold text-[#5F7291] block">Property & Opposing Party</span>
-                            <div className="font-bold text-[#3B6FE0]">{t.lodgeName || 'Lodge not specified'}</div>
+                            <span className="text-[10px] uppercase font-bold text-[#5F7291] block">Listing &amp; Opposing Party</span>
+                            <div className="font-bold text-[#3B6FE0]">{t.lodgeName || 'Not specified'}</div>
                             <div className="text-[11px] text-rose-700 font-semibold">{t.accusedPerson ? `Accused: ${t.accusedPerson}` : 'No person specified'}</div>
                           </div>
 
@@ -824,29 +824,29 @@ export default function CustomerServiceView({
                     <Input
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
-                      placeholder="e.g. Agent demanded ₦20,000 inspection fee for Silver Crest Lodge"
+                      placeholder="e.g. Seller requested an off-platform deposit for a phone listing"
                       className="h-10 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl focus:border-[#3B6FE0]"
                       required
                     />
                   </div>
 
-                  {/* Optional Lodge Name & Accused Person */}
+                  {/* Optional Listing Name & Accused Person */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
-                        Lodge / Property Name (Optional)
+                        Listing / Item Name (Optional)
                       </label>
                       <Input
                         value={lodgeName}
                         onChange={(e) => setLodgeName(e.target.value)}
-                        placeholder="e.g. Silver Crest Lodge or Hilltop Villa"
+                        placeholder="e.g. iPhone 15 Pro or 2-bedroom flat"
                         className="h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] rounded-xl"
                       />
                     </div>
 
                     <div>
                       <label className="text-xs font-bold text-[#0F1B2D] block mb-1">
-                        Agent or Landlord Name / Phone (Optional)
+                        Seller Name / Phone (Optional)
                       </label>
                       <Input
                         value={accusedPerson}
@@ -1055,32 +1055,32 @@ export default function CustomerServiceView({
           )}
 
           {/* =====================================================================
-              TAB 3: CONSUMER RIGHTS, 5% CAP & TENANCY FAQs
+              TAB 3: CONSUMER RIGHTS, SAFETY & MARKETPLACE FAQs
              ===================================================================== */}
           {activeTab === 'faq' && (
             <div className="space-y-4">
               <div className="bg-white border border-[#DCE7F7] rounded-2xl p-5 shadow-xs space-y-4">
                 <h3 className="text-sm font-bold text-[#0F1B2D] flex items-center gap-2">
                   <Scale className="h-4 w-4 text-[#3B6FE0]" />
-                  Members Protection & Fee Regulations Guide
+                  Member Protection &amp; Safety Guide
                 </h3>
 
                 <div className="space-y-3 divide-y divide-[#DCE7F7]/60 text-xs text-[#5F7291]">
                   <div className="pt-3 first:pt-0 space-y-1">
                     <h4 className="font-bold text-[#0F1B2D] text-xs">
-                      What should I do if a lodge photos were fake or scam?
+                      What should I do if a listing is fake or a scam?
                     </h4>
                     <p className="leading-relaxed">
-                      Do not pay any deposit without physical verification. Report the listing under &apos;Fake Lodge / Fraud&apos;. Our dispute officers will dispatch a physical verification team and permanently delist the offending profile.
+                      Do not pay any deposit without verifying the item or property first. Report the listing under &apos;Fake Listing / Fraud&apos;. Our dispute officers will investigate and permanently delist the offending profile.
                     </p>
                   </div>
 
                   <div className="pt-3 space-y-1">
                     <h4 className="font-bold text-[#0F1B2D] text-xs">
-                      How are caution fees refunded?
+                      How are deposits refunded?
                     </h4>
                     <p className="leading-relaxed">
-                      Caution deposits are legally held in trust to cover verified damages at move-out. Landlords must present itemized receipts of actual damage within 14 days of tenancy expiration, or refund the caution deposit in full.
+                      Deposits are held in trust to cover verified damage or disputes. Sellers must provide itemized evidence within 14 days of the transaction closing, or refund the deposit in full.
                     </p>
                   </div>
 
@@ -1098,7 +1098,7 @@ export default function CustomerServiceView({
           )}
 
           {/* =====================================================================
-              TAB 4: CHAT WITH MAPSTAR AGENT (Approved Lister Exclusive)
+              TAB 4: CHAT WITH MAPSTAR SUPPORT (Approved Seller Exclusive)
              ===================================================================== */}
           {activeTab === 'agent_chat' && (
             <div className="space-y-4">
@@ -1110,9 +1110,9 @@ export default function CustomerServiceView({
                   </div>
                   <div>
                     <h2 className="text-base font-extrabold tracking-tight flex items-center gap-2">
-                      Chat with Mapstar Agent
+                      Chat with Mapstar Support
                       <Badge className="bg-amber-400 text-amber-950 font-black text-[10px] tracking-wide">
-                        APPROVED LISTER DESK
+                        APPROVED SELLER DESK
                       </Badge>
                     </h2>
                     <p className="text-xs text-amber-100/90">
@@ -1127,12 +1127,12 @@ export default function CustomerServiceView({
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => handleSendAgentChat("Hello Mapstar Agent, I would like to schedule a property verification check for my listing.")}
+                  onClick={() => handleSendAgentChat("Hello Mapstar Support, I would like to schedule a listing verification check.")}
                   disabled={sendingAgentChat}
                   className="h-8 text-xs bg-white border-[#DCE7F7] hover:bg-amber-50 text-[#3B6FE0] font-semibold rounded-xl"
                 >
                   <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                  Request Property Verification
+                  Request Listing Verification
                 </Button>
                 <Button
                   size="sm"
@@ -1142,12 +1142,12 @@ export default function CustomerServiceView({
                   className="h-8 text-xs bg-white border-[#DCE7F7] hover:bg-amber-50 text-[#3B6FE0] font-semibold rounded-xl"
                 >
                   <Clock className="h-3.5 w-3.5 mr-1.5 text-amber-600" />
-                  Ask Field Agent Availability
+                  Ask Field Verification Availability
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => handleSendAgentChat("I have uploaded new photos and walkthrough video of my lodge for review.")}
+                  onClick={() => handleSendAgentChat("I have uploaded new photos and video of my listing for review.")}
                   disabled={sendingAgentChat}
                   className="h-8 text-xs bg-white border-[#DCE7F7] hover:bg-amber-50 text-[#3B6FE0] font-semibold rounded-xl"
                 >
@@ -1163,7 +1163,7 @@ export default function CustomerServiceView({
                   {loadingAgentChat && agentChatMessages.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-xs text-[#5F7291]">
                       <Loader2 className="h-5 w-5 animate-spin mr-2 text-[#3B6FE0]" />
-                      Loading messages with Mapstar Agent...
+                      Loading messages with Mapstar Support...
                     </div>
                   ) : agentChatMessages.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center p-6 text-[#5F7291]">
@@ -1172,7 +1172,7 @@ export default function CustomerServiceView({
                       </div>
                       <p className="text-sm font-bold text-[#0F1B2D]">No messages yet</p>
                       <p className="text-xs max-w-sm mt-1 text-[#5F7291]">
-                        Send a message or click a prompt above to connect with a Mapstar Agent to coordinate listing verification.
+                        Send a message or click a prompt above to connect with Mapstar Support to coordinate listing verification.
                       </p>
                     </div>
                   ) : (
@@ -1223,7 +1223,7 @@ export default function CustomerServiceView({
                   <Input
                     value={agentChatInput}
                     onChange={(e) => setAgentChatInput(e.target.value)}
-                    placeholder="Type your message to Mapstar Agent..."
+                    placeholder="Type your message to Mapstar Support..."
                     className="flex-1 h-9 text-xs bg-[#F6F9FF] border-[#DCE7F7] focus:border-[#3B6FE0] rounded-xl"
                   />
                   <Button
@@ -1277,7 +1277,7 @@ export default function CustomerServiceView({
                 </div>
                 {selectedTicket.lodgeName && (
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#5F7291]">Lodge:</span>
+                    <span className="text-[#5F7291]">Listing:</span>
                     <span className="font-bold text-[#3B6FE0]">{selectedTicket.lodgeName}</span>
                   </div>
                 )}
@@ -1374,7 +1374,7 @@ export default function CustomerServiceView({
               </DialogTitle>
               <DialogDescription className="text-xs text-[#5F7291]">
                 {resolutionAction === 'RESOLVED'
-                  ? 'Record settlement, excess fee refund, or disciplinary warning to landlord/agent.'
+                  ? 'Record settlement, excess fee refund, or disciplinary warning to the seller.'
                   : 'Document legal reason for dismissing this complaint.'}
               </DialogDescription>
             </DialogHeader>
@@ -1398,8 +1398,8 @@ export default function CustomerServiceView({
                   onChange={(e) => setResolutionNotesInput(e.target.value)}
                   placeholder={
                     resolutionAction === 'RESOLVED'
-                      ? 'e.g. Landlord refunded ₦38,888 excess inspection fees. Official sanction issued to agent.'
-                      : 'e.g. Tenancy fee within 5% cap. Complaint unsubstantiated.'
+                      ? 'e.g. Seller refunded ₦38,888 in excess fees. Official warning issued.'
+                      : 'e.g. Fee within policy. Complaint unsubstantiated.'
                   }
                   className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-xs text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
                 />

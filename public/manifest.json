@@ -1,7 +1,7 @@
 {
   "name": "Mapstar",
   "short_name": "Mapstar",
-  "description": "Find lodges in Nigeria. Skip the agent fees.",
+  "description": "Nigeria's verified marketplace for property, vehicles, electronics, fashion & more.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F6F9FF",

@@ -102,7 +102,7 @@ export async function initiateTenancyCheckout(input: {
     return { ok: false, status: 403, error: 'Only the buyer can pay for this deal.' }
   }
   if (deal.category !== 'REAL_ESTATE' || deal.listing?.category !== 'REAL_ESTATE') {
-    return { ok: false, status: 400, error: 'Tenancy escrow checkout is only available for property deals.' }
+    return { ok: false, status: 400, error: 'Escrow checkout is only available for eligible property deals.' }
   }
   if (deal.status === 'CANCELLED') {
     return { ok: false, status: 400, error: 'This deal has been cancelled.' }
@@ -185,7 +185,7 @@ export async function initiateTenancyCheckout(input: {
         name: user.fullName || user.email,
         phone: user.phone || undefined,
       },
-      description: 'Tenancy escrow: rent, caution, stamp duty and Mapstar fees',
+      description: 'Secure escrow payment: price, deposit, statutory fees and Mapstar fees',
       meta: {
         dealId: deal.id,
         listingId: deal.listingId,

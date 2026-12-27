@@ -204,11 +204,11 @@ export async function processVerificationApplication(params: {
         break
       case 'APPROVE_LANDLORD':
         userUpdate = { ninVerified: true, bvnVerified: true, role: 'LANDLORD' }
-        msg = `Approved ${app.fullName || app.userEmail} as Verified Landlord with listing privileges.`
+        msg = `Approved ${app.fullName || app.userEmail} as a Verified Seller with listing privileges.`
         break
       case 'APPROVE_AGENT':
         userUpdate = { ninVerified: true, bvnVerified: true, role: 'AGENT' }
-        msg = `Approved ${app.fullName || app.userEmail} as Mapstar-Verified Agent with listing privileges.`
+        msg = `Approved ${app.fullName || app.userEmail} as a Mapstar-Verified Seller with listing privileges.`
         break
       case 'REJECT':
         newAppStatus = 'REJECTED'

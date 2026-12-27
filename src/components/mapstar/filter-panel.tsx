@@ -215,7 +215,7 @@ export default function FilterPanel({
                   const match = NIGERIA_STATES.find((s) => s.name.toLowerCase() === typed.trim().toLowerCase())
                   onChange({ city: match ? match.name : null })
                 }}
-                placeholder="Search state (All Nigeria)"
+                placeholder="Search state"
                 className="h-9 pr-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] rounded-xl focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
               />
               <datalist id="filter-state-options">
@@ -310,7 +310,7 @@ export default function FilterPanel({
               {/* Property type */}
               <section className="mb-5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-2.5">
-                  Lodge Type
+                  Property Type
                 </h4>
                 <div className="grid grid-cols-2 gap-2">
                   {ALL_PROPERTY_TYPES.map((t) => {
@@ -399,7 +399,7 @@ export default function FilterPanel({
             <>
           <Separator className="my-4 bg-[#DCE7F7] dark:bg-[#223250]" />
 
-          {/* Amenities & Infrastructure (houses only) */}
+          {/* Amenities & Infrastructure (real estate) */}
           <section className="mb-5">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#2E4A68] dark:text-[#7F9CC4] mb-3">
               Essential Amenities

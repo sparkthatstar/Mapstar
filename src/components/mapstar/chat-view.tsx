@@ -2217,7 +2217,7 @@ export default function ChatView({
       availableLodges.find((l) => l.id === listing.id) ||
       ({
         id: listing.id,
-        title: listing.title || 'Property listing',
+        title: listing.title || 'Listing',
         area: listing.area || '',
         annualRent: listing.annualRent || 0,
       } as MockListing)
@@ -3226,12 +3226,12 @@ export default function ChatView({
                   </button>
                 </div>
 
-                {/* Admin directory: landlords & agents with their listings */}
+                {/* Admin directory: sellers with their listings */}
                 <div className="border-b border-[#DCE7F7]/60 bg-emerald-50/40 dark:bg-emerald-950/20">
                   <div className="px-3 py-2 flex items-center justify-between">
                     <span className="text-[12px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                       <Briefcase className="h-3.5 w-3.5" />
-                      Landlords &amp; Agents
+                      Sellers
                     </span>
                     <button
                       type="button"
@@ -3245,7 +3245,7 @@ export default function ChatView({
                     <Input
                       value={adminListerQuery}
                       onChange={(e) => setAdminListerQuery(e.target.value)}
-                      placeholder="Search landlords or agents by name, email, phone..."
+                      placeholder="Search sellers by name, email, phone..."
                       className="h-8 text-[13px] bg-white border-[#DCE7F7] rounded-lg"
                     />
                   </div>
@@ -3299,7 +3299,7 @@ export default function ChatView({
                                   title="Open a DM with this listing attached"
                                 >
                                   <span className="text-[12px] text-[#0F1B2D] truncate">
-                                    🏠 {li.title || 'Property listing'}
+                                    🏠 {li.title || 'Listing'}
                                     {li.area ? ` · ${li.area}` : ''}
                                   </span>
                                   <span className="text-[11px] font-bold text-emerald-700 shrink-0">
@@ -3313,7 +3313,7 @@ export default function ChatView({
                       ))}
                     {!loadingAdminListers && adminListers.length === 0 && (
                       <div className="p-4 text-center text-[12px] text-[#5F7291]">
-                        No landlords or agents registered yet.
+                        No sellers registered yet.
                       </div>
                     )}
                   </div>
@@ -3381,7 +3381,7 @@ export default function ChatView({
                 <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-[15px] font-semibold">No private chats yet</p>
                 <p className="text-[13px] text-[#5F7291] mt-1">
-                  World Square is live — jump in, or start a private chat with a landlord or agent.
+                  World Square is live — jump in, or start a private chat with a seller or member.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <Button
@@ -3408,7 +3408,7 @@ export default function ChatView({
                 <MessageSquare className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-[15px] font-semibold">No direct messages yet</p>
                 <p className="text-[13px] text-[#5F7291] mt-1">
-                  Start a direct chat with a landlord, agent, or member.
+                  Start a direct chat with a seller or member.
                 </p>
                 <Button
                   size="sm"
@@ -3527,7 +3527,7 @@ export default function ChatView({
             </div>
           ) : (
             <>
-              {/* Optional Active Lodge Context Header */}
+              {/* Optional Active Listing Context Header */}
               {activeTab === 'dms' && activeDM?.listingId && (
                 <div className="shrink-0 bg-amber-50/70 border-b border-amber-200/60 px-4 py-2 flex items-center justify-between text-[15px]">
                   <div className="flex items-center gap-1.5 truncate">
@@ -3541,7 +3541,7 @@ export default function ChatView({
                       onClick={() => onOpenListingDetail(activeDM.listingId!)}
                       className="text-[13px] font-bold text-[#3B6FE0] underline hover:text-amber-800 shrink-0 ml-2 cursor-pointer"
                     >
-                      View Lodge
+                      View Listing
                     </button>
                   )}
                 </div>
@@ -3821,7 +3821,7 @@ export default function ChatView({
                             onClick={() =>
                               handleSwipeReply(
                                 msg,
-                                cleanText || (lodgeId ? 'Attached lodge' : callLog ? 'Voice call' : 'Message')
+                                cleanText || (lodgeId ? 'Attached listing' : callLog ? 'Voice call' : 'Message')
                               )
                             }
                             className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-[#5F7291] hover:text-[#3B6FE0] p-0.5 ml-1 transition cursor-pointer inline-flex items-center gap-0.5"
@@ -3848,7 +3848,7 @@ export default function ChatView({
                           onDoubleClick={() =>
                             handleSwipeReply(
                               msg,
-                              cleanText || (lodgeId ? 'Attached lodge' : callLog ? 'Voice call' : 'Message')
+                              cleanText || (lodgeId ? 'Attached listing' : callLog ? 'Voice call' : 'Message')
                             )
                           }
                           className={`max-w-md sm:max-w-lg rounded-[20px] px-4 py-2.5 text-[15px] shadow-[0_4px_14px_-6px_rgba(15,27,45,0.14)] leading-relaxed ${
@@ -3908,7 +3908,7 @@ export default function ChatView({
                             </div>
                           )}
 
-                          {/* Attached Lodge Preview — tapping anywhere opens the listing for
+                          {/* Attached Listing Preview — tapping anywhere opens the listing for
                               both the sender and the receiver, even if this device's
                               catalogue has not loaded that listing yet. */}
                           {lodgeId && (
@@ -3916,7 +3916,7 @@ export default function ChatView({
                               type="button"
                               disabled={!onOpenListingDetail}
                               onClick={() => onOpenListingDetail?.(attachedListing?.id || lodgeId)}
-                              title={onOpenListingDetail ? 'Open this lodge listing' : 'Listing unavailable'}
+                              title={onOpenListingDetail ? 'Open this listing' : 'Listing unavailable'}
                               className={`w-full mb-2 p-2 rounded-xl border flex items-center justify-between gap-2 text-left transition ${
                                 onOpenListingDetail ? 'cursor-pointer hover:border-[#3B6FE0]' : 'cursor-default'
                               } ${
@@ -3927,10 +3927,10 @@ export default function ChatView({
                             >
                               <div className="min-w-0">
                                 <span className="text-[11px] font-bold uppercase text-amber-500 block">
-                                  Lodge Attachment
+                                  Listing Attachment
                                 </span>
                                 <h5 className="font-bold truncate text-[15px]">
-                                  {attachedListing?.title || 'Attached lodge'}
+                                  {attachedListing?.title || 'Attached listing'}
                                 </h5>
                                 <p className="text-[12px] opacity-80">
                                   {attachedListing
@@ -4093,10 +4093,10 @@ export default function ChatView({
                 {showQuickPrompts && (
                   <div className="mb-2 p-2 bg-[#F6F9FF] border border-[#DCE7F7] rounded-xl flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     {[
-                      '🔍 Looking for Self-Con',
-                      '🤝 Roommate Wanted (50/50)',
-                      '💧 Light & Borehole available?',
-                      '🔑 Any Vacancy near IMSU?',
+                      '🔍 Looking for a deal',
+                      '🤝 Is this still available?',
+                      '🚚 Do you deliver?',
+                      '💰 Can we negotiate the price?',
                     ].map((prompt) => (
                       <button
                         key={prompt}
@@ -4131,7 +4131,7 @@ export default function ChatView({
                   </div>
                 )}
 
-                {/* Selected Lodge Attachment Banner */}
+                {/* Selected Listing Attachment Banner */}
                 {selectedLodgeToAttach && (
                   <div className="mb-2 p-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-[15px]">
                     <div className="flex items-center gap-2 truncate">
@@ -4158,7 +4158,7 @@ export default function ChatView({
                   </div>
                 ) : activeTab === 'groups' && activeGroup && !activeGroup.hasJoined ? (
                   <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-3 text-[15px] text-[#3B6FE0]">
-                    <span className="font-medium truncate">Join this group to send messages and connect with other students and residents.</span>
+                    <span className="font-medium truncate">Join this group to send messages and connect with other members.</span>
                     <Button
                       size="sm"
                       onClick={handleJoinGroup}
@@ -4205,7 +4205,7 @@ export default function ChatView({
                     size="sm"
                     onClick={() => setShowQuickPrompts(!showQuickPrompts)}
                     className="h-9 w-9 p-0 text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl shrink-0 cursor-pointer"
-                    title="Quick property phrases"
+                    title="Quick message phrases"
                   >
                     <Lightbulb className="h-4 w-4" />
                   </Button>
@@ -4216,7 +4216,7 @@ export default function ChatView({
                     size="sm"
                     onClick={() => setAttachModalOpen(true)}
                     className="h-9 w-9 p-0 text-[#3B6FE0] hover:bg-[#F6F9FF] rounded-xl shrink-0 cursor-pointer"
-                    title="Attach lodge"
+                    title="Attach listing"
                   >
                     <Building2 className="h-4 w-4" />
                   </Button>
@@ -4230,7 +4230,7 @@ export default function ChatView({
                     placeholder={
                       user
                         ? `Message ${conversationTitle}…`
-                        : 'Sign in to chat with landlords, agents & students…'
+                        : 'Sign in to chat with sellers, buyers & members…'
                     }
                     disabled={sending}
                     className="h-9.5 text-[15px] bg-[#F4F8FF] border-[#DCE7F7] rounded-full px-4 flex-1 focus:border-[#1044B2]"
@@ -4276,7 +4276,7 @@ export default function ChatView({
               </Badge>
             </DialogTitle>
             <DialogDescription className="text-[15px] text-[#5F7291]">
-              This group will be public and visible to all Mapstar users across campuses and lodges.
+              This group will be public and visible to all Mapstar users.
             </DialogDescription>
           </DialogHeader>
 
@@ -4286,7 +4286,7 @@ export default function ChatView({
               <Input
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
-                placeholder="e.g. IMSU Front Gate Hunters"
+                placeholder="e.g. Mapstar Deal Hunters"
                 className="h-9 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
@@ -4349,7 +4349,7 @@ export default function ChatView({
               </Badge>
             </DialogTitle>
             <DialogDescription className="text-[15px] text-[#5F7291]">
-              Broadcast alerts, vacancies, and updates to all Mapstar members platform-wide.
+              Broadcast alerts, offers, and updates to all Mapstar members platform-wide.
             </DialogDescription>
           </DialogHeader>
 
@@ -4359,7 +4359,7 @@ export default function ChatView({
               <Input
                 value={newChannelName}
                 onChange={(e) => setNewChannelName(e.target.value)}
-                placeholder="e.g. Mapstar Instant 0% Fee Drops"
+                placeholder="e.g. Mapstar Deals &amp; Updates"
                 className="h-9 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
@@ -4370,7 +4370,7 @@ export default function ChatView({
               <Input
                 value={newChannelBadge}
                 onChange={(e) => setNewChannelBadge(e.target.value)}
-                placeholder="e.g. 0% Fee, Direct Landlord"
+                placeholder="e.g. Verified Sellers, Daily Deals"
                 className="h-9 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
                 required
               />
@@ -4673,8 +4673,8 @@ export default function ChatView({
                 >
                   <option value="ALL">All users</option>
                   <option value="MEMBER">Members only</option>
-                  <option value="LANDLORD">Landlords only</option>
-                  <option value="AGENT">Agents only</option>
+                  <option value="LANDLORD">Property sellers only</option>
+                  <option value="AGENT">Verified sellers only</option>
                 </select>
               </div>
               <div>
@@ -4721,17 +4721,17 @@ export default function ChatView({
       )}
 
       {/* =========================================================================
-          MODAL 5: Attach Lodge Picker
+          MODAL 5: Attach Listing Picker
          ========================================================================= */}
       <Dialog open={attachModalOpen} onOpenChange={setAttachModalOpen}>
         <DialogContent className="max-w-md bg-white border-[#DCE7F7] rounded-2xl p-4">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-1.5 text-[#0F1B2D]">
               <Building2 className="h-4 w-4 text-[#3B6FE0]" />
-              Attach Lodge to Message
+              Attach Listing to Message
             </DialogTitle>
             <DialogDescription className="text-[15px] text-[#5F7291]">
-              Select a verified lodge to share with live pricing and inspection access.
+              Select a listing to share with live pricing and quick access.
             </DialogDescription>
           </DialogHeader>
 
@@ -4740,7 +4740,7 @@ export default function ChatView({
             <Input
               value={searchLodgeQuery}
               onChange={(e) => setSearchLodgeQuery(e.target.value)}
-              placeholder="Search lodge name or campus..."
+              placeholder="Search listing title..."
               className="pl-8 h-8 text-[15px] bg-[#F6F9FF] border-[#DCE7F7]"
             />
           </div>
@@ -4749,12 +4749,12 @@ export default function ChatView({
             {loadingLodges && (
               <div className="py-6 text-center text-[15px] text-[#5F7291] flex items-center justify-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin text-[#3B6FE0]" />
-                Loading live lodges...
+                Loading live listings...
               </div>
             )}
             {!loadingLodges && filteredLodges.length === 0 && (
               <div className="py-6 text-center text-[15px] text-[#5F7291]">
-                No lodges available to attach yet.
+                No listings available to attach yet.
               </div>
             )}
             {!loadingLodges && filteredLodges.map((lodge) => (
@@ -4914,7 +4914,7 @@ export default function ChatView({
                 <span>Admin Moderation: {activeGroup?.name || activeBroadcast?.name}</span>
               </DialogTitle>
               <DialogDescription className="text-[15px] text-[#5F7291]">
-                Enforce platform safety, community guidelines, and tenancy regulations.
+                Enforce platform safety, community guidelines, and marketplace regulations.
               </DialogDescription>
             </DialogHeader>
 
@@ -4952,7 +4952,7 @@ export default function ChatView({
                   rows={3}
                   value={adminModReason}
                   onChange={(e) => setAdminModReason(e.target.value)}
-                  placeholder="e.g. Tenancy fee violations, unverified lodge listings, hate speech, or scam solicitation."
+                  placeholder="e.g. Fraudulent listings, prohibited items, hate speech, or scam solicitation."
                   className="w-full p-2.5 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7] text-[15px] text-[#0F1B2D] placeholder:text-[#5F7291] focus:border-[#3B6FE0] outline-none"
                 />
               </div>
@@ -5008,7 +5008,7 @@ export default function ChatView({
                 className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-white px-3 text-[15px] text-[#0F1B2D] focus:outline-none focus:ring-1 focus:ring-[#3B6FE0]"
               >
                 <option value="Spam or unauthorized advertising">Spam or unauthorized advertising</option>
-                <option value="Fraudulent or scam property listing">Fraudulent or scam property listing</option>
+                <option value="Fraudulent or scam listing">Fraudulent or scam listing</option>
                 <option value="Harassment, hate speech, or abuse">Harassment, hate speech, or abuse</option>
                 <option value="Misinformation or misleading claims">Misinformation or misleading claims</option>
                 <option value="Illegal activity or violation of laws">Illegal activity or violation of laws</option>

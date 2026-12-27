@@ -59,7 +59,7 @@ function mapDatabaseRecordToMock(l: any): MockListing {
   return {
     id: l.id,
     propertyId: l.propertyId,
-    title: prop.title || 'Verified Lodge',
+    title: prop.title || 'Verified Listing',
     description: prop.description || '',
     propertyType: prop.propertyType || 'SELF_CONTAINED',
     city: prop.city || 'Owerri',

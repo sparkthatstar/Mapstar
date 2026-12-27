@@ -977,7 +977,7 @@ export default function StarPowerView({
       })
       const data = await res.json()
       if (res.ok && data.success) {
-        toast.success(data.message || 'Database seeded with anchor lodges!')
+        toast.success(data.message || 'Database seeded with sample listings!')
         fetchListings()
         fetchDbStatus()
       } else {
@@ -1466,7 +1466,7 @@ export default function StarPowerView({
             }`}
           >
             <Shield className="h-3.5 w-3.5 text-[#7FA8FF]" />
-            <span>Applications to List Properties</span>
+            <span>Applications to Sell</span>
             {verifications.filter((v) => v.status === 'PENDING').length > 0 && (
               <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px] ml-1">
                 {verifications.filter((v) => v.status === 'PENDING').length} new
@@ -1486,7 +1486,7 @@ export default function StarPowerView({
             }`}
           >
             <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-            <span>Agent/Landlord Chats</span>
+            <span>Seller Support Chats</span>
             {agentChatThreads.length > 0 && (
               <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px] ml-1">
                 {agentChatThreads.length}
@@ -1638,8 +1638,8 @@ export default function StarPowerView({
                 {[
                   { id: 'users' as const, title: 'Users & Login Activity', icon: Users, count: usersList.length, color: 'from-amber-400 via-amber-500 to-amber-700', shape: 'rounded-[28%_36%_26%_34%]' },
                   { id: 'appeals' as const, title: 'Account & Group Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
-                  { id: 'verifications' as const, title: 'Applications to List Properties', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
-                  { id: 'agent_chats' as const, title: 'Agent/Landlord Chats', icon: Sparkles, count: agentChatThreads.length, color: 'from-yellow-200 via-amber-500 to-amber-800', shape: 'rounded-[36%_28%_38%_24%]' },
+                  { id: 'verifications' as const, title: 'Applications to Sell', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
+                  { id: 'agent_chats' as const, title: 'Seller Support Chats', icon: Sparkles, count: agentChatThreads.length, color: 'from-yellow-200 via-amber-500 to-amber-800', shape: 'rounded-[36%_28%_38%_24%]' },
                   { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
                   { id: 'database' as const, title: 'Database Hub', icon: Database, count: 0, color: 'from-violet-300 via-purple-600 to-slate-950', shape: 'rounded-[42%_24%_36%_26%]' },
                   { id: 'chats' as const, title: 'Chat Storage & Space', icon: MessageSquare, count: chatStats?.totalCount || 0, color: 'from-cyan-300 via-sky-600 to-blue-950', shape: 'rounded-[30%_38%_24%_34%]' },
@@ -1934,10 +1934,10 @@ export default function StarPowerView({
                                     onClick={() => handleGrantListingPrivilege(u.id, 'AGENT')}
                                     disabled={revokingUserId === u.id}
                                     className="text-[10px] px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer flex items-center gap-1 bg-purple-950/60 border-purple-800/80 text-purple-300 hover:bg-purple-900 disabled:opacity-50"
-                                    title="Grant Agent listing ability"
+                                    title="Grant seller listing ability"
                                   >
                                     <Building className="h-3 w-3" />
-                                    Grant Agent
+                                    Grant Seller
                                   </button>
                               )}
                             </div>
@@ -2349,10 +2349,10 @@ export default function StarPowerView({
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Shield className="h-4 w-4 text-[#7FA8FF]" />
-                    Applications to List Properties
+                    Applications to Sell
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    User identity verification is handled securely via Persona API. Admin reviews requests to list properties as Landlord or Agent.
+                    User identity verification is handled securely via Persona API. Admin reviews requests to sell or list items on Mapstar.
                   </p>
                 </div>
 
@@ -2419,7 +2419,7 @@ export default function StarPowerView({
                     {/* Application Details */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-950/60 p-3 rounded-xl text-xs border border-slate-800/60">
                       <div>
-                        <span className="text-[10px] text-slate-500 block uppercase">Business / Property Name</span>
+                        <span className="text-[10px] text-slate-500 block uppercase">Business / Listing Name</span>
                         <span className="text-slate-200 truncate block font-medium">{app.businessName || '—'}</span>
                       </div>
                       <div>
@@ -2446,7 +2446,7 @@ export default function StarPowerView({
                                 disabled={processingVerifId === app.id}
                                 className="h-8 text-xs bg-[#3B6FE0] hover:bg-[#2A54BF] text-white font-bold cursor-pointer"
                               >
-                                <Building className="h-3.5 w-3.5 mr-1" /> Approve Landlord Listing Rights
+                                <Building className="h-3.5 w-3.5 mr-1" /> Approve Property Listing Rights
                               </Button>
                             ) : (
                               <Button
@@ -2455,7 +2455,7 @@ export default function StarPowerView({
                                 disabled={processingVerifId === app.id}
                                 className="h-8 text-xs bg-purple-600 hover:bg-purple-500 text-white font-bold cursor-pointer"
                               >
-                                <BadgeCheck className="h-3.5 w-3.5 mr-1" /> Approve Agent Rights
+                                <BadgeCheck className="h-3.5 w-3.5 mr-1" /> Approve Seller Rights
                               </Button>
                             )}
                             <Button
@@ -2471,7 +2471,7 @@ export default function StarPowerView({
                         )}
                         {app.status === 'APPROVED' && (
                           <span className="text-xs text-emerald-400 flex items-center gap-1 font-medium">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Approved — Manage in &apos;Approved Agents &amp; Landlords&apos; below
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Approved — Manage in &apos;Approved Sellers&apos; below
                           </span>
                         )}
                         {app.status === 'REJECTED' && (
@@ -2489,7 +2489,7 @@ export default function StarPowerView({
                     <Shield className="h-8 w-8 mx-auto mb-2 text-slate-600" />
                     <p className="text-sm font-semibold">No pending listing applications</p>
                     <p className="text-xs text-slate-500 mt-1">
-                      When users apply to list properties under &apos;Me&apos;, their submissions will appear here for review.
+                      When users apply to sell under &apos;Me&apos;, their submissions will appear here for review.
                     </p>
                   </div>
                 )}
@@ -2501,7 +2501,7 @@ export default function StarPowerView({
                   <div>
                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
                       <BadgeCheck className="h-4 w-4 text-emerald-400" />
-                      Approved Agents &amp; Landlords ({verifiedAccounts.length})
+                      Approved Sellers ({verifiedAccounts.length})
                     </h4>
                     <p className="text-xs text-slate-400 mt-0.5">
                       Classified roster of accounts granted listing privileges. Privileges can be revoked here at any time.
@@ -2591,10 +2591,10 @@ export default function StarPowerView({
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Sparkles className="h-4 w-4 text-amber-400" />
-                    Agent / Landlord Support Chats
+                    Seller Support Chats
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Connect directly with approved listing creators. Coordinate physical lodge inspections and upgrade verified lodges to Grade III.
+                    Connect directly with approved sellers. Coordinate physical listing inspections and upgrade verified listings to Grade III.
                   </p>
                 </div>
                 <Button
@@ -2623,11 +2623,11 @@ export default function StarPowerView({
                     {loadingAgentChats && agentChatThreads.length === 0 ? (
                       <div className="p-6 text-center text-xs text-slate-500">
                         <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-amber-400" />
-                        Loading agent threads...
+                        Loading seller threads...
                       </div>
                     ) : agentChatThreads.length === 0 ? (
                       <div className="p-6 text-center text-xs text-slate-500">
-                        No agent/landlord chats yet.
+                        No seller chats yet.
                       </div>
                     ) : (
                       agentChatThreads.map((t: any) => {
@@ -2647,7 +2647,7 @@ export default function StarPowerView({
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-white truncate max-w-[140px]">
-                                {t.user?.fullName || t.lastSenderName || 'Landlord/Agent'}
+                                {t.user?.fullName || t.lastSenderName || 'Seller'}
                               </span>
                               <Badge className="bg-slate-800 text-slate-400 text-[9px]">
                                 {t.user?.role || 'LISTER'}
@@ -2709,7 +2709,7 @@ export default function StarPowerView({
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1">
                               <Building className="h-3.5 w-3.5 text-amber-400" />
-                              Lodge Listings ({selectedAgentThread.listings.length})
+                              Listings ({selectedAgentThread.listings.length})
                             </span>
                             <span className="text-slate-400 text-[10px]">
                               Verify on-site to upgrade to Grade III
@@ -2722,7 +2722,7 @@ export default function StarPowerView({
                                 key={l.id}
                                 className="bg-[#0B1322] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
                               >
-                                <div className="font-bold text-white truncate">{l.title || 'Lodge'}</div>
+                                <div className="font-bold text-white truncate">{l.title || 'Listing'}</div>
                                 <div className="text-[10px] text-slate-400 truncate">
                                   {l.area}, {l.city} · {formatNaira(l.annualRent)}/yr
                                 </div>
@@ -2788,7 +2788,7 @@ export default function StarPowerView({
                     </>
                   ) : (
                     <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                      Select an agent or landlord conversation on the left.
+                      Select a seller conversation on the left.
                     </div>
                   )}
                 </div>
@@ -2811,7 +2811,7 @@ export default function StarPowerView({
                     </h2>
                   </div>
                   <p className="text-xs text-slate-400 mt-1 max-w-xl">
-                    Admin can purge all current listings and properties directly from Supabase. You can immediately repopulate at any time using the <strong>Seed Data</strong> button.
+                    Admin can purge all listings and properties directly from Supabase. You can repopulate at any time using the <strong>Seed Data</strong> button.
                   </p>
                 </div>
 
@@ -2970,7 +2970,7 @@ export default function StarPowerView({
                     <Building className="h-10 w-10 mx-auto mb-2 text-slate-600" />
                     <p className="text-sm font-semibold">No listings in database</p>
                     <p className="text-xs text-slate-500 mt-1">
-                      Click &quot;Seed Data&quot; at the top to populate anchor lodges into Supabase.
+                      Click &quot;Seed Data&quot; at the top to populate sample listings into Supabase.
                     </p>
                   </div>
                 )}
@@ -3003,7 +3003,7 @@ export default function StarPowerView({
                   <div className="text-2xl font-black text-white mt-2">
                     {dbStatus?.counts?.listings ?? listings.length}
                   </div>
-                  <span className="text-[10px] text-slate-500 mt-1 block">Real-time properties</span>
+                  <span className="text-[10px] text-slate-500 mt-1 block">Real-time listings</span>
                 </div>
 
                 <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
@@ -3629,7 +3629,7 @@ export default function StarPowerView({
                       </div>
                       {c.accusedPerson && (
                         <div>
-                          <span className="text-slate-500 block text-[10px]">Accused Person / Agent:</span>
+                          <span className="text-slate-500 block text-[10px]">Accused Person / Seller:</span>
                           <strong className="text-rose-400">{c.accusedPerson}</strong>
                         </div>
                       )}
@@ -4044,8 +4044,8 @@ export default function StarPowerView({
                     <p className="text-slate-300">Flutterwave fees collected: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.flutterwaveFeesNaira || 0)}</strong></p>
                     <p className="text-slate-300">Mapstar fees retained: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.platformFeesNaira || 0)}</strong></p>
                     <p className="text-slate-300">Stamp duty collected: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.stampDutyNaira || 0)}</strong></p>
-                    <p className="text-slate-300">Caution still held: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.cautionHeldNaira || 0)}</strong></p>
-                    <p className="text-slate-300">Landlord receivable (held): <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.landlordReceivableNaira || 0)}</strong></p>
+                    <p className="text-slate-300">Deposit still held: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.cautionHeldNaira || 0)}</strong></p>
+                    <p className="text-slate-300">Seller receivable (held): <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.landlordReceivableNaira || 0)}</strong></p>
                     <p className="text-slate-500">Successful {apiMgmt?.flutterwaveStats?.successfulCount ?? 0} · Refunded {apiMgmt?.flutterwaveStats?.refundedCount ?? 0} · Pending {apiMgmt?.flutterwaveStats?.pendingCount ?? 0}</p>
                   </div>
                 </div>
@@ -4066,7 +4066,7 @@ export default function StarPowerView({
                         </p>
                         {t.breakdown && (
                           <p className="text-[11px] text-slate-500 leading-relaxed">
-                            Rent {formatNaira(t.breakdown.annualRent || 0)} · Caution {formatNaira(t.breakdown.cautionFee || 0)} · Stamp duty {formatNaira(t.breakdown.stampDuty || 0)} · Member service {formatNaira(t.breakdown.memberServiceFee || 0)} · Agreement {formatNaira(t.breakdown.agreementFee || 0)} · Mapstar success {formatNaira(t.breakdown.successFee || 0)} · Landlord receives {formatNaira(t.breakdown.totalLandlordReceives || 0)}
+                            Price {formatNaira(t.breakdown.annualRent || 0)} · Deposit {formatNaira(t.breakdown.cautionFee || 0)} · Stamp duty {formatNaira(t.breakdown.stampDuty || 0)} · Member service {formatNaira(t.breakdown.memberServiceFee || 0)} · Agreement {formatNaira(t.breakdown.agreementFee || 0)} · Mapstar success {formatNaira(t.breakdown.successFee || 0)} · Seller receives {formatNaira(t.breakdown.totalLandlordReceives || 0)}
                             {t.breakdown.providerFees?.appFee != null && <> · Flutterwave fee {formatNaira(t.breakdown.providerFees.appFee)}</>}
                             {t.providerTransactionId && <> · FW tx {t.providerTransactionId}</>}
                           </p>
@@ -4152,7 +4152,7 @@ export default function StarPowerView({
                     <p className="text-slate-300">Applications: <strong className="text-white">{verifications.length}</strong> · Pending: <strong className="text-white">{verifications.filter((v: any) => v.status === 'PENDING').length}</strong></p>
                   </div>
                   <Button size="sm" variant="outline" className="border-slate-700 text-xs text-slate-200 cursor-pointer" onClick={() => setActiveTab('verifications')}>
-                    Open Applications to List Properties
+                    Open Applications to Sell
                   </Button>
                 </div>
               )}
@@ -4573,7 +4573,7 @@ export default function StarPowerView({
             </DialogTitle>
             <DialogDescription className="text-center text-xs text-slate-400 mt-1.5 leading-relaxed">
               This will purge all listings and associated property records from the Supabase database.
-              You can re-populate verified lodges at any time using the <strong>Seed Data</strong> button.
+              You can re-populate verified listings at any time using the <strong>Seed Data</strong> button.
             </DialogDescription>
           </DialogHeader>
 
@@ -4613,7 +4613,7 @@ export default function StarPowerView({
               Wipe Database Clean?
             </DialogTitle>
             <DialogDescription className="text-center text-xs text-slate-400 mt-1.5 leading-relaxed">
-              This will permanently delete ALL property listings and ALL users (except the master administrator) directly from Supabase PostgreSQL. This cannot be undone.
+              This will permanently delete ALL listings and ALL users (except the master administrator) directly from Supabase PostgreSQL. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
 
@@ -4791,7 +4791,7 @@ export default function StarPowerView({
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {[
                       'Commercial spamming',
-                      'Fake lodge scam attempt',
+                      'Fake listing scam attempt',
                       'Harassment in community groups',
                       'Violating platform safety rules',
                     ].map((reason) => (

@@ -982,7 +982,7 @@ export default function GroupInfoPanel({
                               value={labelValue}
                               maxLength={24}
                               onChange={(e) => setLabelValue(e.target.value)}
-                              placeholder="e.g. Treasurer, Landlord, Block A…"
+                              placeholder="e.g. Treasurer, Coordinator, Block A…"
                               className="flex-1 h-8 rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] px-2.5 text-[11px] outline-none focus:border-[#3B6FE0]"
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') saveLabel(m.userId)

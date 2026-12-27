@@ -225,9 +225,9 @@ export async function createStandardCheckout(
     payment_options: 'card,banktransfer,ussd,account,mobilemoney',
     customer,
     customizations: {
-      title: 'Mapstar Tenancy Escrow',
+      title: 'Mapstar Secure Escrow',
       description:
-        input.description || 'Secure tenancy escrow: rent, caution, stamp duty and Mapstar fees',
+        input.description || 'Secure escrow payment held until handover is confirmed',
     },
   }
   if (input.meta) {

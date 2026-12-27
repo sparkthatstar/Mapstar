@@ -117,7 +117,7 @@ export default function SavedListingsSheet({
     const typeLabel = isCar
       ? `${listing.details?.year || ''} ${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'
       : cat === 'REAL_ESTATE'
-        ? PROPERTY_TYPE_LABELS[listing.propertyType] || 'House'
+        ? PROPERTY_TYPE_LABELS[listing.propertyType] || 'Property'
         : listing.details?.subcategory || getCategoryMeta(cat).shortLabel
 
     return (
@@ -344,7 +344,7 @@ export default function SavedListingsSheet({
                   )}
                 </SheetTitle>
                 <SheetDescription className="text-xs text-[#2E4A68] dark:text-[#7F9CC4]">
-                  Your bookmarked houses, vehicles &amp; marketplace items
+                  Your bookmarked listings, vehicles &amp; marketplace items
                 </SheetDescription>
               </div>
             </div>
@@ -373,14 +373,14 @@ export default function SavedListingsSheet({
                 No saved listings yet
               </h4>
               <p className="text-xs text-[#2E4A68] dark:text-[#7F9CC4] leading-relaxed">
-                When browsing houses or vehicles, tap the <strong className="text-[#2A54BF] dark:text-[#6E9BF8]">&apos;Save&apos;</strong> button to keep listings here for quick comparison and easy inspection booking.
+                When browsing listings or vehicles, tap the <strong className="text-[#2A54BF] dark:text-[#6E9BF8]">&apos;Save&apos;</strong> button to keep listings here for quick comparison and easy contact.
               </p>
             </div>
           ) : (
             <div className="space-y-6 pb-8">
               {houseEntries.length > 0 && (
                 <section>
-                  <SectionHeader icon={Building2} label="Houses" count={houseEntries.length} />
+                  <SectionHeader icon={Building2} label="Properties" count={houseEntries.length} />
                   <div className="space-y-3 pt-2">
                     {houseEntries.map(renderEntry)}
                   </div>

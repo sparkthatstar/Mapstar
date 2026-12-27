@@ -57,7 +57,7 @@ export default function FestiveMapstarBrand({ onClick }: FestiveMapstarBrandProp
         </div>
 
         <p className="text-[11px] text-[#2E4A68] dark:text-[#7F9CC4] font-medium tracking-tight leading-tight">
-          Properties, Vehicles, Auctions &amp; Marketplace
+          Buy, Sell &amp; Discover on Mapstar
         </p>
       </div>
     </div>

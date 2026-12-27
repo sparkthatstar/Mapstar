@@ -106,7 +106,7 @@ export default function BottomNavigation({
                   }
                 }}
                 className="relative flex flex-col items-center justify-center -mt-3.5 group cursor-pointer px-1 sm:px-1.5 focus:outline-none"
-                title="Post a new listing, vehicle, auction, or property"
+                title="Post a new listing on Mapstar"
               >
                 {/* Outer Champagne Gold Glow / Aura */}
                 <div
