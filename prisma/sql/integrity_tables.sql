@@ -2,6 +2,11 @@
 ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "phoneVerifiedAt" TIMESTAMP(3);
 ALTER TABLE "Review" ADD COLUMN IF NOT EXISTS "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;
 ALTER TABLE "Listing" ADD COLUMN IF NOT EXISTS "lastRenewedAt" TIMESTAMP(3);
+-- Prisma INSERTs include every scalar column, so User columns added to the
+-- schema without a migration fail user.create() (signup) with P2022 even
+-- when the app never writes them directly.
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "canSellCars" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "starCredits" INTEGER NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS "DealAttribution" (
   "id" TEXT NOT NULL,
