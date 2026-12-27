@@ -246,6 +246,7 @@ export async function getUserSession(): Promise<AuthedUser | null> {
           avatarUrl: true,
           createdAt: true,
           updatedAt: true,
+          agent: { select: { approvalStatus: true } },
         },
       })
       if (!dbUser) {
@@ -273,6 +274,7 @@ export async function getUserSession(): Promise<AuthedUser | null> {
         bvnVerified: !!dbUser.bvnVerified,
         emailVerified: (dbUser as any).emailVerified !== false,
         avatarUrl: dbUser.avatarUrl,
+        agentApprovalStatus: ((dbUser as any).agent?.approvalStatus as any) || null,
         createdAt: dbUser.createdAt.toISOString(),
         updatedAt: dbUser.updatedAt.toISOString(),
       }

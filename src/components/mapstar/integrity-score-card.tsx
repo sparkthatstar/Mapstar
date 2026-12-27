@@ -114,7 +114,33 @@ export default function IntegrityScoreCard({
     }
   }, [userId, initialData])
 
-  if (!data) return null
+  if (!data) {
+    // Render the card structure immediately with shimmer placeholders
+    // while the score computes, instead of popping in all at once.
+    return (
+      <div
+        aria-busy="true"
+        className={`rounded-2xl border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF]/80 dark:bg-[#080F1C]/80 ${
+          compact ? 'p-3' : 'p-4'
+        } space-y-2.5`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="h-7 w-7 rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse shrink-0" />
+            <div className="min-w-0 space-y-1.5">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0F1B2D] dark:text-[#EAF2FF] truncate">
+                Mapstar Integrity Score
+              </div>
+              <div className="h-2.5 w-36 max-w-full rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+            </div>
+          </div>
+          <div className="h-7 w-12 rounded bg-slate-200 dark:bg-slate-700 animate-pulse shrink-0" />
+        </div>
+        <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-700 animate-pulse" />
+        <div className="h-2.5 w-52 max-w-full rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+      </div>
+    )
+  }
 
   const meta = BAND_META[data.band] || BAND_META.NEW_BASELINE
   const pct = Math.max(0, Math.min(100, ((data.mis - 200) / 800) * 100))

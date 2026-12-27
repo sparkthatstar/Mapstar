@@ -217,12 +217,9 @@ export async function sendEmail({
           auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
           requireTLS: smtpRequireTls(cfg.secure),
           tls: { rejectUnauthorized },
-          // Keep each attempt short so the whole fallback chain fits inside
-          // a serverless function time budget; a hanging primary must not
-          // starve the fallback transports.
-          connectionTimeout: 8000,
-          greetingTimeout: 8000,
-          socketTimeout: 15000,
+          connectionTimeout: 15000,
+          greetingTimeout: 10000,
+          socketTimeout: 20000,
         })
 
         const info = await transporter.sendMail({
@@ -233,7 +230,9 @@ export async function sendEmail({
           html: safeHtml,
           replyTo: cleanReplyTo,
         })
-        await transporter.close().catch(() => {})
+        try {
+          transporter.close()
+        } catch {}
 
         return {
           success: true,

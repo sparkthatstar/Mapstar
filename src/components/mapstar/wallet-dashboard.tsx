@@ -38,6 +38,7 @@ export default function WalletDashboard({
   const [starCredits, setStarCredits] = useState(0)
   const [starCreditsCost, setStarCreditsCost] = useState(500)
   const [withdrawals, setWithdrawals] = useState<any[]>([])
+  const [loadingWallet, setLoadingWallet] = useState(true)
   const [showBalance, setShowBalance] = useState(true)
 
   const [withdrawOpen, setWithdrawOpen] = useState(false)
@@ -69,6 +70,7 @@ export default function WalletDashboard({
         const cached = walletCache.get(scope)
         if (cached && Date.now() - cached.at < WALLET_CACHE_TTL_MS) {
           applyWalletData(cached.data)
+          setLoadingWallet(false)
           return
         }
       }
@@ -81,7 +83,9 @@ export default function WalletDashboard({
           walletCache.set(scope, { at: Date.now(), data })
           applyWalletData(data)
         }
-      } catch {}
+      } catch {} finally {
+        setLoadingWallet(false)
+      }
     },
     [scope, applyWalletData]
   )
@@ -145,7 +149,13 @@ export default function WalletDashboard({
             </button>
           </div>
           <div className="text-3xl font-black text-[#0F1B2D] dark:text-white mt-1 tracking-tight">
-            {showBalance ? `₦${totalBalanceNaira.toLocaleString()}` : '₦••••••'}
+            {loadingWallet ? (
+              <span className="block h-9 w-44 max-w-full rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse" />
+            ) : showBalance ? (
+              `₦${totalBalanceNaira.toLocaleString()}`
+            ) : (
+              '₦••••••'
+            )}
           </div>
         </div>
 
@@ -156,7 +166,11 @@ export default function WalletDashboard({
                 <Sparkles className="h-3 w-3" /> Star Credits
               </div>
               <div className="text-sm font-extrabold text-amber-900 dark:text-amber-200">
-                {starCredits.toLocaleString()} pts
+                {loadingWallet ? (
+                  <span className="block h-4 w-14 rounded bg-amber-200/70 dark:bg-amber-800/60 animate-pulse" />
+                ) : (
+                  `${starCredits.toLocaleString()} pts`
+                )}
               </div>
             </div>
           )}
@@ -173,7 +187,18 @@ export default function WalletDashboard({
 
       {/* Sub-Wallets Breakdown across Financial APIs */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        {subWallets.map((w) => (
+        {loadingWallet && subWallets.length === 0
+          ? Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="p-3 rounded-2xl bg-[#F6F9FF] dark:bg-[#0F172A] border border-[#DCE7F7]/80 dark:border-slate-800 space-y-2"
+              >
+                <div className="h-3 w-16 rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+                <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+                <div className="h-2.5 w-12 rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+              </div>
+            ))
+          : subWallets.map((w) => (
           <div
             key={w.provider}
             className="p-3 rounded-2xl bg-[#F6F9FF] dark:bg-[#0F172A] border border-[#DCE7F7]/80 dark:border-slate-800 space-y-1"
