@@ -12,9 +12,6 @@ import {
   Camera,
   Minimize2,
   Maximize2,
-  AudioLines,
-  Download,
-  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ringbackPlayer, incomingRingPlayer, primeAudioContext } from '@/lib/notifications'
@@ -174,20 +171,6 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user')
   const [incomingCallData, setIncomingCallData] = useState<any>(null)
 
-  // Optional call summarization (records the call locally; summary shown when stopped/ended)
-  const [callRecording, setCallRecording] = useState<boolean>(false)
-  const [recordingStarting, setRecordingStarting] = useState<boolean>(false)
-  const [callSummary, setCallSummary] = useState<{
-    peerName: string
-    peerRole: string
-    kind: 'voice' | 'video'
-    duration: number
-    startedAt: string
-    endedAt: string
-    recordingUrl: string | null
-    recordingSize: number
-  } | null>(null)
-
   const peerConnRef = useRef<RTCPeerConnection | null>(null)
   const callIdRef = useRef<string | null>(null)
   const localStreamRef = useRef<MediaStream | null>(null)
@@ -196,14 +179,6 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
   const remoteStreamRef = useRef<MediaStream | null>(null)
   const callRoleRef = useRef<'caller' | 'callee'>('caller')
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
-  const recordingStreamRef = useRef<MediaStream | null>(null)
-  const recordingAudioCtxRef = useRef<AudioContext | null>(null)
-  const recordingSourcesRef = useRef<AudioNode[]>([])
-  const recordingChunksRef = useRef<Blob[]>([])
-  const recordingStartedAtRef = useRef<number>(0)
-  const recordingKeepSummaryRef = useRef<boolean>(true)
-  const recordingStopRequestedRef = useRef<boolean>(false)
   const restartAttemptsRef = useRef<number>(0)
   const timerRef = useRef<any>(null)
   const pollTimerRef = useRef<any>(null)
@@ -267,38 +242,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const [outgoingRinging, setOutgoingRinging] = useState(false)
   const turnUsageRef = useRef({ sent: 0, received: 0 })
 
-  const teardownRecordingAudio = useCallback(() => {
-    recordingSourcesRef.current.forEach((source) => {
-      try { source.disconnect() } catch {}
-    })
-    recordingSourcesRef.current = []
-    const ctx = recordingAudioCtxRef.current
-    recordingAudioCtxRef.current = null
-    if (ctx) {
-      try { ctx.close() } catch {}
-    }
-    recordingStreamRef.current = null
-  }, [])
-
-  const stopCallRecording = useCallback((keepSummary = true) => {
-    const recorder = mediaRecorderRef.current
-    if (!recorder || recorder.state === 'inactive' || recordingStopRequestedRef.current) return
-    recordingStopRequestedRef.current = true
-    recordingKeepSummaryRef.current = keepSummary
-    try {
-      recorder.stop()
-    } catch {
-      mediaRecorderRef.current = null
-      recordingChunksRef.current = []
-      recordingStopRequestedRef.current = false
-      setCallRecording(false)
-      setRecordingStarting(false)
-      teardownRecordingAudio()
-    }
-  }, [teardownRecordingAudio])
-
   const cleanupCall = useCallback(() => {
-    stopCallRecording(false)
     ringbackPlayer.stop()
     incomingRingPlayer.stop()
     setIsMinimized(false)
@@ -358,7 +302,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     lastSignalTimestampRef.current = 0
     turnUsageRef.current = { sent: 0, received: 0 }
     restartAttemptsRef.current = 0
-  }, [stopCallRecording])
+  }, [])
 
   // Relayed-bandwidth reporting: delta of getStats relay-pair bytes since
   // the last report, so Star Power can track TURN usage against checkpoints.
@@ -426,9 +370,6 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       if (isEndingRef.current) return
       isEndingRef.current = true
 
-      // Finish an active call summarization recording before the call is torn down
-      stopCallRecording(true)
-
       await reportTurnUsage().catch(() => {})
       setCallState('ENDED')
       cleanupCall()
@@ -463,7 +404,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         onCallClosed()
       }, 1500)
     },
-    [callId, user, stopCallRecording, cleanupCall, onCallClosed]
+    [callId, user, cleanupCall, onCallClosed]
   )
 
   // Give ICE up to 45 seconds to connect before surfacing a real error instead
@@ -1784,155 +1725,6 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     }
   }
 
-  // --------------------------------------------------------------------------
-  // Call Summarization: mix local mic + remote call audio into a local recording
-  // --------------------------------------------------------------------------
-  const startCallRecording = async () => {
-    if (callStateRef.current !== 'CONNECTED') {
-      toast.info('Call summarization is available once the call connects.')
-      return
-    }
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') return
-    if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
-      toast.error('Call summarization is not supported on this device.')
-      return
-    }
-
-    setRecordingStarting(true)
-    try {
-      const audioEl = remoteAudioRef.current
-      const remoteStream =
-        audioEl?.srcObject instanceof MediaStream ? audioEl.srcObject : null
-      const localStream = localStreamRef.current
-      const localAudioTracks = localStream
-        ? localStream.getAudioTracks().filter((track) => track.readyState === 'live')
-        : []
-      if (!remoteStream && localAudioTracks.length === 0) {
-        throw new Error('No active call audio to record.')
-      }
-
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
-      if (!AudioCtx) throw new Error('Audio mixing is not supported on this browser.')
-      const ctx: AudioContext = new AudioCtx()
-      recordingAudioCtxRef.current = ctx
-      if (ctx.state === 'suspended') {
-        await ctx.resume().catch(() => {})
-      }
-      const destination = ctx.createMediaStreamDestination()
-      const sources: AudioNode[] = []
-      recordingSourcesRef.current = sources
-
-      if (remoteStream) {
-        try {
-          const remoteSource = ctx.createMediaStreamSource(remoteStream)
-          remoteSource.connect(destination)
-          sources.push(remoteSource)
-        } catch (err) {
-          console.warn('[Call summary] Could not tap remote audio', err)
-        }
-      }
-      if (localAudioTracks.length > 0) {
-        try {
-          const localSource = ctx.createMediaStreamSource(new MediaStream(localAudioTracks))
-          localSource.connect(destination)
-          sources.push(localSource)
-        } catch (err) {
-          console.warn('[Call summary] Could not tap local mic', err)
-        }
-      }
-      if (destination.stream.getAudioTracks().length === 0) {
-        throw new Error('No audio track available to record.')
-      }
-
-      const mimeCandidates = [
-        'audio/webm;codecs=opus',
-        'audio/webm',
-        'audio/mp4',
-        'audio/ogg;codecs=opus',
-      ]
-      const mimeType = mimeCandidates.find((candidate) =>
-        typeof MediaRecorder.isTypeSupported === 'function'
-          ? MediaRecorder.isTypeSupported(candidate)
-          : false
-      )
-      const recorder = new MediaRecorder(destination.stream, mimeType ? { mimeType } : undefined)
-      const summaryPeerName = peerName || 'Mapstar call'
-      const summaryPeerRole = peerRole || 'MEMBER'
-      const summaryKind: 'voice' | 'video' = isVideoCall ? 'video' : 'voice'
-
-      recordingChunksRef.current = []
-      recordingStartedAtRef.current = Date.now()
-      recordingKeepSummaryRef.current = true
-      recordingStopRequestedRef.current = false
-
-      recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          recordingChunksRef.current.push(event.data)
-        }
-      }
-      recorder.onerror = () => {
-        toast.error('Call summarization stopped unexpectedly.')
-      }
-      recorder.onstop = () => {
-        const keepSummary = recordingKeepSummaryRef.current
-        const endedAtMs = Date.now()
-        const startedAtMs = recordingStartedAtRef.current || endedAtMs
-        const elapsedSeconds = Math.max(1, Math.round((endedAtMs - startedAtMs) / 1000))
-        const chunks = recordingChunksRef.current
-        recordingChunksRef.current = []
-        recordingStopRequestedRef.current = false
-        mediaRecorderRef.current = null
-        teardownRecordingAudio()
-        setCallRecording(false)
-        setRecordingStarting(false)
-        if (!keepSummary) return
-
-        let recordingUrl: string | null = null
-        let recordingSize = 0
-        if (chunks.length > 0) {
-          const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' })
-          recordingSize = blob.size
-          if (blob.size > 0) {
-            recordingUrl = URL.createObjectURL(blob)
-          }
-        }
-        setCallSummary({
-          peerName: summaryPeerName,
-          peerRole: summaryPeerRole,
-          kind: summaryKind,
-          duration: Math.max(durationRef.current, elapsedSeconds),
-          startedAt: new Date(startedAtMs).toISOString(),
-          endedAt: new Date(endedAtMs).toISOString(),
-          recordingUrl,
-          recordingSize,
-        })
-        toast.success('Call summary ready')
-      }
-
-      recordingStreamRef.current = destination.stream
-      recorder.start(1000)
-      mediaRecorderRef.current = recorder
-      setCallRecording(true)
-      setRecordingStarting(false)
-      toast.success('Call summarization turned on')
-    } catch (err: any) {
-      teardownRecordingAudio()
-      recordingChunksRef.current = []
-      setCallRecording(false)
-      setRecordingStarting(false)
-      toast.error(err?.message || 'Could not start call summarization.')
-    }
-  }
-
-  const dismissCallSummary = () => {
-    setCallSummary((prev) => {
-      if (prev?.recordingUrl) {
-        try { URL.revokeObjectURL(prev.recordingUrl) } catch {}
-      }
-      return null
-    })
-  }
-
   // Format MM:SS
   const formatDuration = (secs: number) => {
     const m = Math.floor(secs / 60)
@@ -1993,44 +1785,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
           </div>
         )}
 
-        {/* Top: Call Summarization banner, minimize, caller info & timer */}
+        {/* Top: minimize button, caller info & timer */}
         <div className="relative z-10 w-full flex flex-col items-center pt-[max(env(safe-area-inset-top),0.75rem)] px-3 sm:px-5 gap-3">
-          <div className="w-full max-w-md flex items-start gap-2">
-            <div className="flex-1 min-w-0 rounded-[22px] bg-[#111B21]/95 border border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.45)] px-3.5 py-2.5 flex items-center gap-2.5 sm:gap-3">
-              <div className="h-10 w-10 shrink-0 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#7C5CFF] to-[#E85D9A] flex items-center justify-center shadow-lg">
-                <AudioLines className="h-5 w-5 text-white" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] sm:text-sm font-bold leading-tight text-white truncate">
-                  Call Summarization
-                </p>
-                <p className="text-[11px] sm:text-xs text-white/55 truncate mt-0.5">
-                  {callRecording
-                    ? 'Recording and summarizing…'
-                    : recordingStarting
-                      ? 'Starting recording…'
-                      : 'Record and summarize'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (callRecording) {
-                    stopCallRecording(true)
-                  } else {
-                    startCallRecording()
-                  }
-                }}
-                disabled={recordingStarting || callState !== 'CONNECTED'}
-                className={`shrink-0 h-8 px-3.5 rounded-full text-[11px] sm:text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 ${
-                  callRecording
-                    ? 'bg-rose-500 hover:bg-rose-400 text-white'
-                    : 'bg-[#2A3942] hover:bg-[#33454f] text-white'
-                }`}
-              >
-                {recordingStarting ? 'Starting…' : callRecording ? 'Turn Off' : 'Turn On'}
-              </button>
-            </div>
+          <div className="w-full max-w-md flex items-center justify-end">
             <button
               type="button"
               onClick={() => setIsMinimized(true)}
@@ -2314,81 +2071,6 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               className="h-9 w-9 shrink-0 rounded-full bg-white/10 border border-white/15 text-white flex items-center justify-center active:scale-95 transition"
             >
               <Maximize2 className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
-      {callSummary && (
-        <div className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-[28px] bg-[#111B21] border border-white/10 p-5 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
-            <div className="flex items-start gap-3">
-              <div className="h-11 w-11 shrink-0 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#7C5CFF] to-[#E85D9A] flex items-center justify-center shadow-lg">
-                <AudioLines className="h-5 w-5 text-white" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-bold text-white">Call Summary</h3>
-                <p className="text-xs text-white/55 mt-0.5">
-                  {callSummary.kind === 'video' ? 'Video call' : 'Voice call'} with {callSummary.peerName}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={dismissCallSummary}
-                aria-label="Close call summary"
-                title="Close"
-                className="h-8 w-8 shrink-0 rounded-full bg-white/10 hover:bg-white/15 text-white flex items-center justify-center transition active:scale-95"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-2xl bg-[#1F2C34] border border-white/5 divide-y divide-white/5 text-sm">
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span className="text-white/55 text-xs">Participant</span>
-                <span className="font-semibold truncate">{callSummary.peerName}</span>
-              </div>
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span className="text-white/55 text-xs">Duration</span>
-                <span className="font-semibold">{formatDuration(callSummary.duration)}</span>
-              </div>
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span className="text-white/55 text-xs">Started</span>
-                <span className="font-semibold text-right text-xs">
-                  {new Date(callSummary.startedAt).toLocaleString()}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <span className="text-white/55 text-xs">Recording</span>
-                <span className="font-semibold text-xs text-emerald-300">
-                  {callSummary.recordingUrl ? 'Saved on this device' : 'Unavailable'}
-                </span>
-              </div>
-            </div>
-
-            {callSummary.recordingUrl && (
-              <div className="mt-4 space-y-2.5">
-                <audio
-                  controls
-                  src={callSummary.recordingUrl}
-                  className="w-full h-10 rounded-xl"
-                />
-                <a
-                  href={callSummary.recordingUrl}
-                  download="mapstar-call-recording.webm"
-                  className="h-10 w-full rounded-xl bg-[#1F2C34] hover:bg-[#2A3942] text-white text-xs font-bold flex items-center justify-center gap-2 transition active:scale-[0.99]"
-                >
-                  <Download className="h-4 w-4" />
-                  Download recording
-                </a>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={dismissCallSummary}
-              className="mt-4 h-11 w-full rounded-2xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-sm font-bold transition active:scale-[0.99]"
-            >
-              Done
             </button>
           </div>
         </div>
