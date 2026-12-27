@@ -2854,18 +2854,18 @@ export default function ChatView({
 
           {/* World Square Featured Card, pinned above scrollable list */}
           {(chatFilter === 'all' || chatFilter === 'groups') && (
-            <div className="px-3 pb-2.5 shrink-0 relative z-10">
+            <div className="px-3 pb-1.5 shrink-0 relative z-10">
               <div
                 onClick={openWorldChat}
-                className={`relative overflow-hidden rounded-[22px] px-3.5 py-3 cursor-pointer transition-all flex items-center gap-3 border border-l-[4px] border-l-[#D4AF37] shadow-[0_6px_20px_-6px_rgba(15,27,45,0.14)] ${
+                className={`relative overflow-hidden rounded-[18px] px-3 py-1.5 cursor-pointer transition-all flex items-center gap-2.5 border border-l-[4px] border-l-[#D4AF37] shadow-[0_4px_14px_-6px_rgba(15,27,45,0.14)] ${
                   activeChatOpen && activeTab === 'world'
                     ? 'bg-gradient-to-r from-[#FDFBF2] via-[#F5F8FF] to-[#E6EFFD] border-[#D4AF37]'
-                    : 'bg-gradient-to-r from-white via-[#F5F9FF] to-[#E7EFFD] border-white/90 hover:shadow-[0_10px_24px_-6px_rgba(15,27,45,0.18)]'
+                    : 'bg-gradient-to-r from-white via-[#F5F9FF] to-[#E7EFFD] border-white/90 hover:shadow-[0_8px_18px_-6px_rgba(15,27,45,0.18)]'
                 }`}
               >
                 {/* 3D Blue Globe with Gold Orbital Ring */}
-                <div className="relative h-12 w-12 shrink-0 flex items-center justify-center">
-                  <svg viewBox="0 0 64 64" className="h-12 w-12 drop-shadow-sm" aria-hidden="true">
+                <div className="relative h-8 w-8 shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 64 64" className="h-8 w-8 drop-shadow-sm" aria-hidden="true">
                     <defs>
                       <radialGradient id="wsGlobe" cx="35%" cy="30%" r="70%">
                         <stop offset="0%" stopColor="#60A5FA" />
@@ -2886,19 +2886,19 @@ export default function ChatView({
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[15px] font-extrabold text-[#0F1B2D] truncate">World Square</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[14px] font-extrabold text-[#0F1B2D] truncate">World Square</span>
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-[#E8F0FE] text-[#1044B2] text-[9.5px] font-bold shrink-0">
+                        <Users className="h-2.5 w-2.5" />
+                        <span>World Chat</span>
+                      </span>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded-full">Live</span>
-                      <ChevronRight className="h-4 w-4 text-[#1044B2]" />
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/90 px-1.5 py-0.2 rounded-full">Live</span>
+                      <ChevronRight className="h-3.5 w-3.5 text-[#1044B2]" />
                     </div>
                   </div>
-                  <div className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E8F0FE] text-[#1044B2] text-[10px] font-bold">
-                    <Users className="h-3 w-3" />
-                    <span>World Chat</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-[#1D4ED8] mt-1 font-medium min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#1D4ED8] mt-0.5 font-medium min-w-0">
                     <Radio className="h-3 w-3 text-emerald-600 animate-pulse shrink-0" />
                     <span className="truncate">{worldPreviewText}</span>
                   </div>
