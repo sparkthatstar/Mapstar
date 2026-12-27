@@ -56,6 +56,7 @@ interface MeViewProps {
   onLogout: () => void
   onOpenListProperty?: () => void
   onUserUpdated?: (updatedUser: AuthedUser) => void
+  onOpenListingDetail?: (listingId: string) => void
 }
 
 function paymentStatusLabel(status: string): string {
@@ -120,6 +121,7 @@ export default function MeView({
   onOpenAuth,
   onLogout,
   onUserUpdated,
+  onOpenListingDetail,
 }: MeViewProps) {
   // 1. Help & Support state (Simplified & effective, embedded under Me)
   const [showComplaintForm, setShowComplaintForm] = useState(false)
@@ -1192,29 +1194,34 @@ export default function MeView({
               {myListings.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200/80 dark:border-slate-800"
+                  className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200/80 dark:border-slate-800 space-y-2.5"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onOpenListingDetail?.(item.id)}
+                    title="View listing"
+                    className="block w-full text-left cursor-pointer"
+                  >
+                    <div className="flex items-start gap-1.5">
                       {item.category === 'CARS' ? (
-                        <Car className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <Car className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
                       ) : (
-                        <Building className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0" />
+                        <Building className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0 mt-0.5" />
                       )}
-                      <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                      <p className="text-[13px] leading-snug font-semibold text-slate-900 dark:text-white break-words">
                         {item.title}
                       </p>
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 break-words">
                       {item.city}{item.state ? `, ${item.state}` : ''} · ₦{Number(item.price || item.annualRent || 0).toLocaleString()}
                     </p>
                     {item.lastRenewedAt && (
-                      <p className="text-[10px] text-emerald-700 dark:text-emerald-400 truncate mt-0.5">
+                      <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-0.5 break-words">
                         Last renewed: {new Date(item.lastRenewedAt).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       </p>
                     )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 dark:border-slate-800 pt-2.5">
                     <Button
                       type="button"
                       size="sm"
@@ -1314,7 +1321,7 @@ export default function MeView({
                   deal.category === 'CARS'
                     ? 'Vehicle'
                     : deal.category === 'REAL_ESTATE'
-                      ? 'Property'
+                      ? 'House'
                       : 'Marketplace Item'
                 return (
                   <div

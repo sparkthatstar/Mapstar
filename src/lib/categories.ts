@@ -32,10 +32,10 @@ export const LISTING_CATEGORIES: ListingCategoryType[] = [
 export const MARKETPLACE_CATEGORIES: Record<ListingCategoryType, CategoryMeta> = {
   REAL_ESTATE: {
     id: 'REAL_ESTATE',
-    label: 'Property & Real Estate',
-    shortLabel: 'Property',
-    singularLabel: 'property',
-    pluralLabel: 'properties',
+    label: 'Houses',
+    shortLabel: 'Houses',
+    singularLabel: 'house',
+    pluralLabel: 'houses',
     description: 'Homes, land, apartments & commercial spaces',
     priceLabel: 'asking price',
     requiresAgentApproval: true,

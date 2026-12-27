@@ -925,7 +925,7 @@ export default function Home() {
   const [dragOffset, setDragOffset] = useState<number>(0)
   const [isDragging, setIsDragging] = useState<boolean>(false)
   // Slide tracking scoped to the category pill row only (see Category row JSX).
-  const categoryTouchRef = useRef<{ x: number; y: number; time: number } | null>(null)
+  
 
   function handleTouchStart(e: React.TouchEvent) {
     // Strictly disable swiping between tabs when user is inside Star Power
@@ -1035,44 +1035,6 @@ export default function Home() {
           handleTabChange(swipeableTabs[currentIndex - 1])
         }
       }
-    }
-  }
-
-  // Sliding across the category pills switches category and overrides tab
-  // swiping — but only for touches that start on the category row. Swipes
-  // anywhere else behave normally (tab carousel / vertical scroll).
-  function handleCategoryTouchStart(e: React.TouchEvent) {
-    e.stopPropagation()
-    if (e.touches.length !== 1) return
-    categoryTouchRef.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
-      time: Date.now(),
-    }
-  }
-
-  function handleCategoryTouchEnd(e: React.TouchEvent) {
-    e.stopPropagation()
-    const start = categoryTouchRef.current
-    categoryTouchRef.current = null
-    if (!start) return
-    const endX = e.changedTouches?.[0]?.clientX
-    const endY = e.changedTouches?.[0]?.clientY
-    if (endX === undefined || endY === undefined) return
-    const deltaX = endX - start.x
-    const deltaY = endY - start.y
-    // Vertical/largely-non-horizontal gestures belong to row scroll/taps.
-    if (Math.abs(deltaY) > Math.abs(deltaX) * 1.15) return
-    const elapsed = Date.now() - start.time
-    const isFlick = elapsed < 320 && Math.abs(deltaX) > 35
-    const isDragPastThreshold = Math.abs(deltaX) > 55
-    if (!isFlick && !isDragPastThreshold) return
-    const browseOrder: MarketplaceBrowseCategory[] = ['ALL', ...LISTING_CATEGORIES]
-    const catIndex = browseOrder.indexOf(activeCategory)
-    if (catIndex === -1) return
-    const nextIndex = deltaX < 0 ? catIndex + 1 : catIndex - 1
-    if (nextIndex >= 0 && nextIndex < browseOrder.length) {
-      setActiveCategory(browseOrder[nextIndex])
     }
   }
 
@@ -1195,6 +1157,7 @@ export default function Home() {
                       setListPropertyOpen(true)
                     }
                   }}
+                  onOpenListingDetail={openListing}
                   onUserUpdated={(updatedUser) => updateUser(updatedUser)}
                 />
               )}
@@ -1345,10 +1308,8 @@ export default function Home() {
                 <div className="flex items-center gap-2 w-full">
                   <div
                     data-no-swipe="true"
-                    onTouchStart={handleCategoryTouchStart}
                     onTouchMove={(e) => e.stopPropagation()}
-                    onTouchEnd={handleCategoryTouchEnd}
-                    className="flex flex-1 items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
+                    className="flex flex-1 items-center gap-2 overflow-x-auto no-scrollbar py-0.5 [touch-action:pan-x_pan-y]"
                   >
                     <button
                       type="button"

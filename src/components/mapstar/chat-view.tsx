@@ -2470,6 +2470,41 @@ export default function ChatView({
       ? `${activeGroup?.category} · Community Group`
       : `${activeBroadcast?.badgeText} · Official Channel`
 
+  if (!user) {
+    return (
+      <div className="h-full overflow-y-auto flex items-center justify-center p-6 bg-[#F8FAFC] dark:bg-[#080F1C]">
+        <div className="auth-card max-w-md w-full bg-white dark:bg-[#0B1322] rounded-3xl p-8 text-center">
+          <div className="mx-auto h-16 w-16 rounded-2xl bg-gradient-to-br from-[#FCF6E2] to-[#F3E2AC] dark:from-[#16233A]/80 dark:to-[#1B2B45] border border-[#E4C35A]/70 dark:border-[#C9A227]/30 flex items-center justify-center mb-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
+            <MessageSquare className="h-8 w-8 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+          </div>
+
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            Log in to use Socials
+          </h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400 mt-2 mb-6 leading-relaxed">
+            Chat with sellers and agents, join groups, and follow community channels on Mapstar.
+          </p>
+
+          <div className="space-y-2.5">
+            <Button
+              className="w-full h-10 bg-[#3B6FE0] dark:bg-[#2E5CCB] hover:bg-[#2A54BF] dark:hover:bg-[#4B7BE5] text-white font-semibold text-xs shadow-md shadow-[#3B6FE0]/25 cursor-pointer"
+              onClick={() => onOpenAuth('login')}
+            >
+              <LogIn className="h-4 w-4 mr-2" /> Log in to Mapstar
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full h-10 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080F1C] text-xs font-semibold cursor-pointer"
+              onClick={() => onOpenAuth('signup')}
+            >
+              Create a free Mapstar account
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="relative h-full flex flex-col bg-gradient-to-br from-[#EEF4FF] via-[#E5EEFD] to-[#F4F8FF] text-[#0F1B2D] overflow-hidden select-none">
       {/* =========================================================================

@@ -117,7 +117,7 @@ export default function SavedListingsSheet({
     const typeLabel = isCar
       ? `${listing.details?.year || ''} ${listing.details?.make || ''} ${listing.details?.model || ''}`.trim() || 'Vehicle'
       : cat === 'REAL_ESTATE'
-        ? PROPERTY_TYPE_LABELS[listing.propertyType] || 'Property'
+        ? PROPERTY_TYPE_LABELS[listing.propertyType] || 'House'
         : listing.details?.subcategory || getCategoryMeta(cat).shortLabel
 
     return (
