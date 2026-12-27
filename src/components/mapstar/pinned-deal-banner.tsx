@@ -54,6 +54,7 @@ export default function PinnedDealBanner({
   const [flwModalOpen, setFlwModalOpen] = useState(false)
   const [flwPaymentLink, setFlwPaymentLink] = useState<string | null>(null)
   const [flwTxRef, setFlwTxRef] = useState<string | null>(null)
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
 
   const loadMatchingDeal = useCallback(async () => {
     if (!currentUserId || !otherUserId) {
@@ -99,7 +100,11 @@ export default function PinnedDealBanner({
 
   const stageNumber = isCompleted ? 3 : isPaid || deal.status === 'INSPECTION_COMPLETED' ? 2 : 1
   const stageLabel =
-    stageNumber === 1 ? '1 · Negotiation' : stageNumber === 2 ? '2 · Purchase' : '3 · Finalised'
+    stageNumber === 1
+      ? 'Negotiation in progress'
+      : stageNumber === 2
+      ? '2 · Purchase'
+      : '3 · Finalised'
 
   async function handleCancelDeal() {
     setBusy(true)
@@ -112,6 +117,7 @@ export default function PinnedDealBanner({
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Could not cancel deal')
       toast.success('Deal cancelled and unpinned.')
+      setCancelConfirmOpen(false)
       setDeal(null)
     } catch (err: any) {
       toast.error(err?.message || 'Failed to cancel deal')
@@ -388,7 +394,7 @@ export default function PinnedDealBanner({
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={handleCancelDeal}
+              onClick={() => setCancelConfirmOpen(true)}
               className="h-7 px-2 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
             >
               <XCircle className="h-3 w-3 mr-1" /> Cancel Deal
@@ -396,6 +402,39 @@ export default function PinnedDealBanner({
           )}
         </div>
       </div>
+
+      {/* Cancel Deal Confirmation Modal */}
+      <Dialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+        <DialogContent className="max-w-sm bg-white dark:bg-[#0B1322] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-rose-600 dark:text-rose-400">
+              Cancel Deal?
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Are you sure you want to cancel this deal for {listingTitle}? The pinned deal will be removed from this chat.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 mt-3">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setCancelConfirmOpen(false)}
+              className="flex-1 h-9 text-xs rounded-xl cursor-pointer"
+            >
+              Keep Deal
+            </Button>
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={handleCancelDeal}
+              className="flex-1 h-9 text-xs bg-rose-600 hover:bg-rose-700 text-white rounded-xl cursor-pointer"
+            >
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Yes, Cancel Deal'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Stage 2: Purchase Payment Options Modal */}
       <Dialog open={purchaseOpen} onOpenChange={setPurchaseOpen}>

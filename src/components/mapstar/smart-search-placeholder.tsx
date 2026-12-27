@@ -12,13 +12,7 @@ import { useEffect, useState } from 'react'
  */
 const EXAMPLES = [
   'Describe what you want...',
-  "Search 'Find a fairly used chair'...",
-  "Search '3-bedroom house in Enugu'...",
-  "Search 'Toyota Camry below \u20A615 million'...",
-  "Search 'Abeg, find me land in Lagos'...",
-  "Search 'A black SUV around me'...",
-  "Search 'Samsung phone under \u20A6300k'...",
-  "Search 'Modern apartment with parking'...",
+  'AI Powered Search',
 ] as const
 
 export default function SmartSearchPlaceholder({ active }: { active: boolean }) {
@@ -42,7 +36,6 @@ export default function SmartSearchPlaceholder({ active }: { active: boolean }) 
 
   const text = EXAMPLES[index]
   const isIntro = index === 0
-  const rest = isIntro ? '' : text.slice(text.indexOf(' ') + 1)
 
   return (
     <span
@@ -51,12 +44,9 @@ export default function SmartSearchPlaceholder({ active }: { active: boolean }) 
     >
       <span key={index} className="smart-placeholder-in truncate text-[14px]">
         {isIntro ? (
-          <span className="text-[#5F7291] dark:text-[#93A7C4]">Describe what you want...</span>
+          <span className="text-[#5F7291] dark:text-[#93A7C4]">{text}</span>
         ) : (
-          <>
-            <span className="font-semibold text-[#A9821A] dark:text-[#E4C35A]">Search</span>{' '}
-            <span className="text-[#2A54BF] dark:text-[#6E9BF8]">{rest}</span>
-          </>
+          <span className="font-semibold text-[#A9821A] dark:text-[#E4C35A]">{text}</span>
         )}
       </span>
     </span>

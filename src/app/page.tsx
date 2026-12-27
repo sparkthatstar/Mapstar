@@ -75,10 +75,24 @@ import { toast } from 'sonner'
 // Heavy tabs and overlays are loaded on demand so the first screen stays light.
 // Previously every tab (chat, profile, settings, admin) was mounted on load,
 // which also started all of their polling loops while the user was on Listings.
-const ChatView = dynamic(() => import('@/components/mapstar/chat-view'), { ssr: false })
-const MeView = dynamic(() => import('@/components/mapstar/me-view'), { ssr: false })
-const StarPowerView = dynamic(() => import('@/components/mapstar/star-power-view'), { ssr: false })
-const SettingsView = dynamic(() => import('@/components/mapstar/settings-view'), { ssr: false })
+import MapstarLoader from '@/components/mapstar/mapstar-loader'
+
+const ChatView = dynamic(() => import('@/components/mapstar/chat-view'), {
+  ssr: false,
+  loading: () => <MapstarLoader label="Loading Socials…" />,
+})
+const MeView = dynamic(() => import('@/components/mapstar/me-view'), {
+  ssr: false,
+  loading: () => <MapstarLoader label="Loading Profile & Wallet…" />,
+})
+const StarPowerView = dynamic(() => import('@/components/mapstar/star-power-view'), {
+  ssr: false,
+  loading: () => <MapstarLoader label="Loading Star Power…" />,
+})
+const SettingsView = dynamic(() => import('@/components/mapstar/settings-view'), {
+  ssr: false,
+  loading: () => <MapstarLoader label="Loading Settings…" />,
+})
 const CallOverlay = dynamic(() => import('@/components/mapstar/call-overlay'), { ssr: false })
 const ListPropertyDialog = dynamic(() => import('@/components/mapstar/list-property-dialog'), { ssr: false })
 const NotificationManager = dynamic(() => import('@/components/mapstar/notification-manager'), { ssr: false })
@@ -86,12 +100,7 @@ const NotificationManager = dynamic(() => import('@/components/mapstar/notificat
 // Interactive Google Maps & Turn-by-Turn Directions Component
 const MapView = dynamic(() => import('@/components/mapstar/map-view'), {
   ssr: false,
-  loading: () => (
-    <div className="h-full w-full flex flex-col items-center justify-center bg-[#F6F9FF] dark:bg-[#0B1220] text-sm text-[#2E4A68] dark:text-[#7F9CC4] gap-2">
-      <div className="h-6 w-6 border-2 border-[#3B6FE0] border-t-transparent rounded-full animate-spin" />
-      <span>Loading Google Maps Navigation…</span>
-    </div>
-  ),
+  loading: () => <MapstarLoader label="Loading Map Navigation…" />,
 })
 
 type ViewMode = 'list' | 'map'
@@ -1505,7 +1514,9 @@ export default function Home() {
                 {/* Scrollable Listings Feed */}
                 <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 pt-2 pb-28 relative">
                   <div className="max-w-4xl mx-auto space-y-4">
-                    {filtered.length === 0 ? (
+                    {!listingsLoaded ? (
+                      <MapstarLoader label="Loading Mapstar listings…" />
+                    ) : filtered.length === 0 ? (
                       <EmptyState
                         onReset={resetFilters}
                         category={activeCategory}

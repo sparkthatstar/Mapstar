@@ -5,6 +5,7 @@ import * as React from 'react'
 interface MapstarAppIconProps {
   className?: string
   size?: number | string
+  compassDuration?: number
   [key: string]: unknown
 }
 
@@ -16,6 +17,7 @@ interface MapstarAppIconProps {
 export function MapstarAppIcon({
   className = 'h-8 w-8',
   size,
+  compassDuration = 12,
   ...props
 }: MapstarAppIconProps) {
   return (
@@ -39,16 +41,21 @@ export function MapstarAppIcon({
       {/* Center dark medallion covering the static arrow + continuously rotating 3D gold arrow */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-[50.2%] top-[48.8%] h-[21.5%] w-[21.5%] -translate-x-1/2 -translate-y-1/2 rounded-full overflow-hidden flex items-center justify-center"
+        className="pointer-events-none absolute left-[50.2%] top-[48.8%] h-[21.5%] w-[21.5%] rounded-full overflow-hidden flex items-center justify-center"
         style={{
+          transform: 'translate3d(-50%, -50%, 0.4px)',
+          transformStyle: 'preserve-3d',
           background: 'radial-gradient(circle at 35% 30%, #071b4a 0%, #020c26 70%, #010718 100%)',
           boxShadow: 'inset 0 0 3px rgba(0, 0, 0, 0.75)',
         }}
       >
         <svg
           viewBox="0 0 100 100"
-          className="h-[94%] w-[94%] animate-[spin_3.6s_linear_infinite]"
-          style={{ filter: 'drop-shadow(0 0 2px rgba(255, 225, 110, 0.75))' }}
+          className="h-[94%] w-[94%]"
+          style={{
+            animation: `spin ${compassDuration}s linear infinite`,
+            filter: 'drop-shadow(0 0 2px rgba(255, 225, 110, 0.75))',
+          }}
         >
           <defs>
             <linearGradient id="msArrowLight" x1="0%" y1="0%" x2="100%" y2="100%">
