@@ -3734,11 +3734,9 @@ export default function ChatView({
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="text-center py-12 text-[15px] text-[#5F7291] space-y-1">
-                    <p className="font-semibold text-[#0F1B2D]">
-                      {activeTab === 'world'
-                        ? 'Welcome to World Square!'
-                        : `Conversation #${currentChannelId} is ready.`}
-                    </p>
+                    {activeTab === 'world' && (
+                      <p className="font-semibold text-[#0F1B2D]">Welcome to World Square!</p>
+                    )}
                     <p>Be the first to post a message or inquiry!</p>
                   </div>
                 ) : (
