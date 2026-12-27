@@ -535,6 +535,7 @@ export default function ChatView({
   const joinedLegacyGroupsCount = groups.filter((g) => g.hasJoined).length
   const totalJoinedGroupsCount = myGroupChats.length + joinedLegacyGroupsCount
   const dmUnreadCount = dms.reduce((sum, d) => sum + (d.unreadCount ?? (d.unread ? 1 : 0)), 0)
+  const groupUnreadCount = myGroupChats.reduce((sum, g) => sum + Number(g.unreadCount || 0), 0)
 
   const handleJoinPublicGroupFromList = async (groupId: string) => {
     if (!user) {
@@ -2832,11 +2833,11 @@ export default function ChatView({
               >
                 <Users className="h-3.5 w-3.5" />
                 <span>Groups</span>
-                {totalJoinedGroupsCount > 0 && (
+                {groupUnreadCount > 0 && (
                   <span className={`text-[11px] px-1.5 py-0.2 rounded-full font-extrabold ${
                     chatFilter === 'groups' ? 'bg-[#D4AF37] text-[#0B1B3B]' : 'bg-[#DBEAFE] text-[#1D4ED8]'
                   }`}>
-                    {totalJoinedGroupsCount}
+                    {groupUnreadCount > 99 ? '99+' : groupUnreadCount}
                   </span>
                 )}
               </button>
