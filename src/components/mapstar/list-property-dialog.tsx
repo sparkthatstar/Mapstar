@@ -442,17 +442,17 @@ export default function ListPropertyDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto p-0 bg-white dark:bg-[#1A120B] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] shadow-2xl z-[9999] transition-colors">
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto p-0 bg-white dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] shadow-2xl z-[9999] transition-colors">
         {/* Banner Header */}
-        <div className="bg-gradient-to-r from-[#4A2810] via-[#5C3317] to-[#2E180A] px-6 py-5 text-white sticky top-0 z-10 border-b border-[#382618]">
+        <div className="bg-gradient-to-r from-[#071636] via-[#0D2352] to-[#16346E] px-6 py-5 text-white sticky top-0 z-10 border-b border-[#D4AF37]/40">
           <div className="flex items-center gap-2 mb-1">
             <div className="h-7 w-7 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center">
-              <Building className="h-4 w-4 text-amber-200" />
+              <Building className="h-4 w-4 text-[#F5D76E]" />
             </div>
             <span className="font-bold tracking-tight text-lg text-white">List on Mapstar</span>
           </div>
           <DialogTitle className="sr-only">List on Mapstar</DialogTitle>
-          <DialogDescription className="text-amber-100/80 text-xs">
+          <DialogDescription className="text-[#DCE7F7]/85 text-xs">
             Sell items, vehicles, or list properties across all 36 Nigerian states &amp; FCT.
           </DialogDescription>
         </div>
@@ -476,18 +476,18 @@ export default function ListPropertyDialog({
               </div>
               <Button
                 onClick={() => onOpenChange(false)}
-                className="w-full h-10 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white text-xs font-bold"
+                className="w-full h-10 bg-[#0F1E3D] hover:bg-[#162B56] dark:bg-[#2E5CCB] dark:hover:bg-[#3B6FE0] border border-[#D4AF37]/60 text-white text-xs font-bold"
               >
                 Go to Profile &apos;Me&apos; to Apply
               </Button>
             </div>
           ) : success ? (
             <div className="py-8 text-center space-y-3">
-              <div className="mx-auto h-12 w-12 rounded-full bg-amber-50 dark:bg-[#2A1810] border border-amber-300 dark:border-[#523018] flex items-center justify-center">
-                <CheckCircle2 className="h-7 w-7 text-[#78350F] dark:text-[#E0904E]" />
+              <div className="mx-auto h-12 w-12 rounded-full bg-[#EAF0FE] dark:bg-[#16233A] border border-[#D4AF37]/60 dark:border-[#D4AF37]/40 flex items-center justify-center">
+                <CheckCircle2 className="h-7 w-7 text-[#3B6FE0] dark:text-[#F5D76E]" />
               </div>
-              <h3 className="text-base font-bold text-[#271810] dark:text-[#FAF6F0]">Listing Published Successfully!</h3>
-              <p className="text-xs text-[#7C6859] dark:text-[#B8A598] max-w-sm mx-auto">
+              <h3 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">Listing Published Successfully!</h3>
+              <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] max-w-sm mx-auto">
                 Your listing is now live on Mapstar for buyers and members to explore.
               </p>
             </div>
@@ -505,7 +505,7 @@ export default function ListPropertyDialog({
                   photos/video once present (with add-more controls always available). */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                  <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] block">
                     1. Photos and Video
                   </Label>
                   <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
@@ -518,7 +518,7 @@ export default function ListPropertyDialog({
                     <div className="flex-1 flex flex-col items-center justify-center text-center py-6">
                       <UploadCloud className="h-10 w-10 text-[#A9821A] dark:text-[#E4C35A] mb-2" />
                       <p className="text-xs font-semibold text-[#3B2314] dark:text-[#FAF6F0]">Upload photos or a video</p>
-                      <p className="text-[11px] text-[#7C6859] dark:text-[#B8A598] mt-1 max-w-xs leading-relaxed">
+                      <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-1 max-w-xs leading-relaxed">
                         At least one photo or one video is required to publish. Use the buttons below — your uploads will appear right here.
                       </p>
                     </div>
@@ -601,7 +601,7 @@ export default function ListPropertyDialog({
                   )}
 
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#78350F] text-white hover:bg-[#854D0E] dark:bg-[#B45309] cursor-pointer shadow-xs">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#0F1E3D] text-white hover:bg-[#162B56] dark:bg-[#2E5CCB] dark:hover:bg-[#3B6FE0] cursor-pointer shadow-xs">
                       {uploadingPhotos ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UploadCloud className="h-3.5 w-3.5" />}
                       <span>{uploadingPhotos ? 'Uploading...' : 'Upload Photos'}</span>
                       <input
@@ -613,8 +613,8 @@ export default function ListPropertyDialog({
                         disabled={uploadingPhotos || uploadingVideo}
                       />
                     </label>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[#E5DAC8] dark:border-[#382618] bg-white dark:bg-[#120C08] text-[#271810] dark:text-[#FAF6F0] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shadow-xs transition">
-                      {uploadingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[#78350F] dark:text-[#E0904E]" /> : <UploadCloud className="h-3.5 w-3.5 text-slate-500" />}
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#101A2B] text-[#0F1B2D] dark:text-[#EAF2FF] hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shadow-xs transition">
+                      {uploadingVideo ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[#3B6FE0] dark:text-[#F5D76E]" /> : <UploadCloud className="h-3.5 w-3.5 text-slate-500" />}
                       <span>{uploadingVideo ? 'Uploading...' : videoUrl ? 'Change Video' : 'Upload Video'}</span>
                       <input
                         type="file"
@@ -624,7 +624,7 @@ export default function ListPropertyDialog({
                         disabled={uploadingPhotos || uploadingVideo}
                       />
                     </label>
-                    <span className="text-[11px] text-[#7C6859] dark:text-[#B8A598] ml-auto">
+                    <span className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] ml-auto">
                       {photos.length} photo{photos.length === 1 ? '' : 's'}{videoUrl ? ' · 1 video' : ''}
                     </span>
                   </div>
@@ -633,7 +633,7 @@ export default function ListPropertyDialog({
 
               {/* CATEGORY SELECTION */}
               <div className="space-y-2">
-                <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] block">
                   2. What would you like to list?
                 </Label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -669,13 +669,13 @@ export default function ListPropertyDialog({
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1">
-                          <div className="flex items-center gap-1.5 font-semibold text-xs text-[#271810] dark:text-[#FAF6F0]">
-                            <Icon className={`h-3.5 w-3.5 ${isSelected ? 'text-[#B08A1E] dark:text-[#E4C35A]' : 'text-[#78350F] dark:text-[#E0904E]'}`} />
+                          <div className="flex items-center gap-1.5 font-semibold text-xs text-[#0F1B2D] dark:text-[#EAF2FF]">
+                            <Icon className={`h-3.5 w-3.5 ${isSelected ? 'text-[#B08A1E] dark:text-[#E4C35A]' : 'text-[#3B6FE0] dark:text-[#F5D76E]'}`} />
                             <span>{meta.shortLabel}</span>
                           </div>
                           {isSelected && <Check className="h-3.5 w-3.5 text-[#B08A1E] dark:text-[#E4C35A]" />}
                         </div>
-                        <span className="text-[10px] text-[#7C6859] dark:text-[#B8A598] leading-tight line-clamp-2">
+                        <span className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] leading-tight line-clamp-2">
                           {catId === 'REAL_ESTATE'
                             ? canPostProperty
                               ? 'Approved Agent · Rentals'
@@ -693,13 +693,13 @@ export default function ListPropertyDialog({
                   <p className="font-bold text-[#78350F] dark:text-amber-300">
                     Property Agent Approval Required
                   </p>
-                  <p className="text-[#7C6859] dark:text-[#B8A598] leading-relaxed">
+                  <p className="text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
                     Only administrator-approved Property Agents can publish real estate listings. Apply under <strong>&quot;Me&quot;</strong> → <strong>Apply to List</strong>, or switch to <strong>Vehicle</strong> above to list a car right away.
                   </p>
                 </div>
               ) : category === 'CARS' ? (
                 <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
-                  <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                  <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] block">
                     3. Vehicle Specifications &amp; Sale Format
                   </Label>
 
@@ -710,7 +710,7 @@ export default function ListPropertyDialog({
                       className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                         carSaleType === 'DIRECT_SALE'
                           ? 'border-[#C9A227] bg-[#FBF3D5] ring-1 ring-[#C9A227] text-[#7A5C00] dark:bg-[#2A2110] dark:border-[#C9A227] dark:text-[#E4C35A]'
-                          : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08] text-[#7C6859] dark:text-[#B8A598]'
+                          : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08] text-[#5F7291] dark:text-[#93A7C4]'
                       }`}
                     >
                       <div className="text-xs font-bold">Direct Sale</div>
@@ -722,7 +722,7 @@ export default function ListPropertyDialog({
                       className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                         carSaleType === 'AUCTION'
                           ? 'border-[#C9A227] bg-[#FBF3D5] ring-1 ring-[#C9A227] text-[#7A5C00] dark:bg-[#2A2110] dark:border-[#C9A227] dark:text-[#E4C35A]'
-                          : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08] text-[#7C6859] dark:text-[#B8A598]'
+                          : 'border-[#E5DAC8] bg-[#FAF7F2] dark:border-[#382618] dark:bg-[#120C08] text-[#5F7291] dark:text-[#93A7C4]'
                       }`}
                     >
                       <div className="text-xs font-bold">Vehicle Auction</div>
@@ -732,7 +732,7 @@ export default function ListPropertyDialog({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Make</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Make</Label>
                       <Input
                         required
                         placeholder="e.g. Toyota"
@@ -742,7 +742,7 @@ export default function ListPropertyDialog({
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Model</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Model</Label>
                       <Input
                         required
                         placeholder="e.g. Camry"
@@ -752,7 +752,7 @@ export default function ListPropertyDialog({
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Year</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Year</Label>
                       <Input
                         required
                         type="number"
@@ -766,7 +766,7 @@ export default function ListPropertyDialog({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
                         {carSaleType === 'AUCTION' ? 'Starting Bid (₦) *' : 'Price (₦) *'}
                       </Label>
                       <Input
@@ -779,7 +779,7 @@ export default function ListPropertyDialog({
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Mileage (km, optional)</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Mileage (km, optional)</Label>
                       <Input
                         type="number"
                         placeholder="e.g. 64000"
@@ -793,7 +793,7 @@ export default function ListPropertyDialog({
                   {carSaleType === 'AUCTION' && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#120C08] border border-[#E5DAC8] dark:border-[#382618]">
                       <div className="space-y-1">
-                        <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Bid Increment (₦)</Label>
+                        <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Bid Increment (₦)</Label>
                         <Input
                           type="number"
                           min={1000}
@@ -804,7 +804,7 @@ export default function ListPropertyDialog({
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Reserve Price (₦, optional)</Label>
+                        <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Reserve Price (₦, optional)</Label>
                         <Input
                           type="number"
                           placeholder="Optional minimum"
@@ -814,7 +814,7 @@ export default function ListPropertyDialog({
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Auction Duration</Label>
+                        <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Auction Duration</Label>
                         <select
                           value={carAuctionDays}
                           onChange={(e) => setCarAuctionDays(e.target.value)}
@@ -832,7 +832,7 @@ export default function ListPropertyDialog({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Transmission</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Transmission</Label>
                       <select
                         value={carTransmission}
                         onChange={(e) => setCarTransmission(e.target.value)}
@@ -843,7 +843,7 @@ export default function ListPropertyDialog({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Fuel Type</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Fuel Type</Label>
                       <select
                         value={carFuelType}
                         onChange={(e) => setCarFuelType(e.target.value)}
@@ -856,7 +856,7 @@ export default function ListPropertyDialog({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Condition</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Condition</Label>
                       <select
                         value={carCondition}
                         onChange={(e) => setCarCondition(e.target.value)}
@@ -873,7 +873,7 @@ export default function ListPropertyDialog({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">State</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">State</Label>
                       <select
                         value={stateName}
                         onChange={(e) => setStateName(e.target.value)}
@@ -887,7 +887,7 @@ export default function ListPropertyDialog({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City / Town *</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">City / Town *</Label>
                       <Input
                         required
                         placeholder="e.g. Lekki, Wuse, Owerri"
@@ -897,7 +897,7 @@ export default function ListPropertyDialog({
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Neighborhood / Area</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Neighborhood / Area</Label>
                       <Input
                         placeholder="e.g. Phase 1, Wuse II"
                         value={area}
@@ -907,7 +907,7 @@ export default function ListPropertyDialog({
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Listing Title (Optional)</Label>
+                    <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Listing Title (Optional)</Label>
                     <Input
                       placeholder="e.g. Clean 2018 Toyota Camry XLE"
                       value={title}
@@ -918,12 +918,12 @@ export default function ListPropertyDialog({
                 </div>
               ) : category !== 'REAL_ESTATE' ? (
                 <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
-                  <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                  <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] block">
                     3. {getCategoryMeta(category).label} Details
                   </Label>
 
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Item Title *</Label>
+                    <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Item Title *</Label>
                     <Input
                       required
                       placeholder="e.g. iPhone 15 Pro Max 256GB, Nike Air Force 1, 6-Seater Sofa..."
@@ -935,7 +935,7 @@ export default function ListPropertyDialog({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Subcategory</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Subcategory</Label>
                       <select
                         value={itemSubcategory || getCategoryMeta(category).subcategories[0]}
                         onChange={(e) => setItemSubcategory(e.target.value)}
@@ -957,7 +957,7 @@ export default function ListPropertyDialog({
                       )}
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Condition</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Condition</Label>
                       <select
                         value={itemCondition}
                         onChange={(e) => setItemCondition(e.target.value)}
@@ -971,7 +971,7 @@ export default function ListPropertyDialog({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Brand (Optional)</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Brand (Optional)</Label>
                       <Input
                         placeholder="e.g. Apple, Samsung, Zara"
                         value={itemBrand}
@@ -983,7 +983,7 @@ export default function ListPropertyDialog({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Price (₦) *</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Price (₦) *</Label>
                       <Input
                         required
                         type="number"
@@ -994,7 +994,7 @@ export default function ListPropertyDialog({
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Quantity</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Quantity</Label>
                       <Input
                         type="number"
                         min={1}
@@ -1004,7 +1004,7 @@ export default function ListPropertyDialog({
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Delivery</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Delivery</Label>
                       <select
                         value={itemDelivery}
                         onChange={(e) => setItemDelivery(e.target.value)}
@@ -1019,7 +1019,7 @@ export default function ListPropertyDialog({
                     </div>
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs text-[#271810] dark:text-[#FAF6F0] cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs text-[#0F1B2D] dark:text-[#EAF2FF] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={itemNegotiable}
@@ -1031,7 +1031,7 @@ export default function ListPropertyDialog({
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">State</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">State</Label>
                       <select
                         value={stateName}
                         onChange={(e) => setStateName(e.target.value)}
@@ -1045,7 +1045,7 @@ export default function ListPropertyDialog({
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City / Town *</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">City / Town *</Label>
                       <Input
                         required
                         placeholder="e.g. Ikeja, Wuse, Owerri"
@@ -1055,7 +1055,7 @@ export default function ListPropertyDialog({
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Area / Market</Label>
+                      <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Area / Market</Label>
                       <Input
                         placeholder="e.g. Computer Village"
                         value={area}
@@ -1069,12 +1069,12 @@ export default function ListPropertyDialog({
               <>
               {/* BASIC DETAILS */}
               <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
-                <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] block">
                   3. Lodge Details
                 </Label>
 
                 <div className="space-y-1">
-                  <Label htmlFor="prop-title" className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
+                  <Label htmlFor="prop-title" className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
                     Property Title
                   </Label>
                   <Input
@@ -1083,17 +1083,17 @@ export default function ListPropertyDialog({
                     placeholder="e.g. Clean Self-Con with constant borehole water near FUTO gate"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                    className="h-9 text-xs bg-[#F6F9FF] dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">State *</Label>
+                    <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">State *</Label>
                     <select
                       value={stateName}
                       onChange={(e) => setStateName(e.target.value)}
-                      className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs text-[#271810] dark:text-[#FAF6F0] focus:outline-none focus:border-[#78350F] dark:focus:border-[#B45309]"
+                      className="w-full h-9 rounded-md border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#101A2B] px-3 text-xs text-[#0F1B2D] dark:text-[#EAF2FF] focus:outline-none focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                     >
                       {NIGERIA_STATES.map((s) => (
                         <option key={s.name} value={s.name}>
@@ -1104,30 +1104,30 @@ export default function ListPropertyDialog({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">City / Town *</Label>
+                    <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">City / Town *</Label>
                     <Input
                       required
                       placeholder="e.g. Ikeja, Wuse, Owerri, Port Harcourt"
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                      className="h-9 text-xs bg-[#F6F9FF] dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Neighborhood / Area *</Label>
+                    <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Neighborhood / Area *</Label>
                     <Input
                       required
                       placeholder="e.g. Victoria Island, Gwarinpa, Eziobodo"
                       value={area}
                       onChange={(e) => setArea(e.target.value)}
-                      className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                      className="h-9 text-xs bg-[#F6F9FF] dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <Label htmlFor="prop-addr" className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
+                  <Label htmlFor="prop-addr" className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
                     Specific Street / Landmark Address
                   </Label>
                   <Input
@@ -1135,17 +1135,17 @@ export default function ListPropertyDialog({
                     placeholder="e.g. Plot 14, Eze Street, Opposite Salvation Ministry"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                    className="h-9 text-xs bg-[#F6F9FF] dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Property Type</Label>
+                    <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Property Type</Label>
                     <select
                       value={propertyType}
                       onChange={(e) => setPropertyType(e.target.value)}
-                      className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs text-[#271810] dark:text-[#FAF6F0] focus:outline-none focus:border-[#78350F] dark:focus:border-[#B45309]"
+                      className="w-full h-9 rounded-md border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#101A2B] px-3 text-xs text-[#0F1B2D] dark:text-[#EAF2FF] focus:outline-none focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                     >
                       {PROPERTY_TYPES.map((t) => (
                         <option key={t.value} value={t.value}>
@@ -1156,11 +1156,11 @@ export default function ListPropertyDialog({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">Initial Availability</Label>
+                    <Label className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">Initial Availability</Label>
                     <select
                       value={status}
                       onChange={(e) => setStatus(e.target.value as any)}
-                      className="w-full h-9 rounded-md border border-[#E5DAC8] dark:border-[#382618] bg-[#FAF7F2] dark:bg-[#120C08] px-3 text-xs text-[#271810] dark:text-[#FAF6F0] focus:outline-none focus:border-[#78350F] dark:focus:border-[#B45309]"
+                      className="w-full h-9 rounded-md border border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF] dark:bg-[#101A2B] px-3 text-xs text-[#0F1B2D] dark:text-[#EAF2FF] focus:outline-none focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                     >
                       <option value="AVAILABLE">Available for Inspection Now</option>
                       <option value="COMING_SOON">Coming Soon (Finishing up)</option>
@@ -1172,13 +1172,13 @@ export default function ListPropertyDialog({
 
               {/* FINANCIALS */}
               <div className="space-y-3 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
-                <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] block">
                   4. Pricing & Fees
                 </Label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="prop-rent" className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
+                    <Label htmlFor="prop-rent" className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
                       Annual Rent (₦)
                     </Label>
                     <Input
@@ -1188,12 +1188,12 @@ export default function ListPropertyDialog({
                       placeholder="e.g. 250000"
                       value={annualRent}
                       onChange={(e) => setAnnualRent(e.target.value)}
-                      className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                      className="h-9 text-xs bg-[#F6F9FF] dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor="prop-agent-fee" className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
+                    <Label htmlFor="prop-agent-fee" className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
                       Agent Fee (₦)
                     </Label>
                     <Input
@@ -1202,7 +1202,7 @@ export default function ListPropertyDialog({
                       placeholder="e.g. 25000 (Optional)"
                       value={agentFee}
                       onChange={(e) => setAgentFee(e.target.value)}
-                      className="h-9 text-xs bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                      className="h-9 text-xs bg-[#F6F9FF] dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                     />
                   </div>
                 </div>
@@ -1210,7 +1210,7 @@ export default function ListPropertyDialog({
 
               {/* AMENITIES */}
               <div className="space-y-2 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
-                <Label className="text-xs font-semibold text-[#271810] dark:text-[#FAF6F0] block">
+                <Label className="text-xs font-semibold text-[#0F1B2D] dark:text-[#EAF2FF] block">
                   5. Key Amenities Included
                 </Label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1227,15 +1227,15 @@ export default function ListPropertyDialog({
                       key={i}
                       className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer select-none transition ${
                         amenity.checked
-                          ? 'border-[#78350F] bg-amber-50 text-[#78350F] dark:bg-[#2A1810] dark:border-[#B45309] dark:text-[#E0904E] font-medium'
-                          : 'border-[#E5DAC8] bg-[#FAF7F2] text-[#3B2314] hover:bg-[#F3ECE2] dark:border-[#382618] dark:bg-[#120C08] dark:text-stone-300 dark:hover:bg-[#24160E]'
+                          ? 'border-[#3B6FE0] bg-[#EAF0FE] text-[#2A54BF] dark:bg-[#16233A] dark:border-[#D4AF37] dark:text-[#F5D76E] font-medium'
+                          : 'border-[#DCE7F7] bg-[#F6F9FF] text-[#0F1B2D] hover:bg-[#EAF0FE] dark:border-[#223250] dark:bg-[#101A2B] dark:text-slate-200 dark:hover:bg-[#16233A]'
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={amenity.checked}
                         onChange={(e) => amenity.set(e.target.checked)}
-                        className="rounded border-[#E5DAC8] dark:border-[#382618] bg-white dark:bg-[#120C08] text-[#78350F] focus:ring-[#78350F] h-3.5 w-3.5"
+                        className="rounded border-[#DCE7F7] dark:border-[#223250] bg-white dark:bg-[#101A2B] text-[#3B6FE0] focus:ring-[#3B6FE0] h-3.5 w-3.5"
                       />
                       <span>{amenity.label}</span>
                     </label>
@@ -1273,7 +1273,7 @@ export default function ListPropertyDialog({
                           setCustomAmenityInput('')
                         }
                       }}
-                      className="h-8 px-3 text-xs font-semibold border-[#78350F]/40 text-[#78350F] dark:text-[#E0904E] cursor-pointer shrink-0"
+                      className="h-8 px-3 text-xs font-semibold border-[#3B6FE0]/40 text-[#2A54BF] dark:text-[#7FA8FF] cursor-pointer shrink-0"
                     >
                       <Plus className="h-3.5 w-3.5 mr-1" /> Add
                     </Button>
@@ -1284,7 +1284,7 @@ export default function ListPropertyDialog({
                       {customAmenities.map((item) => (
                         <span
                           key={item}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-[#2A1810] border border-[#78350F]/40 text-[#78350F] dark:text-[#E0904E]"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#EAF0FE] dark:bg-[#16233A] border border-[#3B6FE0]/40 text-[#2A54BF] dark:text-[#F5D76E]"
                         >
                           <span>{item}</span>
                           <button
@@ -1306,16 +1306,16 @@ export default function ListPropertyDialog({
 
               {/* DESCRIPTION */}
               <div className="space-y-1 pt-2 border-t border-[#E5DAC8] dark:border-[#382618]">
-                <Label htmlFor="prop-desc" className="text-xs text-[#7C6859] dark:text-[#B8A598] font-medium">
+                <Label htmlFor="prop-desc" className="text-xs text-[#5F7291] dark:text-[#93A7C4] font-medium">
                   Brief Description
                 </Label>
                 <Textarea
                   id="prop-desc"
                   rows={2}
-                  placeholder="Mention compound rules, proximity to campus, light stability, etc."
+                  
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="text-xs resize-none bg-[#FAF7F2] dark:bg-[#120C08] border-[#E5DAC8] dark:border-[#382618] text-[#271810] dark:text-[#FAF6F0] placeholder:text-[#7C6859] dark:placeholder:text-[#B8A598] focus:border-[#78350F] dark:focus:border-[#B45309]"
+                  className="text-xs resize-none bg-[#F6F9FF] dark:bg-[#101A2B] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#7F9CC4] focus:border-[#3B6FE0] dark:focus:border-[#D4AF37]"
                 />
               </div>
 
@@ -1324,7 +1324,7 @@ export default function ListPropertyDialog({
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full h-10 bg-[#78350F] hover:bg-[#854D0E] dark:bg-[#B45309] dark:hover:bg-[#C2783B] text-white font-semibold text-xs shadow-md shadow-[#78350F]/25 mt-3 cursor-pointer transition"
+                className="w-full h-10 bg-[#0F1E3D] hover:bg-[#162B56] dark:bg-[#2E5CCB] dark:hover:bg-[#3B6FE0] border border-[#D4AF37]/60 text-white font-semibold text-xs shadow-md shadow-[#0F1E3D]/25 mt-3 cursor-pointer transition"
               >
                 {loading ? (
                   <>

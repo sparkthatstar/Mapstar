@@ -101,17 +101,26 @@ export async function POST(req: NextRequest) {
         name: user.fullName,
       })
     } catch (sendError) {
-      console.error(
-        'Signup verification email failed:',
-        sendError instanceof Error ? sendError.message : 'unknown error'
-      )
+      const detail = sendError instanceof Error ? sendError.message : 'unknown error'
+      console.error('Signup verification email failed:', detail)
       // Roll back the brand-new unverified account so the user can retry
       // instead of being blocked by "email already exists".
       await db.user
         .deleteMany({ where: { id: user.id, emailVerified: false } })
         .catch(() => {})
+
+      let clientMessage = 'Could not send the verification email. Please try again.'
+      if (detail.includes('Email delivery is not configured')) {
+        clientMessage =
+          'SMTP email is not configured on the server. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and SMTP_FROM in Vercel Environment Variables.'
+      } else if (detail.includes('Failed to send email via SMTP')) {
+        clientMessage = `${detail} Please check your SMTP credentials and port settings.`
+      } else if (detail.includes('OTP signing secret is not configured')) {
+        clientMessage = 'Server OTP signing secret is not configured.'
+      }
+
       return NextResponse.json(
-        { error: 'Could not send the verification email. Please try again.' },
+        { error: clientMessage },
         { status: 502 }
       )
     }

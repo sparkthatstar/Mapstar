@@ -55,8 +55,22 @@ function normalizeRecipients(to: string | string[]): string[] {
     .filter((value) => value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
 }
 
+function smtpUser(): string {
+  return readEnv('SMTP_USER') || readEnv('EMAIL_USER') || readEnv('GMAIL_USER')
+}
+
+function smtpPass(): string {
+  return readEnv('SMTP_PASS') || readEnv('EMAIL_PASS') || readEnv('GMAIL_APP_PASSWORD')
+}
+
 function smtpHost(): string {
-  return readEnv('SMTP_HOST')
+  const explicit = readEnv('SMTP_HOST') || readEnv('EMAIL_HOST') || readEnv('MAIL_HOST')
+  if (explicit) return explicit
+  const user = smtpUser().toLowerCase()
+  if (user.endsWith('@gmail.com') || user.endsWith('@googlemail.com')) {
+    return 'smtp.gmail.com'
+  }
+  return ''
 }
 
 export function isSmtpConfigured(): boolean {
@@ -98,9 +112,10 @@ function formatFrom(raw: string, fallbackEmail?: string): string {
 function smtpFrom(): string {
   const from =
     readEnv('SMTP_FROM') ||
+    readEnv('EMAIL_FROM') ||
     readEnv('MAPSTAR_FROM_EMAIL') ||
-    readEnv('SMTP_USER')
-  return formatFrom(from, readEnv('SMTP_USER'))
+    smtpUser()
+  return formatFrom(from, smtpUser())
 }
 
 /**
@@ -138,8 +153,8 @@ export async function sendEmail({
     const host = smtpHost()
     const port = smtpPort()
     const secure = smtpSecure(port)
-    const user = readEnv('SMTP_USER')
-    const pass = readEnv('SMTP_PASS')
+    const user = smtpUser()
+    const pass = smtpPass()
     const rejectUnauthorized = readEnv('SMTP_REJECT_UNAUTHORIZED').toLowerCase() !== 'false'
 
     try {
@@ -170,14 +185,18 @@ export async function sendEmail({
         transport: 'smtp',
       }
     } catch (err: any) {
+      const code = typeof err?.code === 'string' ? err.code : 'SMTP_ERROR'
+      const responseCode = typeof err?.responseCode === 'number' ? err.responseCode : undefined
       // Log only non-sensitive transport metadata (never SMTP credentials or
       // full server responses that may echo recipient addresses).
       console.error('[EMAIL] SMTP send failed:', {
-        code: typeof err?.code === 'string' ? err.code : 'SMTP_ERROR',
+        code,
         command: typeof err?.command === 'string' ? err.command : undefined,
-        responseCode: typeof err?.responseCode === 'number' ? err.responseCode : undefined,
+        responseCode,
       })
-      throw new Error('Failed to send email via SMTP.')
+      throw new Error(
+        `Failed to send email via SMTP (${code}${responseCode ? ` / ${responseCode}` : ''}).`
+      )
     }
   }
 

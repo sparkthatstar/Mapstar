@@ -319,9 +319,9 @@ export default function LoginSignupDialog({
               : verificationEmail
               ? 'Enter the 6-digit one-time code we emailed you to continue.'
               : tab === 'login'
-              ? 'Sign in to access verified lodge listings and saved searches.'
+              ? 'Log in to access your account.'
               : tab === 'signup'
-              ? 'Join Mapstar to find or list verified lodges across Imo & Enugu.'
+              ? ''
               : 'Recover access to your Mapstar account via an emailed verification code.'}
           </DialogDescription>
         </div>
@@ -511,7 +511,6 @@ export default function LoginSignupDialog({
                         <Input
                           id="signup-phone"
                           type="tel"
-                          placeholder="0803 123 4567"
                           value={signupPhone}
                           onChange={(e) => setSignupPhone(e.target.value)}
                           className="pl-9 h-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
@@ -532,7 +531,6 @@ export default function LoginSignupDialog({
                         autoComplete="new-password"
                         required
                         minLength={8}
-                        placeholder="••••••••"
                         value={signupPassword}
                         onChange={(e) => setSignupPassword(e.target.value)}
                         className="pl-9 pr-9 h-8 text-xs bg-[#F6F9FF] dark:bg-[#0B1220] border-[#DCE7F7] dark:border-[#223250] text-[#0F1B2D] dark:text-[#EAF2FF] placeholder:text-[#5F7291] dark:placeholder:text-[#93A7C4] focus:border-[#3B6FE0] dark:focus:border-[#2E5CCB]"
