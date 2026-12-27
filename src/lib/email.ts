@@ -297,6 +297,14 @@ export async function sendEmail({
     for (let i = 0; i < smtpConfigs.length; i++) {
       const cfg = smtpConfigs[i]
       const label = i === 0 ? 'primary' : 'fallback'
+      console.info('[EMAIL] SMTP attempt', {
+        transport: label,
+        host: cfg.host,
+        port: cfg.port,
+        secure: cfg.secure,
+        userDomain: cfg.user.includes('@') ? cfg.user.split('@').pop() : '(none)',
+        authConfigured: Boolean(cfg.user && cfg.pass),
+      })
       try {
         const transporter = nodemailer.createTransport({
           host: cfg.host,
@@ -305,13 +313,12 @@ export async function sendEmail({
           auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
           requireTLS: smtpRequireTls(cfg.secure),
           tls: { rejectUnauthorized },
-          // Bounded per-attempt timeouts so a hanging/throttled primary
-          // cannot starve the fallback within the function time budget.
-          // (Provider rate-limit rejections return fast errors and fall
-          // through immediately regardless.)
-          connectionTimeout: 10000,
-          greetingTimeout: 8000,
-          socketTimeout: 15000,
+          // Original known-good timeouts (pre-fallback baseline). Provider
+          // rate-limit/auth rejections return fast errors and fall through
+          // to the next transport immediately regardless.
+          connectionTimeout: 15000,
+          greetingTimeout: 10000,
+          socketTimeout: 20000,
         })
 
         const info = await transporter.sendMail({
@@ -346,6 +353,10 @@ export async function sendEmail({
     // configured.
     smtpFailure = `Failed to send email via SMTP (${lastCode}${lastResponseCode ? ` / ${lastResponseCode}` : ''}).`
     console.error('[EMAIL] All SMTP transports failed; trying next transport:', smtpFailure)
+  } else {
+    console.warn(
+      '[EMAIL] No SMTP transports configured: primary SMTP_HOST missing/invalid and fallback SMTP_FALLBACK_HOST/USER/PASS incomplete.'
+    )
   }
 
   // 2. Resend fallback (legacy configuration)
