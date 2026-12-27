@@ -1171,15 +1171,25 @@ export default function ChatView({
     }
   }, [fetchPublicChannels, fetchMyDMs, fetchMyGroupChats, user])
 
-  // Live background polling for public channels & group status changes.
-  // Slower than before and paused while the tab is hidden to keep phones responsive.
+  // Live background auto-refresh (0.1s tick with in-flight guard) for DMs, groups, and channels
+  const directorySyncInFlightRef = useRef(false)
   useEffect(() => {
+    if (!active) return
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-      fetchPublicChannels()
-    }, 8000)
+      if (directorySyncInFlightRef.current) return
+      directorySyncInFlightRef.current = true
+      Promise.allSettled([
+        fetchPublicChannels(),
+        user ? fetchMyDMs() : Promise.resolve(),
+        user ? fetchMyGroupChats() : Promise.resolve(),
+        isAdmin ? fetchAdminDMs() : Promise.resolve(),
+      ]).finally(() => {
+        directorySyncInFlightRef.current = false
+      })
+    }, 100)
     return () => clearInterval(timer)
-  }, [fetchPublicChannels])
+  }, [active, user, isAdmin, fetchPublicChannels, fetchMyDMs, fetchMyGroupChats, fetchAdminDMs])
 
   // Sync mute state when conversation changes
   useEffect(() => {
@@ -1620,12 +1630,15 @@ export default function ChatView({
     }
   }, [messages, scrollToBottom])
 
-  // Live polling every 2.5 seconds for instant real-time chat, notifications & moderation status
+  // Live auto-refresh every 0.1s (with in-flight guard) for instant real-time chat, notifications & moderation status
+  const chatPollInFlightRef = useRef(false)
   useEffect(() => {
     if (!currentChannelId) return
     const timer = setInterval(() => {
       // Do not burn battery/data while the app is in the background.
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      if (chatPollInFlightRef.current) return
+      chatPollInFlightRef.current = true
       const tickChannelId = currentChannelId
       const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
       fetch(`/api/chat?channelId=${encodeURIComponent(tickChannelId)}${userIdParam}`)
@@ -1708,8 +1721,14 @@ export default function ChatView({
           }
         })
         .catch(() => {})
-    }, 2500)
-    return () => clearInterval(timer)
+        .finally(() => {
+          chatPollInFlightRef.current = false
+        })
+    }, 100)
+    return () => {
+      clearInterval(timer)
+      chatPollInFlightRef.current = false
+    }
   }, [currentChannelId, user, activeTab, activeGroup, activeBroadcast, syncActiveModerationStatus])
 
   // Send message
@@ -2733,16 +2752,6 @@ export default function ChatView({
               <span className="hidden sm:inline">Clear DM Text</span>
             </Button>
           )}
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => fetchMessages(currentChannelId, true)}
-            className="h-8 w-8 p-0 text-[#0B1B3B] hover:text-[#1044B2] hover:bg-[#EEF4FF] rounded-full cursor-pointer"
-            title="Refresh"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </Button>
         </div>
         </header>
       </div>
@@ -2779,22 +2788,6 @@ export default function ChatView({
                   </button>
                 )}
               </div>
-
-              {/* Circular White Refresh Button */}
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  fetchPublicChannels()
-                  if (user) fetchMyDMs()
-                  if (isAdmin) fetchAdminDMs()
-                }}
-                disabled={refreshingDms || refreshingChannels}
-                className="h-10 w-10 p-0 bg-white/95 border-white shadow-[0_4px_14px_-6px_rgba(15,27,45,0.12)] text-[#0B1B3B] hover:text-[#1044B2] hover:bg-white rounded-full shrink-0 cursor-pointer"
-                title="Refresh chats and groups"
-              >
-                <RefreshCw className={`h-4 w-4 ${refreshingDms || refreshingChannels ? 'animate-spin' : ''}`} />
-              </Button>
             </div>
 
             {/* Filter Pills (All Chats / DMs / Groups / Admin DMs) */}

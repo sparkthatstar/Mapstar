@@ -329,7 +329,7 @@ export async function GET(req: NextRequest) {
   try {
     const getLimit = await checkRateLimit(req, {
       prefix: 'chat-get',
-      maxAttempts: 300,
+      maxAttempts: 1500,
       windowMs: 60 * 1000,
     })
     if (!getLimit.allowed) {
