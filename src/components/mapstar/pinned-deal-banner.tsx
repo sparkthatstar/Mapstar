@@ -95,6 +95,8 @@ export default function PinnedDealBanner({
 
   useEffect(() => {
     loadMatchingDeal()
+    const t = setInterval(loadMatchingDeal, 20000)
+    return () => clearInterval(t)
   }, [loadMatchingDeal])
 
   useEffect(() => {
@@ -114,12 +116,31 @@ export default function PinnedDealBanner({
     activeDeal.listing?.property?.title ||
     activeDeal.listing?.details?.title ||
     'Marketplace Deal'
-  const isPaid = Boolean(activeDeal.paidAt)
+  const isPaid = Boolean(
+    activeDeal.paidAt ||
+      (Array.isArray(activeDeal.payments) &&
+        activeDeal.payments.some((p: any) => p.status === 'HELD' || p.status === 'RELEASED'))
+  )
   const isCompleted = activeDeal.status === 'DEAL_COMPLETED'
   const isMapstarPaid = Boolean(activeDeal.paymentMethod && MAPSTAR_METHODS.has(activeDeal.paymentMethod))
   const alreadyReviewed = Array.isArray(activeDeal.reviews)
     ? activeDeal.reviews.some((r: any) => r.authorId === currentUserId)
     : false
+  const finaliseConfirmations: Array<{ userId: string; side: string }> = Array.isArray(
+    (activeDeal as any).finaliseConfirmations
+  )
+    ? (activeDeal as any).finaliseConfirmations
+    : []
+  const buyerConfirmed = finaliseConfirmations.some(
+    (c) => c.side === 'buyer' || c.userId === activeDeal.buyerId
+  )
+  const sellerConfirmed = finaliseConfirmations.some(
+    (c) => c.side === 'seller' || c.userId === activeDeal.sellerId
+  )
+  const confirmedCount = (buyerConfirmed ? 1 : 0) + (sellerConfirmed ? 1 : 0)
+  const iConfirmed =
+    finaliseConfirmations.some((c) => c.userId === currentUserId) ||
+    (currentUserRole === 'ADMIN' && sellerConfirmed)
 
   const stageNumber = isCompleted ? 3 : isPaid || activeDeal.status === 'INSPECTION_COMPLETED' ? 2 : 1
   const stageLabel =
@@ -281,6 +302,10 @@ export default function PinnedDealBanner({
 
   async function handleFinaliseDeal() {
     if (!deal) return
+    if (!isPaid) {
+      toast.error('Payment has not been received yet.')
+      return
+    }
     const targetDeal = deal
     setBusy(true)
     try {
@@ -295,6 +320,13 @@ export default function PinnedDealBanner({
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Could not finalise deal')
+      if (data.pendingFinaliseConfirmation) {
+        toast.success(
+          'Your confirmation is recorded (1/2). Waiting for the other party to finalise.'
+        )
+        await loadMatchingDeal()
+        return
+      }
       toast.success('Deal finalised and unpinned!')
       // Automatically unpin and disappear from the chat header
       setActiveDeals((prev) => prev.filter((d) => d.id !== targetDeal.id))
@@ -433,38 +465,61 @@ export default function PinnedDealBanner({
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
             {!isCompleted && isBuyer && !isPaid && (
-              <Button
-                type="button"
-                size="sm"
-                disabled={busy}
-                onClick={() => setPurchaseOpen(true)}
-                className="h-8.5 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer shadow-sm"
-              >
-                <ShoppingBag className="h-3.5 w-3.5 mr-1.5" /> Purchase
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => setPurchaseOpen(true)}
+                  className="h-8.5 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer shadow-sm"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5 mr-1.5" /> Purchase
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={handleFinaliseDeal}
+                  title="Available once payment is received"
+                  className="h-8.5 px-4 text-xs font-bold bg-[#3B6FE0]/15 text-[#3B6FE0]/60 border border-[#3B6FE0]/25 hover:bg-[#3B6FE0]/25 dark:bg-[#3B6FE0]/10 dark:text-[#7FA8FF]/70 rounded-xl cursor-pointer"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Finalise
+                </Button>
+              </>
             )}
 
             {!isCompleted && isBuyer && isPaid && (
               <Button
                 type="button"
                 size="sm"
-                disabled={busy}
+                disabled={busy || iConfirmed}
                 onClick={handleFinaliseDeal}
-                className="h-8.5 px-4 text-xs font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl cursor-pointer shadow-sm"
+                className={`h-8.5 px-4 text-xs font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl cursor-pointer shadow-sm ${iConfirmed ? 'opacity-60' : ''}`}
               >
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Finalise
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                {iConfirmed ? `Waiting for seller… (${confirmedCount}/2)` : `Finalise (${confirmedCount}/2)`}
               </Button>
             )}
 
-            {!isCompleted && isSeller && isPaid && (
+            {!isCompleted && isSeller && (
               <Button
                 type="button"
                 size="sm"
-                disabled={busy}
+                disabled={busy || (isPaid && iConfirmed)}
                 onClick={handleFinaliseDeal}
-                className="h-8.5 px-4 text-xs font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl cursor-pointer shadow-sm"
+                title={isPaid ? undefined : 'Available in full once payment is received'}
+                className={
+                  isPaid
+                    ? `h-8.5 px-4 text-xs font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl cursor-pointer shadow-sm ${iConfirmed ? 'opacity-60' : ''}`
+                    : 'h-8.5 px-4 text-xs font-bold bg-[#3B6FE0]/15 text-[#3B6FE0]/60 border border-[#3B6FE0]/25 hover:bg-[#3B6FE0]/25 dark:bg-[#3B6FE0]/10 dark:text-[#7FA8FF]/70 rounded-xl cursor-pointer'
+                }
               >
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Finalise Deal
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
+                {isPaid
+                  ? iConfirmed
+                    ? `Waiting for buyer… (${confirmedCount}/2)`
+                    : `Finalise Deal (${confirmedCount}/2)`
+                  : 'Finalise Deal'}
               </Button>
             )}
 

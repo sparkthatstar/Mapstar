@@ -7,6 +7,46 @@ export const dynamic = 'force-dynamic'
 
 const DEAL_NEXT_STATUSES = new Set(['INSPECTION_SCHEDULED', 'INSPECTION_COMPLETED', 'DEAL_COMPLETED'])
 
+// Two-way finalisation confirmations are ledger rows in the system channel
+// (same no-migration pattern as star credits): one row per confirming user,
+// recording which side (buyer/seller) they confirmed for. A deal finalises
+// only when BOTH sides have confirmed (2/2) after payment was received.
+const FINALISE_CHANNEL = 'system-deal-finalise'
+
+interface FinaliseConfirmation {
+  userId: string
+  side: 'buyer' | 'seller'
+}
+
+async function getFinaliseConfirmations(dealId: string): Promise<FinaliseConfirmation[]> {
+  const rows = await db.chatMessage
+    .findMany({
+      where: {
+        channelId: FINALISE_CHANNEL,
+        content: { contains: `"dealId":"${dealId}"` },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 50,
+      select: { content: true, senderId: true },
+    })
+    .catch(() => [] as Array<{ content: string; senderId: string }>)
+  const out: FinaliseConfirmation[] = []
+  const seen = new Set<string>()
+  for (const row of rows as Array<{ content: string; senderId: string }>) {
+    try {
+      const p = JSON.parse(row.content)
+      if (p.dealId !== dealId) continue
+      const side = p.side === 'buyer' ? 'buyer' : p.side === 'seller' ? 'seller' : null
+      if (!side) continue
+      const key = `${side}:${row.senderId}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ userId: row.senderId, side })
+    } catch {}
+  }
+  return out
+}
+
 /**
  * GET /api/deals
  * Returns deals where the signed-in user is buyer or seller.
@@ -72,7 +112,40 @@ export async function GET(req: NextRequest) {
       orderBy: { updatedAt: 'desc' },
     })
 
-    return NextResponse.json({ ok: true, deals })
+    // Attach two-way finalisation confirmations for the banner (1/2, 2/2).
+    const dealIds = new Set(deals.map((d: any) => d.id))
+    const confirmationsByDeal: Record<string, FinaliseConfirmation[]> = {}
+    if (dealIds.size > 0) {
+      const ledgerRows = await db.chatMessage
+        .findMany({
+          where: { channelId: FINALISE_CHANNEL },
+          orderBy: { createdAt: 'desc' },
+          take: 2000,
+          select: { content: true, senderId: true },
+        })
+        .catch(() => [] as Array<{ content: string; senderId: string }>)
+      const seenKeys = new Set<string>()
+      for (const row of ledgerRows as Array<{ content: string; senderId: string }>) {
+        try {
+          const p = JSON.parse(row.content)
+          if (!dealIds.has(p.dealId)) continue
+          const side = p.side === 'buyer' ? 'buyer' : p.side === 'seller' ? 'seller' : null
+          if (!side) continue
+          const key = `${p.dealId}:${side}:${row.senderId}`
+          if (seenKeys.has(key)) continue
+          seenKeys.add(key)
+          ;(confirmationsByDeal[p.dealId] ||= []).push({ userId: row.senderId, side })
+        } catch {}
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      deals: deals.map((d: any) => ({
+        ...d,
+        finaliseConfirmations: confirmationsByDeal[d.id] || [],
+      })),
+    })
   } catch (err: any) {
     console.error('GET /api/deals error:', err)
     return NextResponse.json({ error: 'Failed to load deals' }, { status: 500 })
@@ -266,18 +339,66 @@ export async function POST(req: NextRequest) {
     }
 
     if (nextStatus === 'DEAL_COMPLETED') {
-      if (!deal.paidAt) {
-        return NextResponse.json(
-          { error: 'A transaction must occur before the deal can be finalised.' },
-          { status: 400 }
-        )
-      }
-      if (deal.buyerId !== user.id && deal.sellerId !== user.id && user.role !== 'ADMIN') {
+      const side: 'buyer' | 'seller' | null =
+        user.id === deal.buyerId
+          ? 'buyer'
+          : user.id === deal.sellerId || user.role === 'ADMIN'
+          ? 'seller'
+          : null
+      if (!side) {
         return NextResponse.json(
           { error: 'Only deal participants (or an administrator) can finalise this deal.' },
           { status: 403 }
         )
       }
+
+      // Payment must have been received before any confirmation counts:
+      // direct in-app payment sets deal.paidAt; escrow payments sit in
+      // HELD/RELEASED on the Payment rows.
+      const paidPayment = await db.payment
+        .findFirst({
+          where: { dealId, status: { in: ['HELD', 'RELEASED'] } },
+          select: { id: true },
+        })
+        .catch(() => null)
+      if (!deal.paidAt && !paidPayment) {
+        return NextResponse.json(
+          { error: 'Payment has not been received yet.' },
+          { status: 400 }
+        )
+      }
+
+      // Two-way finalisation: record this side's confirmation (idempotent
+      // per user+side); the deal completes only at 2/2.
+      const before = await getFinaliseConfirmations(dealId)
+      if (!before.some((c) => c.side === side && c.userId === user.id)) {
+        await db.chatMessage
+          .create({
+            data: {
+              channelId: FINALISE_CHANNEL,
+              senderId: user.id,
+              senderName: user.fullName || user.email || 'User',
+              senderRole: (user.role as any) || 'MEMBER',
+              content: JSON.stringify({
+                dealId,
+                side,
+                at: new Date().toISOString(),
+              }),
+            },
+          })
+          .catch(() => {})
+      }
+      const confirmations = await getFinaliseConfirmations(dealId)
+      const confirmedSides = new Set(confirmations.map((c) => c.side))
+      if (!(confirmedSides.has('buyer') && confirmedSides.has('seller'))) {
+        return NextResponse.json({
+          ok: true,
+          pendingFinaliseConfirmation: true,
+          confirmations,
+          deal,
+        })
+      }
+      // 2/2 confirmed — fall through to the completion update below.
     }
 
     const updated = await db.deal.update({
