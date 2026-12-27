@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getFeeConfig } from '@/lib/fees'
+import { getApiSettings, computeProviderFeeNaira } from '@/lib/api-settings'
 import { SUPER_WALLET_USER_ID } from '@/app/api/wallets/route'
 
 export const dynamic = 'force-dynamic'
@@ -100,6 +101,8 @@ export async function POST(req: NextRequest) {
   if (action === 'initialize') {
     const txRef = `MAPSTAR_FLW_${deal.id}_${Date.now()}`
     const amount = Number(body.amount) > 0 ? Math.round(Number(body.amount)) : deal.agreedPrice
+    const flwRate = (await getApiSettings().catch(() => null))?.providerFeeRates?.FLUTTERWAVE
+    const providerFeeEstimate = computeProviderFeeNaira(flwRate, amount)
 
     if (v3Candidates.length > 0) {
       const origin = req.headers.get('origin') || 'https://mapstar1.vercel.app'
@@ -144,6 +147,7 @@ export async function POST(req: NextRequest) {
               mode: 'live',
               txRef,
               amount,
+              providerFeeEstimate,
               paymentLink: flwData.data.link,
               publicKey: pubKey.startsWith('FLWPUBK') ? pubKey : null,
               customer: {
@@ -175,6 +179,7 @@ export async function POST(req: NextRequest) {
       mode: 'sandbox',
       txRef,
       amount,
+      providerFeeEstimate,
       paymentLink: null,
     })
   }
@@ -183,6 +188,7 @@ export async function POST(req: NextRequest) {
     const transactionId = body.transactionId ? String(body.transactionId).trim() : null
     const txRef = String(body.txRef || '').trim()
     let paidAmount = deal.agreedPrice
+    let actualProviderFee = 0
 
     if (secretKey && (transactionId || txRef)) {
       try {
@@ -205,6 +211,10 @@ export async function POST(req: NextRequest) {
           )
         }
         paidAmount = Math.round(Number(verifyData.data.amount))
+        const flwFeeRaw = Number(verifyData.data?.app_fee ?? verifyData.data?.fee)
+        if (Number.isFinite(flwFeeRaw) && flwFeeRaw > 0) {
+          actualProviderFee = Math.round(flwFeeRaw)
+        }
       } catch (err: any) {
         return NextResponse.json(
           { error: err?.message || 'Error verifying Flutterwave transaction.' },
@@ -219,8 +229,19 @@ export async function POST(req: NextRequest) {
     }
 
     const feeConfig = await getFeeConfig()
-    const platformFee = Math.round((paidAmount * feeConfig.successFeePercent) / 100)
-    const sellerNet = Math.max(0, paidAmount - platformFee)
+    const platformFeeGross = Math.round((paidAmount * feeConfig.successFeePercent) / 100)
+    // Flutterwave deducts its own fee from the settlement Mapstar receives.
+    // It was previously never deducted internally, so the super wallet
+    // overstated platform income vs the Flutterwave console balance.
+    // Deduct the actual app_fee when Flutterwave reports it, otherwise the
+    // admin-configured expected rate for this provider.
+    const expectedProviderFee = computeProviderFeeNaira(
+      (await getApiSettings().catch(() => null))?.providerFeeRates?.FLUTTERWAVE,
+      paidAmount
+    )
+    const providerFee = actualProviderFee > 0 ? actualProviderFee : expectedProviderFee
+    const platformFee = Math.max(0, platformFeeGross - providerFee)
+    const sellerNet = Math.max(0, paidAmount - platformFeeGross)
     const starCreditsAwarded = Math.max(1, Math.round(paidAmount * feeConfig.starCreditsPerNaira))
 
     const updatedDeal = await db.$transaction(async (tx) => {
@@ -268,6 +289,9 @@ export async function POST(req: NextRequest) {
       deal: updatedDeal,
       sellerNet,
       platformFee,
+      platformFeeGross,
+      providerFee,
+      expectedProviderFee,
       starCreditsAwarded,
       message: `Payment verified! Seller credited ₦${sellerNet.toLocaleString()} and earned ${starCreditsAwarded} Star Credits.`,
     })

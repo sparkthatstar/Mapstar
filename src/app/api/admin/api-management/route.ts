@@ -192,6 +192,7 @@ export async function GET(req: NextRequest) {
     mapboxConfigured: envSet('NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN'),
     upstashConfigured: envSet('UPSTASH_REDIS_REST_URL') && envSet('UPSTASH_REDIS_REST_TOKEN'),
     flutterwaveEnabled: settings ? settings.flutterwaveEnabled : true,
+    providerFeeRates: settings?.providerFeeRates ?? {},
     flutterwaveConfigured: isFlutterwaveConfigured(),
     flutterwaveWebhookConfigured: isFlutterwaveWebhookConfigured(),
     flutterwaveStats: {
@@ -287,6 +288,15 @@ export async function POST(req: NextRequest) {
         { billingPeriodStart: new Date().toISOString() },
         admin.label
       )
+      return NextResponse.json({ success: true, settings })
+    }
+
+    if (action === 'set-provider-fee-rates') {
+      const rates = body?.rates
+      if (!rates || typeof rates !== 'object' || Array.isArray(rates)) {
+        return NextResponse.json({ error: 'rates (object) is required' }, { status: 400 })
+      }
+      const settings = await setApiSettings({ providerFeeRates: rates }, admin.label)
       return NextResponse.json({ success: true, settings })
     }
 

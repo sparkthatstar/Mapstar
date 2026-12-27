@@ -10,12 +10,72 @@ import { db } from './db'
  * instance updates its cache immediately. If the DB read fails, callers
  * should fail open (TURN stays enabled) so calls never break.
  */
+export interface ProviderFeeRate {
+  /** Percentage of the transaction amount charged by the provider. */
+  percent: number
+  /** Fixed naira charged by the provider per transaction. */
+  fixedNaira: number
+  /** Optional cap in naira on the total provider fee (0 = uncapped). */
+  capNaira: number
+}
+
+export type ProviderFeeRates = Record<string, ProviderFeeRate>
+
+export const DEFAULT_PROVIDER_FEE_RATES: ProviderFeeRates = {
+  FLUTTERWAVE: { percent: 1.4, fixedNaira: 100, capNaira: 2000 },
+  PAYSTACK: { percent: 1.5, fixedNaira: 100, capNaira: 2000 },
+  ESCROW_PAY: { percent: 0, fixedNaira: 0, capNaira: 0 },
+  KETA_PAY: { percent: 0, fixedNaira: 0, capNaira: 0 },
+}
+
+/** Expected provider processing fee for a transaction amount. */
+export function computeProviderFeeNaira(
+  rate: ProviderFeeRate | undefined | null,
+  amountNaira: number
+): number {
+  if (!rate || !Number.isFinite(amountNaira) || amountNaira <= 0) return 0
+  const percent = Number(rate.percent) || 0
+  const fixed = Number(rate.fixedNaira) || 0
+  const cap = Number(rate.capNaira) || 0
+  let fee = Math.round((amountNaira * percent) / 100) + Math.max(0, Math.round(fixed))
+  if (cap > 0) fee = Math.min(fee, Math.round(cap))
+  return Math.max(0, fee)
+}
+
+function sanitizeProviderFeeRates(raw: any): ProviderFeeRates {
+  const out: ProviderFeeRates = {}
+  for (const [key, def] of Object.entries(DEFAULT_PROVIDER_FEE_RATES)) {
+    out[key] = { ...def }
+  }
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [key, value] of Object.entries(raw)) {
+      if (!value || typeof value !== 'object') continue
+      const v: any = value as any
+      const percentRaw = Number(v.percent)
+      const fixedRaw = Number(v.fixedNaira)
+      const capRaw = Number(v.capNaira)
+      out[key] = {
+        percent:
+          Number.isFinite(percentRaw) && percentRaw >= 0 && percentRaw <= 100
+            ? percentRaw
+            : out[key]?.percent ?? 0,
+        fixedNaira:
+          Number.isFinite(fixedRaw) && fixedRaw >= 0 ? Math.round(fixedRaw) : out[key]?.fixedNaira ?? 0,
+        capNaira:
+          Number.isFinite(capRaw) && capRaw >= 0 ? Math.round(capRaw) : out[key]?.capNaira ?? 0,
+      }
+    }
+  }
+  return out
+}
+
 export interface ApiSettings {
   turnEnabled: boolean
   flutterwaveEnabled: boolean
   firebaseEnabled: boolean
   checkpointGb: number[]
   billingPeriodStart: string
+  providerFeeRates: ProviderFeeRates
   updatedAt: string
   updatedBy: string
 }
@@ -35,6 +95,7 @@ function defaults(): ApiSettings {
     firebaseEnabled: true,
     checkpointGb: [...DEFAULT_CHECKPOINTS_GB],
     billingPeriodStart: '',
+    providerFeeRates: sanitizeProviderFeeRates(null),
     updatedAt: '',
     updatedBy: '',
   }
@@ -61,6 +122,7 @@ function sanitize(parsed: any): ApiSettings | null {
     firebaseEnabled: parsed.firebaseEnabled !== false,
     checkpointGb: checkpoints.length ? checkpoints : [...DEFAULT_CHECKPOINTS_GB],
     billingPeriodStart,
+    providerFeeRates: sanitizeProviderFeeRates(parsed.providerFeeRates),
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : '',
   }
@@ -87,7 +149,12 @@ export async function setApiSettings(
   patch: Partial<
     Pick<
       ApiSettings,
-      'turnEnabled' | 'flutterwaveEnabled' | 'firebaseEnabled' | 'checkpointGb' | 'billingPeriodStart'
+      | 'turnEnabled'
+      | 'flutterwaveEnabled'
+      | 'firebaseEnabled'
+      | 'checkpointGb'
+      | 'billingPeriodStart'
+      | 'providerFeeRates'
     >
   >,
   updatedBy: string
@@ -111,6 +178,10 @@ export async function setApiSettings(
       patch.billingPeriodStart !== undefined
         ? (sanitize({ billingPeriodStart: patch.billingPeriodStart })?.billingPeriodStart ?? '')
         : current.billingPeriodStart,
+    providerFeeRates: patch.providerFeeRates
+      ? sanitize({ providerFeeRates: patch.providerFeeRates })?.providerFeeRates ??
+        current.providerFeeRates
+      : current.providerFeeRates,
     updatedAt: new Date().toISOString(),
     updatedBy: updatedBy || 'admin',
   }

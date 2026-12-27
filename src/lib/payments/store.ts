@@ -11,7 +11,7 @@ import {
   type FlutterwaveTransaction,
 } from '@/lib/payments/flutterwave'
 import { computeTenancyBreakdown, type TenancyBreakdown } from '@/lib/payments/tenancy'
-import { isFlutterwaveEnabled } from '@/lib/api-settings'
+import { isFlutterwaveEnabled, getApiSettings, computeProviderFeeNaira } from '@/lib/api-settings'
 
 export const PAYMENT_STATUSES = {
   PENDING: 'PENDING',
@@ -119,6 +119,17 @@ export async function initiateTenancyCheckout(input: {
   } catch {
     return { ok: false, status: 400, error: 'Listing fees could not be calculated.' }
   }
+
+  // Snapshot the admin-configured Flutterwave processing-fee rate and the
+  // expected fee for this transaction. The fee is borne by Mapstar's
+  // platform commission (not added to the buyer's total) and reconciled
+  // against Flutterwave's actual app_fee when the payment lands in HELD.
+  const flwRate = (await getApiSettings().catch(() => null))?.providerFeeRates?.FLUTTERWAVE
+  breakdown.providerId = 'FLUTTERWAVE'
+  breakdown.providerFeePercent = flwRate?.percent ?? 0
+  breakdown.providerFeeFixedNaira = flwRate?.fixedNaira ?? 0
+  breakdown.providerFeeCapNaira = flwRate?.capNaira ?? 0
+  breakdown.providerProcessingFee = computeProviderFeeNaira(flwRate, breakdown.totalMemberPays)
 
   const existingPayments = await db.payment.findMany({
     where: { dealId },
@@ -305,6 +316,7 @@ export async function reconcilePaymentByReference(input: {
             ...((payment.breakdown as any) || {}),
             providerFees: {
               appFee: txn.appFee,
+              expectedFee: (payment.breakdown as any)?.providerProcessingFee ?? null,
               chargedAmount: txn.chargedAmount,
               merchantFee: txn.merchantFee,
               paymentType: txn.paymentType,

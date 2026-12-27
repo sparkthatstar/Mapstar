@@ -19,6 +19,14 @@ export interface TenancyBreakdown {
   totalMemberPays: number
   totalLandlordReceives: number
   currency: 'NGN'
+  /** Snapshot of the configured provider processing-fee rate (admin-set). */
+  providerId?: string
+  providerFeePercent?: number
+  providerFeeFixedNaira?: number
+  providerFeeCapNaira?: number
+  /** Expected provider fee on this transaction (borne by Mapstar's platform
+   *  fee, not added to the buyer's total). */
+  providerProcessingFee?: number
 }
 
 const MAX_AMOUNT_NAIRA = 1_000_000_000_000

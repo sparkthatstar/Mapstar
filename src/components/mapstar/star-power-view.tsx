@@ -242,6 +242,10 @@ export default function StarPowerView({
   const [loadingApiMgmt, setLoadingApiMgmt] = useState(false)
   const [togglingTurn, setTogglingTurn] = useState(false)
   const [togglingFw, setTogglingFw] = useState(false)
+  const [providerRatesInput, setProviderRatesInput] = useState<
+    Record<string, { percent: string; fixedNaira: string; capNaira: string }>
+  >({})
+  const [savingProviderRates, setSavingProviderRates] = useState(false)
   const [apiMgmtDetail, setApiMgmtDetail] = useState<
     'turn' | 'flutterwave' | 'firebase' | 'supabase' | 'didit' | 'resend' | 'mapbox' | 'upstash' | null
   >(null)
@@ -324,6 +328,57 @@ export default function StarPowerView({
       toast.error('Failed to update Flutterwave setting')
     } finally {
       setTogglingFw(false)
+    }
+  }
+
+  useEffect(() => {
+    const rates = apiMgmt?.providerFeeRates
+    if (!rates || typeof rates !== 'object') return
+    const next: Record<string, { percent: string; fixedNaira: string; capNaira: string }> = {}
+    for (const [id, r] of Object.entries(rates as any)) {
+      next[id] = {
+        percent: String((r as any)?.percent ?? 0),
+        fixedNaira: String((r as any)?.fixedNaira ?? 0),
+        capNaira: String((r as any)?.capNaira ?? 0),
+      }
+    }
+    setProviderRatesInput(next)
+  }, [apiMgmt?.providerFeeRates])
+
+  async function handleSaveProviderRates() {
+    const rates: Record<string, { percent: number; fixedNaira: number; capNaira: number }> = {}
+    for (const [id, v] of Object.entries(providerRatesInput)) {
+      const percent = Number(v.percent)
+      const fixedNaira = Number(v.fixedNaira)
+      const capNaira = Number(v.capNaira)
+      if (
+        !Number.isFinite(percent) || percent < 0 || percent > 100 ||
+        !Number.isFinite(fixedNaira) || fixedNaira < 0 ||
+        !Number.isFinite(capNaira) || capNaira < 0
+      ) {
+        toast.error(`Invalid fee rate for ${id} — check percent (0–100), fixed and cap (₦)`)
+        return
+      }
+      rates[id] = { percent, fixedNaira: Math.round(fixedNaira), capNaira: Math.round(capNaira) }
+    }
+    setSavingProviderRates(true)
+    try {
+      const res = await fetch('/api/admin/api-management', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set-provider-fee-rates', rates }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        toast.success('Provider fee rates saved')
+        await fetchApiManagement()
+      } else {
+        toast.error(data.error || 'Failed to save provider fee rates')
+      }
+    } catch {
+      toast.error('Failed to save provider fee rates')
+    } finally {
+      setSavingProviderRates(false)
     }
   }
 
@@ -4027,6 +4082,85 @@ export default function StarPowerView({
                     aria-label="Toggle Flutterwave payments globally"
                     className="data-[state=checked]:bg-emerald-500"
                   />
+                </div>
+                <div className="rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 space-y-3">
+                  <div>
+                    <p className="text-sm font-bold text-white">Provider processing fee rates</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                      The fee each provider deducts from settlements (percent and/or fixed ₦, optional cap; 0 cap = uncapped).
+                      At payment verify it is deducted from Mapstar&rsquo;s platform fee credited to the super wallet
+                      (Flutterwave&rsquo;s actual reported fee is preferred when available, otherwise this configured rate).
+                    </p>
+                  </div>
+                  {(['FLUTTERWAVE', 'PAYSTACK', 'ESCROW_PAY', 'KETA_PAY'] as const).map((pid) => (
+                    <div key={pid} className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-300">{pid}</p>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="text-[10px] text-slate-500">Percent %</label>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="any"
+                            inputMode="decimal"
+                            value={providerRatesInput[pid]?.percent ?? ''}
+                            onChange={(e) =>
+                              setProviderRatesInput((prev) => ({
+                                ...prev,
+                                [pid]: { percent: e.target.value, fixedNaira: prev[pid]?.fixedNaira ?? '0', capNaira: prev[pid]?.capNaira ?? '0' },
+                              }))
+                            }
+                            placeholder={String((apiMgmt?.providerFeeRates as any)?.[pid]?.percent ?? 0)}
+                            className="mt-0.5 h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-slate-500">Fixed ₦</label>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="1"
+                            inputMode="numeric"
+                            value={providerRatesInput[pid]?.fixedNaira ?? ''}
+                            onChange={(e) =>
+                              setProviderRatesInput((prev) => ({
+                                ...prev,
+                                [pid]: { percent: prev[pid]?.percent ?? '0', fixedNaira: e.target.value, capNaira: prev[pid]?.capNaira ?? '0' },
+                              }))
+                            }
+                            placeholder={String((apiMgmt?.providerFeeRates as any)?.[pid]?.fixedNaira ?? 0)}
+                            className="mt-0.5 h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-slate-500">Cap ₦ (0 = none)</label>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="1"
+                            inputMode="numeric"
+                            value={providerRatesInput[pid]?.capNaira ?? ''}
+                            onChange={(e) =>
+                              setProviderRatesInput((prev) => ({
+                                ...prev,
+                                [pid]: { percent: prev[pid]?.percent ?? '0', fixedNaira: prev[pid]?.fixedNaira ?? '0', capNaira: e.target.value },
+                              }))
+                            }
+                            placeholder={String((apiMgmt?.providerFeeRates as any)?.[pid]?.capNaira ?? 0)}
+                            className="mt-0.5 h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  <Button
+                    size="sm"
+                    onClick={handleSaveProviderRates}
+                    disabled={savingProviderRates || !apiMgmt}
+                    className="h-8 px-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black rounded-xl cursor-pointer disabled:opacity-50"
+                  >
+                    {savingProviderRates ? 'Saving…' : 'Save provider fee rates'}
+                  </Button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5">
