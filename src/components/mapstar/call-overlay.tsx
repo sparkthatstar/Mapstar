@@ -4,22 +4,18 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import {
   Phone,
   PhoneOff,
-  PhoneIncoming,
   Mic,
   MicOff,
   Volume2,
-  VolumeX,
   Video,
   VideoOff,
   Camera,
-  User,
-  Shield,
-  Loader2,
   Minimize2,
   Maximize2,
+  AudioLines,
+  Download,
+  X,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { ringbackPlayer, incomingRingPlayer, primeAudioContext } from '@/lib/notifications'
 import { consumePendingNativeCall, reportOutgoingCallNative, endNativeCall, stopNativeRinging } from '@/lib/native-calls'
@@ -170,12 +166,25 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const [peerRole, setPeerRole] = useState<string>('MEMBER')
   const [duration, setDuration] = useState<number>(0)
   const [micMuted, setMicMuted] = useState<boolean>(false)
-  const [speakerMuted, setSpeakerMuted] = useState<boolean>(false)
   const [speakerOn, setSpeakerOn] = useState<boolean>(false)
   const [isVideoCall, setIsVideoCall] = useState<boolean>(false)
   const [cameraMuted, setCameraMuted] = useState<boolean>(false)
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user')
   const [incomingCallData, setIncomingCallData] = useState<any>(null)
+
+  // Optional call summarization (records the call locally; summary shown when stopped/ended)
+  const [callRecording, setCallRecording] = useState<boolean>(false)
+  const [recordingStarting, setRecordingStarting] = useState<boolean>(false)
+  const [callSummary, setCallSummary] = useState<{
+    peerName: string
+    peerRole: string
+    kind: 'voice' | 'video'
+    duration: number
+    startedAt: string
+    endedAt: string
+    recordingUrl: string | null
+    recordingSize: number
+  } | null>(null)
 
   const peerConnRef = useRef<RTCPeerConnection | null>(null)
   const callIdRef = useRef<string | null>(null)
@@ -183,6 +192,14 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null)
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null)
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const recordingStreamRef = useRef<MediaStream | null>(null)
+  const recordingAudioCtxRef = useRef<AudioContext | null>(null)
+  const recordingSourcesRef = useRef<AudioNode[]>([])
+  const recordingChunksRef = useRef<Blob[]>([])
+  const recordingStartedAtRef = useRef<number>(0)
+  const recordingKeepSummaryRef = useRef<boolean>(true)
+  const recordingStopRequestedRef = useRef<boolean>(false)
   const restartAttemptsRef = useRef<number>(0)
   const timerRef = useRef<any>(null)
   const pollTimerRef = useRef<any>(null)
@@ -235,11 +252,48 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const [outgoingRinging, setOutgoingRinging] = useState(false)
   const turnUsageRef = useRef({ sent: 0, received: 0 })
 
+  const teardownRecordingAudio = useCallback(() => {
+    recordingSourcesRef.current.forEach((source) => {
+      try { source.disconnect() } catch {}
+    })
+    recordingSourcesRef.current = []
+    const ctx = recordingAudioCtxRef.current
+    recordingAudioCtxRef.current = null
+    if (ctx) {
+      try { ctx.close() } catch {}
+    }
+    recordingStreamRef.current = null
+  }, [])
+
+  const stopCallRecording = useCallback((keepSummary = true) => {
+    const recorder = mediaRecorderRef.current
+    if (!recorder || recorder.state === 'inactive' || recordingStopRequestedRef.current) return
+    recordingStopRequestedRef.current = true
+    recordingKeepSummaryRef.current = keepSummary
+    try {
+      recorder.stop()
+    } catch {
+      mediaRecorderRef.current = null
+      recordingChunksRef.current = []
+      recordingStopRequestedRef.current = false
+      setCallRecording(false)
+      setRecordingStarting(false)
+      teardownRecordingAudio()
+    }
+  }, [teardownRecordingAudio])
+
   const cleanupCall = useCallback(() => {
+    stopCallRecording(false)
     ringbackPlayer.stop()
     incomingRingPlayer.stop()
     setIsMinimized(false)
     setOutgoingRinging(false)
+    setSpeakerOn(false)
+    setMicMuted(false)
+    const audioEl = remoteAudioRef.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null
+    if (audioEl && typeof audioEl.setSinkId === 'function') {
+      audioEl.setSinkId('').catch(() => {})
+    }
     candidateQueueRef.current = []
     processedSignalKeysRef.current.clear()
 
@@ -285,7 +339,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     lastSignalTimestampRef.current = 0
     turnUsageRef.current = { sent: 0, received: 0 }
     restartAttemptsRef.current = 0
-  }, [])
+  }, [stopCallRecording])
 
   // Relayed-bandwidth reporting: delta of getStats relay-pair bytes since
   // the last report, so Star Power can track TURN usage against checkpoints.
@@ -353,6 +407,9 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       if (isEndingRef.current) return
       isEndingRef.current = true
 
+      // Finish an active call summarization recording before the call is torn down
+      stopCallRecording(true)
+
       await reportTurnUsage().catch(() => {})
       setCallState('ENDED')
       cleanupCall()
@@ -387,7 +444,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         onCallClosed()
       }, 1500)
     },
-    [callId, user, cleanupCall, onCallClosed]
+    [callId, user, stopCallRecording, cleanupCall, onCallClosed]
   )
 
   // Give ICE up to 45 seconds to connect before surfacing a real error instead
@@ -1476,36 +1533,49 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   }
 
   // --------------------------------------------------------------------------
-  // Toggle Speaker output routing (setSinkId where supported, mute fallback)
+  // Toggle Speaker output routing (setSinkId where supported)
+  // Never mute the remote audio as a fallback — keep it at full volume so
+  // tapping Speaker always puts/keeps the call on speaker instead of silence.
   // --------------------------------------------------------------------------
-  const toggleSpeaker = async () => {
+  const routeRemoteAudioToSpeaker = async (enabled: boolean): Promise<boolean> => {
     const el = remoteAudioRef.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null
-    if (!el) return
+    if (!el) return false
+    el.muted = false
+    el.volume = 1.0
+    el.play().catch(() => {})
+
+    if (typeof el.setSinkId !== 'function') return false
     try {
-      if (typeof el.setSinkId !== 'function') throw new Error('setSinkId unsupported')
-      if (!speakerOn) {
-        let deviceId = ''
-        try {
-          const devices = await navigator.mediaDevices.enumerateDevices()
-          const outputs = devices.filter((d) => d.kind === 'audiooutput')
-          const speaker =
-            outputs.find((d) => /speaker|loudspeaker/i.test(d.label)) || outputs[outputs.length - 1]
-          deviceId = speaker?.deviceId || ''
-        } catch {}
-        await el.setSinkId(deviceId)
-        el.muted = false
-        setSpeakerMuted(false)
-        setSpeakerOn(true)
-        toast.success('Speaker on')
-      } else {
+      if (!enabled) {
         await el.setSinkId('')
-        setSpeakerOn(false)
-        toast.info('Earpiece')
+        return true
       }
-    } catch {
-      el.muted = !el.muted
-      setSpeakerMuted(el.muted)
-      toast.info(el.muted ? 'Remote audio muted' : 'Remote audio unmuted')
+      let deviceId = ''
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices()
+        const outputs = devices.filter((d) => d.kind === 'audiooutput')
+        const speaker =
+          outputs.find((d) => /speaker|loudspeaker|speakerphone/i.test(d.label)) ||
+          outputs.find((d) => /default/i.test(d.label)) ||
+          outputs[0]
+        deviceId = speaker?.deviceId || ''
+      } catch {}
+      await el.setSinkId(deviceId)
+      return true
+    } catch (err) {
+      console.warn('[Speaker route unavailable]', err)
+      return false
+    }
+  }
+
+  const toggleSpeaker = async () => {
+    const next = !speakerOn
+    setSpeakerOn(next)
+    const routed = await routeRemoteAudioToSpeaker(next)
+    if (next) {
+      toast.success(routed ? 'Loudspeaker on' : 'Speaker on — audio at full volume')
+    } else {
+      toast.info(routed ? 'Earpiece' : 'Speaker off')
     }
   }
 
@@ -1557,6 +1627,155 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     }
   }
 
+  // --------------------------------------------------------------------------
+  // Call Summarization: mix local mic + remote call audio into a local recording
+  // --------------------------------------------------------------------------
+  const startCallRecording = async () => {
+    if (callStateRef.current !== 'CONNECTED') {
+      toast.info('Call summarization is available once the call connects.')
+      return
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') return
+    if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
+      toast.error('Call summarization is not supported on this device.')
+      return
+    }
+
+    setRecordingStarting(true)
+    try {
+      const audioEl = remoteAudioRef.current
+      const remoteStream =
+        audioEl?.srcObject instanceof MediaStream ? audioEl.srcObject : null
+      const localStream = localStreamRef.current
+      const localAudioTracks = localStream
+        ? localStream.getAudioTracks().filter((track) => track.readyState === 'live')
+        : []
+      if (!remoteStream && localAudioTracks.length === 0) {
+        throw new Error('No active call audio to record.')
+      }
+
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
+      if (!AudioCtx) throw new Error('Audio mixing is not supported on this browser.')
+      const ctx: AudioContext = new AudioCtx()
+      recordingAudioCtxRef.current = ctx
+      if (ctx.state === 'suspended') {
+        await ctx.resume().catch(() => {})
+      }
+      const destination = ctx.createMediaStreamDestination()
+      const sources: AudioNode[] = []
+      recordingSourcesRef.current = sources
+
+      if (remoteStream) {
+        try {
+          const remoteSource = ctx.createMediaStreamSource(remoteStream)
+          remoteSource.connect(destination)
+          sources.push(remoteSource)
+        } catch (err) {
+          console.warn('[Call summary] Could not tap remote audio', err)
+        }
+      }
+      if (localAudioTracks.length > 0) {
+        try {
+          const localSource = ctx.createMediaStreamSource(new MediaStream(localAudioTracks))
+          localSource.connect(destination)
+          sources.push(localSource)
+        } catch (err) {
+          console.warn('[Call summary] Could not tap local mic', err)
+        }
+      }
+      if (destination.stream.getAudioTracks().length === 0) {
+        throw new Error('No audio track available to record.')
+      }
+
+      const mimeCandidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+        'audio/ogg;codecs=opus',
+      ]
+      const mimeType = mimeCandidates.find((candidate) =>
+        typeof MediaRecorder.isTypeSupported === 'function'
+          ? MediaRecorder.isTypeSupported(candidate)
+          : false
+      )
+      const recorder = new MediaRecorder(destination.stream, mimeType ? { mimeType } : undefined)
+      const summaryPeerName = peerName || 'Mapstar call'
+      const summaryPeerRole = peerRole || 'MEMBER'
+      const summaryKind: 'voice' | 'video' = isVideoCall ? 'video' : 'voice'
+
+      recordingChunksRef.current = []
+      recordingStartedAtRef.current = Date.now()
+      recordingKeepSummaryRef.current = true
+      recordingStopRequestedRef.current = false
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          recordingChunksRef.current.push(event.data)
+        }
+      }
+      recorder.onerror = () => {
+        toast.error('Call summarization stopped unexpectedly.')
+      }
+      recorder.onstop = () => {
+        const keepSummary = recordingKeepSummaryRef.current
+        const endedAtMs = Date.now()
+        const startedAtMs = recordingStartedAtRef.current || endedAtMs
+        const elapsedSeconds = Math.max(1, Math.round((endedAtMs - startedAtMs) / 1000))
+        const chunks = recordingChunksRef.current
+        recordingChunksRef.current = []
+        recordingStopRequestedRef.current = false
+        mediaRecorderRef.current = null
+        teardownRecordingAudio()
+        setCallRecording(false)
+        setRecordingStarting(false)
+        if (!keepSummary) return
+
+        let recordingUrl: string | null = null
+        let recordingSize = 0
+        if (chunks.length > 0) {
+          const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' })
+          recordingSize = blob.size
+          if (blob.size > 0) {
+            recordingUrl = URL.createObjectURL(blob)
+          }
+        }
+        setCallSummary({
+          peerName: summaryPeerName,
+          peerRole: summaryPeerRole,
+          kind: summaryKind,
+          duration: Math.max(durationRef.current, elapsedSeconds),
+          startedAt: new Date(startedAtMs).toISOString(),
+          endedAt: new Date(endedAtMs).toISOString(),
+          recordingUrl,
+          recordingSize,
+        })
+        toast.success('Call summary ready')
+      }
+
+      recordingStreamRef.current = destination.stream
+      recorder.start(1000)
+      mediaRecorderRef.current = recorder
+      setCallRecording(true)
+      setRecordingStarting(false)
+      toast.success('Call summarization turned on')
+    } catch (err: any) {
+      teardownRecordingAudio()
+      recordingChunksRef.current = []
+      setCallRecording(false)
+      setRecordingStarting(false)
+      toast.error(err?.message || 'Could not start call summarization.')
+    }
+  }
+
+  const dismissCallSummary = () => {
+    setCallSummary((prev) => {
+      if (prev?.recordingUrl) {
+        try { URL.revokeObjectURL(prev.recordingUrl) } catch {}
+      }
+      return null
+    })
+  }
+
   // Format MM:SS
   const formatDuration = (secs: number) => {
     const m = Math.floor(secs / 60)
@@ -1574,16 +1793,13 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
 
       {callState !== 'IDLE' && (
-      <div className={`fixed inset-0 z-50 w-full h-[100dvh] bg-gradient-to-b from-[#0D172A] via-[#0B1322] to-[#070D18] text-white overflow-hidden ${isMinimized ? 'hidden' : 'flex flex-col justify-between animate-in fade-in duration-200'}`}>
-        <button
-          type="button"
-          onClick={() => setIsMinimized(true)}
-          title="Minimize call"
-          aria-label="Minimize call"
-          className="absolute top-[max(env(safe-area-inset-top),1rem)] right-4 z-30 h-10 w-10 rounded-full bg-white/10 border border-white/15 text-white flex items-center justify-center backdrop-blur-md active:scale-95 transition"
-        >
-          <Minimize2 className="h-5 w-5" />
-        </button>
+      <div
+        className={`fixed inset-0 z-50 w-full h-[100dvh] bg-[#0B141A] text-white overflow-hidden ${isMinimized ? 'hidden' : 'flex flex-col justify-between animate-in fade-in duration-200'}`}
+        style={{
+          backgroundImage:
+            'radial-gradient(circle at 18% 16%, rgba(59,111,224,0.20), transparent 36%), radial-gradient(circle at 82% 78%, rgba(212,175,55,0.13), transparent 38%), linear-gradient(180deg, #0B141A 0%, #0A1218 55%, #070D12 100%)',
+        }}
+      >
         {/* Full-screen remote video background for video calls */}
         {isVideoCall && (
           <div className="absolute inset-0 z-0 bg-black">
@@ -1594,219 +1810,273 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-black/75 via-black/35 to-transparent pointer-events-none" />
-            <div className="absolute inset-x-0 bottom-0 h-44 bg-gradient-to-t from-black/80 via-black/35 to-transparent pointer-events-none" />
+            <div className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none" />
             <video
               ref={localVideoRef}
               autoPlay
               playsInline
               muted
-              className="absolute bottom-32 right-4 w-28 sm:w-32 aspect-[3/4] object-cover rounded-2xl border-2 border-white/25 bg-black shadow-2xl z-20"
+              className="absolute bottom-44 right-4 w-28 sm:w-32 aspect-[3/4] object-cover rounded-2xl border-2 border-white/25 bg-black shadow-2xl z-20"
             />
-          </div>
-        )}
-
-        {/* Subtle background glow for voice calls */}
-        {!isVideoCall && (
-          <>
-            <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#3B6FE0]/20 blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-          </>
-        )}
-
-        {/* Top: Encryption Banner, Caller Name & Status/Timer (WhatsApp-style) */}
-        <div className="relative z-10 w-full flex flex-col items-center text-center pt-[max(env(safe-area-inset-top),2.25rem)] px-6 gap-2">
-          <div className="flex items-center gap-1.5 text-xs text-amber-200/80">
-            <Shield className="h-3.5 w-3.5 text-amber-400" />
-            <span>{isVideoCall ? 'Mapstar Private Video Call' : 'Mapstar Private Voice Call'}</span>
-          </div>
-
-          <h2 className="mt-3 text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            {peerName}
-          </h2>
-
-          <div className="flex items-center justify-center gap-1.5">
-            <Badge
-              variant="outline"
-              className="bg-slate-900/70 border-slate-700 text-amber-200 text-[10px] px-2 py-0.5"
+            <button
+              type="button"
+              onClick={switchCamera}
+              disabled={callState !== 'CONNECTED'}
+              title="Switch camera"
+              aria-label="Switch camera"
+              className="absolute bottom-44 right-4 z-30 h-9 w-9 translate-x-1/4 -translate-y-1/4 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center backdrop-blur-md active:scale-95 disabled:opacity-40 transition"
             >
-              {peerRole}
-            </Badge>
-            <span className="text-xs text-slate-300/80">Direct In-App Call</span>
+              <Camera className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Top: Call Summarization banner, minimize, caller info & timer */}
+        <div className="relative z-10 w-full flex flex-col items-center pt-[max(env(safe-area-inset-top),0.75rem)] px-3 sm:px-5 gap-3">
+          <div className="w-full max-w-md flex items-start gap-2">
+            <div className="flex-1 min-w-0 rounded-[22px] bg-[#111B21]/95 border border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.45)] px-3.5 py-2.5 flex items-center gap-2.5 sm:gap-3">
+              <div className="h-10 w-10 shrink-0 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#7C5CFF] to-[#E85D9A] flex items-center justify-center shadow-lg">
+                <AudioLines className="h-5 w-5 text-white" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] sm:text-sm font-bold leading-tight text-white truncate">
+                  Call Summarization
+                </p>
+                <p className="text-[11px] sm:text-xs text-white/55 truncate mt-0.5">
+                  {callRecording
+                    ? 'Recording and summarizing…'
+                    : recordingStarting
+                      ? 'Starting recording…'
+                      : 'Record and summarize'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (callRecording) {
+                    stopCallRecording(true)
+                  } else {
+                    startCallRecording()
+                  }
+                }}
+                disabled={recordingStarting || callState !== 'CONNECTED'}
+                className={`shrink-0 h-8 px-3.5 rounded-full text-[11px] sm:text-xs font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-95 ${
+                  callRecording
+                    ? 'bg-rose-500 hover:bg-rose-400 text-white'
+                    : 'bg-[#2A3942] hover:bg-[#33454f] text-white'
+                }`}
+              >
+                {recordingStarting ? 'Starting…' : callRecording ? 'Turn Off' : 'Turn On'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsMinimized(true)}
+              title="Minimize call"
+              aria-label="Minimize call"
+              className="h-10 w-10 shrink-0 rounded-full bg-[#111B21]/90 border border-white/10 text-white flex items-center justify-center backdrop-blur-md active:scale-95 transition"
+            >
+              <Minimize2 className="h-5 w-5" />
+            </button>
           </div>
 
-          <p className="mt-1 text-sm font-semibold tracking-wide text-slate-300">
-            {callState === 'OUTGOING_CALLING' && (outgoingRinging ? 'Ringing...' : 'Calling...')}
-            {callState === 'INCOMING_RINGING' && 'Incoming Call...'}
-            {callState === 'CONNECTING' && 'Connecting audio...'}
-            {callState === 'CONNECTED' && (
-              <span className="text-emerald-400 flex items-center justify-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                {formatDuration(duration)}
-              </span>
-            )}
-            {callState === 'BUSY' && <span className="text-amber-400">User is Busy</span>}
-            {callState === 'REJECTED' && <span className="text-rose-400">Call Declined</span>}
-            {callState === 'ENDED' && <span className="text-slate-400">Call Ended</span>}
-          </p>
+          <div className="text-center px-2">
+            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              {peerName || 'Mapstar Call'}
+            </h2>
+            <div className="mt-1 flex items-center justify-center gap-2 text-[11px] sm:text-xs text-white/60">
+              {isVideoCall ? (
+                <Video className="h-3 w-3 text-[#D4AF37]" />
+              ) : (
+                <Phone className="h-3 w-3 text-[#D4AF37]" />
+              )}
+              <span>{isVideoCall ? 'Mapstar Private Video Call' : 'Mapstar Private Voice Call'}</span>
+              <span className="text-white/30">•</span>
+              <span>Direct In-App Call</span>
+            </div>
+            <p className="mt-2 text-sm font-semibold tracking-wide text-slate-200">
+              {callState === 'OUTGOING_CALLING' && (outgoingRinging ? 'Ringing...' : 'Calling...')}
+              {callState === 'INCOMING_RINGING' && 'Incoming Call...'}
+              {callState === 'CONNECTING' && 'Connecting audio...'}
+              {callState === 'CONNECTED' && (
+                <span className="text-emerald-400 inline-flex items-center justify-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  {formatDuration(duration)}
+                </span>
+              )}
+              {callState === 'BUSY' && <span className="text-amber-400">User is Busy</span>}
+              {callState === 'REJECTED' && <span className="text-rose-400">Call Declined</span>}
+              {callState === 'ENDED' && <span className="text-slate-400">Call Ended</span>}
+            </p>
+          </div>
         </div>
 
-        {/* Center: Large Avatar for Voice Calls */}
-        {!isVideoCall && (
-          <div className="relative z-10 flex-1 flex items-center justify-center px-6">
-            <div className="relative">
-              {(callState === 'OUTGOING_CALLING' ||
-                callState === 'INCOMING_RINGING' ||
-                callState === 'CONNECTED') && (
-                <div className="absolute inset-0 rounded-full bg-[#3B6FE0]/35 animate-ping opacity-60" />
-              )}
-              <div className="h-36 w-36 sm:h-40 sm:w-40 rounded-full bg-gradient-to-tr from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border-4 border-slate-700/80 shadow-2xl relative z-10">
-                <User className="h-16 w-16 sm:h-20 sm:w-20 text-amber-100" />
-              </div>
+        {/* Center: no profile photo — just a subtle live voice indicator */}
+        <div className="relative z-10 flex-1 flex items-center justify-center px-6">
+          {!isVideoCall && (
+            <div className="flex items-end justify-center gap-1.5 h-14 opacity-75" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((bar) => (
+                <span
+                  key={bar}
+                  className={`w-1.5 rounded-full ${
+                    callState === 'CONNECTED' || callState === 'INCOMING_RINGING'
+                      ? 'bg-white/50 animate-pulse'
+                      : 'bg-white/20'
+                  }`}
+                  style={{
+                    height: `${[16, 32, 48, 28, 20][bar]}px`,
+                    animationDelay: `${bar * 120}ms`,
+                  }}
+                />
+              ))}
             </div>
-          </div>
-        )}
-        {isVideoCall && <div className="flex-1" />}
+          )}
+        </div>
 
-        {/* Bottom Call Controls Dock (WhatsApp-style) */}
-        <div className="relative z-10 w-full px-4 sm:px-6 pb-[max(env(safe-area-inset-bottom),2rem)]">
-          <div className="w-full max-w-md mx-auto rounded-3xl bg-[#162136]/90 backdrop-blur-md border border-white/10 px-4 py-4 shadow-2xl">
+        {/* Bottom Call Controls Dock (WhatsApp-style grid) */}
+        <div className="relative z-10 w-full px-3 sm:px-6 pb-[max(env(safe-area-inset-bottom),1.5rem)]">
+          <div className="w-full max-w-sm mx-auto rounded-[30px] bg-[#111B21]/95 backdrop-blur-md border border-white/10 px-4 py-5 shadow-[0_18px_50px_rgba(0,0,0,0.5)]">
             {/* INCOMING CALL ACTIONS */}
             {callState === 'INCOMING_RINGING' && (
               <div className="w-full flex items-center justify-around">
-                {/* Decline Button (Red) */}
                 <button
+                  type="button"
                   onClick={handleRejectCall}
-                  className="flex flex-col items-center gap-1.5 group transition"
+                  className="flex flex-col items-center gap-2 transition active:scale-95"
                   title="Decline Call"
                 >
-                  <div className="h-14 w-14 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-900/40 transition-transform active:scale-95">
+                  <div className="h-16 w-16 rounded-full bg-[#FF2E4C] hover:bg-[#ff445f] text-white flex items-center justify-center shadow-lg shadow-rose-950/40 transition">
                     <PhoneOff className="h-6 w-6" />
                   </div>
-                  <span className="text-[11px] text-slate-300 font-medium">Decline</span>
+                  <span className="text-xs font-medium text-white/80">Decline</span>
                 </button>
 
-                {/* Accept Button (Green) */}
                 <button
                   type="button"
                   onClick={() => handleAcceptCall()}
-                  className="flex flex-col items-center gap-1.5 group transition"
+                  className="flex flex-col items-center gap-2 transition active:scale-95"
                   title="Accept Call"
                 >
-                  <div className="h-14 w-14 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-900/40 animate-bounce transition-transform active:scale-95">
+                  <div className="h-16 w-16 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white flex items-center justify-center shadow-lg shadow-emerald-950/40 animate-bounce transition">
                     <Phone className="h-6 w-6" />
                   </div>
-                  <span className="text-[11px] text-emerald-400 font-semibold">Accept</span>
+                  <span className="text-xs font-semibold text-emerald-300">Accept</span>
                 </button>
               </div>
             )}
 
             {/* ACTIVE / OUTGOING CONTROLS */}
             {callState !== 'INCOMING_RINGING' && (
-              <div className="w-full flex items-center justify-around">
-                {/* Mute Mic */}
+              <div className="w-full grid grid-cols-3 gap-x-3 gap-y-5 place-items-center">
+                {/* Speaker / Loudspeaker */}
                 <button
-                  onClick={toggleMic}
+                  type="button"
+                  onClick={toggleSpeaker}
                   disabled={callState !== 'CONNECTED'}
-                  className={`flex flex-col items-center gap-1.5 group transition ${
-                    callState !== 'CONNECTED' ? 'opacity-40 cursor-not-allowed' : ''
+                  className={`flex flex-col items-center gap-2 transition active:scale-95 ${
+                    callState !== 'CONNECTED' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                   }`}
-                  title={micMuted ? 'Unmute Mic' : 'Mute Mic'}
+                  title={speakerOn ? 'Turn speaker off' : 'Put call on loudspeaker'}
+                  aria-pressed={speakerOn}
                 >
                   <div
-                    className={`h-12 w-12 rounded-full flex items-center justify-center border transition ${
-                      micMuted
-                        ? 'bg-amber-600 text-white border-amber-500'
-                        : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                    className={`h-14 w-14 sm:h-16 sm:w-16 rounded-full flex items-center justify-center border transition ${
+                      speakerOn
+                        ? 'bg-[#3B6FE0] text-white border-[#3B6FE0] shadow-[0_0_24px_rgba(59,111,224,0.45)]'
+                        : 'bg-[#1F2C34] text-[#E9EDEF] border-transparent hover:bg-[#2A3942]'
                     }`}
                   >
-                    {micMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                    <Volume2 className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
-                  <span className="text-[10px] text-slate-400">
+                  <span className={`text-[11px] sm:text-xs font-medium ${speakerOn ? 'text-white' : 'text-white/75'}`}>
+                    Speaker
+                  </span>
+                </button>
+
+                {/* Video / camera toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isVideoCall) {
+                      toast.info('Video is available on video calls.')
+                      return
+                    }
+                    toggleCamera()
+                  }}
+                  disabled={callState !== 'CONNECTED'}
+                  className={`flex flex-col items-center gap-2 transition ${
+                    callState !== 'CONNECTED' || !isVideoCall
+                      ? 'opacity-40 cursor-not-allowed'
+                      : 'active:scale-95 cursor-pointer'
+                  }`}
+                  title={
+                    !isVideoCall
+                      ? 'Video is off for voice calls'
+                      : cameraMuted
+                        ? 'Turn camera on'
+                        : 'Turn camera off'
+                  }
+                >
+                  <div
+                    className={`h-14 w-14 sm:h-16 sm:w-16 rounded-full flex items-center justify-center border transition ${
+                      isVideoCall && cameraMuted
+                        ? 'bg-white text-[#0B141A] border-white'
+                        : 'bg-[#1F2C34] text-[#E9EDEF] border-transparent hover:bg-[#2A3942]'
+                    }`}
+                  >
+                    {isVideoCall && cameraMuted ? (
+                      <VideoOff className="h-5 w-5 sm:h-6 sm:w-6" />
+                    ) : (
+                      <Video className="h-5 w-5 sm:h-6 sm:w-6" />
+                    )}
+                  </div>
+                  <span className="text-[11px] sm:text-xs font-medium text-white/75">Video</span>
+                </button>
+
+                {/* Mute microphone */}
+                <button
+                  type="button"
+                  onClick={toggleMic}
+                  disabled={callState !== 'CONNECTED'}
+                  className={`flex flex-col items-center gap-2 transition active:scale-95 ${
+                    callState !== 'CONNECTED' ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                  }`}
+                  title={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+                  aria-pressed={micMuted}
+                >
+                  <div
+                    className={`h-14 w-14 sm:h-16 sm:w-16 rounded-full flex items-center justify-center border transition ${
+                      micMuted
+                        ? 'bg-white text-[#0B141A] border-white'
+                        : 'bg-[#1F2C34] text-[#E9EDEF] border-transparent hover:bg-[#2A3942]'
+                    }`}
+                  >
+                    {micMuted ? (
+                      <Mic className="h-5 w-5 sm:h-6 sm:w-6" />
+                    ) : (
+                      <MicOff className="h-5 w-5 sm:h-6 sm:w-6" />
+                    )}
+                  </div>
+                  <span className={`text-[11px] sm:text-xs font-medium ${micMuted ? 'text-white' : 'text-white/75'}`}>
                     {micMuted ? 'Unmute' : 'Mute'}
                   </span>
                 </button>
 
-                {/* Camera Toggle (video calls) */}
-                {isVideoCall && (
-                  <>
-                    <button
-                      onClick={toggleCamera}
-                      disabled={callState !== 'CONNECTED'}
-                      className={`flex flex-col items-center gap-1.5 group transition ${
-                        callState !== 'CONNECTED' ? 'opacity-40 cursor-not-allowed' : ''
-                      }`}
-                      title={cameraMuted ? 'Turn camera on' : 'Turn camera off'}
-                    >
-                      <div
-                        className={`h-12 w-12 rounded-full flex items-center justify-center border transition ${
-                          cameraMuted
-                            ? 'bg-amber-600 text-white border-amber-500'
-                            : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
-                        }`}
-                      >
-                        {cameraMuted ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}
-                      </div>
-                      <span className="text-[10px] text-slate-400">
-                        {cameraMuted ? 'Cam Off' : 'Camera'}
-                      </span>
-                    </button>
+                {/* Empty grid cells preserve End in the bottom-right like WhatsApp */}
+                <div aria-hidden="true" />
+                <div aria-hidden="true" />
 
-                    {/* Switch Camera (front/back) */}
-                    <button
-                      onClick={switchCamera}
-                      disabled={callState !== 'CONNECTED'}
-                      className={`flex flex-col items-center gap-1.5 group transition ${
-                        callState !== 'CONNECTED' ? 'opacity-40 cursor-not-allowed' : ''
-                      }`}
-                      title="Switch camera"
-                    >
-                      <div className="h-12 w-12 rounded-full flex items-center justify-center border bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 transition">
-                        <Camera className="h-5 w-5" />
-                      </div>
-                      <span className="text-[10px] text-slate-400">Flip Cam</span>
-                    </button>
-                  </>
-                )}
-
-                {/* End Call Button (Red) */}
+                {/* End Call */}
                 <button
+                  type="button"
                   onClick={() => handleEndCall(true)}
-                  className="flex flex-col items-center gap-1.5 group transition"
+                  className="flex flex-col items-center gap-2 transition active:scale-95 cursor-pointer"
                   title="End Call"
                 >
-                  <div className="h-14 w-14 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-900/40 transition-transform active:scale-95">
-                    <PhoneOff className="h-6 w-6" />
+                  <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-[#FF2E4C] hover:bg-[#ff445f] text-white flex items-center justify-center shadow-lg shadow-rose-950/40 transition">
+                    <PhoneOff className="h-5 w-5 sm:h-6 sm:w-6" />
                   </div>
-                  <span className="text-[10px] text-rose-300 font-semibold">End Call</span>
-                </button>
-
-                {/* Speaker Toggle (real output routing where supported) */}
-                <button
-                  onClick={toggleSpeaker}
-                  disabled={callState !== 'CONNECTED'}
-                  className={`flex flex-col items-center gap-1.5 group transition ${
-                    callState !== 'CONNECTED' ? 'opacity-40 cursor-not-allowed' : ''
-                  }`}
-                  title={speakerOn ? 'Switch to earpiece' : speakerMuted ? 'Unmute remote audio' : 'Switch to speaker'}
-                >
-                  <div
-                    className={`h-12 w-12 rounded-full flex items-center justify-center border transition ${
-                      speakerOn
-                        ? 'bg-[#3B6FE0] text-white border-[#3B6FE0]'
-                        : speakerMuted
-                          ? 'bg-amber-600 text-white border-amber-500'
-                          : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
-                    }`}
-                  >
-                    {speakerMuted && !speakerOn ? (
-                      <VolumeX className="h-5 w-5" />
-                    ) : (
-                      <Volume2 className="h-5 w-5" />
-                    )}
-                  </div>
-                  <span className="text-[10px] text-slate-400">
-                    {speakerOn ? 'Speaker On' : speakerMuted ? 'Muted' : 'Speaker'}
-                  </span>
+                  <span className="text-[11px] sm:text-xs font-semibold text-rose-300">End</span>
                 </button>
               </div>
             )}
@@ -1816,15 +2086,19 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       )}
       {callState !== 'IDLE' && isMinimized && (
         <div className="fixed inset-x-0 bottom-24 z-50 px-4 pointer-events-none">
-          <div className="pointer-events-auto max-w-md mx-auto rounded-3xl bg-[#162136]/95 backdrop-blur-md border border-white/15 px-4 py-3 shadow-2xl text-white flex items-center gap-3">
+          <div className="pointer-events-auto max-w-md mx-auto rounded-3xl bg-[#111B21]/95 backdrop-blur-md border border-white/15 px-4 py-3 shadow-2xl text-white flex items-center gap-3">
             <button
               type="button"
               onClick={() => setIsMinimized(false)}
               title="Expand call"
               className="flex items-center gap-3 min-w-0 flex-1 text-left"
             >
-              <span className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-tr from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border border-white/15">
-                <User className="h-5 w-5 text-amber-100" />
+              <span className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border border-white/15">
+                {isVideoCall ? (
+                  <Video className="h-5 w-5 text-white" />
+                ) : (
+                  <Phone className="h-5 w-5 text-white" />
+                )}
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-bold">{peerName}</span>
@@ -1879,6 +2153,81 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               className="h-9 w-9 shrink-0 rounded-full bg-white/10 border border-white/15 text-white flex items-center justify-center active:scale-95 transition"
             >
               <Maximize2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+      {callSummary && (
+        <div className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-[28px] bg-[#111B21] border border-white/10 p-5 text-white shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+            <div className="flex items-start gap-3">
+              <div className="h-11 w-11 shrink-0 rounded-2xl bg-gradient-to-br from-[#3B6FE0] via-[#7C5CFF] to-[#E85D9A] flex items-center justify-center shadow-lg">
+                <AudioLines className="h-5 w-5 text-white" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-bold text-white">Call Summary</h3>
+                <p className="text-xs text-white/55 mt-0.5">
+                  {callSummary.kind === 'video' ? 'Video call' : 'Voice call'} with {callSummary.peerName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={dismissCallSummary}
+                aria-label="Close call summary"
+                title="Close"
+                className="h-8 w-8 shrink-0 rounded-full bg-white/10 hover:bg-white/15 text-white flex items-center justify-center transition active:scale-95"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-2xl bg-[#1F2C34] border border-white/5 divide-y divide-white/5 text-sm">
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-white/55 text-xs">Participant</span>
+                <span className="font-semibold truncate">{callSummary.peerName}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-white/55 text-xs">Duration</span>
+                <span className="font-semibold">{formatDuration(callSummary.duration)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-white/55 text-xs">Started</span>
+                <span className="font-semibold text-right text-xs">
+                  {new Date(callSummary.startedAt).toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="text-white/55 text-xs">Recording</span>
+                <span className="font-semibold text-xs text-emerald-300">
+                  {callSummary.recordingUrl ? 'Saved on this device' : 'Unavailable'}
+                </span>
+              </div>
+            </div>
+
+            {callSummary.recordingUrl && (
+              <div className="mt-4 space-y-2.5">
+                <audio
+                  controls
+                  src={callSummary.recordingUrl}
+                  className="w-full h-10 rounded-xl"
+                />
+                <a
+                  href={callSummary.recordingUrl}
+                  download="mapstar-call-recording.webm"
+                  className="h-10 w-full rounded-xl bg-[#1F2C34] hover:bg-[#2A3942] text-white text-xs font-bold flex items-center justify-center gap-2 transition active:scale-[0.99]"
+                >
+                  <Download className="h-4 w-4" />
+                  Download recording
+                </a>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={dismissCallSummary}
+              className="mt-4 h-11 w-full rounded-2xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-sm font-bold transition active:scale-[0.99]"
+            >
+              Done
             </button>
           </div>
         </div>
