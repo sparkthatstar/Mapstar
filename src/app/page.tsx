@@ -1648,6 +1648,12 @@ export default function Home() {
         }}
         isSaved={selected ? savedListingIds.includes(selected.id) : false}
         onToggleSave={toggleSaveListing}
+        onViewInMap={(listing) => {
+          setDetailOpen(false)
+          setSelectedId(listing.id)
+          setBottomTab('listings')
+          setView('map')
+        }}
         onMessageSeller={async (listing) => {
           if (!user) {
             setAuthMode('login')

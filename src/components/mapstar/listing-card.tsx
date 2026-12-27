@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { Badge } from '@/components/ui/badge'
-import { Camera, Droplet, Zap, Toilet, Car, Sparkles, Building2, ChevronRight, Bookmark, Tag, Truck, Gavel, BedDouble, Video } from 'lucide-react'
+import { Camera, Droplet, Zap, Toilet, Car, Sparkles, Building2, Bookmark, Tag, Truck, Gavel, BedDouble, Video } from 'lucide-react'
 import { MockListing, formatNaira, PROPERTY_TYPE_LABELS } from '@/lib/mock-data'
 import { getCategoryMeta, normalizeCategory } from '@/lib/categories'
 import { formatAuctionTimeLeft, isVehicleAuction } from '@/lib/auction'
@@ -249,18 +249,6 @@ export default function ListingCard({ listing, selected, onSelect, isSaved = fal
                 ) : null}
               </div>
             )}
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelect(listing.id)
-              }}
-              className="inline-flex items-center gap-0.5 rounded-full border border-[#DCE7F7] dark:border-[#2B3E5E] bg-white dark:bg-[#101A2B] px-3.5 py-1.5 text-[12px] font-bold text-[#1D3E8A] dark:text-[#7FA8FF] shadow-[0_2px_8px_-4px_rgba(15,27,45,0.2)] group-hover:bg-[#EAF0FE] group-hover:border-[#93B4F5] dark:group-hover:bg-[#182742] transition shrink-0 cursor-pointer"
-            >
-              <span>{category === 'REAL_ESTATE' ? 'Inspect' : 'View'}</span>
-              <ChevronRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
-            </button>
           </div>
         </div>
       </div>

@@ -32,6 +32,7 @@ interface ListingDetailProps {
   onToggleSave?: (id: string) => void
   onMessageSeller?: (listing: MockListing) => void
   onViewSellerProfile?: (listing: MockListing) => void
+  onViewInMap?: (listing: MockListing) => void
   onStartDeal?: (listing: MockListing) => void
   currentUser?: { id: string; fullName?: string | null; email?: string } | null
   onBidPlaced?: (listingId: string, annualRent: number, details: Record<string, any>) => void
@@ -46,7 +47,7 @@ interface ListingDetailProps {
   } | null
 }
 
-export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller, onViewSellerProfile, onStartDeal, currentUser, onBidPlaced, onRequireAuth }: ListingDetailProps) {
+export default function ListingDetail({ listing, open, onOpenChange, fees, isSaved = false, onToggleSave, onMessageSeller, onViewSellerProfile, onViewInMap, onStartDeal, currentUser, onBidPlaced, onRequireAuth }: ListingDetailProps) {
   const [activeMediaIdx, setActiveMediaIdx] = useState(0)
   const [fullscreenMedia, setFullscreenMedia] = useState(false)
   const touchStartXRef = useRef<number | null>(null)
@@ -526,15 +527,26 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 <MessageSquare className="h-4 w-4" />
                 <span>{contactButtonLabel}</span>
               </Button>
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${listing.latitude},${listing.longitude}&travelmode=driving`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 h-11 px-4 rounded-xl border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition cursor-pointer font-semibold text-xs shadow-xs"
-              >
-                <Navigation className="h-4 w-4" />
-                <span>Directions</span>
-              </a>
+              {onViewInMap ? (
+                <button
+                  type="button"
+                  onClick={() => onViewInMap(listing)}
+                  className="flex items-center justify-center gap-1.5 h-11 px-4 rounded-xl border border-[#DCE7F7] dark:border-[#223250] bg-[#EAF0FE] dark:bg-[#16233A] text-[#2A54BF] dark:text-[#7FA8FF] hover:bg-[#DCE7F7] dark:hover:bg-[#1E2F4D] transition cursor-pointer font-semibold text-xs shadow-xs"
+                >
+                  <MapPin className="h-4 w-4" />
+                  <span>View in Map</span>
+                </button>
+              ) : (
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${listing.latitude},${listing.longitude}&travelmode=driving`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-1.5 h-11 px-4 rounded-xl border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition cursor-pointer font-semibold text-xs shadow-xs"
+                >
+                  <Navigation className="h-4 w-4" />
+                  <span>Directions</span>
+                </a>
+              )}
               <Button
                 variant="outline"
                 type="button"
