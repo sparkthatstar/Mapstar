@@ -148,56 +148,97 @@ export async function sendEmail({
   const cleanReplyTo = replyTo ? cleanHeader(replyTo) : undefined
   const safeHtml = html || body.replace(/\n/g, '<br/>')
 
-  // 1. SMTP transport (nodemailer)
+  // 1. SMTP transport (nodemailer) with optional secondary fallback SMTP (e.g. backup Gmail)
   if (isSmtpConfigured()) {
-    const host = smtpHost()
-    const port = smtpPort()
-    const secure = smtpSecure(port)
-    const user = smtpUser()
-    const pass = smtpPass()
-    const rejectUnauthorized = readEnv('SMTP_REJECT_UNAUTHORIZED').toLowerCase() !== 'false'
-
-    try {
-      const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure,
-        auth: user ? { user, pass } : undefined,
-        requireTLS: smtpRequireTls(secure),
-        tls: { rejectUnauthorized },
-        connectionTimeout: 15000,
-        greetingTimeout: 10000,
-        socketTimeout: 20000,
-      })
-
-      const info = await transporter.sendMail({
-        from: smtpFrom(),
-        to: recipients.join(', '),
-        subject: cleanSubject,
-        text: body,
-        html: safeHtml,
-        replyTo: cleanReplyTo,
-      })
-
-      return {
-        success: true,
-        id: info?.messageId,
-        transport: 'smtp',
-      }
-    } catch (err: any) {
-      const code = typeof err?.code === 'string' ? err.code : 'SMTP_ERROR'
-      const responseCode = typeof err?.responseCode === 'number' ? err.responseCode : undefined
-      // Log only non-sensitive transport metadata (never SMTP credentials or
-      // full server responses that may echo recipient addresses).
-      console.error('[EMAIL] SMTP send failed:', {
-        code,
-        command: typeof err?.command === 'string' ? err.command : undefined,
-        responseCode,
-      })
-      throw new Error(
-        `Failed to send email via SMTP (${code}${responseCode ? ` / ${responseCode}` : ''}).`
-      )
+    const primaryConfig = {
+      host: smtpHost(),
+      port: smtpPort(),
+      secure: smtpSecure(smtpPort()),
+      user: smtpUser(),
+      pass: smtpPass(),
+      from: smtpFrom(),
     }
+
+    const fallbackUser = readEnv('SMTP_FALLBACK_USER') || readEnv('GMAIL_FALLBACK_USER')
+    const fallbackPass = readEnv('SMTP_FALLBACK_PASS') || readEnv('GMAIL_FALLBACK_APP_PASSWORD')
+    const explicitFallbackHost = readEnv('SMTP_FALLBACK_HOST')
+    const fallbackHost =
+      explicitFallbackHost ||
+      (fallbackUser.toLowerCase().endsWith('@gmail.com') || fallbackUser.toLowerCase().endsWith('@googlemail.com')
+        ? 'smtp.gmail.com'
+        : '')
+    const fallbackPortRaw = Number(readEnv('SMTP_FALLBACK_PORT'))
+    const fallbackPort =
+      Number.isFinite(fallbackPortRaw) && fallbackPortRaw > 0 && fallbackPortRaw <= 65535
+        ? Math.floor(fallbackPortRaw)
+        : 587
+    const fallbackSecureRaw = readEnv('SMTP_FALLBACK_SECURE').toLowerCase()
+    const fallbackSecure =
+      fallbackSecureRaw === 'true' || fallbackSecureRaw === '1' || fallbackSecureRaw === 'yes'
+        ? true
+        : fallbackSecureRaw === 'false' || fallbackSecureRaw === '0' || fallbackSecureRaw === 'no'
+        ? false
+        : fallbackPort === 465
+
+    const configs = [primaryConfig]
+    if (fallbackHost && fallbackUser && fallbackPass) {
+      configs.push({
+        host: fallbackHost,
+        port: fallbackPort,
+        secure: fallbackSecure,
+        user: fallbackUser,
+        pass: fallbackPass,
+        from: formatFrom(readEnv('SMTP_FALLBACK_FROM') || fallbackUser, fallbackUser),
+      })
+    }
+
+    const rejectUnauthorized = readEnv('SMTP_REJECT_UNAUTHORIZED').toLowerCase() !== 'false'
+    let lastCode = 'SMTP_ERROR'
+    let lastResponseCode: number | undefined
+
+    for (let i = 0; i < configs.length; i++) {
+      const cfg = configs[i]
+      try {
+        const transporter = nodemailer.createTransport({
+          host: cfg.host,
+          port: cfg.port,
+          secure: cfg.secure,
+          auth: cfg.user ? { user: cfg.user, pass: cfg.pass } : undefined,
+          requireTLS: smtpRequireTls(cfg.secure),
+          tls: { rejectUnauthorized },
+          connectionTimeout: 15000,
+          greetingTimeout: 10000,
+          socketTimeout: 20000,
+        })
+
+        const info = await transporter.sendMail({
+          from: cfg.from,
+          to: recipients.join(', '),
+          subject: cleanSubject,
+          text: body,
+          html: safeHtml,
+          replyTo: cleanReplyTo,
+        })
+
+        return {
+          success: true,
+          id: info?.messageId,
+          transport: 'smtp',
+        }
+      } catch (err: any) {
+        lastCode = typeof err?.code === 'string' ? err.code : 'SMTP_ERROR'
+        lastResponseCode = typeof err?.responseCode === 'number' ? err.responseCode : undefined
+        console.error(`[EMAIL] SMTP${i > 0 ? ' fallback' : ''} send failed:`, {
+          code: lastCode,
+          command: typeof err?.command === 'string' ? err.command : undefined,
+          responseCode: lastResponseCode,
+        })
+      }
+    }
+
+    throw new Error(
+      `Failed to send email via SMTP (${lastCode}${lastResponseCode ? ` / ${lastResponseCode}` : ''}).`
+    )
   }
 
   // 2. Resend fallback (legacy configuration)
