@@ -35,6 +35,7 @@ interface PinnedDealBannerProps {
   currentUserRole?: string
   otherUserId?: string
   listingId?: string
+  dealId?: string
   onOpenListingDetail?: (listingId: string) => void
   onDealUpdated?: () => void
 }
@@ -46,6 +47,7 @@ export default function PinnedDealBanner({
   currentUserRole,
   otherUserId,
   listingId,
+  dealId,
   onDealUpdated,
 }: PinnedDealBannerProps) {
   const [activeDeals, setActiveDeals] = useState<any[]>([])
@@ -82,12 +84,14 @@ export default function PinnedDealBanner({
         )
       })
       setActiveDeals(matches)
-      if (listingId) {
-        const idx = matches.findIndex((d) => d.listingId === listingId)
-        if (idx >= 0) setSelectedIdx(idx)
-      }
+      const preferredIdx = dealId
+        ? matches.findIndex((d) => d.id === dealId)
+        : listingId
+          ? matches.findIndex((d) => d.listingId === listingId)
+          : -1
+      if (preferredIdx >= 0) setSelectedIdx(preferredIdx)
     } catch {}
-  }, [currentUserId, otherUserId, listingId])
+  }, [currentUserId, otherUserId, listingId, dealId])
 
   useEffect(() => {
     loadMatchingDeal()

@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const [realEstateActiveCount, otherCategoryCounts] = await Promise.all([
+    const [realEstateActiveCount, otherCategoryCounts, integrity] = await Promise.all([
       db.listing.count({
         where: {
           category: 'REAL_ESTATE',
@@ -89,6 +89,7 @@ export async function GET(req: NextRequest) {
         },
         _count: { _all: true },
       }),
+      computeAgentMIS(userId).catch(() => null),
     ])
 
     const activeCountByCategory: Record<ListingCategoryType, number> = {
@@ -119,8 +120,6 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const integrity = await computeAgentMIS(userId).catch(() => null)
-
     return NextResponse.json({
       ok: true,
       user: {
@@ -134,7 +133,7 @@ export async function GET(req: NextRequest) {
       agent: user.agent || null,
       credibility,
       integrity,
-    })
+    }, { headers: { 'Cache-Control': 'private, max-age=30, stale-while-revalidate=60' } })
   } catch (err: any) {
     console.error('GET /api/reputation error:', err)
     return NextResponse.json({ error: 'Failed to load reputation profile' }, { status: 500 })

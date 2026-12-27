@@ -336,8 +336,16 @@ export function calculateMISFromEvidence(agent: MisEvidenceInput): MisResult {
  * Computes MIS for a Mapstar user from verified Prisma records and persists
  * an audit snapshot when IntegrityScoreSnapshot table is available.
  */
+// Short-lived per-instance cache: recomputing MIS scans all seller deals,
+// payments, reviews and DM history, which made the Me profile (and every
+// reputation consumer) slow on repeat visits, especially from the APK.
+const misCache = new Map<string, { at: number; result: MisResult }>()
+const MIS_CACHE_TTL_MS = 60_000
+
 export async function computeAgentMIS(userId: string): Promise<MisResult | null> {
   const now = Date.now()
+  const cached = misCache.get(userId)
+  if (cached && now - cached.at < MIS_CACHE_TTL_MS) return cached.result
   const user = await db.user.findUnique({
     where: { id: userId },
     select: {
@@ -578,5 +586,6 @@ export async function computeAgentMIS(userId: string): Promise<MisResult | null>
     // Non-fatal if snapshot table isn't migrated yet
   }
 
+  misCache.set(userId, { at: now, result })
   return result
 }

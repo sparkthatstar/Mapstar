@@ -72,6 +72,11 @@ const CONFIDENCE_LABELS: Record<IntegrityScoreData['confidenceBand'], string> = 
   LOW: 'Low Evidence',
 }
 
+// Module-level cache so revisiting Me (remounts) doesn't refetch and make
+// the server recompute the full MIS evidence scan every time.
+const integrityCache = new Map<string, { at: number; data: IntegrityScoreData }>()
+const INTEGRITY_CACHE_TTL_MS = 60_000
+
 export default function IntegrityScoreCard({
   userId,
   initialData,
@@ -90,11 +95,18 @@ export default function IntegrityScoreCard({
       return
     }
     if (!userId) return
+    const cached = integrityCache.get(userId)
+    if (cached && Date.now() - cached.at < INTEGRITY_CACHE_TTL_MS) {
+      setData(cached.data)
+      return
+    }
     let cancelled = false
-    fetch(`/api/reputation?userId=${encodeURIComponent(userId)}`, { cache: 'no-store' })
+    fetch(`/api/reputation?userId=${encodeURIComponent(userId)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((res) => {
-        if (!cancelled && res?.integrity) setData(res.integrity)
+        if (cancelled || !res?.integrity) return
+        integrityCache.set(userId, { at: Date.now(), data: res.integrity })
+        setData(res.integrity)
       })
       .catch(() => {})
     return () => {

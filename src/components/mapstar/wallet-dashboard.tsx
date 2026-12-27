@@ -22,6 +22,11 @@ interface WalletDashboardProps {
   onWalletLoaded?: (data: { starCredits: number; starCreditsPerPremiumListing: number }) => void
 }
 
+// Module-level cache so revisiting Me (remounts) doesn't refetch the wallet
+// every time. Invalidated explicitly after a withdrawal.
+const walletCache = new Map<string, { at: number; data: any }>()
+const WALLET_CACHE_TTL_MS = 60_000
+
 export default function WalletDashboard({
   scope = 'user',
   title,
@@ -43,25 +48,43 @@ export default function WalletDashboard({
   const [accountName, setAccountName] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const fetchWallets = useCallback(async () => {
-    try {
-      const url = scope === 'super' ? '/api/wallets?scope=super' : '/api/wallets'
-      const res = await fetch(url)
-      if (!res.ok) return
-      const data = await res.json()
-      if (data.ok) {
-        setTotalBalanceNaira(data.totalBalanceNaira || 0)
-        setSubWallets(data.subWallets || [])
-        setStarCredits(data.starCredits ?? 0)
-        setStarCreditsCost(data.starCreditsPerPremiumListing ?? 500)
-        setWithdrawals(data.withdrawals || [])
-        onWalletLoaded?.({
-          starCredits: data.starCredits ?? 0,
-          starCreditsPerPremiumListing: data.starCreditsPerPremiumListing ?? 500,
-        })
+  const applyWalletData = useCallback(
+    (data: any) => {
+      setTotalBalanceNaira(data.totalBalanceNaira || 0)
+      setSubWallets(data.subWallets || [])
+      setStarCredits(data.starCredits ?? 0)
+      setStarCreditsCost(data.starCreditsPerPremiumListing ?? 500)
+      setWithdrawals(data.withdrawals || [])
+      onWalletLoaded?.({
+        starCredits: data.starCredits ?? 0,
+        starCreditsPerPremiumListing: data.starCreditsPerPremiumListing ?? 500,
+      })
+    },
+    [onWalletLoaded]
+  )
+
+  const fetchWallets = useCallback(
+    async (force = false) => {
+      if (!force) {
+        const cached = walletCache.get(scope)
+        if (cached && Date.now() - cached.at < WALLET_CACHE_TTL_MS) {
+          applyWalletData(cached.data)
+          return
+        }
       }
-    } catch {}
-  }, [scope, onWalletLoaded])
+      try {
+        const url = scope === 'super' ? '/api/wallets?scope=super' : '/api/wallets'
+        const res = await fetch(url, { cache: 'no-store' })
+        if (!res.ok) return
+        const data = await res.json()
+        if (data.ok) {
+          walletCache.set(scope, { at: Date.now(), data })
+          applyWalletData(data)
+        }
+      } catch {}
+    },
+    [scope, applyWalletData]
+  )
 
   useEffect(() => {
     fetchWallets()
@@ -89,7 +112,8 @@ export default function WalletDashboard({
       toast.success(data.message || 'Withdrawal submitted!')
       setWithdrawOpen(false)
       setAmountNaira('')
-      fetchWallets()
+      walletCache.delete(scope)
+      fetchWallets(true)
     } catch (err: any) {
       toast.error(err?.message || 'Withdrawal failed')
     } finally {

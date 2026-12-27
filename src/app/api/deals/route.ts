@@ -126,11 +126,19 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Explicit select (not bare findUnique): a bare query selects every
+      // scalar column, so a not-yet-migrated column (e.g. lastRenewedAt)
+      // would fail the whole deal creation with P2022.
       const listing = await db.listing.findUnique({
         where: { id: listingId },
-        include: {
+        select: {
+          id: true,
+          category: true,
+          annualRent: true,
+          status: true,
+          sellerId: true,
           property: {
-            include: {
+            select: {
               agent: { select: { userId: true } },
               landlord: { select: { userId: true } },
             },

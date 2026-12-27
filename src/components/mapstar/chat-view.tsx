@@ -156,6 +156,7 @@ export interface UserDM {
   otherUserId?: string
   listingTitle?: string
   listingId?: string
+  dealId?: string
   phone?: string
   lastMessage?: string
   lastTime?: string
@@ -376,6 +377,8 @@ export interface PendingDirectMessage {
   targetName: string
   targetRole?: 'MEMBER' | 'LANDLORD' | 'AGENT' | 'ADMIN'
   listing: MockListing
+  /** Deal auto-started for this conversation (Stage 1 negotiation pin). */
+  dealId?: string
 }
 
 interface ChatViewProps {
@@ -686,7 +689,7 @@ export default function ChatView({
 
   useEffect(() => {
     if (!pendingDirectMessage || !user) return
-    const { targetUserId, targetName, targetRole, listing } = pendingDirectMessage
+    const { targetUserId, targetName, targetRole, listing, dealId } = pendingDirectMessage
     const channelId = `dm-${[user.id, targetUserId].sort().join('__')}`
     const dmObj: UserDM = {
       id: channelId,
@@ -696,6 +699,8 @@ export default function ChatView({
       role: (targetRole || (listing.category === 'CARS' ? 'MEMBER' : 'AGENT')) as any,
       verified: false,
       listingTitle: listing.title,
+      listingId: listing.id,
+      dealId,
       lastMessage: `Inquiry about: ${listing.title}`,
       lastTime: 'Just now',
     }
@@ -3586,6 +3591,7 @@ export default function ChatView({
                       .find((p: string) => p !== user.id)
                   }
                   listingId={activeDM.listingId}
+                  dealId={activeDM.dealId}
                   onOpenListingDetail={onOpenListingDetail}
                   onDealUpdated={fetchOngoingDeals}
                 />

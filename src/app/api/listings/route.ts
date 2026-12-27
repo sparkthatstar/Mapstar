@@ -273,7 +273,7 @@ export async function GET(req: NextRequest) {
           legalFee: 0,
           agentFee: 0,
           availableFrom: l.availableFrom ? l.availableFrom.toISOString() : new Date().toISOString(),
-          lastRenewedAt: l.lastRenewedAt ? l.lastRenewedAt.toISOString() : undefined,
+          lastRenewedAt: l.lastRenewedAt ? l.lastRenewedAt.toISOString() : (details as any)?.lastRenewedAt || undefined,
           vacatingDate: undefined,
           comingSoon: false,
           featured: l.featured,
@@ -326,7 +326,7 @@ export async function GET(req: NextRequest) {
         legalFee: l.legalFee,
         agentFee: l.agentFee,
         availableFrom: l.availableFrom ? l.availableFrom.toISOString() : new Date().toISOString(),
-        lastRenewedAt: l.lastRenewedAt ? l.lastRenewedAt.toISOString() : undefined,
+        lastRenewedAt: l.lastRenewedAt ? l.lastRenewedAt.toISOString() : (details as any)?.lastRenewedAt || undefined,
         vacatingDate: l.vacatingDate ? l.vacatingDate.toISOString() : undefined,
         comingSoon: l.comingSoon,
         featured: l.featured,
@@ -912,11 +912,17 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Valid listingId is required' }, { status: 400 })
     }
 
+    // Explicit select (not bare findUnique): a bare query selects every
+    // scalar column, so a not-yet-migrated column (e.g. lastRenewedAt)
+    // would fail delisting entirely with P2022.
     const existing = await db.listing.findUnique({
       where: { id: listingId },
-      include: {
+      select: {
+        id: true,
+        sellerId: true,
+        status: true,
         property: {
-          include: {
+          select: {
             agent: { select: { userId: true } },
             landlord: { select: { userId: true } },
           },
@@ -940,9 +946,12 @@ export async function DELETE(req: NextRequest) {
       )
     }
 
+    // select only id in the result so a not-yet-migrated column
+    // (e.g. lastRenewedAt) cannot fail the RETURNING clause with P2022.
     await db.listing.update({
       where: { id: listingId },
       data: { status: 'DELISTED' },
+      select: { id: true },
     })
 
     return NextResponse.json({

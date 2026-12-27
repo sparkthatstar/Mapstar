@@ -1725,7 +1725,10 @@ export default function Home() {
             toast.info('This is your own listing.')
             return
           }
-          // Stage 1 (Negotiation): Create or reuse active deal BEFORE opening DM so it is immediately pinned
+          // Stage 1 (Negotiation): Create or reuse the active deal BEFORE
+          // opening the DM so it is immediately pinned as "Negotiation in
+          // progress" in the chat. Failures are surfaced, never swallowed.
+          let startedDealId: string | undefined
           try {
             const dealRes = await fetch('/api/deals', {
               method: 'POST',
@@ -1733,19 +1736,33 @@ export default function Home() {
               body: JSON.stringify({
                 action: 'CREATE',
                 listingId: listing.id,
-                agreedPrice: listing.annualRent,
+                ...(Number(listing.annualRent) > 0 ? { agreedPrice: listing.annualRent } : {}),
               }),
             })
-            if (dealRes.ok && typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('mapstar:deal-created'))
+            const dealData = await dealRes.json().catch(() => ({}))
+            if (dealRes.ok) {
+              startedDealId = dealData.deal?.id
+              toast.success(
+                dealData.existing
+                  ? 'Negotiation already in progress for this listing — pinned in chat.'
+                  : 'Deal started — negotiation in progress, pinned in chat.'
+              )
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('mapstar:deal-created'))
+              }
+            } else {
+              toast.error(dealData.error || 'Chat opened, but the deal could not be started.')
             }
-          } catch {}
+          } catch {
+            toast.error('Chat opened, but the deal could not be started.')
+          }
           setDetailOpen(false)
           setPendingDirectMessage({
             targetUserId: listing.sellerId,
             targetName: listing.sellerName || 'Seller',
             targetRole: (listing.sellerRole as any) || 'MEMBER',
             listing,
+            dealId: startedDealId,
           })
           setBottomTab('chat')
         }}
@@ -1791,6 +1808,7 @@ export default function Home() {
               targetName: listing.sellerName || 'Seller',
               targetRole: (listing.sellerRole as any) || 'MEMBER',
               listing,
+              dealId: data.deal?.id,
             })
             setBottomTab('chat')
           } catch {

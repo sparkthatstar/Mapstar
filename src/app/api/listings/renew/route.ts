@@ -45,34 +45,79 @@ export async function POST(req: NextRequest) {
     const now = new Date()
 
     if (renewAll) {
-      const result = await db.listing.updateMany({
-        where: {
-          status: { not: 'DELISTED' },
-          OR: [
-            { sellerId: user.id },
-            { property: { agent: { userId: user.id } } },
-            { property: { landlord: { userId: user.id } } },
-          ],
-        },
-        data: {
-          lastRenewedAt: now,
-        },
-      })
+      const renewWhere: any = {
+        status: { not: 'DELISTED' },
+        OR: [
+          { sellerId: user.id },
+          { property: { agent: { userId: user.id } } },
+          { property: { landlord: { userId: user.id } } },
+        ],
+      }
+      let renewedCount = 0
+      try {
+        const result = await db.listing.updateMany({
+          where: renewWhere,
+          data: { lastRenewedAt: now },
+        })
+        renewedCount = result.count
+        // Dual-write into details JSON (best effort) — see single-renew note.
+        try {
+          const rows = await db.listing.findMany({
+            where: renewWhere,
+            select: { id: true, details: true },
+          })
+          for (const row of rows) {
+            const d =
+              row.details && typeof row.details === 'object' ? (row.details as any) : {}
+            await db.listing.update({
+              where: { id: row.id },
+              data: { details: { ...d, lastRenewedAt: now.toISOString() } as any },
+              select: { id: true },
+            })
+          }
+        } catch {}
+      } catch (err: any) {
+        // P2022 = lastRenewedAt column not migrated yet (see
+        // prisma/sql/integrity_tables.sql). Fall back to storing the
+        // renewal timestamp inside the existing details JSON column so
+        // renewing keeps working until the migration is run.
+        if ((err as any)?.code !== 'P2022') throw err
+        const rows = await db.listing.findMany({
+          where: renewWhere,
+          select: { id: true, details: true },
+        })
+        for (const row of rows) {
+          const d =
+            row.details && typeof row.details === 'object' ? (row.details as any) : {}
+          await db.listing.update({
+            where: { id: row.id },
+            data: { details: { ...d, lastRenewedAt: now.toISOString() } as any },
+            select: { id: true },
+          })
+          renewedCount += 1
+        }
+      }
 
       return NextResponse.json({
         ok: true,
-        renewedCount: result.count,
+        renewedCount,
         lastRenewedAt: now.toISOString(),
         message:
-          result.count > 0
-            ? `Renewed ${result.count} listing${result.count === 1 ? '' : 's'}! Availability confirmed and visibility boosted.`
+          renewedCount > 0
+            ? `Renewed ${renewedCount} listing${renewedCount === 1 ? '' : 's'}! Availability confirmed and visibility boosted.`
             : 'No active listings found to renew.',
       })
     }
 
+    // Explicit select (not bare findUnique): avoids requiring every scalar
+    // column (e.g. lastRenewedAt) to exist before the migration is run.
     const listing = await db.listing.findUnique({
       where: { id: listingId },
-      include: {
+      select: {
+        id: true,
+        status: true,
+        sellerId: true,
+        details: true,
         property: {
           select: {
             agent: { select: { userId: true } },
@@ -99,10 +144,40 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    await db.listing.update({
-      where: { id: listing.id },
-      data: { lastRenewedAt: now },
-    })
+    try {
+      await db.listing.update({
+        where: { id: listing.id },
+        data: { lastRenewedAt: now },
+      })
+      // Dual-write into details JSON (best effort): the public catalog
+      // query does not select lastRenewedAt, so this keeps the renewed
+      // timestamp visible in the UI whether or not the column is migrated.
+      try {
+        const d0 =
+          listing.details && typeof listing.details === 'object'
+            ? (listing.details as any)
+            : {}
+        await db.listing.update({
+          where: { id: listing.id },
+          data: { details: { ...d0, lastRenewedAt: now.toISOString() } as any },
+          select: { id: true },
+        })
+      } catch {}
+    } catch (err: any) {
+      // P2022 = lastRenewedAt column not migrated yet (see
+      // prisma/sql/integrity_tables.sql). Fall back to the details JSON
+      // column so renewing keeps working until the migration is run.
+      if ((err as any)?.code !== 'P2022') throw err
+      const d =
+        listing.details && typeof listing.details === 'object'
+          ? (listing.details as any)
+          : {}
+      await db.listing.update({
+        where: { id: listing.id },
+        data: { details: { ...d, lastRenewedAt: now.toISOString() } as any },
+        select: { id: true },
+      })
+    }
 
     return NextResponse.json({
       ok: true,

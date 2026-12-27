@@ -267,13 +267,26 @@ export default function MeView({
 
   useEffect(() => {
     if (user) {
-      fetchMyApplications()
-      fetchTickets()
-      fetchMyAppeals()
+      // Critical profile data first; secondary panels (tickets, appeals,
+      // applications, privacy, KYC) load during idle time so the profile
+      // paints immediately — important on slower APK WebViews.
       fetchMyListings()
       fetchMyDeals()
-      fetchPhonePrivacy()
-      fetchKycStatus()
+      const w = window as any
+      const defer = (cb: () => void) => {
+        if (typeof w.requestIdleCallback === 'function') {
+          w.requestIdleCallback(cb, { timeout: 1500 })
+        } else {
+          window.setTimeout(cb, 300)
+        }
+      }
+      defer(() => {
+        fetchMyApplications()
+        fetchTickets()
+        fetchMyAppeals()
+        fetchPhonePrivacy()
+        fetchKycStatus()
+      })
     }
   }, [user?.id, fetchTickets, fetchMyAppeals, fetchMyListings, fetchMyDeals, fetchPhonePrivacy, fetchKycStatus])
 
