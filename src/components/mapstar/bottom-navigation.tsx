@@ -243,9 +243,9 @@ export default function BottomNavigation({
                     isActive ? 'scale-105 stroke-[2.2] fill-[#1D5BFF]/15' : 'stroke-[1.8]'
                   }`}
                 />
-                {tab.badge && (
-                  <span className="absolute -top-1 -right-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#1D5BFF] dark:bg-[#2E5CCB] text-[9px] font-bold text-white shadow-xs">
-                    {tab.badge}
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <span className="absolute -top-1 -right-2.5 flex min-w-[16px] h-4 px-1 items-center justify-center rounded-full bg-emerald-600 text-[9.5px] font-extrabold text-white shadow-xs ring-1 ring-white dark:ring-[#101A2B]">
+                    {tab.badge > 99 ? '99+' : tab.badge}
                   </span>
                 )}
               </div>

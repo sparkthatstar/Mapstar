@@ -146,6 +146,58 @@ export default function Home() {
 
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
+  const [unreadChatCount, setUnreadChatCount] = useState(0)
+
+  useEffect(() => {
+    if (!user?.id) {
+      setUnreadChatCount(0)
+      return
+    }
+    let cancelled = false
+    const loadUnread = async () => {
+      try {
+        const [dmRes, grpRes] = await Promise.all([
+          fetch(`/api/chat?action=my-dms&userId=${encodeURIComponent(user.id)}`, { cache: 'no-store' }),
+          fetch('/api/groups', { cache: 'no-store' }).catch(() => null),
+        ])
+        if (cancelled) return
+        let total = 0
+        if (dmRes.ok) {
+          const dmData = await dmRes.json().catch(() => ({}))
+          if (Array.isArray(dmData?.dms)) {
+            total += dmData.dms.reduce(
+              (sum: number, d: any) => sum + (typeof d.unreadCount === 'number' ? d.unreadCount : d.unread ? 1 : 0),
+              0
+            )
+          }
+        }
+        if (grpRes?.ok) {
+          const grpData = await grpRes.json().catch(() => ({}))
+          if (Array.isArray(grpData?.groups)) {
+            total += grpData.groups.reduce((sum: number, g: any) => sum + Number(g.unreadCount || 0), 0)
+          }
+        }
+        if (!cancelled) setUnreadChatCount(total)
+      } catch {}
+    }
+
+    const onUnreadChanged = (e: Event) => {
+      const detail = (e as CustomEvent<{ unreadCount?: number }>).detail
+      if (typeof detail?.unreadCount === 'number') {
+        setUnreadChatCount(detail.unreadCount)
+      }
+    }
+    window.addEventListener('mapstar:unread-changed', onUnreadChanged)
+    loadUnread()
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadUnread()
+    }, 15000)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      window.removeEventListener('mapstar:unread-changed', onUnreadChanged)
+    }
+  }, [user?.id])
 
   // In-app voice calling state (Feature 5)
   const [activeCallTarget, setActiveCallTarget] = useState<CallTarget | null>(null)
@@ -1606,6 +1658,7 @@ export default function Home() {
       <BottomNavigation
         currentTab={bottomTab}
         onTabChange={handleTabChange}
+        unreadChatCount={unreadChatCount}
         onPostListing={() => {
           if (!user) {
             setAuthMode('login')

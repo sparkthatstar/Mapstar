@@ -162,6 +162,7 @@ export interface UserDM {
   verified: boolean
   avatarUrl?: string
   unread?: boolean
+  unreadCount?: number
   lastMessageFromMe?: boolean
   lastMessageStatus?: 'read' | 'delivered' | 'sent'
 }
@@ -674,7 +675,12 @@ export default function ChatView({
 
   const openDMChat = useCallback((dm: UserDM) => {
     setActiveTab('dms')
-    setActiveDM(dm)
+    setActiveDM({ ...dm, unread: false, unreadCount: 0 })
+    setDms((prev) =>
+      prev.map((d) =>
+        d.channelId === dm.channelId ? { ...d, unread: false, unreadCount: 0 } : d
+      )
+    )
     setActiveGroup(null)
     setActiveBroadcast(null)
     setSelectedAdminDM(null)
@@ -994,6 +1000,8 @@ export default function ChatView({
             const map = new Map<string, UserDM>()
             data.dms.forEach((d: any) => {
               const existing = prevByChannel.get(d.channelId)
+              const count =
+                typeof d.unreadCount === 'number' ? d.unreadCount : d.unread ? 1 : 0
               map.set(d.channelId, {
                 id: d.channelId,
                 name: d.name,
@@ -1003,7 +1011,8 @@ export default function ChatView({
                 phone: d.phone,
                 verified: d.verified,
                 avatarUrl: d.avatarUrl,
-                unread: Boolean(d.unread),
+                unread: count > 0,
+                unreadCount: count,
                 lastMessageFromMe: Boolean(d.lastMessageFromMe),
                 lastMessageStatus: d.lastMessageStatus,
                 lastMessage: d.lastMessage,
@@ -1025,6 +1034,17 @@ export default function ChatView({
       setRefreshingDms(false)
     }
   }, [user, fetchOngoingDeals])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const dmUnread = dms.reduce((sum, d) => sum + (d.unreadCount ?? (d.unread ? 1 : 0)), 0)
+    const grpUnread = myGroupChats.reduce((sum, g) => sum + Number(g.unreadCount || 0), 0)
+    window.dispatchEvent(
+      new CustomEvent('mapstar:unread-changed', {
+        detail: { unreadCount: dmUnread + grpUnread },
+      })
+    )
+  }, [dms, myGroupChats])
 
   // Fetch public groups and channels from Supabase
   const fetchPublicChannels = useCallback(async () => {
@@ -3031,19 +3051,32 @@ export default function ChatView({
                             </span>
                           </div>
                         )}
-                        <div className="flex items-center gap-1 mt-0.5 min-w-0">
-                          {dm.lastMessageFromMe && (
-                            dm.lastMessageStatus === 'read' ? (
-                              <CheckCheck className="h-3.5 w-3.5 text-[#34B7F1] shrink-0" aria-label="Read" />
-                            ) : dm.lastMessageStatus === 'delivered' ? (
-                              <CheckCheck className="h-3.5 w-3.5 text-[#8696A0] shrink-0" aria-label="Delivered" />
-                            ) : (
-                              <Check className="h-3.5 w-3.5 text-[#8696A0] shrink-0" aria-label="Sent" />
-                            )
+                        <div className="flex items-center justify-between gap-2 mt-0.5 min-w-0">
+                          <div className="flex items-center gap-1 min-w-0 flex-1">
+                            {dm.lastMessageFromMe && (
+                              dm.lastMessageStatus === 'read' ? (
+                                <CheckCheck className="h-3.5 w-3.5 text-[#34B7F1] shrink-0" aria-label="Read" />
+                              ) : dm.lastMessageStatus === 'delivered' ? (
+                                <CheckCheck className="h-3.5 w-3.5 text-[#8696A0] shrink-0" aria-label="Delivered" />
+                              ) : (
+                                <Check className="h-3.5 w-3.5 text-[#8696A0] shrink-0" aria-label="Sent" />
+                              )
+                            )}
+                            <p
+                              className={`text-[13px] truncate ${
+                                (dm.unreadCount || 0) > 0
+                                  ? 'font-semibold text-[#0F1B2D]'
+                                  : 'text-[#5F7291]'
+                              }`}
+                            >
+                              {dm.lastMessage || 'Tap to send a direct message'}
+                            </p>
+                          </div>
+                          {(dm.unreadCount || 0) > 0 && (
+                            <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0 shadow-xs">
+                              {(dm.unreadCount || 0) > 99 ? '99+' : dm.unreadCount}
+                            </span>
                           )}
-                          <p className="text-[13px] text-[#5F7291] truncate">
-                            {dm.lastMessage || 'Tap to send a direct message'}
-                          </p>
                         </div>
                       </div>
                     </div>
@@ -3066,6 +3099,9 @@ export default function ChatView({
                   <div
                     key={`gc-${g.id}`}
                     onClick={() => {
+                      setMyGroupChats((prev) =>
+                        prev.map((item) => (item.id === g.id ? { ...item, unreadCount: 0 } : item))
+                      )
                       openPrivateGroupsWorkspace({ groupId: g.id, inviteToken: null, callId: null, create: false })
                     }}
                     className="px-3.5 py-3 rounded-[20px] bg-white/95 border border-white/90 shadow-[0_4px_16px_-6px_rgba(15,27,45,0.1)] hover:shadow-[0_8px_22px_-6px_rgba(15,27,45,0.16)] hover:bg-white cursor-pointer transition-all flex items-center gap-3"

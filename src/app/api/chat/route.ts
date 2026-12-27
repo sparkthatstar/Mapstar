@@ -1346,7 +1346,11 @@ export async function GET(req: NextRequest) {
               channelId: msg.channelId,
               otherUserId: otherId,
               latestMessage: msg,
+              incomingTimestamps:
+                msg.senderId !== currentUser.id ? [new Date(msg.createdAt).getTime()] : [],
             })
+          } else if (msg.senderId !== currentUser.id) {
+            channelMap.get(msg.channelId).incomingTimestamps.push(new Date(msg.createdAt).getTime())
           }
         }
 
@@ -1428,7 +1432,8 @@ export async function GET(req: NextRequest) {
           }
 
           const myReadMs = myReceipt?.readAt ? new Date(myReceipt.readAt).getTime() : 0
-          const isUnread = !fromMe && myReadMs < latestTime
+          const unreadCount = (item.incomingTimestamps || []).filter((ts: number) => ts > myReadMs).length
+          const isUnread = unreadCount > 0
 
           return {
             id: item.channelId,
@@ -1441,6 +1446,7 @@ export async function GET(req: NextRequest) {
             lastMessage: cleanChatPreview(latest.content),
             lastTime: latest.createdAt,
             unread: isUnread,
+            unreadCount,
             lastMessageFromMe: fromMe,
             lastMessageStatus,
           }
