@@ -14,6 +14,8 @@ import {
   Loader2,
   Sparkles,
   Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -46,7 +48,8 @@ export default function PinnedDealBanner({
   listingId,
   onDealUpdated,
 }: PinnedDealBannerProps) {
-  const [deal, setDeal] = useState<any | null>(null)
+  const [activeDeals, setActiveDeals] = useState<any[]>([])
+  const [selectedIdx, setSelectedIdx] = useState(0)
   const [finalisedDeal, setFinalisedDeal] = useState<any | null>(null)
   const [busy, setBusy] = useState(false)
   const [purchaseOpen, setPurchaseOpen] = useState(false)
@@ -59,9 +62,11 @@ export default function PinnedDealBanner({
   const [flwTxRef, setFlwTxRef] = useState<string | null>(null)
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
 
+  const deal = activeDeals[Math.min(selectedIdx, Math.max(0, activeDeals.length - 1))] || null
+
   const loadMatchingDeal = useCallback(async () => {
     if (!currentUserId || !otherUserId) {
-      setDeal(null)
+      setActiveDeals([])
       return
     }
     try {
@@ -69,21 +74,31 @@ export default function PinnedDealBanner({
       if (!res.ok) return
       const data = await res.json()
       const deals: any[] = data.deals || []
-      const match = deals.find((d) => {
+      const matches = deals.filter((d) => {
         if (d.status === 'CANCELLED' || d.status === 'DEAL_COMPLETED') return false
-        const samePair =
+        return (
           (d.buyerId === currentUserId && d.sellerId === otherUserId) ||
           (d.sellerId === currentUserId && d.buyerId === otherUserId)
-        if (!samePair) return false
-        if (listingId && d.listingId === listingId) return true
-        return true
+        )
       })
-      setDeal(match || null)
+      setActiveDeals(matches)
+      if (listingId) {
+        const idx = matches.findIndex((d) => d.listingId === listingId)
+        if (idx >= 0) setSelectedIdx(idx)
+      }
     } catch {}
   }, [currentUserId, otherUserId, listingId])
 
   useEffect(() => {
     loadMatchingDeal()
+  }, [loadMatchingDeal])
+
+  useEffect(() => {
+    const onDealCreated = () => {
+      loadMatchingDeal()
+    }
+    window.addEventListener('mapstar:deal-created', onDealCreated)
+    return () => window.removeEventListener('mapstar:deal-created', onDealCreated)
   }, [loadMatchingDeal])
 
   const activeDeal = deal || finalisedDeal
@@ -123,7 +138,8 @@ export default function PinnedDealBanner({
       if (!res.ok) throw new Error(data.error || 'Could not cancel deal')
       toast.success('Deal cancelled and unpinned.')
       setCancelConfirmOpen(false)
-      setDeal(null)
+      setActiveDeals((prev) => prev.filter((d) => d.id !== deal.id))
+      setSelectedIdx(0)
       onDealUpdated?.()
     } catch (err: any) {
       toast.error(err?.message || 'Failed to cancel deal')
@@ -277,7 +293,8 @@ export default function PinnedDealBanner({
       if (!res.ok) throw new Error(data.error || 'Could not finalise deal')
       toast.success('Deal finalised and unpinned!')
       // Automatically unpin and disappear from the chat header
-      setDeal(null)
+      setActiveDeals((prev) => prev.filter((d) => d.id !== targetDeal.id))
+      setSelectedIdx(0)
       onDealUpdated?.()
       if (isSeller) {
         setFinalisedDeal(targetDeal)
@@ -344,7 +361,33 @@ export default function PinnedDealBanner({
   return (
     <>
       {deal && (
-      <div className="px-4 py-2.5 bg-[#EAF0FE]/90 dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250] flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="px-4 py-2.5 bg-[#EAF0FE]/90 dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250] flex flex-col gap-1.5 text-xs">
+        {activeDeals.length > 1 && (
+          <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#DCE7F7]/70 dark:border-[#223250]">
+            <span className="text-[11px] font-bold text-[#2A54BF] dark:text-[#7FA8FF]">
+              {activeDeals.length} Active Deals in this chat · Showing {Math.min(selectedIdx + 1, activeDeals.length)} of {activeDeals.length}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setSelectedIdx((prev) => (prev > 0 ? prev - 1 : activeDeals.length - 1))}
+                className="h-6 w-6 rounded-lg bg-white dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center text-[#0F1B2D] dark:text-white hover:bg-[#F6F9FF] cursor-pointer"
+                title="Previous deal"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIdx((prev) => (prev < activeDeals.length - 1 ? prev + 1 : 0))}
+                className="h-6 w-6 rounded-lg bg-white dark:bg-[#16233A] border border-[#DCE7F7] dark:border-[#223250] flex items-center justify-center text-[#0F1B2D] dark:text-white hover:bg-[#F6F9FF] cursor-pointer"
+                title="Next deal"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Handshake className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0" />
           <div className="min-w-0">
@@ -437,6 +480,7 @@ export default function PinnedDealBanner({
               </span>
             )}
           </div>
+        </div>
         </div>
       </div>
       )}

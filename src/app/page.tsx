@@ -1669,12 +1669,21 @@ export default function Home() {
             toast.info('This is your own listing.')
             return
           }
-          // Stage 1 (Negotiation): Create or reuse active deal so it is pinned in the DM
-          fetch('/api/deals', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'CREATE', listingId: listing.id }),
-          }).catch(() => {})
+          // Stage 1 (Negotiation): Create or reuse active deal BEFORE opening DM so it is immediately pinned
+          try {
+            const dealRes = await fetch('/api/deals', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'CREATE',
+                listingId: listing.id,
+                agreedPrice: listing.annualRent,
+              }),
+            })
+            if (dealRes.ok && typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('mapstar:deal-created'))
+            }
+          } catch {}
           const isAgentCat =
             normalizeCategory(listing.category) === 'REAL_ESTATE' ||
             normalizeCategory(listing.category) === 'CARS'
