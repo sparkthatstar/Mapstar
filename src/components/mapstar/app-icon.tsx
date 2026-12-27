@@ -17,7 +17,7 @@ interface MapstarAppIconProps {
 export function MapstarAppIcon({
   className = 'h-8 w-8',
   size,
-  compassDuration = 12,
+  compassDuration = 3.6,
   ...props
 }: MapstarAppIconProps) {
   return (
@@ -38,7 +38,7 @@ export function MapstarAppIcon({
         draggable={false}
         className="h-full w-full object-contain select-none"
       />
-      {/* Center dark medallion covering the static arrow + crisp faceted 3D gold arrow (pauses during 3D turn) */}
+      {/* Center dark medallion covering the static arrow + endlessly rotating 3D gold arrow */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute left-[50.2%] top-[48.8%] h-[22%] w-[22%] rounded-full overflow-hidden flex items-center justify-center ring-1 ring-[#F5D76E]/55"
@@ -53,11 +53,9 @@ export function MapstarAppIcon({
           viewBox="0 0 100 100"
           className="ms3d__compass h-[92%] w-[92%]"
           style={{
-            ...(compassDuration !== 12
-              ? { animation: `spin ${compassDuration}s linear infinite` }
-              : {}),
+            '--ms3d-compass-duration': `${compassDuration}s`,
             filter: 'drop-shadow(0 0 2.5px rgba(255, 228, 120, 0.85))',
-          }}
+          } as React.CSSProperties}
         >
           <defs>
             <linearGradient id="msArrowLight" x1="0%" y1="0%" x2="100%" y2="100%">

@@ -465,14 +465,6 @@ export default function ChatView({
     } catch {}
   }, [user])
 
-  useEffect(() => {
-    const onDealCreated = () => {
-      fetchOngoingDeals()
-    }
-    window.addEventListener('mapstar:deal-created', onDealCreated)
-    return () => window.removeEventListener('mapstar:deal-created', onDealCreated)
-  }, [fetchOngoingDeals])
-
   const closePrivateGroups = useCallback(() => {
     setPrivateGroupsOpen(false)
     setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })

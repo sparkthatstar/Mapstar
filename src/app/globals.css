@@ -450,20 +450,16 @@
   }
 }
 
-/* Compass rotates only while the 3D coin is stationary (0%–28%), then holds still during the 3D spin */
+/* Compass rotates endlessly clockwise */
 .ms3d__compass {
-  animation: ms3d-compass-idle var(--ms3d-duration, 18s) ease-in-out infinite;
+  animation: ms3d-compass-spin var(--ms3d-compass-duration, 3.6s) linear infinite;
 }
 
-@keyframes ms3d-compass-idle {
-  0% {
+@keyframes ms3d-compass-spin {
+  from {
     transform: rotate(0deg);
   }
-  26% {
-    transform: rotate(360deg);
-  }
-  28%,
-  100% {
+  to {
     transform: rotate(360deg);
   }
 }
