@@ -271,6 +271,8 @@ export default function PinnedDealBanner({
       await loadMatchingDeal()
       if (isSeller) {
         setDelistPromptOpen(true)
+      } else if (isBuyer && isMapstarPaid && !alreadyReviewed) {
+        setReviewOpen(true)
       }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to finalise deal')
@@ -346,60 +348,76 @@ export default function PinnedDealBanner({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          {!isCompleted && isBuyer && !isPaid && (
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() => setPurchaseOpen(true)}
-              className="h-7 px-2.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg cursor-pointer"
-            >
-              <ShoppingBag className="h-3 w-3 mr-1" /> Purchase
-            </Button>
-          )}
-
-          {!isCompleted && isSeller && (
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={handleFinaliseDeal}
-              className="h-7 px-2.5 text-[11px] font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-lg cursor-pointer"
-            >
-              <CheckCircle2 className="h-3 w-3 mr-1" /> Finalise Deal
-            </Button>
-          )}
-
-          {isCompleted && isBuyer && isMapstarPaid && !alreadyReviewed && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setReviewOpen(true)}
-              className="h-7 px-2.5 text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg cursor-pointer"
-            >
-              <Star className="h-3 w-3 mr-1" /> Leave Review
-            </Button>
-          )}
-
-          {isCompleted && isBuyer && !isMapstarPaid && (
-            <span className="text-[10px] text-slate-500 dark:text-slate-400">
-              Off-platform transfer (reviews unavailable)
-            </span>
-          )}
-
-          {!isCompleted && (
+        <div className="w-full flex items-center justify-between gap-3 pt-1">
+          {!isCompleted ? (
             <Button
               type="button"
               size="sm"
               variant="outline"
               disabled={busy}
               onClick={() => setCancelConfirmOpen(true)}
-              className="h-7 px-2 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
+              className="h-8.5 px-3.5 text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-xl cursor-pointer"
             >
-              <XCircle className="h-3 w-3 mr-1" /> Cancel Deal
+              <XCircle className="h-3.5 w-3.5 mr-1.5" /> Cancel Deal
             </Button>
+          ) : (
+            <div />
           )}
+
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
+            {!isCompleted && isBuyer && !isPaid && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => setPurchaseOpen(true)}
+                className="h-8.5 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer shadow-sm"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 mr-1.5" /> Purchase
+              </Button>
+            )}
+
+            {!isCompleted && isBuyer && isPaid && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={handleFinaliseDeal}
+                className="h-8.5 px-4 text-xs font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl cursor-pointer shadow-sm"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Finalise
+              </Button>
+            )}
+
+            {!isCompleted && isSeller && isPaid && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={handleFinaliseDeal}
+                className="h-8.5 px-4 text-xs font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl cursor-pointer shadow-sm"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Finalise Deal
+              </Button>
+            )}
+
+            {isCompleted && isBuyer && isMapstarPaid && !alreadyReviewed && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setReviewOpen(true)}
+                className="h-8.5 px-3.5 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-xl cursor-pointer"
+              >
+                <Star className="h-3.5 w-3.5 mr-1.5" /> Leave Review
+              </Button>
+            )}
+
+            {isCompleted && isBuyer && !isMapstarPaid && (
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Off-platform transfer (reviews unavailable)
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

@@ -1565,19 +1565,6 @@ export default function Home() {
                     isVisible={view === 'map'}
                   />
                 )}
-
-                {/* Floating Action Pill to Switch to List */}
-                <div className="absolute top-14 sm:top-14 right-3 z-20 pointer-events-auto">
-                  <button
-                    type="button"
-                    onClick={() => setView('list')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/95 dark:bg-[#0B1220]/95 hover:bg-[#F6F9FF] dark:hover:bg-[#101A2B] text-[#2A54BF] dark:text-[#EAF2FF] text-xs font-bold shadow-md border border-[#DCE7F7] dark:border-[#223250] hover:scale-105 active:scale-95 transition-all cursor-pointer backdrop-blur-md"
-                    title="Switch to Listings Feed"
-                  >
-                    <LayoutGrid className="h-3.5 w-3.5 text-[#2A54BF] dark:text-[#6E9BF8]" />
-                    <span>View List ({filtered.length})</span>
-                  </button>
-                </div>
               </div>
             </div>
           </div>

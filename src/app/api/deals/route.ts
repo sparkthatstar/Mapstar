@@ -257,11 +257,19 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    if (nextStatus === 'DEAL_COMPLETED' && deal.sellerId !== user.id && user.role !== 'ADMIN') {
-      return NextResponse.json(
-        { error: 'Only the seller/agent (or an administrator) can confirm final deal completion.' },
-        { status: 403 }
-      )
+    if (nextStatus === 'DEAL_COMPLETED') {
+      if (!deal.paidAt) {
+        return NextResponse.json(
+          { error: 'A transaction must occur before the deal can be finalised.' },
+          { status: 400 }
+        )
+      }
+      if (deal.buyerId !== user.id && deal.sellerId !== user.id && user.role !== 'ADMIN') {
+        return NextResponse.json(
+          { error: 'Only deal participants (or an administrator) can finalise this deal.' },
+          { status: 403 }
+        )
+      }
     }
 
     const updated = await db.deal.update({

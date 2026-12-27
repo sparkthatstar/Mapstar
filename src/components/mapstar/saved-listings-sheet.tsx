@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentType } from 'react'
+import { useRef, type ComponentType } from 'react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -303,11 +303,29 @@ export default function SavedListingsSheet({
   const renderEntry = (entry: SavedListingEntry) =>
     entry.kind === 'listing' ? renderListingCard(entry.listing) : renderUnavailableCard(entry)
 
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null)
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="left"
-        className="w-full sm:max-w-md p-0 flex flex-col bg-white dark:bg-[#0B1322] border-r border-[#DCE7F7] dark:border-[#223250]"
+        onTouchStart={(e) => {
+          const t = e.touches[0]
+          if (t) swipeStartRef.current = { x: t.clientX, y: t.clientY }
+        }}
+        onTouchEnd={(e) => {
+          if (!swipeStartRef.current) return
+          const t = e.changedTouches[0]
+          if (t) {
+            const dx = t.clientX - swipeStartRef.current.x
+            const dy = t.clientY - swipeStartRef.current.y
+            if (dx < -55 && Math.abs(dx) > Math.abs(dy)) {
+              onOpenChange(false)
+            }
+          }
+          swipeStartRef.current = null
+        }}
+        className="w-full sm:max-w-md p-0 flex flex-col bg-white dark:bg-[#0B1322] border-r border-[#DCE7F7] dark:border-[#223250] touch-pan-y"
       >
         {/* Header */}
         <SheetHeader className="p-4 sm:p-5 border-b border-[#DCE7F7] dark:border-[#223250] bg-[#F6F9FF]/60 dark:bg-[#0B1220]/60 shrink-0">

@@ -549,17 +549,6 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                 <Bookmark className={`h-4 w-4 transition-transform ${isSaved ? 'fill-[#3B6FE0] text-[#2A54BF] dark:fill-[#7FA8FF] dark:text-[#6E9BF8] scale-110' : ''}`} />
                 <span>{isSaved ? 'Saved' : 'Save'}</span>
               </Button>
-              {onStartDeal && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => onStartDeal(listing)}
-                  className="h-11 px-4 border-[#3B6FE0]/40 dark:border-[#2E5CCB]/60 bg-[#EAF0FE]/80 dark:bg-[#101A2B] text-[#2A54BF] dark:text-[#6E9BF8] hover:bg-[#EAF0FE] text-xs font-bold rounded-xl cursor-pointer flex items-center gap-1.5"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Start Deal</span>
-                </Button>
-              )}
             </div>
             <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#2E4A68] dark:text-[#7F9CC4]">
               <span>
