@@ -44,6 +44,7 @@ import {
   Briefcase,
   Copy,
   Link2,
+  Handshake,
 } from 'lucide-react'
 import { RichMessageText, extractMessageLinks, normalizeLink } from '@/components/mapstar/rich-message-text'
 import { copyText } from '@/components/mapstar/group-chat-ui'
@@ -873,9 +874,31 @@ export default function ChatView({
     fetchAvailableLodges()
   }, [fetchAvailableLodges])
 
+  // Track peers with ongoing deals so Socials DM cards show a Deal (Handshake) badge + subtle green highlight
+  const [ongoingDealPeerIds, setOngoingDealPeerIds] = useState<Set<string>>(() => new Set())
+  const fetchOngoingDeals = useCallback(async () => {
+    if (!user) {
+      setOngoingDealPeerIds(new Set())
+      return
+    }
+    try {
+      const res = await fetch('/api/deals')
+      if (!res.ok) return
+      const data = await res.json()
+      const peers = new Set<string>()
+      for (const d of data.deals || []) {
+        if (d.status === 'CANCELLED' || d.status === 'DEAL_COMPLETED') continue
+        if (d.buyerId === user.id && d.sellerId) peers.add(d.sellerId)
+        if (d.sellerId === user.id && d.buyerId) peers.add(d.buyerId)
+      }
+      setOngoingDealPeerIds(peers)
+    } catch {}
+  }, [user])
+
   // Fetch user's real DMs from Supabase PostgreSQL
   const fetchMyDMs = useCallback(async () => {
     if (!user) return
+    fetchOngoingDeals()
     setRefreshingDms(true)
     try {
       const res = await fetch(`/api/chat?action=my-dms&userId=${encodeURIComponent(user.id)}`)
@@ -917,7 +940,7 @@ export default function ChatView({
     } finally {
       setRefreshingDms(false)
     }
-  }, [user])
+  }, [user, fetchOngoingDeals])
 
   // Fetch public groups and channels from Supabase
   const fetchPublicChannels = useCallback(async () => {
@@ -2845,13 +2868,26 @@ export default function ChatView({
                 )
                 .map((dm) => {
                   const isSelected = activeChatOpen && activeTab === 'dms' && activeDM?.id === dm.id
+                  const peerId =
+                    dm.otherUserId ||
+                    (dm.channelId?.startsWith('dm-')
+                      ? dm.channelId
+                          .replace(/^dm-/, '')
+                          .split('__')
+                          .find((p) => p !== user?.id) || ''
+                      : '')
+                  const hasOngoingDeal = Boolean(peerId && ongoingDealPeerIds.has(peerId))
                   return (
                     <div
                       key={dm.id}
                       onClick={() => openDMChat(dm)}
                       className={`px-3.5 py-3 rounded-[20px] cursor-pointer transition-all flex items-center gap-3 border shadow-[0_4px_16px_-6px_rgba(15,27,45,0.1)] hover:shadow-[0_8px_22px_-6px_rgba(15,27,45,0.16)] ${
                         isSelected
-                          ? 'bg-[#F0F5FF] border-[#1044B2] ring-1 ring-[#1044B2]/30'
+                          ? hasOngoingDeal
+                            ? 'bg-emerald-50/90 border-emerald-500 ring-1 ring-emerald-500/30'
+                            : 'bg-[#F0F5FF] border-[#1044B2] ring-1 ring-[#1044B2]/30'
+                          : hasOngoingDeal
+                          ? 'bg-emerald-50/60 border-emerald-200/80 hover:bg-emerald-50/90'
                           : 'bg-white/95 border-white/90 hover:bg-white'
                       }`}
                     >
@@ -2887,7 +2923,18 @@ export default function ChatView({
                       </button>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{dm.name}</span>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{dm.name}</span>
+                            {hasOngoingDeal && (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300/80 text-[10px] font-extrabold shrink-0"
+                                title="Negotiation / Deal in progress"
+                              >
+                                <Handshake className="h-3 w-3" />
+                                <span>Deal</span>
+                              </span>
+                            )}
+                          </div>
                           <span className="inline-flex items-center gap-1 text-[12px] text-[#1044B2] shrink-0 font-semibold">
                             <span>{dm.lastTime || 'Active now'}</span>
                             <ChevronRight className="h-3.5 w-3.5 text-[#1044B2]" />
@@ -3432,6 +3479,7 @@ export default function ChatView({
                   }
                   listingId={activeDM.listingId}
                   onOpenListingDetail={onOpenListingDetail}
+                  onDealUpdated={fetchOngoingDeals}
                 />
               )}
 

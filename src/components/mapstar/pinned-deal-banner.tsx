@@ -34,6 +34,7 @@ interface PinnedDealBannerProps {
   otherUserId?: string
   listingId?: string
   onOpenListingDetail?: (listingId: string) => void
+  onDealUpdated?: () => void
 }
 
 const MAPSTAR_METHODS = new Set(['FLUTTERWAVE', 'PAYSTACK', 'ESCROW'])
@@ -43,8 +44,10 @@ export default function PinnedDealBanner({
   currentUserRole,
   otherUserId,
   listingId,
+  onDealUpdated,
 }: PinnedDealBannerProps) {
   const [deal, setDeal] = useState<any | null>(null)
+  const [finalisedDeal, setFinalisedDeal] = useState<any | null>(null)
   const [busy, setBusy] = useState(false)
   const [purchaseOpen, setPurchaseOpen] = useState(false)
   const [delistPromptOpen, setDelistPromptOpen] = useState(false)
@@ -67,7 +70,7 @@ export default function PinnedDealBanner({
       const data = await res.json()
       const deals: any[] = data.deals || []
       const match = deals.find((d) => {
-        if (d.status === 'CANCELLED') return false
+        if (d.status === 'CANCELLED' || d.status === 'DEAL_COMPLETED') return false
         const samePair =
           (d.buyerId === currentUserId && d.sellerId === otherUserId) ||
           (d.sellerId === currentUserId && d.buyerId === otherUserId)
@@ -83,22 +86,23 @@ export default function PinnedDealBanner({
     loadMatchingDeal()
   }, [loadMatchingDeal])
 
-  if (!deal) return null
+  const activeDeal = deal || finalisedDeal
+  if (!activeDeal) return null
 
-  const isBuyer = deal.buyerId === currentUserId
-  const isSeller = deal.sellerId === currentUserId || currentUserRole === 'ADMIN'
+  const isBuyer = activeDeal.buyerId === currentUserId
+  const isSeller = activeDeal.sellerId === currentUserId || currentUserRole === 'ADMIN'
   const listingTitle =
-    deal.listing?.property?.title ||
-    deal.listing?.details?.title ||
+    activeDeal.listing?.property?.title ||
+    activeDeal.listing?.details?.title ||
     'Marketplace Deal'
-  const isPaid = Boolean(deal.paidAt)
-  const isCompleted = deal.status === 'DEAL_COMPLETED'
-  const isMapstarPaid = Boolean(deal.paymentMethod && MAPSTAR_METHODS.has(deal.paymentMethod))
-  const alreadyReviewed = Array.isArray(deal.reviews)
-    ? deal.reviews.some((r: any) => r.authorId === currentUserId)
+  const isPaid = Boolean(activeDeal.paidAt)
+  const isCompleted = activeDeal.status === 'DEAL_COMPLETED'
+  const isMapstarPaid = Boolean(activeDeal.paymentMethod && MAPSTAR_METHODS.has(activeDeal.paymentMethod))
+  const alreadyReviewed = Array.isArray(activeDeal.reviews)
+    ? activeDeal.reviews.some((r: any) => r.authorId === currentUserId)
     : false
 
-  const stageNumber = isCompleted ? 3 : isPaid || deal.status === 'INSPECTION_COMPLETED' ? 2 : 1
+  const stageNumber = isCompleted ? 3 : isPaid || activeDeal.status === 'INSPECTION_COMPLETED' ? 2 : 1
   const stageLabel =
     stageNumber === 1
       ? 'Negotiation in progress'
@@ -107,6 +111,7 @@ export default function PinnedDealBanner({
       : '3 · Finalised'
 
   async function handleCancelDeal() {
+    if (!deal) return
     setBusy(true)
     try {
       const res = await fetch('/api/deals', {
@@ -119,6 +124,7 @@ export default function PinnedDealBanner({
       toast.success('Deal cancelled and unpinned.')
       setCancelConfirmOpen(false)
       setDeal(null)
+      onDealUpdated?.()
     } catch (err: any) {
       toast.error(err?.message || 'Failed to cancel deal')
     } finally {
@@ -254,6 +260,8 @@ export default function PinnedDealBanner({
   }
 
   async function handleFinaliseDeal() {
+    if (!deal) return
+    const targetDeal = deal
     setBusy(true)
     try {
       const res = await fetch('/api/deals', {
@@ -261,17 +269,21 @@ export default function PinnedDealBanner({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'ADVANCE',
-          dealId: deal.id,
+          dealId: targetDeal.id,
           nextStatus: 'DEAL_COMPLETED',
         }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Could not finalise deal')
-      toast.success('Deal finalised!')
-      await loadMatchingDeal()
+      toast.success('Deal finalised and unpinned!')
+      // Automatically unpin and disappear from the chat header
+      setDeal(null)
+      onDealUpdated?.()
       if (isSeller) {
+        setFinalisedDeal(targetDeal)
         setDelistPromptOpen(true)
       } else if (isBuyer && isMapstarPaid && !alreadyReviewed) {
+        setFinalisedDeal(targetDeal)
         setReviewOpen(true)
       }
     } catch (err: any) {
@@ -282,14 +294,17 @@ export default function PinnedDealBanner({
   }
 
   async function handleDelistListing() {
+    const target = deal || finalisedDeal
+    if (!target) return
     setBusy(true)
     try {
-      const res = await fetch(`/api/listings?listingId=${encodeURIComponent(deal.listingId)}`, {
+      const res = await fetch(`/api/listings?listingId=${encodeURIComponent(target.listingId)}`, {
         method: 'DELETE',
       })
       if (!res.ok) throw new Error('Could not delist listing')
       toast.success('Listing has been delisted.')
       setDelistPromptOpen(false)
+      setFinalisedDeal(null)
     } catch (err: any) {
       toast.error(err?.message || 'Failed to delist listing')
     } finally {
@@ -299,13 +314,15 @@ export default function PinnedDealBanner({
 
   async function handleSubmitReview(e: React.FormEvent) {
     e.preventDefault()
+    const target = deal || finalisedDeal
+    if (!target) return
     setBusy(true)
     try {
       const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          dealId: deal.id,
+          dealId: target.id,
           rating: reviewRating,
           comment: reviewComment.trim(),
         }),
@@ -314,6 +331,7 @@ export default function PinnedDealBanner({
       if (!res.ok) throw new Error(data.error || 'Failed to submit review')
       toast.success('Verified review submitted!')
       setReviewOpen(false)
+      setFinalisedDeal(null)
       setReviewComment('')
       await loadMatchingDeal()
     } catch (err: any) {
@@ -325,6 +343,7 @@ export default function PinnedDealBanner({
 
   return (
     <>
+      {deal && (
       <div className="px-4 py-2.5 bg-[#EAF0FE]/90 dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 min-w-0">
           <Handshake className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0" />
@@ -420,6 +439,7 @@ export default function PinnedDealBanner({
           </div>
         </div>
       </div>
+      )}
 
       {/* Cancel Deal Confirmation Modal */}
       <Dialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
@@ -460,7 +480,7 @@ export default function PinnedDealBanner({
           <DialogHeader>
             <DialogTitle className="text-base font-extrabold">Choose Payment Method</DialogTitle>
             <DialogDescription className="text-xs">
-              {listingTitle} · ₦{Number(deal.agreedPrice || 0).toLocaleString()}
+              {listingTitle} · ₦{Number(activeDeal.agreedPrice || 0).toLocaleString()}
             </DialogDescription>
           </DialogHeader>
 
