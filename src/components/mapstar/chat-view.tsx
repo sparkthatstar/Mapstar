@@ -1150,6 +1150,25 @@ export default function ChatView({
     }
   }, [user])
 
+  // Admin: Fetch all platform DMs for surveillance and oversight
+  const fetchAdminDMs = useCallback(async () => {
+    if (!isAdmin) return
+    setLoadingAdminDMs(true)
+    try {
+      const res = await fetch('/api/chat?action=dms')
+      if (res.ok) {
+        const data = await res.json()
+        if (data.dms && Array.isArray(data.dms)) {
+          setAdminDMs(data.dms)
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to fetch admin DMs:', e)
+    } finally {
+      setLoadingAdminDMs(false)
+    }
+  }, [isAdmin])
+
   // Initial load: Fetch public channels, prompt notification permissions, register service worker and user DMs
   useEffect(() => {
     fetchPublicChannels()
@@ -2161,25 +2180,6 @@ export default function ChatView({
     fetchMessages(dmChannelId)
     toast.success(`Direct chat opened with ${newDM.name}`)
   }
-
-  // Admin: Fetch all platform DMs for surveillance and oversight
-  const fetchAdminDMs = useCallback(async () => {
-    if (!isAdmin) return
-    setLoadingAdminDMs(true)
-    try {
-      const res = await fetch('/api/chat?action=dms')
-      if (res.ok) {
-        const data = await res.json()
-        if (data.dms && Array.isArray(data.dms)) {
-          setAdminDMs(data.dms)
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to fetch admin DMs:', e)
-    } finally {
-      setLoadingAdminDMs(false)
-    }
-  }, [isAdmin])
 
   useEffect(() => {
     if (isAdmin && activeTab === 'admin_dms') {
