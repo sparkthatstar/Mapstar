@@ -168,6 +168,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const [micMuted, setMicMuted] = useState<boolean>(false)
   const [speakerOn, setSpeakerOn] = useState<boolean>(false)
   const [isVideoCall, setIsVideoCall] = useState<boolean>(false)
+  const [localHasVideo, setLocalHasVideo] = useState<boolean>(false)
+  const [remoteHasVideo, setRemoteHasVideo] = useState<boolean>(false)
   const [cameraMuted, setCameraMuted] = useState<boolean>(false)
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user')
   const [incomingCallData, setIncomingCallData] = useState<any>(null)
@@ -192,6 +194,8 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null)
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null)
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
+  const remoteStreamRef = useRef<MediaStream | null>(null)
+  const callRoleRef = useRef<'caller' | 'callee'>('caller')
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const recordingStreamRef = useRef<MediaStream | null>(null)
   const recordingAudioCtxRef = useRef<AudioContext | null>(null)
@@ -222,10 +226,21 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
   // Attach the local camera preview once the video surface mounts.
   useEffect(() => {
-    if (isVideoCall && localVideoRef.current && localStreamRef.current) {
+    if (isVideoCall && !cameraMuted && localVideoRef.current && localStreamRef.current) {
       localVideoRef.current.srcObject = localStreamRef.current
+      localVideoRef.current.play().catch(() => {})
     }
-  }, [isVideoCall, callState])
+  }, [isVideoCall, localHasVideo, remoteHasVideo, cameraMuted, callState])
+
+  // Attach the remote video stream once the remote video surface mounts.
+  useEffect(() => {
+    if (isVideoCall && remoteVideoRef.current && remoteStreamRef.current) {
+      if (remoteVideoRef.current.srcObject !== remoteStreamRef.current) {
+        remoteVideoRef.current.srcObject = remoteStreamRef.current
+      }
+      remoteVideoRef.current.play().catch(() => {})
+    }
+  }, [isVideoCall, remoteHasVideo, localHasVideo, callState])
 
   useEffect(() => {
     callIdRef.current = callId
@@ -290,6 +305,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     setOutgoingRinging(false)
     setSpeakerOn(false)
     setMicMuted(false)
+    setLocalHasVideo(false)
+    setRemoteHasVideo(false)
+    setCameraMuted(false)
+    remoteStreamRef.current = null
     const audioEl = remoteAudioRef.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null
     if (audioEl && typeof audioEl.setSinkId === 'function') {
       audioEl.setSinkId('').catch(() => {})
@@ -590,8 +609,10 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         // accept-path falls back to ringing, outgoing path ends explicitly.
         throw err
       }
-      if (wantVideo && localVideoRef.current) {
+      setLocalHasVideo(stream.getVideoTracks().some((track) => track.readyState === 'live'))
+      if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream
+        localVideoRef.current.play().catch(() => {})
       }
 
       // 2. Create the peer connection with STUN plus any configured TURN relay.
@@ -607,18 +628,37 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       // Robust autoplay handling: prime audio on user gesture, retry on block
       pc.ontrack = (event) => {
         const audioEl = remoteAudioRef.current
-        const videoEl = remoteVideoRef.current
-        if (!audioEl && !videoEl) return
+        let videoEl = remoteVideoRef.current
+        if (!audioEl && !videoEl && event.track.kind === 'audio') {
+          // Audio element is always mounted, but guard against a transient null.
+          return
+        }
 
-        const remoteStream =
-          event.streams && event.streams[0] ? event.streams[0] : new MediaStream([event.track])
+        // Keep every remote track in one combined stream so audio and video
+        // that arrive in separate track events still play together.
+        let remoteStream = remoteStreamRef.current
+        if (!remoteStream) {
+          remoteStream = new MediaStream()
+          remoteStreamRef.current = remoteStream
+        }
+        if (!remoteStream.getTracks().includes(event.track)) {
+          remoteStream.addTrack(event.track)
+        }
 
         if (audioEl) {
-          audioEl.srcObject = remoteStream
+          if (audioEl.srcObject !== remoteStream) audioEl.srcObject = remoteStream
         }
-        if (videoEl && event.track.kind === 'video') {
-          videoEl.srcObject = remoteStream
-          videoEl.play().catch(() => {})
+        if (event.track.kind === 'video') {
+          setRemoteHasVideo(true)
+          setIsVideoCall(true)
+          // The video surface mounts after state updates for voice-to-video
+          // upgrades; use the ref if it is already there, otherwise the
+          // attach effect below handles it once React renders.
+          videoEl = remoteVideoRef.current
+          if (videoEl) {
+            if (videoEl.srcObject !== remoteStream) videoEl.srcObject = remoteStream
+            videoEl.play().catch(() => {})
+          }
         }
         if (!audioEl) return
 
@@ -790,6 +830,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
       // Remember the id used for signaling even if the component prop is stale.
       activeUserIdRef.current = activeUser.id
+      callRoleRef.current = 'caller'
 
       try {
         setCallState('OUTGOING_CALLING')
@@ -942,7 +983,20 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
 
       try {
         if (signal.type === 'offer') {
-          if (pc.signalingState !== 'stable' && pc.signalingState !== 'have-remote-offer') return
+          if (pc.signalingState === 'have-local-offer') {
+            if (callRoleRef.current === 'caller') {
+              // Glare (both sides renegotiating at once): the caller is
+              // impolite and keeps its own offer; the callee will roll back
+              // and answer this one. Mark the remote offer handled so it is
+              // not retried on every poll.
+              processedSignalKeysRef.current.add(key)
+              return
+            }
+            // Polite callee: roll back its colliding offer and answer theirs.
+            await pc.setLocalDescription({ type: 'rollback' })
+          } else if (pc.signalingState !== 'stable' && pc.signalingState !== 'have-remote-offer') {
+            return
+          }
           await pc.setRemoteDescription(new RTCSessionDescription(signal.payload))
           await flushCandidateQueue(pc)
           const answer = await pc.createAnswer()
@@ -1090,6 +1144,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       const activeId = safeId || incomingCallData?.callId || callId
       if (!activeId) return
       activeUserIdRef.current = user?.id
+      callRoleRef.current = 'callee'
       incomingRingPlayer.stop()
       primeAudioContext()
       isEndingRef.current = false
@@ -1555,7 +1610,7 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         const devices = await navigator.mediaDevices.enumerateDevices()
         const outputs = devices.filter((d) => d.kind === 'audiooutput')
         const speaker =
-          outputs.find((d) => /speaker|loudspeaker|speakerphone/i.test(d.label)) ||
+          outputs.find((d) => /loudspeaker|speakerphone|speaker|hands.?free/i.test(d.label)) ||
           outputs.find((d) => /default/i.test(d.label)) ||
           outputs[0]
         deviceId = speaker?.deviceId || ''
@@ -1575,20 +1630,122 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     if (next) {
       toast.success(routed ? 'Loudspeaker on' : 'Speaker on — audio at full volume')
     } else {
-      toast.info(routed ? 'Earpiece' : 'Speaker off')
+      toast.info('Speaker off')
     }
   }
 
   // --------------------------------------------------------------------------
-  // Camera controls (video calls): on/off + front/back switch
+  // Camera controls (video calls): on/off + front/back switch + voice→video
   // --------------------------------------------------------------------------
-  const toggleCamera = () => {
+  const toggleCamera = async () => {
+    const pc = peerConnRef.current
     const stream = localStreamRef.current
-    if (!stream) return
-    const videoTrack = stream.getVideoTracks()[0]
-    if (!videoTrack) return
-    videoTrack.enabled = !videoTrack.enabled
-    setCameraMuted(!videoTrack.enabled)
+    const activeId = callIdRef.current
+    if (callStateRef.current !== 'CONNECTED') {
+      toast.info('Video is available once the call connects.')
+      return
+    }
+    if (!pc || !stream || !activeId) return
+
+    let videoTrack = stream.getVideoTracks().find((t) => t.readyState === 'live')
+
+    // Camera already attached: simply toggle it off / on.
+    if (videoTrack) {
+      videoTrack.enabled = !videoTrack.enabled
+      const muted = !videoTrack.enabled
+      setCameraMuted(muted)
+      if (!muted) setIsVideoCall(true)
+      toast.info(muted ? 'Camera off' : 'Camera on')
+      return
+    }
+
+    // Voice call -> turn the camera on and renegotiate WebRTC.
+    if (pc.signalingState !== 'stable') {
+      toast.info('Please try again in a moment.')
+      return
+    }
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      toast.error('Camera is not supported in this browser.')
+      return
+    }
+
+    let addedTrack: MediaStreamTrack | null = null
+    let addedSender: RTCRtpSender | null = null
+    try {
+      const cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      })
+      videoTrack = cameraStream.getVideoTracks()[0]
+      if (!videoTrack) throw new Error('No camera track available.')
+
+      // The call may have ended while the camera permission prompt was open.
+      if (callIdRef.current !== activeId || peerConnRef.current !== pc) {
+        videoTrack.stop()
+        return
+      }
+
+      addedTrack = videoTrack
+      stream.addTrack(videoTrack)
+      addedSender = pc.addTrack(videoTrack, stream)
+      videoTrack.enabled = true
+
+      const offer = await pc.createOffer({
+        offerToReceiveAudio: true,
+        offerToReceiveVideo: true,
+      })
+      await pc.setLocalDescription(offer)
+      const res = await fetchWithTimeout('/api/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'signal',
+          callId: activeId,
+          type: 'offer',
+          payload: serializeSessionDescription(pc.localDescription || offer),
+          userId: activeUserIdRef.current || user?.id,
+        }),
+      })
+      if (!res.ok) throw new Error('Could not start video for this call.')
+
+      setLocalHasVideo(true)
+      setCameraMuted(false)
+      setIsVideoCall(true)
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream
+        localVideoRef.current.play().catch(() => {})
+      }
+      toast.success('Camera on')
+    } catch (err: any) {
+      if ((pc.signalingState as string) === 'have-local-offer') {
+        try {
+          await pc.setLocalDescription({ type: 'rollback' })
+        } catch {}
+      }
+      if (addedSender) {
+        try {
+          pc.removeTrack(addedSender)
+        } catch {}
+      }
+      if (addedTrack) {
+        try {
+          stream.removeTrack(addedTrack)
+        } catch {}
+        addedTrack.stop()
+      }
+      const name = err?.name
+      toast.error(
+        name === 'NotAllowedError' || name === 'PermissionDeniedError'
+          ? 'Camera permission required. Allow camera access and try again.'
+          : name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? 'No camera found on this device.'
+            : err?.message || 'Could not turn on camera.'
+      )
+    }
   }
 
   const switchCamera = async () => {
@@ -1807,27 +1964,32 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               ref={remoteVideoRef}
               autoPlay
               playsInline
+              muted
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-black/75 via-black/35 to-transparent pointer-events-none" />
             <div className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none" />
-            <video
-              ref={localVideoRef}
-              autoPlay
-              playsInline
-              muted
-              className="absolute bottom-44 right-4 w-28 sm:w-32 aspect-[3/4] object-cover rounded-2xl border-2 border-white/25 bg-black shadow-2xl z-20"
-            />
-            <button
-              type="button"
-              onClick={switchCamera}
-              disabled={callState !== 'CONNECTED'}
-              title="Switch camera"
-              aria-label="Switch camera"
-              className="absolute bottom-44 right-4 z-30 h-9 w-9 translate-x-1/4 -translate-y-1/4 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center backdrop-blur-md active:scale-95 disabled:opacity-40 transition"
-            >
-              <Camera className="h-4 w-4" />
-            </button>
+            {localHasVideo && !cameraMuted && (
+              <>
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="absolute bottom-44 right-4 w-28 sm:w-32 aspect-[3/4] object-cover rounded-2xl border-2 border-white/25 bg-black shadow-2xl z-20"
+                />
+                <button
+                  type="button"
+                  onClick={switchCamera}
+                  disabled={callState !== 'CONNECTED'}
+                  title="Switch camera"
+                  aria-label="Switch camera"
+                  className="absolute bottom-44 right-4 z-30 h-9 w-9 translate-x-1/4 -translate-y-1/4 rounded-full bg-black/65 border border-white/25 text-white flex items-center justify-center backdrop-blur-md active:scale-95 disabled:opacity-40 transition"
+                >
+                  <Camera className="h-4 w-4" />
+                </button>
+              </>
+            )}
           </div>
         )}
 
@@ -1931,6 +2093,11 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
               ))}
             </div>
           )}
+          {isVideoCall && !remoteHasVideo && callState === 'CONNECTED' && (
+            <p className="pointer-events-none text-xs font-medium text-white/60">
+              {localHasVideo ? 'Waiting for their video…' : 'Video call'}
+            </p>
+          )}
         </div>
 
         {/* Bottom Call Controls Dock (WhatsApp-style grid) */}
@@ -1993,38 +2160,32 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                   </span>
                 </button>
 
-                {/* Video / camera toggle */}
+                {/* Video / camera toggle (also upgrades a voice call to video) */}
                 <button
                   type="button"
                   onClick={() => {
-                    if (!isVideoCall) {
-                      toast.info('Video is available on video calls.')
-                      return
-                    }
-                    toggleCamera()
+                    void toggleCamera()
                   }}
                   disabled={callState !== 'CONNECTED'}
                   className={`flex flex-col items-center gap-2 transition ${
-                    callState !== 'CONNECTED' || !isVideoCall
+                    callState !== 'CONNECTED'
                       ? 'opacity-40 cursor-not-allowed'
                       : 'active:scale-95 cursor-pointer'
                   }`}
                   title={
-                    !isVideoCall
-                      ? 'Video is off for voice calls'
-                      : cameraMuted
-                        ? 'Turn camera on'
-                        : 'Turn camera off'
+                    !localHasVideo || cameraMuted
+                      ? 'Turn video on'
+                      : 'Turn camera off'
                   }
                 >
                   <div
                     className={`h-14 w-14 sm:h-16 sm:w-16 rounded-full flex items-center justify-center border transition ${
-                      isVideoCall && cameraMuted
+                      cameraMuted
                         ? 'bg-white text-[#0B141A] border-white'
                         : 'bg-[#1F2C34] text-[#E9EDEF] border-transparent hover:bg-[#2A3942]'
                     }`}
                   >
-                    {isVideoCall && cameraMuted ? (
+                    {cameraMuted ? (
                       <VideoOff className="h-5 w-5 sm:h-6 sm:w-6" />
                     ) : (
                       <Video className="h-5 w-5 sm:h-6 sm:w-6" />
