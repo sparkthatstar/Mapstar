@@ -190,8 +190,8 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
               <Users className="h-4.5 w-4.5" />
             </span>
             <div className="min-w-0">
-              <div className="text-[13px] font-extrabold text-[#0F1B2D]">New group chat</div>
-              <div className="text-[10px] text-[#5F7291]">
+              <div className="text-base font-extrabold text-[#0F1B2D]">New group chat</div>
+              <div className="text-xs text-[#5F7291]">
                 {isPrivate
                   ? 'Private group · hidden from search, join by invite or admin'
                   : 'Public group · discoverable in search with all group features'}
@@ -213,7 +213,7 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
         <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3.5 space-y-3.5">
           {/* Group Privacy Selector (Private vs Public) */}
           <div>
-            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-[#5F7291] mb-1.5">
+            <label className="block text-xs font-extrabold uppercase tracking-wider text-[#5F7291] mb-1.5">
               Group Privacy
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -230,15 +230,15 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
                 }`}
               >
                 <span
-                  className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${
+                  className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
                     isPrivate ? 'bg-[#3B6FE0] text-white' : 'bg-[#F6F9FF] text-[#5F7291]'
                   }`}
                 >
-                  <Lock className="h-3.5 w-3.5" />
+                  <Lock className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[11.5px] font-extrabold text-[#0F1B2D]">Private Group</div>
-                  <div className="text-[9.5px] text-[#5F7291] leading-snug">Hidden from search · invite only</div>
+                  <div className="text-sm font-extrabold text-[#0F1B2D]">Private Group</div>
+                  <div className="text-xs text-[#5F7291] leading-snug">Hidden from search · invite only</div>
                 </div>
               </button>
 
@@ -255,15 +255,15 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
                 }`}
               >
                 <span
-                  className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${
+                  className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
                     !isPrivate ? 'bg-emerald-600 text-white' : 'bg-[#F6F9FF] text-[#5F7291]'
                   }`}
                 >
-                  <Globe className="h-3.5 w-3.5" />
+                  <Globe className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[11.5px] font-extrabold text-[#0F1B2D]">Public Group</div>
-                  <div className="text-[9.5px] text-[#5F7291] leading-snug">Found when people search · all features</div>
+                  <div className="text-sm font-extrabold text-[#0F1B2D]">Public Group</div>
+                  <div className="text-xs text-[#5F7291] leading-snug">Found when people search · all features</div>
                 </div>
               </button>
             </div>
@@ -293,9 +293,9 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
                 }}
               />
             </div>
-            <div className="flex-1 min-w-0 space-y-2">
+            <div className="flex-1 min-w-0 space-y-2.5">
               <label className="block">
-                <span className="block text-[10px] font-bold text-[#475874] mb-1">Group name *</span>
+                <span className="block text-xs font-bold text-[#475874] mb-1">Group name *</span>
                 <input
                   ref={nameRef}
                   value={name}
@@ -305,18 +305,18 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
                     if (e.key === 'Enter') e.preventDefault()
                   }}
                   placeholder="e.g. Sunrise Estate Residents"
-                  className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] px-2.5 text-[12px] outline-none focus:border-[#3B6FE0] focus:bg-white"
+                  className="w-full h-10 rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] px-3 text-[15px] outline-none focus:border-[#3B6FE0] focus:bg-white"
                 />
               </label>
               <label className="block">
-                <span className="block text-[10px] font-bold text-[#475874] mb-1">Description</span>
+                <span className="block text-xs font-bold text-[#475874] mb-1">Description</span>
                 <textarea
                   value={description}
                   maxLength={500}
                   rows={2}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="What is this group about?"
-                  className="w-full rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] px-2.5 py-2 text-[11.5px] leading-relaxed outline-none focus:border-[#3B6FE0] focus:bg-white resize-none"
+                  className="w-full rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] px-3 py-2 text-sm leading-relaxed outline-none focus:border-[#3B6FE0] focus:bg-white resize-none"
                 />
               </label>
             </div>
@@ -325,49 +325,49 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
           {/* Initial members */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <span className="text-[10px] font-bold text-[#475874]">Add members</span>
-              <span className="text-[9.5px] text-[#93A4BE]">You&apos;ll be the group admin</span>
+              <span className="text-xs font-bold text-[#475874]">Add members</span>
+              <span className="text-xs text-[#93A4BE]">You&apos;ll be the group admin</span>
             </div>
             {selectedMembers.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {selectedMembers.map((m) => (
                   <span
                     key={m.id}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#E9F0FC] border border-[#C9D8F5] pl-1 pr-1.5 py-0.5 text-[10.5px] font-bold text-[#2A54BF]"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#E9F0FC] border border-[#C9D8F5] pl-1 pr-2 py-0.5 text-xs font-bold text-[#2A54BF]"
                   >
                     <GroupAvatar name={m.fullName || m.email || 'Member'} avatarUrl={m.avatarUrl} size="xs" />
-                    <span className="max-w-[130px] truncate">{m.fullName || m.email || 'Member'}</span>
+                    <span className="max-w-[140px] truncate">{m.fullName || m.email || 'Member'}</span>
                     <button
                       type="button"
                       onClick={() => setSelectedMembers((prev) => prev.filter((x) => x.id !== m.id))}
                       className="h-4 w-4 rounded-full hover:bg-[#C9D8F5] flex items-center justify-center cursor-pointer"
                       title={`Remove ${m.fullName || 'member'}`}
                     >
-                      <X className="h-2.5 w-2.5" />
+                      <X className="h-3 w-3" />
                     </button>
                   </span>
                 ))}
               </div>
             )}
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#93A4BE]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#93A4BE]" />
               <input
                 value={memberQuery}
                 onChange={(e) => setMemberQuery(e.target.value)}
                 placeholder="Search Mapstar users by name or email…"
-                className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] pl-8 pr-8 text-[11.5px] outline-none focus:border-[#3B6FE0] focus:bg-white"
+                className="w-full h-10 rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] pl-9 pr-9 text-sm outline-none focus:border-[#3B6FE0] focus:bg-white"
               />
               {searchingMembers && (
-                <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-[#3B6FE0]" />
+                <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-[#3B6FE0]" />
               )}
             </div>
             {memberQuery.trim().length >= 2 && (
               <div className="mt-1.5 rounded-xl border border-[#DCE7F7] bg-white shadow-sm max-h-44 overflow-y-auto p-1">
                 {searchingMembers && selectableResults.length === 0 && (
-                  <div className="py-4 text-center text-[10.5px] text-[#5F7291]">Searching users…</div>
+                  <div className="py-4 text-center text-xs text-[#5F7291]">Searching users…</div>
                 )}
                 {!searchingMembers && selectableResults.length === 0 && (
-                  <div className="py-4 text-center text-[10.5px] text-[#5F7291]">
+                  <div className="py-4 text-center text-xs text-[#5F7291]">
                     No matching Mapstar users for “{memberQuery.trim()}”.
                   </div>
                 )}
@@ -380,21 +380,21 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
                       setMemberQuery('')
                       setMemberResults([])
                     }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-[#F6F9FF] text-left transition cursor-pointer"
+                    className="w-full flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-[#F6F9FF] text-left transition cursor-pointer"
                   >
                     <GroupAvatar name={u.fullName || u.email || 'User'} avatarUrl={u.avatarUrl} size="sm" seed={u.id} />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[11px] font-bold text-[#0F1B2D] truncate">
+                      <span className="block text-[13px] font-bold text-[#0F1B2D] truncate">
                         {u.fullName || 'Mapstar user'}
                       </span>
-                      <span className="block text-[9.5px] text-[#5F7291] truncate">{u.email || 'No email on file'}</span>
+                      <span className="block text-xs text-[#5F7291] truncate">{u.email || 'No email on file'}</span>
                     </span>
-                    <Plus className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0" />
+                    <Plus className="h-4 w-4 text-[#3B6FE0] shrink-0" />
                   </button>
                 ))}
               </div>
             )}
-            <p className="mt-1 text-[9.5px] text-[#93A4BE]">
+            <p className="mt-1.5 text-xs text-[#93A4BE]">
               Added members get access immediately. Later joins from invite links need admin approval when enabled.
             </p>
           </div>
@@ -404,35 +404,35 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
             <button
               type="button"
               onClick={() => setAdvancedOpen((v) => !v)}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 hover:bg-[#EDF3FD] transition cursor-pointer"
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-3 hover:bg-[#EDF3FD] transition cursor-pointer"
             >
-              <span className="flex items-center gap-2 text-[11px] font-extrabold text-[#0F1B2D]">
-                <Settings className="h-3.5 w-3.5 text-[#3B6FE0]" /> Privacy & permissions
+              <span className="flex items-center gap-2 text-[13px] font-extrabold text-[#0F1B2D]">
+                <Settings className="h-4 w-4 text-[#3B6FE0]" /> Privacy & permissions
               </span>
-              <span className="text-[9.5px] font-semibold text-[#5F7291]">
+              <span className="text-xs font-semibold text-[#5F7291]">
                 {advancedOpen ? 'Hide' : requireApproval ? 'Approval on' : 'Approval off'}
               </span>
             </button>
             {advancedOpen && (
-              <div className="px-3 pb-3 space-y-2.5 border-t border-[#EDF3FD] pt-2.5">
+              <div className="px-3.5 pb-3.5 space-y-2.5 border-t border-[#EDF3FD] pt-3">
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="block text-[10px] font-bold text-[#475874] mb-1">Member limit</span>
+                    <span className="block text-xs font-bold text-[#475874] mb-1">Member limit</span>
                     <input
                       type="number"
                       min={2}
                       max={1024}
                       value={maxMembers}
                       onChange={(e) => setMaxMembers(e.target.value)}
-                      className="w-full h-8 rounded-xl border border-[#DCE7F7] bg-white px-2 text-[11px] outline-none focus:border-[#3B6FE0]"
+                      className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-white px-2.5 text-[13px] outline-none focus:border-[#3B6FE0]"
                     />
                   </label>
                   <label className="block">
-                    <span className="block text-[10px] font-bold text-[#475874] mb-1">Disappearing messages</span>
+                    <span className="block text-xs font-bold text-[#475874] mb-1">Disappearing messages</span>
                     <select
                       value={disappearingSeconds}
                       onChange={(e) => setDisappearingSeconds(e.target.value)}
-                      className="w-full h-8 rounded-xl border border-[#DCE7F7] bg-white px-2 text-[11px] outline-none focus:border-[#3B6FE0] cursor-pointer"
+                      className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-white px-2.5 text-[13px] outline-none focus:border-[#3B6FE0] cursor-pointer"
                     >
                       <option value="0">Off</option>
                       <option value="3600">After 1 hour</option>
@@ -485,14 +485,14 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] font-semibold text-rose-700">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] font-semibold text-rose-700">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span className="break-words">{error}</span>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 text-[9.5px] text-[#5F7291]">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0" />
+          <div className="flex items-center gap-2 text-xs text-[#5F7291]">
+            <ShieldCheck className="h-4 w-4 text-[#3B6FE0] shrink-0" />
             <span>
               Signed in as {user.fullName || user.email || 'Mapstar member'}. Everything in this group stays private to its
               approved members.
@@ -506,7 +506,7 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
             type="button"
             disabled={creating}
             onClick={onClose}
-            className="h-9 px-3.5 rounded-xl border border-[#DCE7F7] bg-white text-[11.5px] font-bold text-[#5F7291] hover:bg-[#EDF3FD] transition cursor-pointer disabled:opacity-50"
+            className="h-10 px-4 rounded-xl border border-[#DCE7F7] bg-white text-sm font-bold text-[#5F7291] hover:bg-[#EDF3FD] transition cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
@@ -514,9 +514,9 @@ export function CreateGroupModal({ user, onClose, onCreated, onToast }: CreateGr
             type="button"
             disabled={creating}
             onClick={create}
-            className="h-9 px-4 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] hover:brightness-105 text-white text-[11.5px] font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
+            className="h-10 px-4 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] hover:brightness-105 text-white text-sm font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer disabled:opacity-50"
           >
-            {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Users className="h-3.5 w-3.5" />}
+            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
             Create group
           </button>
         </div>
@@ -876,8 +876,8 @@ function ToggleRow({
       className="w-full flex items-center justify-between gap-2 rounded-xl bg-white border border-[#EDF3FD] px-2 py-1.5 hover:border-[#DCE7F7] transition text-left cursor-pointer"
     >
       <span className="min-w-0">
-        <span className="block text-[10.5px] font-bold text-[#0F1B2D]">{label}</span>
-        {hint && <span className="block text-[9px] text-[#5F7291] leading-snug">{hint}</span>}
+        <span className="block text-[13px] font-bold text-[#0F1B2D]">{label}</span>
+        {hint && <span className="block text-xs text-[#5F7291] leading-snug">{hint}</span>}
       </span>
       <span className={`relative h-5 w-9 rounded-full transition shrink-0 ${checked ? 'bg-[#3B6FE0]' : 'bg-[#CBD8EA]'}`}>
         <span

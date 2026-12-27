@@ -359,7 +359,26 @@ export default function GroupChatWorkspace({
     setSelectedGroupId(groupId)
     setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, unreadCount: 0 } : g)))
     markGroupNotificationsRead(groupId)
+    if (typeof window !== 'undefined' && window.innerWidth < 768 && !window.history.state?.mapstarGroupId) {
+      window.history.pushState(
+        { ...(window.history.state || {}), mapstarGroupId: groupId },
+        '',
+        window.location.href
+      )
+    }
   }
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (typeof window !== 'undefined' && window.innerWidth < 768 && !window.history.state?.mapstarGroupId) {
+        setSelectedGroupId(null)
+        setSelectedCallId(null)
+        setOpenInfoForGroup(null)
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
 
   const onConversationRead = useCallback(
     (groupId: string) => {

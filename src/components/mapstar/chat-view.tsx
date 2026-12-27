@@ -465,10 +465,46 @@ export default function ChatView({
     } catch {}
   }, [user])
 
+  const openPrivateGroupsWorkspace = useCallback(
+    (initial: { groupId: string | null; inviteToken: string | null; callId: string | null; create: boolean }) => {
+      setGroupInitial(initial)
+      setPrivateGroupsOpen(true)
+      if (typeof window !== 'undefined' && !window.history.state?.mapstarGroupWorkspace) {
+        window.history.pushState(
+          { ...(window.history.state || {}), mapstarGroupWorkspace: true },
+          '',
+          window.location.href
+        )
+      }
+    },
+    []
+  )
+
   const closePrivateGroups = useCallback(() => {
+    if (typeof window !== 'undefined' && window.history.state?.mapstarGroupWorkspace) {
+      window.history.back()
+      return
+    }
     setPrivateGroupsOpen(false)
     setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })
     fetchMyGroupChats()
+  }, [fetchMyGroupChats])
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (typeof window === 'undefined') return
+      if (!window.history.state?.mapstarGroupWorkspace) {
+        setPrivateGroupsOpen((open) => {
+          if (open) {
+            setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: false })
+            fetchMyGroupChats()
+          }
+          return false
+        })
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
   }, [fetchMyGroupChats])
 
   const consumeGroupInitialParams = useCallback(() => {
@@ -520,8 +556,7 @@ export default function ChatView({
       } else {
         toast.success('Joined group.')
         await fetchMyGroupChats()
-        setGroupInitial({ groupId, inviteToken: null, callId: null, create: false })
-        setPrivateGroupsOpen(true)
+        openPrivateGroupsWorkspace({ groupId, inviteToken: null, callId: null, create: false })
       }
     } catch {
       toast.error('Network error joining group.')
@@ -612,6 +647,20 @@ export default function ChatView({
     }
   }, [])
 
+  const pushChatOpenHistory = useCallback(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.innerWidth < 768 &&
+      !window.history.state?.mapstarChatOpen
+    ) {
+      window.history.pushState(
+        { ...(window.history.state || {}), mapstarChatOpen: true },
+        '',
+        window.location.href
+      )
+    }
+  }, [])
+
   const openWorldChat = useCallback(() => {
     setActiveTab('world')
     setActiveDM(null)
@@ -620,7 +669,8 @@ export default function ChatView({
     setSelectedAdminDM(null)
     setCurrentChannelId('world-square')
     setActiveChatOpen(true)
-  }, [])
+    pushChatOpenHistory()
+  }, [pushChatOpenHistory])
 
   const openDMChat = useCallback((dm: UserDM) => {
     setActiveTab('dms')
@@ -630,7 +680,8 @@ export default function ChatView({
     setSelectedAdminDM(null)
     setCurrentChannelId(dm.channelId)
     setActiveChatOpen(true)
-  }, [])
+    pushChatOpenHistory()
+  }, [pushChatOpenHistory])
 
   useEffect(() => {
     if (!pendingDirectMessage || !user) return
@@ -661,7 +712,8 @@ export default function ChatView({
     setSelectedAdminDM(null)
     setCurrentChannelId(grp.id)
     setActiveChatOpen(true)
-  }, [])
+    pushChatOpenHistory()
+  }, [pushChatOpenHistory])
 
   const openChannelChat = useCallback((chan: UserChannel) => {
     setActiveTab('channels')
@@ -671,7 +723,8 @@ export default function ChatView({
     setSelectedAdminDM(null)
     setCurrentChannelId(chan.id)
     setActiveChatOpen(true)
-  }, [])
+    pushChatOpenHistory()
+  }, [pushChatOpenHistory])
 
   const openAdminDMChat = useCallback((dm: any) => {
     setActiveTab('admin_dms')
@@ -681,10 +734,33 @@ export default function ChatView({
     setActiveBroadcast(null)
     setCurrentChannelId(dm.channelId)
     setActiveChatOpen(true)
-  }, [])
+    pushChatOpenHistory()
+  }, [pushChatOpenHistory])
 
   const handleBackToList = useCallback(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.innerWidth < 768 &&
+      window.history.state?.mapstarChatOpen
+    ) {
+      window.history.back()
+      return
+    }
     setActiveChatOpen(false)
+  }, [])
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (
+        typeof window !== 'undefined' &&
+        window.innerWidth < 768 &&
+        !window.history.state?.mapstarChatOpen
+      ) {
+        setActiveChatOpen(false)
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
   // Star Power / Admin cleanup modal state
@@ -2990,8 +3066,7 @@ export default function ChatView({
                   <div
                     key={`gc-${g.id}`}
                     onClick={() => {
-                      setGroupInitial({ groupId: g.id, inviteToken: null, callId: null, create: false })
-                      setPrivateGroupsOpen(true)
+                      openPrivateGroupsWorkspace({ groupId: g.id, inviteToken: null, callId: null, create: false })
                     }}
                     className="px-3.5 py-3 rounded-[20px] bg-white/95 border border-white/90 shadow-[0_4px_16px_-6px_rgba(15,27,45,0.1)] hover:shadow-[0_8px_22px_-6px_rgba(15,27,45,0.16)] hover:bg-white cursor-pointer transition-all flex items-center gap-3"
                   >
@@ -3359,8 +3434,7 @@ export default function ChatView({
                       onOpenAuth('signup')
                       return
                     }
-                    setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: true })
-                    setPrivateGroupsOpen(true)
+                    openPrivateGroupsWorkspace({ groupId: null, inviteToken: null, callId: null, create: true })
                   }}
                   className="mt-3 h-8 bg-[#3B6FE0] text-white text-[15px] font-semibold cursor-pointer"
                 >
@@ -3397,8 +3471,7 @@ export default function ChatView({
                   type="button"
                   onClick={() => {
                     setFabOpen(false)
-                    setGroupInitial({ groupId: null, inviteToken: null, callId: null, create: true })
-                    setPrivateGroupsOpen(true)
+                    openPrivateGroupsWorkspace({ groupId: null, inviteToken: null, callId: null, create: true })
                   }}
                   className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-[#DCE7F7] text-[#0F1B2D] shadow-xl hover:bg-amber-50 text-[15px] font-bold cursor-pointer transition-transform hover:scale-105 active:scale-95"
                 >

@@ -405,6 +405,8 @@ export default function Home() {
         const tabParam = params.get('tab') as NavTab | null
         if (tabParam && ['listings', 'chat', 'me', 'settings', 'star_power'].includes(tabParam)) {
           setBottomTab(tabParam)
+        } else {
+          setBottomTab('listings')
         }
       } catch {}
     }
@@ -425,7 +427,9 @@ export default function Home() {
       } else {
         url.searchParams.set('tab', tab)
       }
-      window.history.pushState({}, '', url.toString())
+      if (url.toString() !== window.location.href) {
+        window.history.pushState({ mapstarTab: tab }, '', url.toString())
+      }
     } catch {}
   }
 
