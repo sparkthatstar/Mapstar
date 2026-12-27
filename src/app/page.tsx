@@ -658,12 +658,64 @@ export default function Home() {
     }
   }
 
-  function handleListingCreated(newListing: MockListing, updatedUser?: AuthedUser) {
-    setListingsData((prev) => [newListing, ...prev])
+  function handleListingCreated(rawListing: MockListing, updatedUser?: AuthedUser) {
+    // POST /api/listings returns the raw DB row (photoUrlsJson string and
+    // title/city/state/area inside `details`), not the catalog-mapped
+    // shape. Normalize it so the tile/detail opened immediately shows the
+    // uploaded photo/video instead of the dark placeholder.
+    const raw: any = rawListing || {}
+    let photos: string[] = []
+    if (Array.isArray(raw.photoUrls) && raw.photoUrls.length > 0) {
+      photos = raw.photoUrls
+    } else if (typeof raw.photoUrlsJson === 'string') {
+      try {
+        const parsed = JSON.parse(raw.photoUrlsJson)
+        if (Array.isArray(parsed)) photos = parsed
+      } catch {}
+    } else if (Array.isArray(raw.photos)) {
+      photos = raw.photos
+    }
+    const details =
+      raw.details && typeof raw.details === 'object' ? raw.details : {}
+    const category = normalizeCategory(raw.category)
+    const title =
+      raw.title ||
+      details.title ||
+      (category === 'CARS'
+        ? `${details.year || ''} ${details.make || ''} ${details.model || ''}`.trim() ||
+          'Vehicle Listing'
+        : 'Listing')
+    const city = raw.city || details.city || 'Lagos'
+    const state = raw.state || details.state || city
+    const area = raw.area || details.area || city
+    const normalized = {
+      ...raw,
+      category,
+      title,
+      description: raw.description || details.description || '',
+      city,
+      state,
+      area,
+      address: raw.address || details.address || `${area}, ${city}`,
+      latitude: raw.latitude ?? details.latitude ?? 0,
+      longitude: raw.longitude ?? details.longitude ?? 0,
+      annualRent: raw.annualRent ?? raw.price ?? details.price ?? 0,
+      photoUrls: photos,
+      photoCount: photos.length || raw.photoCount || 0,
+      videoUrl: raw.videoUrl || undefined,
+    } as MockListing
+    setListingsData((prev) => [normalized, ...prev.filter((l) => l.id !== normalized.id)])
     if (updatedUser) {
       updateUser(updatedUser)
     }
-    openListing(newListing.id)
+    openListing(normalized.id)
+    // Silent catalog refresh so details/coordinates match the server mapping.
+    fetch('/api/listings', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.listings)) setListingsData(d.listings)
+      })
+      .catch(() => {})
   }
 
   // Filtered listings
