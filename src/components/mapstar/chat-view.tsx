@@ -570,7 +570,7 @@ export default function ChatView({
   const [activeDM, setActiveDM] = useState<UserDM | null>(null)
   const [activeGroup, setActiveGroup] = useState<UserGroup | null>(null)
   const [activeBroadcast, setActiveBroadcast] = useState<UserChannel | null>(null)
-  const [currentChannelId, setCurrentChannelId] = useState('world-square')
+  const [currentChannelId, setCurrentChannelId] = useState('')
 
   // Messages state
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -640,13 +640,6 @@ export default function ChatView({
   const [activeChatOpen, setActiveChatOpen] = useState(false)
   const [chatFilter, setChatFilter] = useState<'all' | 'dms' | 'groups' | 'admin_dms'>('all')
   const [fabOpen, setFabOpen] = useState(false)
-
-  // Default to open on desktop screens
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
-      setActiveChatOpen(true)
-    }
-  }, [])
 
   const pushChatOpenHistory = useCallback(() => {
     if (
@@ -1447,9 +1440,12 @@ export default function ChatView({
     }
   }
 
-  // Synchronize current channel ID according to view
+  // Synchronize current channel ID according to the actively opened view.
+  // When no chat is open (e.g. just entering Socials), keep no channel selected.
   useEffect(() => {
-    if (activeTab === 'world') {
+    if (!activeChatOpen) {
+      setCurrentChannelId('')
+    } else if (activeTab === 'world') {
       setCurrentChannelId('world-square')
     } else if (activeTab === 'dms') {
       setCurrentChannelId(activeDM?.channelId || '')
@@ -1458,7 +1454,7 @@ export default function ChatView({
     } else if (activeTab === 'channels') {
       setCurrentChannelId(activeBroadcast?.id || '')
     }
-  }, [activeTab, activeDM, activeGroup, activeBroadcast])
+  }, [activeChatOpen, activeTab, activeDM, activeGroup, activeBroadcast])
 
   // Helper to live sync active group / channel status from server channelMeta without requiring manual refresh
   const syncActiveModerationStatus = useCallback((channelId: string, meta: any) => {
