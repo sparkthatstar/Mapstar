@@ -31,13 +31,13 @@ function buildContentSecurityPolicy(): string {
 
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
-    "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: https://*.mapbox.com https://giphy.com https://*.giphy.com https://tenor.com https://*.tenor.com${supabaseSources}`,
+    `script-src 'self' 'unsafe-inline' https://checkout.flutterwave.com https://*.flutterwave.com${isDev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline' https://checkout.flutterwave.com https://*.flutterwave.com",
+    `img-src 'self' data: blob: https://*.mapbox.com https://giphy.com https://*.giphy.com https://tenor.com https://*.tenor.com https://*.flutterwave.com${supabaseSources}`,
     `media-src 'self' data: blob:${supabaseSources}`,
-    "font-src 'self' data:",
-    `connect-src 'self' https://api.mapbox.com https://events.mapbox.com https://*.mapbox.com https://api.giphy.com https://*.giphy.com${supabaseSources}${supabaseWsSource}${isDev ? " ws:" : ""}`,
-    "frame-src 'self' https://meet.jit.si https://maps.google.com https://www.google.com https://consent.google.com",
+    "font-src 'self' data: https://*.flutterwave.com",
+    `connect-src 'self' https://api.mapbox.com https://events.mapbox.com https://*.mapbox.com https://api.giphy.com https://*.giphy.com https://api.flutterwave.com https://checkout.flutterwave.com https://*.flutterwave.com${supabaseSources}${supabaseWsSource}${isDev ? " ws:" : ""}`,
+    "frame-src 'self' https://meet.jit.si https://maps.google.com https://www.google.com https://consent.google.com https://checkout.flutterwave.com https://checkout-v2.dev-flutterwave.com https://*.flutterwave.com",
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
     "manifest-src 'self'",
@@ -75,7 +75,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Permissions-Policy",
-            value: "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=()",
+            value: "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()",
           },
           {
             key: "Strict-Transport-Security",
