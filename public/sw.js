@@ -1,12 +1,120 @@
-// Mapstar Service Worker for Push & In-App Notifications
-const CACHE_NAME = 'mapstar-sw-v5'
+// Mapstar Service Worker for Push & In-App Notifications + aggressive
+// local caching (static assets cache-first; read APIs stale-while-
+// revalidate) so the APK WebView paints instantly on repeat visits.
+const CACHE_NAME = 'mapstar-sw-v6'
+const RUNTIME_CACHE = 'mapstar-runtime-v6'
+const API_CACHE = 'mapstar-api-v6'
+const STATIC_ASSET_RE = /\.(?:js|css|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|otf|webp|avif|mp4|webm)$/i
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys()
+      await Promise.all(
+        keys
+          .filter(
+            (k) =>
+              k.startsWith('mapstar-') &&
+              ![CACHE_NAME, RUNTIME_CACHE, API_CACHE].includes(k)
+          )
+          .map((k) => caches.delete(k))
+      )
+      await self.clients.claim()
+    })()
+  )
+})
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request
+  if (req.method !== 'GET') return
+  let url
+  try {
+    url = new URL(req.url)
+  } catch {
+    return
+  }
+  if (url.origin !== self.location.origin) return
+  // Never cache auth/session, payment, or admin responses.
+  if (
+    url.pathname.startsWith('/api/auth') ||
+    url.pathname.startsWith('/api/payments') ||
+    url.pathname.startsWith('/api/admin')
+  ) {
+    return
+  }
+
+  const isStatic =
+    url.pathname.startsWith('/_next/static/') || STATIC_ASSET_RE.test(url.pathname)
+  if (isStatic) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(RUNTIME_CACHE)
+        const cached = await cache.match(req)
+        const network = fetch(req)
+          .then((res) => {
+            if (res.ok) cache.put(req, res.clone()).catch(() => {})
+            return res
+          })
+          .catch(() => null)
+        if (cached) return cached
+        const net = await network
+        return net || new Response('', { status: 504 })
+      })()
+    )
+    return
+  }
+
+  if (url.pathname.startsWith('/api/')) {
+    // Stale-while-revalidate for read APIs (listings, deals, socials/chat):
+    // serve the locally cached response instantly, refresh in the background.
+    // The API cache is purged on sign-out (see page updateUser).
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(API_CACHE)
+        const cached = await cache.match(req)
+        const networkPromise = fetch(req)
+          .then((res) => {
+            if (res.ok) cache.put(req, res.clone()).catch(() => {})
+            return res
+          })
+          .catch(() => null)
+        if (cached) return cached
+        const net = await networkPromise
+        if (net) return net
+        return new Response(JSON.stringify({ error: 'You appear to be offline.' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      })()
+    )
+    return
+  }
+
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone()
+          caches
+            .open(RUNTIME_CACHE)
+            .then((c) => c.put(req, copy))
+            .catch(() => {})
+          return res
+        })
+        .catch(async () => {
+          const cache = await caches.open(RUNTIME_CACHE)
+          return (
+            (await cache.match(req)) ||
+            (await cache.match('/')) ||
+            new Response('', { status: 504 })
+          )
+        })
+    )
+  }
 })
 
 // Handle Push notifications from Web Push server

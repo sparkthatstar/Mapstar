@@ -642,6 +642,22 @@ export default function Home() {
     if (!newUser) {
       // Signed out: drop the account-synced saves from view and fall back to
       // this device's guest saves, so another account on this device starts clean.
+      // Also purge locally cached API responses so the next account on this
+      // device never sees the previous account's cached (socials/chat) data.
+      try {
+        if ('caches' in window) {
+          caches
+            .keys()
+            .then((keys) =>
+              Promise.all(
+                keys
+                  .filter((k) => k.startsWith('mapstar-api'))
+                  .map((k) => caches.delete(k).catch(() => {}))
+              )
+            )
+            .catch(() => {})
+        }
+      } catch {}
       savedSyncUserRef.current = null
       savedSyncAvailableRef.current = true
       savedLocalOnlyRef.current.clear()

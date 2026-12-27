@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
   Handshake,
+  X,
   XCircle,
   ShoppingBag,
   CheckCircle2,
@@ -90,6 +91,30 @@ export default function PinnedDealBanner({
           ? matches.findIndex((d) => d.listingId === listingId)
           : -1
       if (preferredIdx >= 0) setSelectedIdx(preferredIdx)
+
+      // Surface the latest completed deal for this pair as a persistent
+      // green "Deal has been finalized" strip (unless dismissed).
+      const completedMatches = deals.filter((d) => {
+        if (d.status !== 'DEAL_COMPLETED') return false
+        return (
+          (d.buyerId === currentUserId && d.sellerId === otherUserId) ||
+          (d.sellerId === currentUserId && d.buyerId === otherUserId)
+        )
+      })
+      const completedPick =
+        (dealId ? completedMatches.find((d) => d.id === dealId) : null) ||
+        (listingId ? completedMatches.find((d) => d.listingId === listingId) : null) ||
+        completedMatches[0] ||
+        null
+      if (completedPick) {
+        let dismissed = false
+        try {
+          dismissed = !!localStorage.getItem(
+            `mapstar_finalised_dismissed_${completedPick.id}`
+          )
+        } catch {}
+        setFinalisedDeal(dismissed ? null : completedPick)
+      }
     } catch {}
   }, [currentUserId, otherUserId, listingId, dealId])
 
@@ -397,6 +422,58 @@ export default function PinnedDealBanner({
 
   return (
     <>
+      {!deal && finalisedDeal && (
+        <div className="px-4 py-2.5 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-200 dark:border-emerald-900 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 min-w-0">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span className="font-bold text-emerald-800 dark:text-emerald-200 shrink-0">
+              Deal has been finalized
+            </span>
+            <span className="text-emerald-700/80 dark:text-emerald-300/80 truncate max-w-[180px] sm:max-w-[260px]">
+              {listingTitle}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isSeller && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setDelistPromptOpen(true)}
+                className="h-7 px-2.5 text-[11px] font-bold text-rose-600 border-rose-300 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-lg cursor-pointer"
+                variant="outline"
+              >
+                Delist listing
+              </Button>
+            )}
+            {isBuyer && isMapstarPaid && !alreadyReviewed && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setReviewOpen(true)}
+                className="h-7 px-2.5 text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg cursor-pointer"
+              >
+                <Star className="h-3.5 w-3.5 mr-1" /> Leave Review
+              </Button>
+            )}
+            <button
+              type="button"
+              title="Dismiss"
+              onClick={() => {
+                try {
+                  localStorage.setItem(
+                    `mapstar_finalised_dismissed_${finalisedDeal.id}`,
+                    '1'
+                  )
+                } catch {}
+                setFinalisedDeal(null)
+              }}
+              className="p-1 rounded-md text-emerald-600/70 hover:text-emerald-700 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/50 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
       {deal && (
       <div className="px-4 py-2.5 bg-[#EAF0FE]/90 dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250] flex flex-col gap-1.5 text-xs">
         {activeDeals.length > 1 && (
@@ -465,27 +542,15 @@ export default function PinnedDealBanner({
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
             {!isCompleted && isBuyer && !isPaid && (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => setPurchaseOpen(true)}
-                  className="h-8.5 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer shadow-sm"
-                >
-                  <ShoppingBag className="h-3.5 w-3.5 mr-1.5" /> Purchase
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={busy}
-                  onClick={handleFinaliseDeal}
-                  title="Available once payment is received"
-                  className="h-8.5 px-4 text-xs font-bold bg-[#3B6FE0]/15 text-[#3B6FE0]/60 border border-[#3B6FE0]/25 hover:bg-[#3B6FE0]/25 dark:bg-[#3B6FE0]/10 dark:text-[#7FA8FF]/70 rounded-xl cursor-pointer"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Finalise
-                </Button>
-              </>
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => setPurchaseOpen(true)}
+                className="h-8.5 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer shadow-sm"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 mr-1.5" /> Purchase
+              </Button>
             )}
 
             {!isCompleted && isBuyer && isPaid && (
@@ -519,7 +584,7 @@ export default function PinnedDealBanner({
                   ? iConfirmed
                     ? `Waiting for buyer… (${confirmedCount}/2)`
                     : `Finalise Deal (${confirmedCount}/2)`
-                  : 'Finalise Deal'}
+                  : `Finalise Deal (${confirmedCount}/2)`}
               </Button>
             )}
 
