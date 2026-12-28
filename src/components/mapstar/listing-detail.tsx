@@ -466,6 +466,12 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                         <FeeRow label="Stamp duty (FIRS 0.78%)" value={formatNaira(fees.stampDuty)} />
                         <FeeRow label="Member service fee" value={formatNaira(fees.memberServiceFee)} />
                         <FeeRow label="Agreement + e-sign fee" value={formatNaira(fees.agreementFee)} hint="First agreement free for eligible sellers" />
+                        {fees.providerProcessingFee > 0 && (
+                          <FeeRow label="Payment processing fee" value={formatNaira(fees.providerProcessingFee)} hint="Charged by your payment provider (card / bank transfer)" />
+                        )}
+                        {fees.mapstarTransactionFee > 0 && (
+                          <FeeRow label="Mapstar transaction fee" value={formatNaira(fees.mapstarTransactionFee)} />
+                        )}
                       </>
                     )}
                     <div className="bg-[#EAF0FE] dark:bg-[#16233A] px-4 py-3 flex items-center justify-between border-t border-[#DCE7F7] dark:border-[#223250]">

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getFeeConfig, updateFeeConfig, DEFAULT_FEES, FeeConfig } from '@/lib/fees'
+import { getApiSettings } from '@/lib/api-settings'
 import { getAdminSession } from '@/lib/admin-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 
@@ -10,7 +11,12 @@ export const dynamic = 'force-dynamic'
  */
 export async function GET() {
   const config = await getFeeConfig()
-  return NextResponse.json({ config })
+  const settings = await getApiSettings().catch(() => null)
+  return NextResponse.json({
+    config,
+    providerFeeRates: settings?.providerFeeRates ?? {},
+    mapstarFeeRates: settings?.mapstarFeeRates ?? {},
+  })
 }
 
 /**

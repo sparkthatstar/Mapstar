@@ -24,9 +24,15 @@ export interface TenancyBreakdown {
   providerFeePercent?: number
   providerFeeFixedNaira?: number
   providerFeeCapNaira?: number
-  /** Expected provider fee on this transaction (borne by Mapstar's platform
-   *  fee, not added to the buyer's total). */
+  /** Expected provider fee on this transaction, grossed up onto the
+   *  payer's charge (the provider deducts it from settlement). */
   providerProcessingFee?: number
+  /** Snapshot of Mapstar's own per-provider transaction fee rate. */
+  mapstarFeePercent?: number
+  mapstarFeeFixedNaira?: number
+  mapstarFeeCapNaira?: number
+  /** Mapstar's own fee collected from the payer on this transaction. */
+  mapstarTransactionFee?: number
 }
 
 const MAX_AMOUNT_NAIRA = 1_000_000_000_000

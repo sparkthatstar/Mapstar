@@ -120,16 +120,31 @@ export async function initiateTenancyCheckout(input: {
     return { ok: false, status: 400, error: 'Listing fees could not be calculated.' }
   }
 
-  // Snapshot the admin-configured Flutterwave processing-fee rate and the
-  // expected fee for this transaction. The fee is borne by Mapstar's
-  // platform commission (not added to the buyer's total) and reconciled
-  // against Flutterwave's actual app_fee when the payment lands in HELD.
-  const flwRate = (await getApiSettings().catch(() => null))?.providerFeeRates?.FLUTTERWAVE
+  // Snapshot both fee rates and gross them onto the payer's charge:
+  //  - the provider's own processing fee (Flutterwave deducts it from the
+  //    settlement it pays Mapstar), charged to the payer, not Mapstar;
+  //  - Mapstar's own per-provider transaction fee (admin-configured),
+  //    collected from the payer on top of the tenancy total.
+  // Actual provider fee is reconciled against Flutterwave's app_fee at HELD.
+  const feeSettings = await getApiSettings().catch(() => null)
+  const flwRate = feeSettings?.providerFeeRates?.FLUTTERWAVE
+  const mapstarRate = feeSettings?.mapstarFeeRates?.FLUTTERWAVE
   breakdown.providerId = 'FLUTTERWAVE'
   breakdown.providerFeePercent = flwRate?.percent ?? 0
   breakdown.providerFeeFixedNaira = flwRate?.fixedNaira ?? 0
   breakdown.providerFeeCapNaira = flwRate?.capNaira ?? 0
   breakdown.providerProcessingFee = computeProviderFeeNaira(flwRate, breakdown.totalMemberPays)
+  breakdown.mapstarFeePercent = mapstarRate?.percent ?? 0
+  breakdown.mapstarFeeFixedNaira = mapstarRate?.fixedNaira ?? 0
+  breakdown.mapstarFeeCapNaira = mapstarRate?.capNaira ?? 0
+  breakdown.mapstarTransactionFee = computeProviderFeeNaira(
+    mapstarRate,
+    breakdown.totalMemberPays
+  )
+  const chargedAmount =
+    breakdown.totalMemberPays +
+    breakdown.providerProcessingFee +
+    breakdown.mapstarTransactionFee
 
   const existingPayments = await db.payment.findMany({
     where: { dealId },
@@ -148,7 +163,7 @@ export async function initiateTenancyCheckout(input: {
     (p) =>
       p.status === 'PENDING' &&
       p.checkoutUrl &&
-      p.amountNaira === breakdown.totalMemberPays &&
+      p.amountNaira === chargedAmount &&
       p.currency === 'NGN' &&
       p.createdAt.getTime() > reuseThreshold
   )
@@ -177,7 +192,7 @@ export async function initiateTenancyCheckout(input: {
       reference,
       dealId,
       provider: 'flutterwave',
-      amountNaira: breakdown.totalMemberPays,
+      amountNaira: chargedAmount,
       currency: 'NGN',
       status: 'PENDING',
       breakdown: breakdown as any,
@@ -188,7 +203,7 @@ export async function initiateTenancyCheckout(input: {
     const checkout = await createStandardCheckout({
       config,
       reference,
-      amountNaira: breakdown.totalMemberPays,
+      amountNaira: chargedAmount,
       currency: 'NGN',
       redirectUrl: `${appOrigin}/api/payments/callback`,
       customer: {

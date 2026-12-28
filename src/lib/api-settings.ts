@@ -28,7 +28,19 @@ export const DEFAULT_PROVIDER_FEE_RATES: ProviderFeeRates = {
   KETA_PAY: { percent: 0, fixedNaira: 0, capNaira: 0 },
 }
 
-/** Expected provider processing fee for a transaction amount. */
+/** Mapstar's OWN per-provider transaction fee (admin-configured percent
+ *  and/or fixed ₦ collected from the payer on top of the deal amount and
+ *  credited to the super wallet). Defaults to zero — no collection until
+ *  the admin sets a rate. Distinct from FeeConfig.successFeePercent, which
+ *  remains the landlord-side commission. */
+export const DEFAULT_MAPSTAR_FEE_RATES: ProviderFeeRates = {
+  FLUTTERWAVE: { percent: 0, fixedNaira: 0, capNaira: 0 },
+  PAYSTACK: { percent: 0, fixedNaira: 0, capNaira: 0 },
+  ESCROW_PAY: { percent: 0, fixedNaira: 0, capNaira: 0 },
+  KETA_PAY: { percent: 0, fixedNaira: 0, capNaira: 0 },
+}
+
+/** Expected provider/Mapstar fee for a transaction amount. */
 export function computeProviderFeeNaira(
   rate: ProviderFeeRate | undefined | null,
   amountNaira: number
@@ -42,9 +54,12 @@ export function computeProviderFeeNaira(
   return Math.max(0, fee)
 }
 
-function sanitizeProviderFeeRates(raw: any): ProviderFeeRates {
+function sanitizeProviderFeeRates(
+  raw: any,
+  defaults: ProviderFeeRates = DEFAULT_PROVIDER_FEE_RATES
+): ProviderFeeRates {
   const out: ProviderFeeRates = {}
-  for (const [key, def] of Object.entries(DEFAULT_PROVIDER_FEE_RATES)) {
+  for (const [key, def] of Object.entries(defaults)) {
     out[key] = { ...def }
   }
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
@@ -76,6 +91,7 @@ export interface ApiSettings {
   checkpointGb: number[]
   billingPeriodStart: string
   providerFeeRates: ProviderFeeRates
+  mapstarFeeRates: ProviderFeeRates
   updatedAt: string
   updatedBy: string
 }
@@ -96,6 +112,7 @@ function defaults(): ApiSettings {
     checkpointGb: [...DEFAULT_CHECKPOINTS_GB],
     billingPeriodStart: '',
     providerFeeRates: sanitizeProviderFeeRates(null),
+    mapstarFeeRates: sanitizeProviderFeeRates(null, DEFAULT_MAPSTAR_FEE_RATES),
     updatedAt: '',
     updatedBy: '',
   }
@@ -123,6 +140,10 @@ function sanitize(parsed: any): ApiSettings | null {
     checkpointGb: checkpoints.length ? checkpoints : [...DEFAULT_CHECKPOINTS_GB],
     billingPeriodStart,
     providerFeeRates: sanitizeProviderFeeRates(parsed.providerFeeRates),
+    mapstarFeeRates: sanitizeProviderFeeRates(
+      parsed.mapstarFeeRates,
+      DEFAULT_MAPSTAR_FEE_RATES
+    ),
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
     updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : '',
   }
@@ -155,6 +176,7 @@ export async function setApiSettings(
       | 'checkpointGb'
       | 'billingPeriodStart'
       | 'providerFeeRates'
+      | 'mapstarFeeRates'
     >
   >,
   updatedBy: string
@@ -182,6 +204,10 @@ export async function setApiSettings(
       ? sanitize({ providerFeeRates: patch.providerFeeRates })?.providerFeeRates ??
         current.providerFeeRates
       : current.providerFeeRates,
+    mapstarFeeRates: patch.mapstarFeeRates
+      ? sanitize({ mapstarFeeRates: patch.mapstarFeeRates })?.mapstarFeeRates ??
+        current.mapstarFeeRates
+      : current.mapstarFeeRates,
     updatedAt: new Date().toISOString(),
     updatedBy: updatedBy || 'admin',
   }

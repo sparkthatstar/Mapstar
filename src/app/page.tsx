@@ -496,7 +496,13 @@ export default function Home() {
   useEffect(() => {
     fetch('/api/fees', { cache: 'no-store' })
       .then((r) => r.json())
-      .then((d) => setFees(d.config))
+      .then((d) =>
+        setFees({
+          ...d.config,
+          providerFeeRates: d.providerFeeRates,
+          mapstarFeeRates: d.mapstarFeeRates,
+        })
+      )
       .catch(() => {})
   }, [])
 
@@ -905,13 +911,26 @@ export default function Home() {
     if (!selected || !fees) return null
     const successFee = Math.round((selected.annualRent * fees.successFeePercent) / 100)
     const stampDuty = Math.round((selected.annualRent * fees.stampDutyPercent) / 100)
+    const subtotal =
+      selected.annualRent + selected.cautionFee + stampDuty + fees.memberServiceFeeNaira + fees.agreementFeeNaira
+    const feeForAmount = (rate: any, base: number) => {
+      if (!rate) return 0
+      const percent = Number(rate.percent) || 0
+      const fixed = Math.round(Number(rate.fixedNaira) || 0)
+      const cap = Number(rate.capNaira) || 0
+      const v = Math.round((base * percent) / 100) + fixed
+      return cap > 0 ? Math.min(v, cap) : v
+    }
+    const providerProcessingFee = feeForAmount((fees as any).providerFeeRates?.FLUTTERWAVE, subtotal)
+    const mapstarTransactionFee = feeForAmount((fees as any).mapstarFeeRates?.FLUTTERWAVE, subtotal)
     return {
       successFee,
       stampDuty,
       memberServiceFee: fees.memberServiceFeeNaira,
       agreementFee: fees.agreementFeeNaira,
-      totalMemberPays:
-        selected.annualRent + selected.cautionFee + stampDuty + fees.memberServiceFeeNaira + fees.agreementFeeNaira,
+      providerProcessingFee,
+      mapstarTransactionFee,
+      totalMemberPays: subtotal + providerProcessingFee + mapstarTransactionFee,
       totalLandlordReceives: selected.annualRent - successFee,
     }
   }, [selected, fees])
