@@ -1,6 +1,9 @@
 -- =====================================================================
 -- Mapstar — PostGIS Security Advisor hardening (non-destructive)
 -- =====================================================================
+-- NOTE: This only fixes app-function search paths while PostGIS stays in
+-- public. To clear ALL PostGIS Security Advisor findings, run
+-- prisma/sql/move_postgis_to_extensions.sql instead.
 -- Safe to run in the Supabase SQL Editor while PostGIS is still installed in
 -- `public`. It prepares app-owned functions for the move to `extensions` and
 -- sets their search_path so the Security Advisor's
