@@ -153,8 +153,10 @@ export default function GroupChatWorkspace({
         apiJson('/api/groups'),
         apiJson('/api/groups?action=discover-public').catch(() => ({ groups: [] })),
       ])
-      setGroups(Array.isArray(data?.groups) ? data.groups : [])
-      setPublicGroups(Array.isArray(pubData?.groups) ? pubData.groups : [])
+      const nextGroups = Array.isArray(data?.groups) ? data.groups : []
+      const nextPublic = Array.isArray(pubData?.groups) ? pubData.groups : []
+      setGroups((prev) => (JSON.stringify(prev) === JSON.stringify(nextGroups) ? prev : nextGroups))
+      setPublicGroups((prev) => (JSON.stringify(prev) === JSON.stringify(nextPublic) ? prev : nextPublic))
       setError(null)
       setOpeningGroupId((cur) => (cur ? null : cur))
     } catch (err: any) {
@@ -192,7 +194,7 @@ export default function GroupChatWorkspace({
     loadGroups(false)
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') loadGroups(true)
-    }, 6500)
+    }, 30000)
     const onFocus = () => {
       if (document.visibilityState === 'visible') loadGroups(true)
     }
@@ -212,8 +214,12 @@ export default function GroupChatWorkspace({
     if (!silent) setLoadingNotifications(true)
     try {
       const data = await apiJson('/api/groups/notifications?limit=40')
-      setNotifications(Array.isArray(data?.notifications) ? data.notifications : [])
-      setUnreadCount(Number(data?.unreadCount || 0))
+      const nextNotifications = Array.isArray(data?.notifications) ? data.notifications : []
+      const nextUnread = Number(data?.unreadCount || 0)
+      setNotifications((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextNotifications) ? prev : nextNotifications
+      )
+      setUnreadCount((prev) => (prev === nextUnread ? prev : nextUnread))
       notifLoadedRef.current = true
     } catch {
       // non-fatal; keep previous notifications
@@ -226,7 +232,7 @@ export default function GroupChatWorkspace({
     loadNotifications(true)
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') loadNotifications(true)
-    }, 11000)
+    }, 45000)
     const onFocus = () => {
       if (document.visibilityState === 'visible') loadNotifications(true)
     }
@@ -240,13 +246,23 @@ export default function GroupChatWorkspace({
   }, [loadNotifications])
 
   // Instant realtime refresh for the directory + notification badge.
+  // Debounced so a burst of messages doesn't trigger overlapping reloads.
   useEffect(() => {
     if (!user?.id) return
-    return subscribeRealtimePokes([userRealtimeTopic(user.id)], () => {
+    let debounce: ReturnType<typeof setTimeout> | null = null
+    const unsubscribe = subscribeRealtimePokes([userRealtimeTopic(user.id)], () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-      loadGroups(true)
-      loadNotifications(true)
+      if (debounce) return
+      debounce = setTimeout(() => {
+        debounce = null
+        loadGroups(true)
+        loadNotifications(true)
+      }, 300)
     })
+    return () => {
+      if (debounce) clearTimeout(debounce)
+      unsubscribe()
+    }
   }, [user?.id, loadGroups, loadNotifications])
 
   const markGroupNotificationsRead = useCallback((groupId: string) => {

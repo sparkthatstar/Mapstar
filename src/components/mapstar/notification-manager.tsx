@@ -12,6 +12,7 @@ import {
   requestNotificationPermission,
   subscribeUserToPush,
 } from '@/lib/notifications'
+import { subscribeRealtimePokes, userRealtimeTopic } from '@/lib/group-realtime-client'
 
 interface NotificationManagerProps {
   user: AuthedUser | null
@@ -119,6 +120,10 @@ export default function NotificationManager({
         }
 
         if (Array.isArray(data.notifications) && data.notifications.length > 0) {
+          // Let the app-level unread badge refresh immediately on new messages.
+          try {
+            window.dispatchEvent(new CustomEvent('mapstar:unread-refresh'))
+          } catch {}
           for (const notif of data.notifications) {
             // Deduplicate
             if (knownNotifIdsRef.current.has(notif.id)) continue
@@ -188,9 +193,41 @@ export default function NotificationManager({
 
   useEffect(() => {
     if (!user) return
-    const timer = setInterval(pollUnseenNotifications, 9000)
-    return () => clearInterval(timer)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      pollUnseenNotifications()
+    }, 30000)
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        pollUnseenNotifications()
+      }
+    }
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [user, pollUnseenNotifications])
+
+  // Instant notification checks when a realtime poke arrives for this user.
+  useEffect(() => {
+    if (!user?.id) return
+    let debounce: ReturnType<typeof setTimeout> | null = null
+    const unsubscribe = subscribeRealtimePokes([userRealtimeTopic(user.id)], () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      if (debounce) return
+      debounce = setTimeout(() => {
+        debounce = null
+        pollUnseenNotifications()
+      }, 250)
+    })
+    return () => {
+      if (debounce) clearTimeout(debounce)
+      unsubscribe()
+    }
+  }, [user?.id, pollUnseenNotifications])
 
   // Non-intrusive phone screen notification permission banner
   if (!showPromptBanner || permissionState !== 'default') {

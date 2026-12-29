@@ -1,7 +1,10 @@
 import { db } from '@/lib/db'
 import { sendGroupNotifications } from '@/lib/group-notify'
 
-const globalForReminders = globalThis as unknown as { __mapstarGroupReminderTick?: number }
+const globalForReminders = globalThis as unknown as {
+  __mapstarGroupReminderTick?: number
+  __mapstarGroupReminderTicks?: Map<string, number>
+}
 
 function formatWhen(date: Date) {
   return date.toLocaleString('en-NG', {
@@ -21,10 +24,28 @@ function formatWhen(date: Date) {
 export async function processDueEventReminders(groupIds?: string[]) {
   try {
     const now = Date.now()
-    if (!groupIds && now - (globalForReminders.__mapstarGroupReminderTick || 0) < 20000) {
-      return
+    let targetGroupIds: string[] | undefined = groupIds
+    if (groupIds && groupIds.length > 0) {
+      // Each group is only swept every 20s even when many members poll the
+      // directory concurrently (prevents every GET /api/groups scanning events).
+      const ticks =
+        globalForReminders.__mapstarGroupReminderTicks ||
+        (globalForReminders.__mapstarGroupReminderTicks = new Map<string, number>())
+      const fresh = groupIds.filter((id) => now - (ticks.get(id) || 0) >= 20000)
+      if (fresh.length === 0) return
+      for (const id of fresh) ticks.set(id, now)
+      if (ticks.size > 2000) {
+        for (const [id, at] of ticks) {
+          if (now - at > 10 * 60 * 1000) ticks.delete(id)
+        }
+      }
+      targetGroupIds = fresh
+    } else {
+      if (now - (globalForReminders.__mapstarGroupReminderTick || 0) < 20000) {
+        return
+      }
+      globalForReminders.__mapstarGroupReminderTick = now
     }
-    globalForReminders.__mapstarGroupReminderTick = now
 
     const where: any = {
       reminderSentAt: null,
@@ -33,8 +54,8 @@ export async function processDueEventReminders(groupIds?: string[]) {
         lte: new Date(now + 24 * 60 * 60 * 1000),
       },
     }
-    if (groupIds && groupIds.length > 0) where.groupId = { in: groupIds }
-    else if (Array.isArray(groupIds)) return
+    if (targetGroupIds && targetGroupIds.length > 0) where.groupId = { in: targetGroupIds }
+    else if (Array.isArray(targetGroupIds)) return
 
     const upcoming = await db.groupEvent.findMany({
       where,

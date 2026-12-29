@@ -315,7 +315,10 @@ export default function CustomerServiceView({
   useEffect(() => {
     if (activeTab === 'agent_chat' && user) {
       fetchAgentChat()
-      const interval = setInterval(fetchAgentChat, 5000)
+      const interval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+        fetchAgentChat()
+      }, 10000)
       return () => clearInterval(interval)
     }
   }, [activeTab, user?.id])

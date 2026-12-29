@@ -217,7 +217,10 @@ export default function GroupConversation({
   // Ticking clock for presence / expired disappearing messages
   // ------------------------------------------------------------------
   useEffect(() => {
-    const timer = setInterval(() => setNowTick(Date.now()), 3000)
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      setNowTick(Date.now())
+    }, 15000)
     return () => clearInterval(timer)
   }, [])
 
@@ -265,7 +268,11 @@ export default function GroupConversation({
         }`
       )
       const incoming: GroupMessage[] = data?.messages || []
-      if (data?.members) setReadStates(data.members)
+      if (data?.members) {
+        setReadStates((prev) =>
+          JSON.stringify(prev) === JSON.stringify(data.members) ? prev : data.members
+        )
+      }
       if (data?.serverNow) lastSyncRef.current = data.serverNow
       if (incoming.length > 0) {
         const known = new Set(messagesRef.current.map((m) => m.id))
@@ -296,8 +303,9 @@ export default function GroupConversation({
     try {
       const data = await apiJson(`/api/groups?action=detail&groupId=${encodeURIComponent(groupId)}`)
       if (data?.group) {
-        setDetail(data.group)
-        detailRef.current = data.group
+        const next = data.group
+        setDetail((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+        detailRef.current = next
       }
     } catch (err: any) {
       if (err?.status === 403 || err?.status === 404) {
@@ -311,7 +319,8 @@ export default function GroupConversation({
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
     try {
       const data = await apiJson(`/api/groups/calls?action=active&groupId=${encodeURIComponent(groupId)}`)
-      setActiveCall(data?.call || null)
+      const nextCall = data?.call || null
+      setActiveCall((prev) => (JSON.stringify(prev) === JSON.stringify(nextCall) ? prev : nextCall))
     } catch {}
   }
   callPollRef.current = callTick
@@ -337,9 +346,18 @@ export default function GroupConversation({
   }, [groupId])
 
   useEffect(() => {
-    const msgTimer = setInterval(() => syncRef.current?.(), rtConnected ? 8000 : 1400)
-    const detailTimer = setInterval(() => detailPollRef.current?.(), rtConnected ? 8000 : 2500)
-    const callTimer = setInterval(() => callPollRef.current?.(), rtConnected ? 10000 : 4000)
+    const msgTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      syncRef.current?.()
+    }, rtConnected ? 20000 : 5000)
+    const detailTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      detailPollRef.current?.()
+    }, rtConnected ? 30000 : 10000)
+    const callTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      callPollRef.current?.()
+    }, rtConnected ? 30000 : 12000)
     const onFocus = () => {
       syncRef.current?.()
       detailPollRef.current?.()

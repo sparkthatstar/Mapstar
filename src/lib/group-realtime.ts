@@ -71,7 +71,7 @@ export async function broadcastUserPoke(
   const messages = uniqueUsers.slice(0, 200).map((uid) => ({
     topic: userRealtimeTopic(uid),
     event: 'poke',
-    payload: { kind: 'group', groupId: groupId || null, at: now },
+    payload: { kind, groupId: groupId || null, at: now },
     private: false,
   }))
   await sendRealtimeBroadcast(messages)

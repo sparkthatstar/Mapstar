@@ -1,10 +1,36 @@
-// Mapstar Service Worker for Push & In-App Notifications + aggressive
-// local caching (static assets cache-first; read APIs stale-while-
-// revalidate) so the APK WebView paints instantly on repeat visits.
-const CACHE_NAME = 'mapstar-sw-v6'
-const RUNTIME_CACHE = 'mapstar-runtime-v6'
-const API_CACHE = 'mapstar-api-v6'
+// Mapstar Service Worker for Push & In-App Notifications + local caching
+// (static assets cache-first; public listing APIs stale-while-revalidate).
+// Mutable / user-specific APIs are always network-only so chat, calls,
+// notifications and deals are never served stale or cached across accounts.
+const CACHE_NAME = 'mapstar-sw-v7'
+const RUNTIME_CACHE = 'mapstar-runtime-v7'
+const API_CACHE = 'mapstar-api-v7'
 const STATIC_ASSET_RE = /\.(?:js|css|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|otf|webp|avif|mp4|webm)$/i
+const NETWORK_ONLY_API_PREFIXES = [
+  '/api/auth',
+  '/api/payments',
+  '/api/admin',
+  '/api/chat',
+  '/api/groups',
+  '/api/notifications',
+  '/api/call',
+  '/api/deals',
+  '/api/saved-listings',
+  '/api/wallets',
+  '/api/privacy',
+  '/api/reputation',
+  '/api/reviews',
+  '/api/verification',
+  '/api/kyc',
+  '/api/support',
+  '/api/fees',
+  '/api/native',
+  '/api/turn-credentials',
+  '/api/push-subscription',
+  '/api/webhooks',
+  '/api/storage',
+  '/api/search',
+]
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -38,12 +64,8 @@ self.addEventListener('fetch', (event) => {
     return
   }
   if (url.origin !== self.location.origin) return
-  // Never cache auth/session, payment, or admin responses.
-  if (
-    url.pathname.startsWith('/api/auth') ||
-    url.pathname.startsWith('/api/payments') ||
-    url.pathname.startsWith('/api/admin')
-  ) {
+  // Never cache mutable, auth, or user-specific API responses.
+  if (NETWORK_ONLY_API_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
     return
   }
 
@@ -69,7 +91,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.pathname.startsWith('/api/')) {
-    // Stale-while-revalidate for read APIs (listings, deals, socials/chat):
+    // Stale-while-revalidate for public read APIs (e.g. listings):
     // serve the locally cached response instantly, refresh in the background.
     // The API cache is purged on sign-out (see page updateUser).
     event.respondWith(

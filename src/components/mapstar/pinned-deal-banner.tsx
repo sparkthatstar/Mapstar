@@ -120,7 +120,10 @@ export default function PinnedDealBanner({
 
   useEffect(() => {
     loadMatchingDeal()
-    const t = setInterval(loadMatchingDeal, 20000)
+    const t = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      loadMatchingDeal()
+    }, 30000)
     return () => clearInterval(t)
   }, [loadMatchingDeal])
 

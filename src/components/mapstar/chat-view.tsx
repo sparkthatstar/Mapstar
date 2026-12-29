@@ -49,6 +49,7 @@ import {
 import { RichMessageText, extractMessageLinks, normalizeLink } from '@/components/mapstar/rich-message-text'
 import { copyText } from '@/components/mapstar/group-chat-ui'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
+import { groupRealtimeTopic, subscribeRealtimePokes, userRealtimeTopic } from '@/lib/group-realtime-client'
 import { requestCallMediaPermission } from '@/lib/native-calls'
 import {
   isThreadMuted,
@@ -99,6 +100,29 @@ const HIDDEN_SYSTEM_PREFIXES = [
 
 function isHiddenSystemMessage(content: string) {
   return HIDDEN_SYSTEM_PREFIXES.some((prefix) => content.startsWith(prefix))
+}
+
+// Background refreshes run often, so only replace state when the payload
+// actually changed. This avoids re-rendering the whole Socials UI and
+// rewriting localStorage on every poll.
+function sameJson(a: unknown, b: unknown) {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b)
+  } catch {
+    return false
+  }
+}
+
+function sameShallowRecord(a: any, b: any) {
+  if (a === b) return true
+  if (!a || !b) return false
+  const aKeys = Object.keys(a)
+  const bKeys = Object.keys(b)
+  if (aKeys.length !== bKeys.length) return false
+  for (const key of aKeys) {
+    if (a[key] !== b[key]) return false
+  }
+  return true
 }
 
 export interface ChatMessage {
@@ -389,6 +413,7 @@ interface ChatViewProps {
   onStartVoiceCall?: (target: CallTarget) => void
   pendingDirectMessage?: PendingDirectMessage | null
   onConsumePendingDirectMessage?: () => void
+  onActiveChannelChange?: (channelId: string | null) => void
 }
 
 export default function ChatView({
@@ -399,6 +424,7 @@ export default function ChatView({
   onStartVoiceCall,
   pendingDirectMessage,
   onConsumePendingDirectMessage,
+  onActiveChannelChange,
 }: ChatViewProps) {
   const [activeTab, setActiveTab] = useState<SocialTab>('world')
 
@@ -460,11 +486,15 @@ export default function ChatView({
       ])
       if (mineRes.ok) {
         const data = await mineRes.json()
-        if (Array.isArray(data?.groups)) setMyGroupChats(data.groups)
+        if (Array.isArray(data?.groups)) {
+          setMyGroupChats((prev) => (sameJson(prev, data.groups) ? prev : data.groups))
+        }
       }
       if (pubRes?.ok) {
         const pubData = await pubRes.json()
-        if (Array.isArray(pubData?.groups)) setPublicGroupChats(pubData.groups)
+        if (Array.isArray(pubData?.groups)) {
+          setPublicGroupChats((prev) => (sameJson(prev, pubData.groups) ? prev : pubData.groups))
+        }
       }
     } catch {}
   }, [user])
@@ -611,12 +641,15 @@ export default function ChatView({
         const latest: ChatMessage[] = Array.isArray(data.messages) ? data.messages : []
         const clean = latest.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
         if (!cancelled && clean.length > 0) {
-          setWorldLastMessage(clean[clean.length - 1])
+          const newest = clean[clean.length - 1]
+          setWorldLastMessage((prev) =>
+            prev && prev.id === newest.id && prev.content === newest.content ? prev : newest
+          )
         }
       } catch {}
     }
     loadLatestWorldMessage()
-    const timer = setInterval(loadLatestWorldMessage, 15000)
+    const timer = setInterval(loadLatestWorldMessage, 30000)
     return () => {
       cancelled = true
       clearInterval(timer)
@@ -638,8 +671,6 @@ export default function ChatView({
   const [searchUserQuery, setSearchUserQuery] = useState('')
   const [userSearchResults, setUserSearchResults] = useState<any[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
-  const [refreshingDms, setRefreshingDms] = useState(false)
-  const [refreshingChannels, setRefreshingChannels] = useState(false)
 
   // Social layout & mobile master-detail navigation states
   const [activeChatOpen, setActiveChatOpen] = useState(false)
@@ -973,30 +1004,45 @@ export default function ChatView({
         if (d.buyerId === user.id && d.sellerId) peers.add(d.sellerId)
         if (d.sellerId === user.id && d.buyerId) peers.add(d.buyerId)
       }
-      setOngoingDealPeerIds(peers)
+      setOngoingDealPeerIds((prev) => {
+        if (prev.size === peers.size) {
+          let same = true
+          for (const id of peers) {
+            if (!prev.has(id)) {
+              same = false
+              break
+            }
+          }
+          if (same) return prev
+        }
+        return peers
+      })
     } catch {}
   }, [user])
 
   useEffect(() => {
+    if (!user) {
+      setOngoingDealPeerIds((prev) => (prev.size === 0 ? prev : new Set()))
+      return
+    }
+    fetchOngoingDeals()
     const onDealCreated = () => {
       fetchOngoingDeals()
     }
     window.addEventListener('mapstar:deal-created', onDealCreated)
     return () => window.removeEventListener('mapstar:deal-created', onDealCreated)
-  }, [fetchOngoingDeals])
+  }, [user, fetchOngoingDeals])
 
   // Fetch user's real DMs from Supabase PostgreSQL
   const fetchMyDMs = useCallback(async () => {
     if (!user) return
-    fetchOngoingDeals()
-    setRefreshingDms(true)
     try {
       const res = await fetch(`/api/chat?action=my-dms&userId=${encodeURIComponent(user.id)}`)
       if (res.ok) {
         const data = await res.json()
         if (data.dms && Array.isArray(data.dms)) {
           setDms((prev) => {
-            const prevByChannel = new Map(prev.map((d) => [d.channelId, d]))
+            const prevByChannel = new Map(prev.map((d) => [d.channelId, d as UserDM]))
             const map = new Map<string, UserDM>()
             data.dms.forEach((d: any) => {
               const existing = prevByChannel.get(d.channelId)
@@ -1024,16 +1070,15 @@ export default function ChatView({
             prev.forEach((d) => {
               if (!map.has(d.channelId)) map.set(d.channelId, d)
             })
-            return Array.from(map.values())
+            const next = Array.from(map.values())
+            return sameJson(prev, next) ? prev : next
           })
         }
       }
     } catch (err) {
       console.warn('Failed to fetch my DMs:', err)
-    } finally {
-      setRefreshingDms(false)
     }
-  }, [user, fetchOngoingDeals])
+  }, [user])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -1048,7 +1093,6 @@ export default function ChatView({
 
   // Fetch public groups and channels from Supabase
   const fetchPublicChannels = useCallback(async () => {
-    setRefreshingChannels(true)
     try {
       const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
       const res = await fetch(`/api/chat?action=channels${userIdParam}`)
@@ -1101,8 +1145,12 @@ export default function ChatView({
               })
             }
           })
-          if (remoteGroups.length > 0) setGroups(remoteGroups)
-          if (remoteChannels.length > 0) setChannels(remoteChannels)
+          if (remoteGroups.length > 0) {
+            setGroups((prev) => (sameJson(prev, remoteGroups) ? prev : remoteGroups))
+          }
+          if (remoteChannels.length > 0) {
+            setChannels((prev) => (sameJson(prev, remoteChannels) ? prev : remoteChannels))
+          }
 
           // Live sync active group status without needing page refresh
           setActiveGroup((prev) => {
@@ -1118,7 +1166,8 @@ export default function ChatView({
                   toast.success(`🎉 Group Reinstated: "${match.name}" is now active!`)
                 }
               }
-              return { ...prev, ...match }
+              const next = { ...prev, ...match }
+              return sameShallowRecord(prev, next) ? prev : next
             }
             return prev
           })
@@ -1137,7 +1186,8 @@ export default function ChatView({
                   toast.success(`🎉 Channel Reinstated: "${match.name}" broadcasting restored!`)
                 }
               }
-              return { ...prev, ...match }
+              const next = { ...prev, ...match }
+              return sameShallowRecord(prev, next) ? prev : next
             }
             return prev
           })
@@ -1145,8 +1195,6 @@ export default function ChatView({
       }
     } catch (err) {
       console.warn('Failed to fetch public channels:', err)
-    } finally {
-      setRefreshingChannels(false)
     }
   }, [user])
 
@@ -1159,7 +1207,7 @@ export default function ChatView({
       if (res.ok) {
         const data = await res.json()
         if (data.dms && Array.isArray(data.dms)) {
-          setAdminDMs(data.dms)
+          setAdminDMs((prev) => (sameJson(prev, data.dms) ? prev : data.dms))
         }
       }
     } catch (e) {
@@ -1190,25 +1238,54 @@ export default function ChatView({
     }
   }, [fetchPublicChannels, fetchMyDMs, fetchMyGroupChats, user])
 
-  // Live background auto-refresh (0.1s tick with in-flight guard) for DMs, groups, and channels
+  // Background directory refresh: realtime pokes handle instant updates, this
+  // is a visibility-aware safety net. Never run while the private group
+  // workspace is covering Socials (it has its own realtime sync).
   const directorySyncInFlightRef = useRef(false)
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-      if (directorySyncInFlightRef.current) return
-      directorySyncInFlightRef.current = true
-      Promise.allSettled([
+  const runDirectorySync = useCallback(async () => {
+    if (!active || privateGroupsOpen) return
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    if (directorySyncInFlightRef.current) return
+    directorySyncInFlightRef.current = true
+    try {
+      await Promise.allSettled([
         fetchPublicChannels(),
         user ? fetchMyDMs() : Promise.resolve(),
         user ? fetchMyGroupChats() : Promise.resolve(),
-        isAdmin ? fetchAdminDMs() : Promise.resolve(),
-      ]).finally(() => {
-        directorySyncInFlightRef.current = false
-      })
-    }, 100)
-    return () => clearInterval(timer)
-  }, [active, user, isAdmin, fetchPublicChannels, fetchMyDMs, fetchMyGroupChats, fetchAdminDMs])
+        isAdmin && activeTab === 'admin_dms' ? fetchAdminDMs() : Promise.resolve(),
+      ])
+    } finally {
+      directorySyncInFlightRef.current = false
+    }
+  }, [
+    active,
+    privateGroupsOpen,
+    user,
+    isAdmin,
+    activeTab,
+    fetchPublicChannels,
+    fetchMyDMs,
+    fetchMyGroupChats,
+    fetchAdminDMs,
+  ])
+
+  useEffect(() => {
+    if (!active || privateGroupsOpen) return
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      runDirectorySync()
+    }, 20000)
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') runDirectorySync()
+    }
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [active, privateGroupsOpen, runDirectorySync])
 
   // Sync mute state when conversation changes
   useEffect(() => {
@@ -1463,6 +1540,15 @@ export default function ChatView({
     }
   }, [activeChatOpen, activeTab, activeDM, activeGroup, activeBroadcast])
 
+  // Let the global notification manager suppress duplicate popups while the
+  // user is already looking at that exact conversation.
+  useEffect(() => {
+    onActiveChannelChange?.(activeChatOpen && currentChannelId ? currentChannelId : null)
+    return () => {
+      onActiveChannelChange?.(null)
+    }
+  }, [activeChatOpen, currentChannelId, onActiveChannelChange])
+
   // Helper to live sync active group / channel status from server channelMeta without requiring manual refresh
   const syncActiveModerationStatus = useCallback((channelId: string, meta: any) => {
     if (!meta || !meta.status) return
@@ -1652,106 +1738,167 @@ export default function ChatView({
     }
   }, [messages, scrollToBottom])
 
-  // Live auto-refresh every 0.1s (with in-flight guard) for instant real-time chat, notifications & moderation status
+  // Active chat refresh: realtime pokes deliver instant updates; polling is
+  // a visibility-aware safety net (never a tight loop).
   const chatPollInFlightRef = useRef(false)
-  useEffect(() => {
-    if (!currentChannelId) return
-    const timer = setInterval(() => {
-      // Do not burn battery/data while the app is in the background.
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-      if (chatPollInFlightRef.current) return
-      chatPollInFlightRef.current = true
-      const tickChannelId = currentChannelId
-      const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
-      fetch(`/api/chat?channelId=${encodeURIComponent(tickChannelId)}${userIdParam}`)
-        .then((res) => {
-          if (res.status === 401) {
-            window.dispatchEvent(new CustomEvent('mapstar-session-expired'))
-            return null
+  const syncActiveMessages = useCallback(async () => {
+    if (!currentChannelId || !active || privateGroupsOpen) return
+    // Do not burn battery/data while the app is in the background.
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+    if (chatPollInFlightRef.current) return
+    chatPollInFlightRef.current = true
+    const tickChannelId = currentChannelId
+    const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
+    try {
+      const res = await fetch(`/api/chat?channelId=${encodeURIComponent(tickChannelId)}${userIdParam}`)
+      if (res.status === 401) {
+        window.dispatchEvent(new CustomEvent('mapstar-session-expired'))
+        return
+      }
+      if (!res.ok) return
+      const data = await res.json()
+      // Switched chats while this poll was in flight: drop the result so
+      // the previous chat never repaints over the newly opened one.
+      if (currentChannelIdRef.current !== tickChannelId) return
+      if (data?.dmReceipt !== undefined) {
+        const nextReceipt = data.dmReceipt || null
+        setDmReceipt((prev) => {
+          if (
+            (prev?.peerDeliveredAt || null) === (nextReceipt?.peerDeliveredAt || null) &&
+            (prev?.peerReadAt || null) === (nextReceipt?.peerReadAt || null)
+          ) {
+            return prev
           }
-          return res.ok ? res.json() : null
+          return nextReceipt
         })
-        .then((data) => {
-          // Switched chats while this poll was in flight: drop the result so
-          // the previous chat never repaints over the newly opened one.
-          if (currentChannelIdRef.current !== tickChannelId) return
-          if (data?.dmReceipt !== undefined) {
-            setDmReceipt(data.dmReceipt || null)
-          }
-          if (data?.messages) {
-            const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
+      }
+      if (data?.messages) {
+        const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
 
-            // Check for new incoming messages for functional notifications (Feature 4)
-            clean.forEach((m: ChatMessage) => {
-              if (!knownMessageIdsRef.current.has(m.id)) {
-                knownMessageIdsRef.current.add(m.id)
-                // If not sent by current user, not during initial load, and not muted
-                if (user && m.senderId !== user.id && !isInitialLoadRef.current && !isThreadMuted(currentChannelId)) {
-                  let notifTitle = 'Mapstar Message'
-                  if (activeTab === 'dms') {
-                    notifTitle = `${m.senderName} sent you a message`
-                  } else if (activeTab === 'groups') {
-                    notifTitle = `${activeGroup?.name || 'Group'}: ${m.senderName}`
-                  } else if (activeTab === 'channels') {
-                    notifTitle = `${activeBroadcast?.name || 'Channel'} announcement`
-                  } else {
-                    notifTitle = `World Square: ${m.senderName}`
-                  }
-
-                  const preview = m.content
-                    .replace(/\[REPLY:.*?\]/g, '')
-                    .replace(/\[.*?\]/g, '')
-                    .trim()
-                    .slice(0, 100) || 'New message received'
-
-                  // 1. Play real sound alert
-                  playMessageChime()
-
-                  // 2. Dispatch real push / browser notification
-                  dispatchAppNotification({
-                    title: notifTitle,
-                    body: preview,
-                    channelId: currentChannelId,
-                    tab: activeTab,
-                  })
-
-                  // 3. Display in-app interactive toast alert
-                  toast(notifTitle, {
-                    description: preview,
-                    duration: 4000,
-                  })
-                }
+        // Check for new incoming messages for functional notifications (Feature 4)
+        clean.forEach((m: ChatMessage) => {
+          if (!knownMessageIdsRef.current.has(m.id)) {
+            knownMessageIdsRef.current.add(m.id)
+            // If not sent by current user, not during initial load, and not muted
+            if (user && m.senderId !== user.id && !isInitialLoadRef.current && !isThreadMuted(tickChannelId)) {
+              let notifTitle = 'Mapstar Message'
+              if (activeTab === 'dms') {
+                notifTitle = `${m.senderName} sent you a message`
+              } else if (activeTab === 'groups') {
+                notifTitle = `${activeGroup?.name || 'Group'}: ${m.senderName}`
+              } else if (activeTab === 'channels') {
+                notifTitle = `${activeBroadcast?.name || 'Channel'} announcement`
+              } else {
+                notifTitle = `World Square: ${m.senderName}`
               }
-            })
 
-            isInitialLoadRef.current = false
-            const merged = mergeWithPending(clean, currentChannelId)
-            setMessages((prev) => {
-              if (
-                prev.length === merged.length &&
-                prev.every((m, i) => m.id === merged[i].id && m.content === merged[i].content)
-              ) {
-                return prev
-              }
-              return merged
-            })
-          }
+              const preview = m.content
+                .replace(/\[REPLY:.*?\]/g, '')
+                .replace(/\[.*?\]/g, '')
+                .trim()
+                .slice(0, 100) || 'New message received'
 
-          // Live Moderation updates (Feature 2 & 3: no refresh required)
-          if (data?.channelMeta) {
-            syncActiveModerationStatus(currentChannelId, data.channelMeta)
+              // 1. Play real sound alert
+              playMessageChime()
+
+              // 2. Dispatch real push / browser notification
+              dispatchAppNotification({
+                title: notifTitle,
+                body: preview,
+                channelId: tickChannelId,
+                tab: activeTab === 'admin_dms' ? 'dms' : activeTab,
+              })
+
+              // 3. Display in-app interactive toast alert
+              toast(notifTitle, {
+                description: preview,
+                duration: 4000,
+              })
+            }
           }
         })
-        .catch(() => {})
-        .finally(() => {
-          chatPollInFlightRef.current = false
+
+        isInitialLoadRef.current = false
+        const merged = mergeWithPending(clean, tickChannelId)
+        setMessages((prev) => {
+          if (
+            prev.length === merged.length &&
+            prev.every((m, i) => m.id === merged[i].id && m.content === merged[i].content)
+          ) {
+            return prev
+          }
+          return merged
         })
-    }, 100)
-    return () => {
-      clearInterval(timer)
+      }
+
+      // Live Moderation updates (Feature 2 & 3: no refresh required)
+      if (data?.channelMeta) {
+        syncActiveModerationStatus(tickChannelId, data.channelMeta)
+      }
+    } catch {} finally {
       chatPollInFlightRef.current = false
     }
-  }, [currentChannelId, user, activeTab, activeGroup, activeBroadcast, syncActiveModerationStatus])
+  }, [
+    currentChannelId,
+    user,
+    activeTab,
+    activeGroup?.name,
+    activeBroadcast?.name,
+    active,
+    privateGroupsOpen,
+    syncActiveModerationStatus,
+  ])
+
+  useEffect(() => {
+    if (!currentChannelId || !active || privateGroupsOpen) return
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      syncActiveMessages()
+    }, 5000)
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') syncActiveMessages()
+    }
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
+      chatPollInFlightRef.current = false
+    }
+  }, [currentChannelId, active, privateGroupsOpen, syncActiveMessages])
+
+  // Instant realtime wake-ups for DMs, public channels/groups and directory
+  // changes. Pokes are debounced so bursts of activity cause one refresh.
+  useEffect(() => {
+    if (!active || privateGroupsOpen || !user?.id) return
+    const topics = [userRealtimeTopic(user.id)]
+    if (currentChannelId) topics.push(groupRealtimeTopic(currentChannelId))
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null
+    let pendingDirectory = false
+    let pendingActive = false
+    const unsubscribe = subscribeRealtimePokes(topics, (poke) => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      pendingDirectory = true
+      if (!poke.groupId || poke.groupId === currentChannelId) pendingActive = true
+      if (debounceTimer) return
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null
+        if (pendingDirectory) {
+          pendingDirectory = false
+          runDirectorySync()
+        }
+        if (pendingActive) {
+          pendingActive = false
+          syncActiveMessages()
+        }
+      }, 250)
+    })
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer)
+      unsubscribe()
+    }
+  }, [active, privateGroupsOpen, user?.id, currentChannelId, runDirectorySync, syncActiveMessages])
 
   // Send message
   async function handleSend(e: React.FormEvent) {

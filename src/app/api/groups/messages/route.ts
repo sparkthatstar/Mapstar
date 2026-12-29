@@ -23,6 +23,10 @@ import { copyGroupMediaToGroup, isInlineDataUrl, isValidGroupMediaUrl } from '@/
 
 export const dynamic = 'force-dynamic'
 
+const globalForGroupMessages = globalThis as unknown as {
+  __mapstarGroupExpirySweep?: Map<string, number>
+}
+
 const SENDABLE_TYPES = new Set(['TEXT', 'IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'GIF', 'STICKER'])
 const MEDIA_TYPES = new Set(['IMAGE', 'VIDEO', 'AUDIO', 'FILE', 'GIF'])
 const EXTERNAL_GIF_HOSTS = new Set([
@@ -88,20 +92,39 @@ export async function GET(req: NextRequest) {
     const now = new Date()
     const members = await getGroupMembers(groupId)
 
-    // Touch presence + delivery receipt for this member, and purge expired disappearing messages.
-    await Promise.all([
-      db.groupMember
-        .update({
-          where: { id: membership.id },
-          data: { lastSeenAt: now, lastDeliveredAt: now },
-        })
-        .catch(() => {}),
-      db.groupMessage
-        .deleteMany({
-          where: { groupId, expiresAt: { lte: now } },
-        })
-        .catch(() => {}),
-    ])
+    // Touch presence + delivery receipt for this member (throttled writes) and
+    // purge expired disappearing messages at most once every 30s per group.
+    const presenceStale =
+      now.getTime() - (membership.lastSeenAt?.getTime() || 0) > 15000 ||
+      now.getTime() - (membership.lastDeliveredAt?.getTime() || 0) > 15000
+    const sweeps =
+      globalForGroupMessages.__mapstarGroupExpirySweep ||
+      (globalForGroupMessages.__mapstarGroupExpirySweep = new Map<string, number>())
+    const lastSweep = sweeps.get(groupId) || 0
+    const shouldSweep = now.getTime() - lastSweep > 30000
+    if (shouldSweep) sweeps.set(groupId, now.getTime())
+
+    const sideEffects: Array<Promise<unknown>> = []
+    if (presenceStale) {
+      sideEffects.push(
+        db.groupMember
+          .update({
+            where: { id: membership.id },
+            data: { lastSeenAt: now, lastDeliveredAt: now },
+          })
+          .catch(() => {})
+      )
+    }
+    if (shouldSweep) {
+      sideEffects.push(
+        db.groupMessage
+          .deleteMany({
+            where: { groupId, expiresAt: { lte: now } },
+          })
+          .catch(() => {})
+      )
+    }
+    if (sideEffects.length > 0) await Promise.all(sideEffects)
 
     if (action === 'list') {
       const around = searchParams.get('around')

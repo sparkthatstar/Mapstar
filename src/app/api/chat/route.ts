@@ -6,6 +6,7 @@ import { notifyUsersOutsideApp } from '@/lib/push-service'
 import { getUserPhoneVisibility, hasUserInteraction } from '@/lib/phone-privacy'
 import { getUserReadReceipts, getUsersReadReceiptsMap } from '@/lib/read-receipts-privacy'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { broadcastGroupPoke, broadcastUserPoke } from '@/lib/group-realtime'
 
 export const dynamic = 'force-dynamic'
 
@@ -385,15 +386,11 @@ export async function GET(req: NextRequest) {
 
     // 2. Discover public channels and groups with live moderation and membership counts
     if (searchParams.get('action') === 'channels') {
+      // All channel definitions, moderation and membership rows are stored in
+      // the channels-directory channel. Scoping by channelId lets the
+      // (channelId, createdAt) index do the work instead of scanning all chat.
       const metaMessages = await db.chatMessage.findMany({
-        where: {
-          OR: [
-            { content: { contains: '[CHANNEL_META:' } },
-            { content: { contains: '[MODERATION_META:' } },
-            { content: { contains: '[MEMBERSHIP_META:' } },
-            { channelId: 'channels-directory' },
-          ],
-        },
+        where: { channelId: 'channels-directory' },
         orderBy: { createdAt: 'desc' },
         take: 300,
         select: {
@@ -405,14 +402,6 @@ export async function GET(req: NextRequest) {
           createdAt: true,
         },
       })
-
-      const channelCounts = await db.chatMessage.groupBy({
-        by: ['channelId'],
-        _count: { id: true },
-      }).catch(() => [])
-
-      const countMap = new Map<string, number>()
-      channelCounts.forEach((c) => countMap.set(c.channelId, c._count.id))
 
       const channelsMap = new Map<string, any>()
       const moderationMap = new Map<string, any>()
@@ -475,7 +464,6 @@ export async function GET(req: NextRequest) {
               const meta = JSON.parse(match[1])
               const targetChannelId = meta.channelId || m.channelId
               if (targetChannelId && !channelsMap.has(targetChannelId) && targetChannelId !== 'channels-directory') {
-                const msgCount = countMap.get(targetChannelId) || 1
                 const mod = moderationMap.get(targetChannelId) || {}
                 const currentStatus = mod.status || meta.status || 'ACTIVE'
 
@@ -499,7 +487,6 @@ export async function GET(req: NextRequest) {
                   createdAt: m.createdAt,
                   creatorName: m.senderName,
                   creatorId,
-                  messageCount: msgCount,
                   membersCount: totalMembers,
                   hasJoined: currentUser ? joinedUsers.has(currentUser.id) || creatorId === currentUser.id : false,
                   hasSubscribed: currentUser ? joinedUsers.has(currentUser.id) || creatorId === currentUser.id : false,
@@ -1374,13 +1361,9 @@ export async function GET(req: NextRequest) {
 
         // Mark DMs with incoming messages as delivered for the current user, and
         // load receipt rows so we can show WhatsApp-style ticks in the DM list.
+        // Read receipts first so we only write when the peer sent something new
+        // since our last delivered acknowledgement (polling must not write rows).
         const dmItems = Array.from(channelMap.values())
-        await Promise.allSettled(
-          dmItems
-            .filter((item) => item.latestMessage.senderId !== currentUser.id)
-            .map((item) => upsertDmReceipt(item.channelId, currentUser.id, 'delivered'))
-        )
-
         const receiptRows =
           dmItems.length > 0
             ? await db.chatMessage
@@ -1399,6 +1382,22 @@ export async function GET(req: NextRequest) {
           if (parsed) {
             receiptMap.set(`${row.channelId}:${row.senderId}`, parsed)
           }
+        }
+
+        const needsDeliveredMark = dmItems.filter((item) => {
+          if (item.latestMessage.senderId === currentUser.id) return false
+          const myReceipt = receiptMap.get(`dmr-${item.channelId}:${currentUser.id}`)
+          if (!myReceipt?.deliveredAt) return true
+          const deliveredMs = new Date(myReceipt.deliveredAt).getTime()
+          if (Number.isNaN(deliveredMs)) return true
+          return deliveredMs < new Date(item.latestMessage.createdAt).getTime()
+        })
+        if (needsDeliveredMark.length > 0) {
+          await Promise.allSettled(
+            needsDeliveredMark.map((item) =>
+              upsertDmReceipt(item.channelId, currentUser.id, 'delivered')
+            )
+          )
         }
 
         const readReceiptsMap = await getUsersReadReceiptsMap([
@@ -1554,8 +1553,10 @@ export async function GET(req: NextRequest) {
 
     let dmReceipt: { peerDeliveredAt: string | null; peerReadAt: string | null } | null = null
     if (channelId.startsWith('dm-') && currentUser && !latestOnly) {
-      await upsertDmReceipt(channelId, currentUser.id, 'read')
-      const [peerRow, myReceiptsEnabled] = await Promise.all([
+      // Only advance our read receipt when there is actually a newer incoming
+      // message. Previously every poll rewrote the receipt in a serializable
+      // transaction, making an idle open chat hammer the database.
+      const [peerRow, myReceiptRow, myReceiptsEnabled] = await Promise.all([
         db.chatMessage
           .findFirst({
             where: {
@@ -1565,8 +1566,38 @@ export async function GET(req: NextRequest) {
             select: { senderId: true, content: true },
           })
           .catch(() => null),
+        db.chatMessage
+          .findFirst({
+            where: {
+              channelId: `dmr-${channelId}`,
+              senderId: currentUser.id,
+            },
+            select: { content: true },
+          })
+          .catch(() => null),
         getUserReadReceipts(currentUser.id),
       ])
+      let latestIncomingMs = 0
+      for (const m of rawMessages) {
+        if (m.senderId === currentUser.id) continue
+        if (
+          m.content.startsWith('[INCOMING_CALL:') ||
+          m.content.startsWith('[CALL_INITIATE:') ||
+          m.content.startsWith('[CALL_SIGNAL:') ||
+          m.content.startsWith('[CALL_STATUS:')
+        ) {
+          continue
+        }
+        const ms = new Date(m.createdAt).getTime()
+        if (ms > latestIncomingMs) latestIncomingMs = ms
+      }
+      const parsedMine = myReceiptRow
+        ? extractBracketJson(myReceiptRow.content, 'DM_RECEIPT')
+        : null
+      const myReadMs = parsedMine?.readAt ? new Date(parsedMine.readAt).getTime() : 0
+      if (latestIncomingMs > myReadMs) {
+        await upsertDmReceipt(channelId, currentUser.id, 'read')
+      }
       if (peerRow) {
         const parsed = extractBracketJson(peerRow.content, 'DM_RECEIPT')
         if (parsed) {
@@ -2677,33 +2708,37 @@ export async function POST(req: NextRequest) {
 
       if (channelId.startsWith('dm-')) {
         // Direct Message: find recipient ID
-        const dmParts = channelId.replace('dm-', '').split('__')
+        const dmParts = parseDmParticipants(channelId)
         const recipientId = dmParts.find((id) => id !== user.id)
         if (recipientId) {
           // after(): a floating promise can be frozen/killed on serverless
           // once the response is sent, silently dropping the outside-app push.
           after(async () => {
-            await notifyUsersOutsideApp([recipientId], {
-              title: `${user.fullName || user.email || 'Someone'} sent you a message`,
-              body: cleanSnippet,
-              channelId,
-              tab: 'dms',
-              url: `/?tab=chat&channelId=${channelId}`,
-            }).catch((err) => console.warn('[Push Dispatch Error]', err))
+            await Promise.allSettled([
+              broadcastUserPoke([recipientId], channelId, 'messages'),
+              notifyUsersOutsideApp([recipientId], {
+                title: `${user.fullName || user.email || 'Someone'} sent you a message`,
+                body: cleanSnippet,
+                channelId,
+                tab: 'dms',
+                url: `/?tab=chat&channelId=${channelId}`,
+              }).catch((err) => console.warn('[Push Dispatch Error]', err)),
+            ])
           })
         }
       } else if (channelId.startsWith('group-') || channelId.startsWith('channel-')) {
-        // Community Group or Announcement Channel
-        db.chatMessage
-          .findMany({
-            where: {
-              channelId: 'channels-directory',
-              content: { contains: channelId },
-            },
-            take: 50,
-            select: { content: true },
-          })
-          .then((memberships) => {
+        // Community Group or Announcement Channel: wake realtime clients and
+        // send outside-the-app pushes after the response has been sent.
+        after(async () => {
+          try {
+            const memberships = await db.chatMessage.findMany({
+              where: {
+                channelId: 'channels-directory',
+                content: { contains: channelId },
+              },
+              take: 50,
+              select: { content: true },
+            })
             const recipientIds = new Set<string>()
             memberships.forEach((m) => {
               if (m.content.includes('[MEMBERSHIP_META:')) {
@@ -2718,18 +2753,28 @@ export async function POST(req: NextRequest) {
                 } catch {}
               }
             })
+            const tasks: Array<Promise<unknown>> = [
+              broadcastGroupPoke(channelId, 'messages', Array.from(recipientIds)),
+            ]
             if (recipientIds.size > 0) {
               const isBroadcast = channelId.startsWith('channel-')
-              notifyUsersOutsideApp(Array.from(recipientIds), {
-                title: isBroadcast ? 'New Channel Announcement 📢' : 'New Group Message 👥',
-                body: `${user.fullName || user.email}: ${cleanSnippet}`,
-                channelId,
-                tab: isBroadcast ? 'channels' : 'groups',
-                url: `/?tab=chat&channelId=${channelId}`,
-              }).catch((err) => console.warn('[Push Group Error]', err))
+              tasks.push(
+                notifyUsersOutsideApp(Array.from(recipientIds), {
+                  title: isBroadcast ? 'New Channel Announcement 📢' : 'New Group Message 👥',
+                  body: `${user.fullName || user.email}: ${cleanSnippet}`,
+                  channelId,
+                  tab: isBroadcast ? 'channels' : 'groups',
+                  url: `/?tab=chat&channelId=${channelId}`,
+                }).catch((err) => console.warn('[Push Group Error]', err))
+              )
             }
-          })
-          .catch(() => {})
+            await Promise.allSettled(tasks)
+          } catch {}
+        })
+      } else if (channelId === 'world-square') {
+        after(async () => {
+          await broadcastGroupPoke('world-square', 'messages').catch(() => {})
+        })
       }
     } catch (pushErr) {
       console.warn('[Push Dispatcher Warning]', pushErr)

@@ -1395,9 +1395,12 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   useEffect(() => {
     if (!user || (callState !== 'IDLE' && callState !== 'INCOMING_RINGING')) return
 
+    let pollInFlight = false
     const pollIncoming = async () => {
-      // Hidden tabs get real push notifications; skip the 2s poll to save battery.
+      // Hidden tabs get real push notifications; skip polling to save battery.
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      if (pollInFlight) return
+      pollInFlight = true
       try {
         const res = await fetch(`/api/call?action=incoming&userId=${encodeURIComponent(user.id)}`)
         if (res.ok) {
@@ -1443,11 +1446,18 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
             }
           }
         }
-      } catch {}
+      } catch {} finally {
+        pollInFlight = false
+      }
     }
 
-    // 2s fallback poll + instant Supabase Realtime incoming call wake-up
-    incomingPollTimerRef.current = setInterval(pollIncoming, 2000)
+    // Instant Supabase Realtime incoming-call wake-up with a slow DB fallback.
+    // While a call is actively ringing, check more often so a missed/ended
+    // ring stops promptly; when idle, 8s fallback keeps server load low.
+    incomingPollTimerRef.current = setInterval(
+      pollIncoming,
+      callState === 'INCOMING_RINGING' ? 2500 : 8000
+    )
     const unsubscribeIncoming = subscribeCallTopic(
       userIncomingCallTopic(user.id),
       'incoming-call',
@@ -1455,9 +1465,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
         pollIncoming()
       }
     )
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') pollIncoming()
+    }
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
     pollIncoming()
     return () => {
       unsubscribeIncoming()
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
       if (incomingPollTimerRef.current) {
         clearInterval(incomingPollTimerRef.current)
       }

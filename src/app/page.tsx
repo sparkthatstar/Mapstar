@@ -147,6 +147,7 @@ export default function Home() {
   // Bottom Layer Navigation state
   const [bottomTab, setBottomTab] = useState<NavTab>('listings')
   const [unreadChatCount, setUnreadChatCount] = useState(0)
+  const [activeChatChannelId, setActiveChatChannelId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!user?.id) {
@@ -154,7 +155,10 @@ export default function Home() {
       return
     }
     let cancelled = false
+    let inFlight = false
     const loadUnread = async () => {
+      if (inFlight) return
+      inFlight = true
       try {
         const [dmRes, grpRes] = await Promise.all([
           fetch(`/api/chat?action=my-dms&userId=${encodeURIComponent(user.id)}`, { cache: 'no-store' }),
@@ -177,8 +181,10 @@ export default function Home() {
             total += grpData.groups.reduce((sum: number, g: any) => sum + Number(g.unreadCount || 0), 0)
           }
         }
-        if (!cancelled) setUnreadChatCount(total)
-      } catch {}
+        if (!cancelled) setUnreadChatCount((prev) => (prev === total ? prev : total))
+      } catch {} finally {
+        inFlight = false
+      }
     }
 
     const onUnreadChanged = (e: Event) => {
@@ -187,15 +193,20 @@ export default function Home() {
         setUnreadChatCount(detail.unreadCount)
       }
     }
+    const onUnreadRefresh = () => {
+      if (document.visibilityState === 'visible') loadUnread()
+    }
     window.addEventListener('mapstar:unread-changed', onUnreadChanged)
+    window.addEventListener('mapstar:unread-refresh', onUnreadRefresh)
     loadUnread()
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') loadUnread()
-    }, 15000)
+    }, 30000)
     return () => {
       cancelled = true
       clearInterval(timer)
       window.removeEventListener('mapstar:unread-changed', onUnreadChanged)
+      window.removeEventListener('mapstar:unread-refresh', onUnreadRefresh)
     }
   }, [user?.id])
 
@@ -1204,6 +1215,7 @@ export default function Home() {
                   onStartVoiceCall={(target) => setActiveCallTarget(target)}
                   pendingDirectMessage={pendingDirectMessage}
                   onConsumePendingDirectMessage={() => setPendingDirectMessage(null)}
+                  onActiveChannelChange={setActiveChatChannelId}
                 />
               )}
 
@@ -1919,6 +1931,7 @@ export default function Home() {
       {/* Global Push & System Notification Manager - Delivers phone screen alerts across app & background (Feature 4) */}
       <NotificationManager
         user={user}
+        activeChatChannelId={activeChatChannelId}
         onNavigateConversation={(channelId, tab) => {
           setBottomTab('chat')
         }}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'node:crypto'
+import { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import {
   GroupApiError,
@@ -88,9 +89,16 @@ export async function GET(req: NextRequest) {
     // List my groups (WhatsApp-style chat directory)
     // ------------------------------------------------------------------
     if (action === 'list') {
-      // Presence heartbeat for all my groups
+      // Presence heartbeat for my groups. Only write when the stored heartbeat
+      // is stale so rapid refreshes don't hammer the database with writes.
       await db.groupMember
-        .updateMany({ where: { userId }, data: { lastSeenAt: now } })
+        .updateMany({
+          where: {
+            userId,
+            OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(now.getTime() - 15000) } }],
+          },
+          data: { lastSeenAt: now },
+        })
         .catch(() => {})
 
       const memberships = await db.groupMember.findMany({
@@ -147,31 +155,34 @@ export async function GET(req: NextRequest) {
         onlineByGroup.set(m.groupId, (onlineByGroup.get(m.groupId) || 0) + 1)
       }
 
-      const unreadCounts = await Promise.all(
-        memberships.map(async (mem) => {
-          if (!mem.lastReadAt) {
-            return db.groupMessage.count({
-              where: {
-                groupId: mem.groupId,
-                senderId: { not: userId },
-                isDeleted: false,
-                OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-              },
-            })
+      // Single aggregate query for all per-group unread counts instead of one
+      // COUNT query per membership (N+1).
+      const unreadCountMap = new Map<string, number>()
+      if (groupIds.length > 0) {
+        try {
+          const unreadRows = await db.$queryRaw<Array<{ groupId: string; unread: number | bigint }>>(
+            Prisma.sql`
+              SELECT gm."groupId" AS "groupId", COUNT(*)::int AS "unread"
+              FROM "GroupMessage" gm
+              JOIN "GroupMember" mem
+                ON mem."groupId" = gm."groupId" AND mem."userId" = ${userId}
+              WHERE gm."groupId" IN (${Prisma.join(groupIds)})
+                AND gm."senderId" <> ${userId}
+                AND gm."isDeleted" = false
+                AND (gm."expiresAt" IS NULL OR gm."expiresAt" > ${now})
+                AND (mem."lastReadAt" IS NULL OR gm."createdAt" > mem."lastReadAt")
+              GROUP BY gm."groupId"
+            `
+          )
+          for (const row of unreadRows) {
+            unreadCountMap.set(row.groupId, Number(row.unread) || 0)
           }
-          return db.groupMessage.count({
-            where: {
-              groupId: mem.groupId,
-              senderId: { not: userId },
-              createdAt: { gt: mem.lastReadAt },
-              isDeleted: false,
-              OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-            },
-          })
-        })
-      )
+        } catch (err) {
+          console.warn('[groups list] unread aggregate failed:', err)
+        }
+      }
 
-      const groups = memberships.map((mem, index) => {
+      const groups = memberships.map((mem) => {
         const last = lastByGroup.get(mem.groupId)
         const lastText = last
           ? last.type === 'SYSTEM'
@@ -199,7 +210,7 @@ export async function GET(req: NextRequest) {
           memberCount: mem.group._count.members,
           lastMessage: lastText,
           lastMessageAt: last?.createdAt || mem.group.updatedAt,
-          unreadCount: unreadCounts[index] || 0,
+          unreadCount: unreadCountMap.get(mem.groupId) || 0,
           myRole: mem.role,
           isAdmin: mem.role === 'ADMIN',
           notifications: mem.notifications,
