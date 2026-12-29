@@ -4,21 +4,30 @@
 -- =====================================================================
 
 -- 1. Enable PostGIS extension for geo-spatial indexing
-create extension if not exists postgis;
+-- Install in a dedicated schema (never public) so PostGIS reference tables and
+-- SECURITY DEFINER helpers are not exposed through the Supabase Data API.
+create schema if not exists extensions;
+create extension if not exists postgis with schema extensions;
+-- Works whether PostGIS is in `extensions` (fresh installs) or still in
+-- `public` (existing projects awaiting the Supabase Support move).
+set search_path = public, extensions, pg_temp;
 
 -- 2. Add geometry column to "Property" (if not already present)
 alter table "Property"
   add column if not exists geom geography(Point, 4326);
 
 -- 3. Trigger to keep geom in sync with lat/lng
-create or replace function mapstar_sync_geom()
-returns trigger as $$ begin
+create or replace function public.mapstar_sync_geom()
+returns trigger
+language plpgsql
+set search_path = public, extensions, pg_temp
+as $$ begin
   if NEW."longitude" is not null and NEW."latitude" is not null then
     NEW.geom := st_setsrid(st_makepoint(NEW."longitude", NEW."latitude"), 4326)::geography;
   end if;
   return NEW;
 end;
-$$ language plpgsql;
+$$;
 
 drop trigger if exists trg_property_geom on "Property";
 create trigger trg_property_geom
@@ -245,7 +254,9 @@ returns table (
   annual_rent integer,
   distance_meters double precision
 )
-language sql as $$
+language sql
+set search_path = public, extensions, pg_temp
+as $$
   select l.id, l."propertyId", l.status::text, l."annualRent",
          st_distance(p.geom, st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography)::integer as distance_meters
   from "Listing" l
