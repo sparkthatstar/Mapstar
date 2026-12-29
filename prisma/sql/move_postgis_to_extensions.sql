@@ -97,6 +97,10 @@ begin
     and not a.attisdropped
     and n.nspname not in ('pg_catalog', 'information_schema')
     and t.typname in ('geometry', 'geography')
+    and not exists (
+      select 1 from pg_depend d
+      where d.objid = c.oid and d.deptype = 'e'
+    )
     and not (n.nspname = 'public' and c.relname = 'Property' and a.attname = 'geom');
 
   if unexpected_columns is not null then
@@ -109,6 +113,10 @@ begin
   join pg_namespace n on n.oid = c.relnamespace
   where c.relkind in ('v', 'm')
     and n.nspname not in ('pg_catalog', 'information_schema')
+    and not exists (
+      select 1 from pg_depend d
+      where d.objid = c.oid and d.deptype = 'e'
+    )
     and pg_get_viewdef(c.oid) ~* '(st_[a-z0-9_]+[[:space:]]*\(|geography|geometry|\mgeom\M)';
 
   if dependent_views is not null then
