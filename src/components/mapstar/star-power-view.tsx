@@ -2844,17 +2844,32 @@ export default function StarPowerView({
 
                       {/* Message Thread Body */}
                       <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#080F1C]/40">
-                        {agentChatMessages.map((msg: any) => {
+                        {agentChatMessages.map((msg: any, index: number) => {
                           const isAdminSender = msg.senderRole === 'ADMIN'
+                          const senderKey =
+                            msg.senderId || (isAdminSender ? '__admin__' : msg.senderName)
+                          const prevMsg = index > 0 ? agentChatMessages[index - 1] : null
+                          const prevSenderKey = prevMsg
+                            ? prevMsg.senderId ||
+                              (prevMsg.senderRole === 'ADMIN' ? '__admin__' : prevMsg.senderName)
+                            : null
+                          const isContinuation = Boolean(
+                            prevMsg &&
+                              prevSenderKey === senderKey &&
+                              new Date(prevMsg.createdAt).toDateString() ===
+                                new Date(msg.createdAt).toDateString()
+                          )
                           return (
                             <div
                               key={msg.id}
                               className={`flex flex-col ${isAdminSender ? 'items-end' : 'items-start'}`}
                             >
                               <div className="flex items-center gap-1.5 mb-0.5 px-1">
-                                <span className="text-[10px] font-bold text-slate-400">
-                                  {isAdminSender ? 'Admin' : msg.senderName}
-                                </span>
+                                {!isContinuation && (
+                                  <span className="text-[10px] font-bold text-slate-400">
+                                    {isAdminSender ? 'Admin' : msg.senderName}
+                                  </span>
+                                )}
                                 <span className="text-[9px] text-slate-600">
                                   {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                 </span>

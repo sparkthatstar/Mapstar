@@ -1104,6 +1104,15 @@ export default function GroupConversation({
           const prev = visibleMessages[index - 1]
           const day = new Date(m.createdAt).toDateString()
           const showDay = !prev || new Date(prev.createdAt).toDateString() !== day
+          const isContinuation = Boolean(
+            prev &&
+              prev.senderId === m.senderId &&
+              !prev.isDeleted &&
+              prev.type !== 'SYSTEM' &&
+              m.type !== 'SYSTEM' &&
+              !m.isDeleted &&
+              new Date(prev.createdAt).toDateString() === day
+          )
           return (
             <Fragment key={m.id}>
               {showDay && (
@@ -1121,6 +1130,7 @@ export default function GroupConversation({
                   members={members}
                   handlers={handlers}
                   highlighted={highlightId === m.id}
+                  isContinuation={isContinuation}
                   activeCall={activeCall}
                   onStartVoiceCall={() => startCall('VOICE')}
                   onStartVideoCall={() => startCall('VIDEO')}

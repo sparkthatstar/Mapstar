@@ -3955,8 +3955,14 @@ export default function ChatView({
                     <p>Be the first to post a message or inquiry!</p>
                   </div>
                 ) : (
-                  messages.map((msg) => {
+                  messages.map((msg, index) => {
                     const isMe = user ? msg.senderId === user.id : false
+                    const isContinuation = Boolean(
+                      index > 0 &&
+                        messages[index - 1].senderId === msg.senderId &&
+                        new Date(messages[index - 1].createdAt).toDateString() ===
+                          new Date(msg.createdAt).toDateString()
+                    )
                     const canDelete = isMe || isAdmin
                     const isDeleting = deletingId === msg.id
                     const { lodgeId, replyMeta, callLog, cleanText } = parseLodgeId(msg.content)
@@ -3982,7 +3988,7 @@ export default function ChatView({
                         >
                         {/* Sender info with WhatsApp-Style Avatar & Clickable Profile */}
                         <div className="flex items-center gap-1.5 mb-1 px-1">
-                          {!isMe && (
+                          {!isMe && !isContinuation && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -3995,20 +4001,22 @@ export default function ChatView({
                               {msg.senderName.charAt(0).toUpperCase()}
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              if (!isMe) {
-                                e.stopPropagation()
-                                handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
-                              }
-                            }}
-                            className={`text-[13px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] ${
-                              !isMe ? 'hover:underline cursor-pointer' : ''
-                            }`}
-                          >
-                            {isMe ? 'You' : msg.senderName}
-                          </button>
+                          {!isContinuation && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                if (!isMe) {
+                                  e.stopPropagation()
+                                  handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
+                                }
+                              }}
+                              className={`text-[13px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] ${
+                                !isMe ? 'hover:underline cursor-pointer' : ''
+                              }`}
+                            >
+                              {isMe ? 'You' : msg.senderName}
+                            </button>
+                          )}
                           <span className="text-[11px] text-[#5F7291]">
                             {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>

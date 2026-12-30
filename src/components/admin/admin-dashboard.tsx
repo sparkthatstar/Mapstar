@@ -1827,17 +1827,30 @@ function AgentLandlordChatsTab() {
 
               {/* Messages Body */}
               <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#070A12]/40">
-                {messages.map((m) => {
+                {messages.map((m, index) => {
                   const isAdmin = m.senderRole === 'ADMIN'
+                  const senderKey = m.senderId || (isAdmin ? '__admin__' : m.senderName)
+                  const prevMsg = index > 0 ? messages[index - 1] : null
+                  const prevSenderKey = prevMsg
+                    ? prevMsg.senderId || (prevMsg.senderRole === 'ADMIN' ? '__admin__' : prevMsg.senderName)
+                    : null
+                  const isContinuation = Boolean(
+                    prevMsg &&
+                      prevSenderKey === senderKey &&
+                      new Date(prevMsg.createdAt).toDateString() ===
+                        new Date(m.createdAt).toDateString()
+                  )
                   return (
                     <div
                       key={m.id}
                       className={`flex flex-col ${isAdmin ? 'items-end' : 'items-start'}`}
                     >
                       <div className="flex items-center gap-1.5 mb-0.5 px-1">
-                        <span className="text-[10px] font-bold text-slate-400">
-                          {isAdmin ? 'Admin' : m.senderName}
-                        </span>
+                        {!isContinuation && (
+                          <span className="text-[10px] font-bold text-slate-400">
+                            {isAdmin ? 'Admin' : m.senderName}
+                          </span>
+                        )}
                         <span className="text-[9px] text-slate-600">
                           {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </span>

@@ -94,6 +94,7 @@ export default function GroupMessageBubble({
   members,
   handlers,
   highlighted,
+  isContinuation = false,
   activeCall,
   onStartVoiceCall,
   onStartVideoCall,
@@ -104,6 +105,7 @@ export default function GroupMessageBubble({
   members: GroupMemberInfo[]
   handlers: BubbleHandlers
   highlighted?: boolean
+  isContinuation?: boolean
   activeCall?: GroupCallData | null
   onStartVoiceCall?: () => void
   onStartVideoCall?: () => void
@@ -239,13 +241,17 @@ export default function GroupMessageBubble({
       className={`group/bubble flex ${own ? 'justify-end' : 'justify-start'} items-end gap-1.5 px-1 scroll-mt-24`}
     >
       {!own && (
-        <GroupAvatar
-          name={message.senderName}
-          avatarUrl={message.senderAvatarUrl}
-          size="xs"
-          seed={message.senderId}
-          className="mb-1 hidden sm:block"
-        />
+        isContinuation ? (
+          <span aria-hidden="true" className="mb-1 hidden h-6 w-6 shrink-0 sm:block" />
+        ) : (
+          <GroupAvatar
+            name={message.senderName}
+            avatarUrl={message.senderAvatarUrl}
+            size="xs"
+            seed={message.senderId}
+            className="mb-1 hidden sm:block"
+          />
+        )
       )}
 
       <div className={`relative max-w-[86%] sm:max-w-[78%] lg:max-w-[72%] min-w-0 ${own ? 'items-end' : 'items-start'}`}>
@@ -256,8 +262,8 @@ export default function GroupMessageBubble({
               : 'bg-white border border-[#DCE7F7] text-[#0F1B2D] rounded-bl-md'
           } ${message.isAnnouncement ? 'ring-2 ring-[#C9A227]/80' : ''} ${highlightedClass}`}
         >
-          {/* Sender line */}
-          {!own && (
+          {/* Sender line — shown once per consecutive run from the same sender */}
+          {!own && !isContinuation && (
             <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
               <span className="text-[11px] font-extrabold text-[#3B6FE0]">{message.senderName}</span>
               {senderMember?.role === 'ADMIN' && (

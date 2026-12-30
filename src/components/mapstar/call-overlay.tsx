@@ -2054,15 +2054,11 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
                   </span>
                 </button>
 
-                {/* Empty grid cells preserve End in the bottom-right like WhatsApp */}
-                <div aria-hidden="true" />
-                <div aria-hidden="true" />
-
-                {/* End Call */}
+                {/* End Call — centered on its own row */}
                 <button
                   type="button"
                   onClick={() => handleEndCall(true)}
-                  className="flex flex-col items-center gap-2 transition active:scale-95 cursor-pointer"
+                  className="col-start-2 row-start-2 flex flex-col items-center gap-2 transition active:scale-95 cursor-pointer"
                   title="End Call"
                 >
                   <div className="h-14 w-14 sm:h-16 sm:w-16 rounded-full bg-[#FF2E4C] hover:bg-[#ff445f] text-white flex items-center justify-center shadow-lg shadow-rose-950/40 transition">

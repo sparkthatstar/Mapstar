@@ -1179,22 +1179,37 @@ export default function CustomerServiceView({
                       </p>
                     </div>
                   ) : (
-                    agentChatMessages.map((msg: any) => {
+                    agentChatMessages.map((msg: any, index: number) => {
                       const isMe = msg.senderId === user?.id
                       const isAdminMsg = msg.senderRole === 'ADMIN'
+                      const senderKey = msg.senderId || (isAdminMsg ? '__admin__' : msg.senderName)
+                      const prevMsg = index > 0 ? agentChatMessages[index - 1] : null
+                      const prevSenderKey = prevMsg
+                        ? prevMsg.senderId || (prevMsg.senderRole === 'ADMIN' ? '__admin__' : prevMsg.senderName)
+                        : null
+                      const isContinuation = Boolean(
+                        prevMsg &&
+                          prevSenderKey === senderKey &&
+                          new Date(prevMsg.createdAt).toDateString() ===
+                            new Date(msg.createdAt).toDateString()
+                      )
                       return (
                         <div
                           key={msg.id}
                           className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                         >
                           <div className="flex items-center gap-1.5 mb-1 px-1">
-                            <span className="text-[10px] font-bold text-[#5F7291]">
-                              {isMe ? 'You' : msg.senderName}
-                            </span>
-                            {isAdminMsg && (
-                              <Badge className="bg-[#3B6FE0] text-amber-100 text-[9px] px-1 py-0 font-bold">
-                                Mapstar Admin
-                              </Badge>
+                            {!isContinuation && (
+                              <>
+                                <span className="text-[10px] font-bold text-[#5F7291]">
+                                  {isMe ? 'You' : msg.senderName}
+                                </span>
+                                {isAdminMsg && (
+                                  <Badge className="bg-[#3B6FE0] text-amber-100 text-[9px] px-1 py-0 font-bold">
+                                    Mapstar Admin
+                                  </Badge>
+                                )}
+                              </>
                             )}
                             <span className="text-[9px] text-[#93A7C4]">
                               {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
