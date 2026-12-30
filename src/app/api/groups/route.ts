@@ -232,8 +232,19 @@ export async function GET(req: NextRequest) {
     // Discover public groups (anyone on Mapstar can browse & join)
     // ------------------------------------------------------------------
     if (action === 'discover-public') {
+      const q = (searchParams.get('q') || '').trim().slice(0, 100)
       const publicGroups = await db.groupChat.findMany({
-        where: { isPrivate: false },
+        where: {
+          isPrivate: false,
+          ...(q
+            ? {
+                OR: [
+                  { name: { contains: q, mode: 'insensitive' as const } },
+                  { description: { contains: q, mode: 'insensitive' as const } },
+                ],
+              }
+            : {}),
+        },
         orderBy: { updatedAt: 'desc' },
         take: 100,
         include: {

@@ -1826,7 +1826,7 @@ function AgentLandlordChatsTab() {
               )}
 
               {/* Messages Body */}
-              <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#070A12]/40">
+              <div className="flex-1 p-4 overflow-y-auto bg-[#070A12]/40">
                 {messages.map((m, index) => {
                   const isAdmin = m.senderRole === 'ADMIN'
                   const senderKey = m.senderId || (isAdmin ? '__admin__' : m.senderName)
@@ -1843,18 +1843,17 @@ function AgentLandlordChatsTab() {
                   return (
                     <div
                       key={m.id}
-                      className={`flex flex-col ${isAdmin ? 'items-end' : 'items-start'}`}
+                      className={`flex flex-col ${isAdmin ? 'items-end' : 'items-start'} ${
+                        index === 0 ? '' : isContinuation ? 'mt-0.5' : 'mt-3'
+                      }`}
                     >
-                      <div className="flex items-center gap-1.5 mb-0.5 px-1">
-                        {!isContinuation && (
+                      {!isContinuation && (
+                        <div className="flex items-center gap-1.5 mb-0.5 px-1">
                           <span className="text-[10px] font-bold text-slate-400">
                             {isAdmin ? 'Admin' : m.senderName}
                           </span>
-                        )}
-                        <span className="text-[9px] text-slate-600">
-                          {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </div>
+                        </div>
+                      )}
                       <div
                         className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
                           isAdmin
@@ -1863,6 +1862,13 @@ function AgentLandlordChatsTab() {
                         }`}
                       >
                         <p className="whitespace-pre-wrap">{m.content}</p>
+                        <div
+                          className={`mt-0.5 text-[8px] leading-none text-right ${
+                            isAdmin ? 'text-white/65' : 'text-slate-500'
+                          }`}
+                        >
+                          {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </div>
                       </div>
                     </div>
                   )

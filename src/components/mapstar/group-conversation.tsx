@@ -1069,7 +1069,7 @@ export default function GroupConversation({
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 sm:px-4 py-3 space-y-1.5"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 sm:px-4 py-3"
         style={{
           backgroundColor: '#F1F6FE',
           backgroundImage:
@@ -1122,7 +1122,7 @@ export default function GroupConversation({
                   </span>
                 </div>
               )}
-              <div className="pt-0.5">
+              <div className={index === 0 || showDay ? '' : isContinuation ? 'mt-0.5' : 'mt-2'}>
                 <GroupMessageBubble
                   message={m}
                   userId={user.id}

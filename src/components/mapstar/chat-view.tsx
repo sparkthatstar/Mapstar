@@ -201,6 +201,7 @@ interface SwipeableMessageRowProps {
   disabled?: boolean
   children: React.ReactNode
   isMe?: boolean
+  className?: string
 }
 
 function SwipeableMessageRow({
@@ -209,6 +210,7 @@ function SwipeableMessageRow({
   disabled = false,
   children,
   isMe = false,
+  className = '',
 }: SwipeableMessageRowProps) {
   const [translateX, setTranslateX] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
@@ -353,7 +355,7 @@ function SwipeableMessageRow({
     <div
       data-no-swipe="true"
       data-swipeable-row="true"
-      className="relative overflow-visible touch-pan-y"
+      className={`relative overflow-visible touch-pan-y ${className}`}
       style={{ userSelect: isDragging && translateX > 5 ? 'none' : 'auto' }}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
@@ -473,16 +475,41 @@ export default function ChatView({
   const [myGroupChats, setMyGroupChats] = useState<any[]>([])
   const [publicGroupChats, setPublicGroupChats] = useState<any[]>([])
   const [joiningPublicGroupId, setJoiningPublicGroupId] = useState<string | null>(null)
+  const [groupDirectoryView, setGroupDirectoryView] = useState<'mine' | 'public'>('mine')
+  const [publicGroupSearch, setPublicGroupSearch] = useState('')
+  const [loadingPublicGroupChats, setLoadingPublicGroupChats] = useState(false)
+  const [joiningLegacyGroupId, setJoiningLegacyGroupId] = useState<string | null>(null)
+  const publicGroupSearchRef = useRef('')
+  const publicGroupFetchSeqRef = useRef(0)
+
+  const fetchPublicGroupChats = useCallback(async (q = '', silent = false) => {
+    const seq = ++publicGroupFetchSeqRef.current
+    if (!silent) setLoadingPublicGroupChats(true)
+    try {
+      const search = q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''
+      const res = await fetch(`/api/groups?action=discover-public${search}`, { cache: 'no-store' })
+      if (!res.ok) return
+      const pubData = await res.json().catch(() => null)
+      if (seq !== publicGroupFetchSeqRef.current) return
+      if (Array.isArray(pubData?.groups)) {
+        setPublicGroupChats((prev) => (sameJson(prev, pubData.groups) ? prev : pubData.groups))
+      }
+    } catch {
+    } finally {
+      if (seq === publicGroupFetchSeqRef.current) setLoadingPublicGroupChats(false)
+    }
+  }, [])
 
   const fetchMyGroupChats = useCallback(async () => {
     if (!user) {
       setMyGroupChats([])
+      setPublicGroupChats([])
       return
     }
     try {
-      const [mineRes, pubRes] = await Promise.all([
+      const [mineRes] = await Promise.all([
         fetch('/api/groups', { cache: 'no-store' }),
-        fetch('/api/groups?action=discover-public', { cache: 'no-store' }).catch(() => null),
+        fetchPublicGroupChats(publicGroupSearchRef.current, true),
       ])
       if (mineRes.ok) {
         const data = await mineRes.json()
@@ -490,14 +517,8 @@ export default function ChatView({
           setMyGroupChats((prev) => (sameJson(prev, data.groups) ? prev : data.groups))
         }
       }
-      if (pubRes?.ok) {
-        const pubData = await pubRes.json()
-        if (Array.isArray(pubData?.groups)) {
-          setPublicGroupChats((prev) => (sameJson(prev, pubData.groups) ? prev : pubData.groups))
-        }
-      }
     } catch {}
-  }, [user])
+  }, [user, fetchPublicGroupChats])
 
   const openPrivateGroupsWorkspace = useCallback(
     (initial: { groupId: string | null; inviteToken: string | null; callId: string | null; create: boolean }) => {
@@ -569,6 +590,25 @@ export default function ChatView({
   const totalJoinedGroupsCount = myGroupChats.length + joinedLegacyGroupsCount
   const dmUnreadCount = dms.reduce((sum, d) => sum + (d.unreadCount ?? (d.unread ? 1 : 0)), 0)
   const groupUnreadCount = myGroupChats.reduce((sum, g) => sum + Number(g.unreadCount || 0), 0)
+  const publicGroupSearchLower = publicGroupSearch.trim().toLowerCase()
+  const matchingPublicGroupChats = publicGroupChats.filter((pg) => {
+    if (pg.isMember) return false
+    if (!publicGroupSearchLower) return true
+    return (
+      (pg.name || '').toLowerCase().includes(publicGroupSearchLower) ||
+      (pg.description || '').toLowerCase().includes(publicGroupSearchLower)
+    )
+  })
+  const matchingLegacyPublicGroups = groups.filter((grp) => {
+    if (grp.hasJoined || grp.status === 'BANNED' || grp.status === 'DELETED') return false
+    if (!publicGroupSearchLower) return true
+    return (
+      grp.name.toLowerCase().includes(publicGroupSearchLower) ||
+      grp.category.toLowerCase().includes(publicGroupSearchLower) ||
+      (grp.desc || '').toLowerCase().includes(publicGroupSearchLower)
+    )
+  })
+  const publicGroupResultCount = matchingPublicGroupChats.length + matchingLegacyPublicGroups.length
 
   const handleJoinPublicGroupFromList = async (groupId: string) => {
     if (!user) {
@@ -677,6 +717,17 @@ export default function ChatView({
   const [chatFilter, setChatFilter] = useState<'all' | 'dms' | 'groups' | 'admin_dms'>('all')
   const [fabOpen, setFabOpen] = useState(false)
 
+  // Dedicated search for public groups in the Groups section.
+  useEffect(() => {
+    publicGroupSearchRef.current = publicGroupSearch
+    if (chatFilter !== 'groups' || groupDirectoryView !== 'public') return
+    const q = publicGroupSearch.trim()
+    const timer = setTimeout(() => {
+      void fetchPublicGroupChats(q, false)
+    }, q ? 250 : 0)
+    return () => clearTimeout(timer)
+  }, [publicGroupSearch, chatFilter, groupDirectoryView, fetchPublicGroupChats])
+
   const pushChatOpenHistory = useCallback(() => {
     if (
       typeof window !== 'undefined' &&
@@ -751,6 +802,41 @@ export default function ChatView({
     setActiveChatOpen(true)
     pushChatOpenHistory()
   }, [pushChatOpenHistory])
+
+  const handleJoinLegacyPublicGroupFromList = async (grp: UserGroup) => {
+    if (!user) {
+      onOpenAuth('login')
+      return
+    }
+    setJoiningLegacyGroupId(grp.id)
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'join', channelId: grp.id, userId: user.id }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to join group')
+        return
+      }
+      toast.success(`Joined ${grp.name}!`)
+      const joinedGroup = { ...grp, hasJoined: true, membersCount: grp.membersCount + 1 }
+      setGroups((prev) => prev.map((g) => (g.id === grp.id ? joinedGroup : g)))
+      try {
+        const joined = JSON.parse(localStorage.getItem('mapstar_joined_groups') || '[]')
+        if (!joined.includes(grp.id)) {
+          joined.push(grp.id)
+          localStorage.setItem('mapstar_joined_groups', JSON.stringify(joined))
+        }
+      } catch {}
+      openGroupChat(joinedGroup)
+    } catch {
+      toast.error('Failed to join group')
+    } finally {
+      setJoiningLegacyGroupId(null)
+    }
+  }
 
   const openChannelChat = useCallback((chan: UserChannel) => {
     setActiveTab('channels')
@@ -3048,6 +3134,56 @@ export default function ChatView({
                 </button>
               )}
             </div>
+
+            {chatFilter === 'groups' && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1 p-1 rounded-full bg-white/95 border border-white shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() => setGroupDirectoryView('mine')}
+                    className={`flex-1 h-8 rounded-full text-[12.5px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      groupDirectoryView === 'mine'
+                        ? 'bg-[#0B1B3B] text-white shadow-sm'
+                        : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5" /> My Groups
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGroupDirectoryView('public')}
+                    className={`flex-1 h-8 rounded-full text-[12.5px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      groupDirectoryView === 'public'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                    }`}
+                  >
+                    <Globe className="h-3.5 w-3.5" /> Public Groups
+                  </button>
+                </div>
+                {groupDirectoryView === 'public' && (
+                  <div className="relative">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-700/70" />
+                    <Input
+                      value={publicGroupSearch}
+                      onChange={(e) => setPublicGroupSearch(e.target.value)}
+                      placeholder="Search public groups to join..."
+                      className="pl-10 pr-8 h-10 text-[14px] bg-white border border-emerald-200 shadow-[0_4px_14px_-6px_rgba(16,185,129,0.25)] rounded-full focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+                    />
+                    {publicGroupSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setPublicGroupSearch('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        title="Clear public group search"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* World Square Featured Card, pinned above scrollable list */}
@@ -3262,7 +3398,7 @@ export default function ChatView({
                 })}
 
             {/* Groups List (Shown in 'all' or 'groups' filters — only joined groups unless searching for public groups) */}
-            {(chatFilter === 'all' || chatFilter === 'groups') &&
+            {(chatFilter === 'all' || (chatFilter === 'groups' && groupDirectoryView === 'mine')) &&
               myGroupChats
                 .filter((g) => {
                   const q = searchQuery.trim().toLowerCase()
@@ -3317,7 +3453,7 @@ export default function ChatView({
                   </div>
                 ))}
 
-            {(chatFilter === 'all' || chatFilter === 'groups') &&
+            {(chatFilter === 'all' || (chatFilter === 'groups' && groupDirectoryView === 'mine')) &&
               searchQuery.trim().length > 0 &&
               publicGroupChats
                 .filter(
@@ -3361,7 +3497,7 @@ export default function ChatView({
                   </div>
                 ))}
 
-            {(chatFilter === 'all' || chatFilter === 'groups') &&
+            {(chatFilter === 'all' || (chatFilter === 'groups' && groupDirectoryView === 'mine')) &&
               groups
                 .filter((grp) => {
                   const q = searchQuery.trim().toLowerCase()
@@ -3589,6 +3725,124 @@ export default function ChatView({
               </div>
             )}
 
+            {/* Public Group Discovery (Groups → Public Groups) */}
+            {chatFilter === 'groups' && groupDirectoryView === 'public' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between px-1 pt-1">
+                  <span className="text-[12px] font-extrabold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                    <Globe className="h-3.5 w-3.5" /> Public Groups
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#5F7291]">
+                    {loadingPublicGroupChats ? 'Searching…' : `${publicGroupResultCount} found`}
+                  </span>
+                </div>
+
+                {loadingPublicGroupChats && publicGroupResultCount === 0 && (
+                  <div className="p-8 text-center text-[#5F7291]">
+                    <Loader2 className="h-6 w-6 animate-spin text-emerald-600 mx-auto mb-2" />
+                    <p className="text-[14px] font-semibold">Searching public groups…</p>
+                  </div>
+                )}
+
+                {!loadingPublicGroupChats && publicGroupResultCount === 0 && (
+                  <div className="p-8 text-center text-[#5F7291] rounded-[20px] bg-white/95 border border-white/90">
+                    <Globe className="h-8 w-8 mx-auto text-emerald-600/40 mb-2" />
+                    <p className="text-[15px] font-semibold text-[#0F1B2D]">
+                      {publicGroupSearch.trim()
+                        ? `No public groups match “${publicGroupSearch.trim()}”`
+                        : 'No public groups to discover yet'}
+                    </p>
+                    <p className="text-[13px] text-[#5F7291] mt-1">
+                      {publicGroupSearch.trim()
+                        ? 'Try a different name or topic, or browse all public groups.'
+                        : 'Public groups created on Mapstar will appear here for anyone to join.'}
+                    </p>
+                    {publicGroupSearch.trim() && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setPublicGroupSearch('')}
+                        className="mt-3 h-8 text-[13px] font-semibold cursor-pointer"
+                      >
+                        Clear search
+                      </Button>
+                    )}
+                  </div>
+                )}
+
+                {matchingPublicGroupChats.map((pg) => (
+                  <div
+                    key={`pub-${pg.id}`}
+                    className="px-3.5 py-3 rounded-[20px] bg-white/95 border border-white/90 shadow-[0_4px_16px_-6px_rgba(15,27,45,0.1)] hover:shadow-[0_8px_22px_-6px_rgba(15,27,45,0.16)] transition-all flex items-center gap-3"
+                  >
+                    <div className="relative h-11 w-11 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm overflow-hidden">
+                      {pg.avatarUrl ? (
+                        <img src={pg.avatarUrl} alt={pg.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <Globe className="h-5 w-5 text-white/90" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{pg.name}</span>
+                        <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0">
+                          Public
+                        </span>
+                      </div>
+                      <p className="text-[13px] text-[#5F7291] truncate mt-0.5">
+                        {pg.memberCount} member{pg.memberCount === 1 ? '' : 's'}
+                        {pg.description ? ` · ${pg.description}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={joiningPublicGroupId === pg.id}
+                      onClick={() => handleJoinPublicGroupFromList(pg.id)}
+                      className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {joiningPublicGroupId === pg.id ? 'Joining…' : pg.requireApproval ? 'Request' : 'Join'}
+                    </button>
+                  </div>
+                ))}
+
+                {matchingLegacyPublicGroups.map((grp) => (
+                  <div
+                    key={`pub-community-${grp.id}`}
+                    className="px-3.5 py-3 rounded-[20px] bg-white/95 border border-white/90 shadow-[0_4px_16px_-6px_rgba(15,27,45,0.1)] hover:shadow-[0_8px_22px_-6px_rgba(15,27,45,0.16)] transition-all flex items-center gap-3"
+                  >
+                    <div className="relative h-11 w-11 rounded-full bg-gradient-to-br from-emerald-700 to-teal-800 text-white flex items-center justify-center font-bold text-[15px] shrink-0 shadow-sm">
+                      <Users className="h-5 w-5 text-emerald-200" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[15px] font-bold text-[#0F1B2D] truncate">{grp.name}</span>
+                        <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-[#3B6FE0] shrink-0">
+                          {grp.category}
+                        </span>
+                        {grp.status === 'SUSPENDED' && (
+                          <span className="text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 shrink-0">
+                            Suspended
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[13px] text-[#5F7291] truncate mt-0.5">
+                        {grp.membersCount} member{grp.membersCount === 1 ? '' : 's'}
+                        {grp.desc ? ` · ${grp.desc}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={joiningLegacyGroupId === grp.id || grp.status === 'SUSPENDED'}
+                      onClick={() => handleJoinLegacyPublicGroupFromList(grp)}
+                      className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      {joiningLegacyGroupId === grp.id ? 'Joining…' : 'Join'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Empty States when filtering specifically */}
             {chatFilter === 'all' && dms.length === 0 && totalJoinedGroupsCount === 0 && !searchQuery.trim() && (
               <div className="p-8 text-center text-[#5F7291]">
@@ -3634,26 +3888,35 @@ export default function ChatView({
               </div>
             )}
 
-            {chatFilter === 'groups' && totalJoinedGroupsCount === 0 && !searchQuery.trim() && (
+            {chatFilter === 'groups' && groupDirectoryView === 'mine' && totalJoinedGroupsCount === 0 && !searchQuery.trim() && (
               <div className="p-8 text-center text-[#5F7291]">
                 <Users className="h-8 w-8 mx-auto text-[#3B6FE0]/40 mb-2" />
                 <p className="text-[15px] font-semibold">No groups yet</p>
                 <p className="text-[13px] text-[#5F7291] mt-1">
                   Create a group or search for a public group to join.
                 </p>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    if (!user) {
-                      onOpenAuth('signup')
-                      return
-                    }
-                    openPrivateGroupsWorkspace({ groupId: null, inviteToken: null, callId: null, create: true })
-                  }}
-                  className="mt-3 h-8 bg-[#3B6FE0] text-white text-[15px] font-semibold cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-1" /> Create Group
-                </Button>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => setGroupDirectoryView('public')}
+                    className="h-8 bg-emerald-600 hover:bg-emerald-500 text-white text-[15px] font-semibold cursor-pointer"
+                  >
+                    <Globe className="h-3.5 w-3.5 mr-1" /> Search Public Groups
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      if (!user) {
+                        onOpenAuth('signup')
+                        return
+                      }
+                      openPrivateGroupsWorkspace({ groupId: null, inviteToken: null, callId: null, create: true })
+                    }}
+                    className="h-8 bg-[#3B6FE0] text-white text-[15px] font-semibold cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1" /> Create Group
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -3815,7 +4078,7 @@ export default function ChatView({
                   data-chat-feed="true"
                   data-no-swipe="true"
                   onScroll={handleScroll}
-                  className={`flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 ${
+                  className={`flex-1 overflow-y-auto p-3 sm:p-4 ${
                     isChatReady ? 'opacity-100' : 'opacity-0 pointer-events-none'
                   } transition-opacity duration-75`}
                   style={{ overflowAnchor: 'auto' }}
@@ -3978,17 +4241,24 @@ export default function ChatView({
                         key={msg.id}
                         messageId={msg.id}
                         isMe={isMe}
+                        className={index === 0 ? '' : isContinuation ? 'mt-0.5' : 'mt-3'}
                         onSwipeReply={() => handleSwipeReply(msg, cleanText)}
                       >
                         <div
                           id={`msg-${msg.id}`}
-                          className={`flex flex-col group transition-all duration-300 rounded-xl ${isMe ? 'items-end' : 'items-start'} ${
+                          className={`relative flex flex-col group transition-all duration-300 rounded-xl ${isMe ? 'items-end' : 'items-start'} ${
                             isDeleting ? 'opacity-40 pointer-events-none' : ''
                           }`}
                         >
-                        {/* Sender info with WhatsApp-Style Avatar & Clickable Profile */}
-                        <div className="flex items-center gap-1.5 mb-1 px-1">
-                          {!isMe && !isContinuation && (
+                        {/* Sender info with WhatsApp-Style Avatar & Clickable Profile (moved to hover overlay for grouped messages) */}
+                        <div
+                          className={
+                            isContinuation
+                              ? 'absolute -top-3 right-1 z-20 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/95 dark:bg-slate-900/95 shadow-xs border border-slate-200/60 dark:border-slate-700/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition'
+                              : 'flex items-center gap-1.5 mb-1 px-1'
+                          }
+                        >
+                          {!isContinuation && !isMe && (
                             <button
                               type="button"
                               onClick={(e) => {
@@ -4017,9 +4287,11 @@ export default function ChatView({
                               {isMe ? 'You' : msg.senderName}
                             </button>
                           )}
-                          <span className="text-[11px] text-[#5F7291]">
-                            {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </span>
+                          {!isContinuation && (
+                            <span className="text-[11px] text-[#5F7291]">
+                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          )}
 
                           {/* Copy message (visible on touch devices, hover on desktop) */}
                           {cleanText && (

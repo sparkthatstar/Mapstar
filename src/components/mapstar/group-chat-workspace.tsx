@@ -103,6 +103,12 @@ export default function GroupChatWorkspace({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [directoryTab, setDirectoryTab] = useState<'mine' | 'discover'>('mine')
+  const [publicQuery, setPublicQuery] = useState('')
+  const [loadingPublic, setLoadingPublic] = useState(false)
+  const [publicError, setPublicError] = useState<string | null>(null)
+  const publicQueryRef = useRef('')
+  const publicFetchSeqRef = useRef(0)
 
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(initialGroupId || null)
   const [selectedCallId, setSelectedCallId] = useState<string | null>(
@@ -146,19 +152,33 @@ export default function GroupChatWorkspace({
   // ------------------------------------------------------------------
   // Directory loading
   // ------------------------------------------------------------------
+  const fetchPublicGroups = useCallback(async (q: string, silent = false) => {
+    const seq = ++publicFetchSeqRef.current
+    if (!silent) setLoadingPublic(true)
+    try {
+      const search = q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''
+      const data = await apiJson(`/api/groups?action=discover-public${search}`)
+      if (seq !== publicFetchSeqRef.current) return
+      const nextPublic = Array.isArray(data?.groups) ? data.groups : []
+      setPublicGroups((prev) => (JSON.stringify(prev) === JSON.stringify(nextPublic) ? prev : nextPublic))
+      setPublicError(null)
+    } catch (err: any) {
+      if (seq !== publicFetchSeqRef.current) return
+      if (!silent) setPublicError(err?.message || 'Could not search public groups right now.')
+    } finally {
+      if (seq === publicFetchSeqRef.current) setLoadingPublic(false)
+    }
+  }, [])
+
   const loadGroups = useCallback(async (silent = false) => {
     if (!silent) setLoading(true)
     try {
-      const [data, pubData] = await Promise.all([
-        apiJson('/api/groups'),
-        apiJson('/api/groups?action=discover-public').catch(() => ({ groups: [] })),
-      ])
+      const data = await apiJson('/api/groups')
       const nextGroups = Array.isArray(data?.groups) ? data.groups : []
-      const nextPublic = Array.isArray(pubData?.groups) ? pubData.groups : []
       setGroups((prev) => (JSON.stringify(prev) === JSON.stringify(nextGroups) ? prev : nextGroups))
-      setPublicGroups((prev) => (JSON.stringify(prev) === JSON.stringify(nextPublic) ? prev : nextPublic))
       setError(null)
       setOpeningGroupId((cur) => (cur ? null : cur))
+      void fetchPublicGroups(publicQueryRef.current, true)
     } catch (err: any) {
       if (!silent) {
         if (err?.status === 401) setError('Your session expired. Sign in again to open your group chats.')
@@ -167,7 +187,18 @@ export default function GroupChatWorkspace({
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [])
+  }, [fetchPublicGroups])
+
+  // Debounced public-group search; an empty query lists every public group.
+  useEffect(() => {
+    publicQueryRef.current = publicQuery
+    if (directoryTab !== 'discover') return
+    const q = publicQuery.trim()
+    const timer = setTimeout(() => {
+      void fetchPublicGroups(q, false)
+    }, q ? 250 : 0)
+    return () => clearTimeout(timer)
+  }, [publicQuery, directoryTab, fetchPublicGroups])
 
   const joinPublicGroup = async (groupId: string) => {
     setJoiningPublicId(groupId)
@@ -468,6 +499,18 @@ export default function GroupChatWorkspace({
     )
   }, [groups, query])
 
+  const filteredPublicGroups = useMemo(() => {
+    const q = publicQuery.trim().toLowerCase()
+    return publicGroups.filter((pg) => {
+      if (pg.isMember) return false
+      if (!q) return true
+      return (
+        pg.name.toLowerCase().includes(q) ||
+        (pg.description || '').toLowerCase().includes(q)
+      )
+    })
+  }, [publicGroups, publicQuery])
+
   const selectedGroup = useMemo(
     () => groups.find((g) => g.id === selectedGroupId) || null,
     [groups, selectedGroupId]
@@ -554,18 +597,44 @@ export default function GroupChatWorkspace({
           } w-full md:w-[330px] lg:w-[350px] shrink-0 flex-col bg-white border-r border-[#DCE7F7] min-h-0`}
         >
           <div className="shrink-0 p-2.5 space-y-2 border-b border-[#EDF3FD]">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7]">
+              <button
+                type="button"
+                onClick={() => setDirectoryTab('mine')}
+                className={`h-8 rounded-lg text-[10.5px] font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  directoryTab === 'mine'
+                    ? 'bg-white text-[#0F1B2D] shadow-xs'
+                    : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5" /> My Groups
+              </button>
+              <button
+                type="button"
+                onClick={() => setDirectoryTab('discover')}
+                className={`h-8 rounded-lg text-[10.5px] font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  directoryTab === 'discover'
+                    ? 'bg-white text-emerald-700 shadow-xs'
+                    : 'text-[#5F7291] hover:text-[#0F1B2D]'
+                }`}
+              >
+                <Globe className="h-3.5 w-3.5" /> Discover Public
+              </button>
+            </div>
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#93A4BE]" />
               <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search group chats…"
+                value={directoryTab === 'mine' ? query : publicQuery}
+                onChange={(e) =>
+                  directoryTab === 'mine' ? setQuery(e.target.value) : setPublicQuery(e.target.value)
+                }
+                placeholder={directoryTab === 'mine' ? 'Search my groups…' : 'Search public groups…'}
                 className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] pl-8 pr-8 text-[11.5px] text-[#0F1B2D] placeholder:text-[#93A4BE] outline-none focus:border-[#3B6FE0] focus:bg-white transition"
               />
-              {query && (
+              {(directoryTab === 'mine' ? query : publicQuery) && (
                 <button
                   type="button"
-                  onClick={() => setQuery('')}
+                  onClick={() => (directoryTab === 'mine' ? setQuery('') : setPublicQuery(''))}
                   className="absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded-full hover:bg-[#E9F0FC] text-[#5F7291] flex items-center justify-center cursor-pointer"
                   title="Clear search"
                 >
@@ -573,23 +642,50 @@ export default function GroupChatWorkspace({
                 </button>
               )}
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setJoinPromptOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[10px] font-bold text-[#3B6FE0] hover:bg-[#EDF3FD] transition cursor-pointer"
-              >
-                <Link2 className="h-3 w-3" /> Join with invite link
-              </button>
-              <span className="text-[9.5px] font-semibold text-[#93A4BE]">
-                {groups.length} group{groups.length === 1 ? '' : 's'}
-                {totalGroupUnread > 0 ? ` · ${totalGroupUnread} unread` : ''}
-              </span>
-            </div>
+            {directoryTab === 'mine' ? (
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setJoinPromptOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[10px] font-bold text-[#3B6FE0] hover:bg-[#EDF3FD] transition cursor-pointer"
+                >
+                  <Link2 className="h-3 w-3" /> Join with invite link
+                </button>
+                <span className="text-[9.5px] font-semibold text-[#93A4BE]">
+                  {groups.length} group{groups.length === 1 ? '' : 's'}
+                  {totalGroupUnread > 0 ? ` · ${totalGroupUnread} unread` : ''}
+                </span>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[9.5px] font-semibold text-[#5F7291]">
+                  Search any public group by name or topic
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void fetchPublicGroups(publicQuery, false)}
+                  disabled={loadingPublic}
+                  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[9.5px] font-bold text-emerald-700 hover:bg-emerald-50 transition cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3 w-3 ${loadingPublic ? 'animate-spin' : ''}`} /> Refresh
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-            {loading && groups.length === 0 && (
+            {directoryTab === 'discover' && (
+              <div className="px-3 py-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 border-b border-[#EDF3FD]">
+                <span className="flex items-center gap-1.5">
+                  <Globe className="h-3 w-3" /> Public Groups
+                </span>
+                <span className="normal-case tracking-normal font-bold text-[9.5px] text-[#5F7291]">
+                  {loadingPublic ? 'Searching…' : `${filteredPublicGroups.length} found`}
+                </span>
+              </div>
+            )}
+
+            {directoryTab === 'mine' && loading && groups.length === 0 && (
               <div className="p-2 space-y-1.5">
                 {[1, 2, 3, 4, 5].map((i) => (
                   <div key={i} className="flex items-center gap-2.5 rounded-2xl px-2 py-2">
@@ -606,7 +702,7 @@ export default function GroupChatWorkspace({
               </div>
             )}
 
-            {!loading && error && groups.length === 0 && (
+            {directoryTab === 'mine' && !loading && error && groups.length === 0 && (
               <div className="px-4 py-8 flex flex-col items-center text-center gap-2.5">
                 <div className="h-12 w-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center">
                   <AlertTriangle className="h-5 w-5 text-rose-500" />
@@ -623,21 +719,28 @@ export default function GroupChatWorkspace({
               </div>
             )}
 
-            {!error && !loading && groups.length === 0 && (
+            {directoryTab === 'mine' && !error && !loading && groups.length === 0 && (
               <div className="px-4 py-8 flex flex-col items-center text-center gap-2.5">
                 <div className="h-14 w-14 rounded-3xl bg-gradient-to-br from-[#E9F0FC] to-[#F6F9FF] border border-[#DCE7F7] flex items-center justify-center">
                   <Users className="h-6 w-6 text-[#3B6FE0]" />
                 </div>
                 <div className="text-[12.5px] font-extrabold text-[#0F1B2D]">No group chats yet</div>
                 <p className="text-[10.5px] text-[#5F7291] leading-relaxed max-w-[230px]">
-                  Create a private group for your estate, team, family or friends, or join one with an invite link.
+                  Create a private group for your estate, team, family or friends, or discover a public group to join.
                 </p>
                 <button
                   type="button"
-                  onClick={() => setCreateOpen(true)}
-                  className="mt-1 h-9 px-4 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white text-[11px] font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  onClick={() => setDirectoryTab('discover')}
+                  className="mt-1 h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Create your first group
+                  <Globe className="h-3.5 w-3.5" /> Discover public groups
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(true)}
+                  className="h-8 px-3 rounded-xl border border-[#DCE7F7] bg-white text-[10.5px] font-bold text-[#3B6FE0] hover:bg-[#F6F9FF] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" /> Create your first group
                 </button>
                 <button
                   type="button"
@@ -649,7 +752,7 @@ export default function GroupChatWorkspace({
               </div>
             )}
 
-            {groups.length > 0 && filteredGroups.length === 0 && (
+            {directoryTab === 'mine' && groups.length > 0 && filteredGroups.length === 0 && (
               <div className="px-4 py-10 text-center">
                 <div className="text-[11.5px] font-bold text-[#0F1B2D]">No groups match “{query.trim()}”</div>
                 <p className="mt-1 text-[10px] text-[#5F7291]">Try a different name or keyword.</p>
@@ -663,7 +766,7 @@ export default function GroupChatWorkspace({
               </div>
             )}
 
-            {filteredGroups.map((g) => {
+            {directoryTab === 'mine' && filteredGroups.map((g) => {
               const active = selectedGroupId === g.id
               const muted = isMutedSummary(g)
               return (
@@ -734,53 +837,103 @@ export default function GroupChatWorkspace({
               )
             })}
 
-            {(() => {
-              const q = query.trim().toLowerCase()
-              if (!q) return null
-              const discoverable = publicGroups.filter(
-                (pg) =>
-                  !pg.isMember &&
-                  (pg.name.toLowerCase().includes(q) ||
-                    (pg.description || '').toLowerCase().includes(q))
-              )
-              if (discoverable.length === 0) return null
-              return (
-                <div className="mt-2 border-t border-[#DCE7F7] pt-2">
-                  <div className="px-3 py-1.5 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
-                    <Globe className="h-3 w-3" />
-                    Public Groups Found ({discoverable.length})
-                  </div>
-                  {discoverable.map((pg) => (
-                    <div
-                      key={pg.id}
-                      className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[#F2F6FC] hover:bg-[#F6F9FF] transition"
-                    >
-                      <GroupAvatar name={pg.name} avatarUrl={pg.avatarUrl} size="md" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1">
-                          <Globe className="h-3 w-3 text-emerald-600 shrink-0" />
-                          <span className="text-[12px] font-extrabold text-[#0F1B2D] truncate">{pg.name}</span>
-                        </div>
-                        <p className="text-[10.5px] text-[#5F7291] truncate">
-                          {pg.memberCount} member{pg.memberCount === 1 ? '' : 's'}
-                          {pg.description ? ` · ${pg.description}` : ''}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={joiningPublicId === pg.id}
-                        onClick={() => joinPublicGroup(pg.id)}
-                        className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
-                      >
-                        {joiningPublicId === pg.id ? 'Joining…' : pg.requireApproval ? 'Request' : 'Join'}
-                      </button>
+            {directoryTab === 'discover' && loadingPublic && filteredPublicGroups.length === 0 && (
+              <div className="p-2 space-y-1.5">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="flex items-center gap-2.5 rounded-2xl px-2 py-2">
+                    <div className="h-11 w-11 rounded-2xl bg-[#EDF3FD] animate-pulse shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 w-2/3 rounded bg-[#EDF3FD] animate-pulse" />
+                      <div className="h-2.5 w-5/6 rounded bg-[#EDF3FD] animate-pulse" />
                     </div>
-                  ))}
+                  </div>
+                ))}
+                <div className="flex items-center justify-center gap-2 py-3 text-[10.5px] text-[#5F7291]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" /> Searching public groups…
                 </div>
-              )
-            })()}
+              </div>
+            )}
 
-            {!loading && error && groups.length > 0 && (
+            {directoryTab === 'discover' && !loadingPublic && publicError && (
+              <div className="px-4 py-8 flex flex-col items-center text-center gap-2.5">
+                <div className="h-12 w-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center">
+                  <AlertTriangle className="h-5 w-5 text-rose-500" />
+                </div>
+                <div className="text-[12px] font-extrabold text-[#0F1B2D]">Couldn&apos;t search public groups</div>
+                <p className="text-[10.5px] text-[#5F7291] leading-relaxed max-w-[230px] break-words">{publicError}</p>
+                <button
+                  type="button"
+                  onClick={() => void fetchPublicGroups(publicQuery, false)}
+                  className="mt-1 h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Try again
+                </button>
+              </div>
+            )}
+
+            {directoryTab === 'discover' && !loadingPublic && !publicError && filteredPublicGroups.length === 0 && (
+              <div className="px-4 py-8 flex flex-col items-center text-center gap-2.5">
+                <div className="h-14 w-14 rounded-3xl bg-gradient-to-br from-emerald-50 to-[#F6F9FF] border border-emerald-100 flex items-center justify-center">
+                  <Globe className="h-6 w-6 text-emerald-600" />
+                </div>
+                <div className="text-[12px] font-extrabold text-[#0F1B2D]">
+                  {publicQuery.trim() ? `No public groups match “${publicQuery.trim()}”` : 'No public groups to discover'}
+                </div>
+                <p className="text-[10.5px] text-[#5F7291] leading-relaxed max-w-[230px]">
+                  {publicQuery.trim()
+                    ? 'Try a different name or keyword, or create a group of your own.'
+                    : 'Public groups created on Mapstar will appear here for anyone to join.'}
+                </p>
+                {publicQuery.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => setPublicQuery('')}
+                    className="h-8 px-3 rounded-xl border border-[#DCE7F7] bg-white text-[10.5px] font-bold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                  >
+                    Clear search
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(true)}
+                    className="h-8 px-3 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[10.5px] font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Create a public group
+                  </button>
+                )}
+              </div>
+            )}
+
+            {directoryTab === 'discover' &&
+              !publicError &&
+              filteredPublicGroups.map((pg) => (
+                <div
+                  key={pg.id}
+                  className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[#F2F6FC] hover:bg-[#F6F9FF] transition"
+                >
+                  <GroupAvatar name={pg.name} avatarUrl={pg.avatarUrl} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1">
+                      <Globe className="h-3 w-3 text-emerald-600 shrink-0" />
+                      <span className="text-[12px] font-extrabold text-[#0F1B2D] truncate">{pg.name}</span>
+                    </div>
+                    <p className="text-[10.5px] text-[#5F7291] truncate">
+                      {pg.memberCount} member{pg.memberCount === 1 ? '' : 's'}
+                      {pg.description ? ` · ${pg.description}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={joiningPublicId === pg.id}
+                    onClick={() => joinPublicGroup(pg.id)}
+                    className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {joiningPublicId === pg.id ? 'Joining…' : pg.requireApproval ? 'Request' : 'Join'}
+                  </button>
+                </div>
+              ))}
+
+            {directoryTab === 'mine' && !loading && error && groups.length > 0 && (
               <div className="mx-3 my-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[9.5px] font-semibold text-amber-800 flex items-center justify-between gap-2">
                 <span className="break-words">Refresh failed — showing saved list.</span>
                 <button
@@ -882,11 +1035,12 @@ export default function GroupChatWorkspace({
                   </span>
                 </div>
                 <div className="text-[15px] font-extrabold tracking-tight text-[#0F1B2D]">
-                  Your private group chats
+                  Your group chats
                 </div>
                 <p className="text-[11.5px] text-[#5F7291] leading-relaxed">
-                  Select a group to open the conversation, or start a new one. Chat in real time, share photos and
-                  documents, send voice notes, vote in polls, plan events and start group voice or video calls.
+                  Select a group to open the conversation, discover a public group to join, or start a new one. Chat in
+                  real time, share photos and documents, send voice notes, vote in polls, plan events and start group
+                  voice or video calls.
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                   <button
@@ -895,6 +1049,13 @@ export default function GroupChatWorkspace({
                     className="h-10 px-4 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] hover:brightness-105 text-white text-[11.5px] font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
                   >
                     <Plus className="h-4 w-4" /> Create a group
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDirectoryTab('discover')}
+                    className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11.5px] font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  >
+                    <Globe className="h-3.5 w-3.5" /> Discover public groups
                   </button>
                   <button
                     type="button"

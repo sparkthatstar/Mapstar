@@ -1162,7 +1162,7 @@ export default function CustomerServiceView({
               {/* Chat Thread Container */}
               <div className="bg-white border border-[#DCE7F7] rounded-2xl shadow-xs flex flex-col h-[460px] overflow-hidden">
                 {/* Messages Body */}
-                <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#F6F9FF]/40">
+                <div className="flex-1 p-4 overflow-y-auto bg-[#F6F9FF]/40">
                   {loadingAgentChat && agentChatMessages.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-xs text-[#5F7291]">
                       <Loader2 className="h-5 w-5 animate-spin mr-2 text-[#3B6FE0]" />
@@ -1196,25 +1196,22 @@ export default function CustomerServiceView({
                       return (
                         <div
                           key={msg.id}
-                          className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                          className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} ${
+                            index === 0 ? '' : isContinuation ? 'mt-0.5' : 'mt-3'
+                          }`}
                         >
-                          <div className="flex items-center gap-1.5 mb-1 px-1">
-                            {!isContinuation && (
-                              <>
-                                <span className="text-[10px] font-bold text-[#5F7291]">
-                                  {isMe ? 'You' : msg.senderName}
-                                </span>
-                                {isAdminMsg && (
-                                  <Badge className="bg-[#3B6FE0] text-amber-100 text-[9px] px-1 py-0 font-bold">
-                                    Mapstar Admin
-                                  </Badge>
-                                )}
-                              </>
-                            )}
-                            <span className="text-[9px] text-[#93A7C4]">
-                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </div>
+                          {!isContinuation && (
+                            <div className="flex items-center gap-1.5 mb-1 px-1">
+                              <span className="text-[10px] font-bold text-[#5F7291]">
+                                {isMe ? 'You' : msg.senderName}
+                              </span>
+                              {isAdminMsg && (
+                                <Badge className="bg-[#3B6FE0] text-amber-100 text-[9px] px-1 py-0 font-bold">
+                                  Mapstar Admin
+                                </Badge>
+                              )}
+                            </div>
+                          )}
                           <div
                             className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs shadow-2xs leading-relaxed ${
                               isMe
@@ -1223,6 +1220,13 @@ export default function CustomerServiceView({
                             }`}
                           >
                             <p className="whitespace-pre-wrap">{msg.content}</p>
+                            <div
+                              className={`mt-0.5 text-[8px] leading-none text-right ${
+                                isMe ? 'text-white/65' : 'text-[#93A7C4]'
+                              }`}
+                            >
+                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </div>
                           </div>
                         </div>
                       )

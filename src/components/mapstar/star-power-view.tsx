@@ -2843,7 +2843,7 @@ export default function StarPowerView({
                       )}
 
                       {/* Message Thread Body */}
-                      <div className="flex-1 p-4 overflow-y-auto space-y-2.5 bg-[#080F1C]/40">
+                      <div className="flex-1 p-4 overflow-y-auto bg-[#080F1C]/40">
                         {agentChatMessages.map((msg: any, index: number) => {
                           const isAdminSender = msg.senderRole === 'ADMIN'
                           const senderKey =
@@ -2862,18 +2862,17 @@ export default function StarPowerView({
                           return (
                             <div
                               key={msg.id}
-                              className={`flex flex-col ${isAdminSender ? 'items-end' : 'items-start'}`}
+                              className={`flex flex-col ${isAdminSender ? 'items-end' : 'items-start'} ${
+                                index === 0 ? '' : isContinuation ? 'mt-0.5' : 'mt-3'
+                              }`}
                             >
-                              <div className="flex items-center gap-1.5 mb-0.5 px-1">
-                                {!isContinuation && (
+                              {!isContinuation && (
+                                <div className="flex items-center gap-1.5 mb-0.5 px-1">
                                   <span className="text-[10px] font-bold text-slate-400">
                                     {isAdminSender ? 'Admin' : msg.senderName}
                                   </span>
-                                )}
-                                <span className="text-[9px] text-slate-600">
-                                  {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </span>
-                              </div>
+                                </div>
+                              )}
                               <div
                                 className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
                                   isAdminSender
@@ -2882,6 +2881,13 @@ export default function StarPowerView({
                                 }`}
                               >
                                 <p className="whitespace-pre-wrap">{msg.content}</p>
+                                <div
+                                  className={`mt-0.5 text-[8px] leading-none text-right ${
+                                    isAdminSender ? 'text-white/65' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </div>
                               </div>
                             </div>
                           )
