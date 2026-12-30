@@ -11,7 +11,6 @@ import {
   VideoOff,
   Camera,
   Minimize2,
-  Maximize2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ringbackPlayer, incomingRingPlayer, primeAudioContext } from '@/lib/notifications'
@@ -49,6 +48,43 @@ function serializeCandidate(cand: RTCIceCandidateInit | RTCIceCandidate | null |
     sdpMLineIndex: cand.sdpMLineIndex,
     usernameFragment: cand.usernameFragment,
   }
+}
+
+// Material-style icons used in the minimized WhatsApp-like call bar.
+function MaterialPhoneIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z" />
+    </svg>
+  )
+}
+
+function MaterialVideocamIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z" />
+    </svg>
+  )
+}
+
+function MaterialMicIcon({ muted, className = '' }: { muted: boolean; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      {muted ? (
+        <path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z" />
+      ) : (
+        <path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z" />
+      )}
+    </svg>
+  )
+}
+
+function MaterialCallEndIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.1-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z" />
+    </svg>
+  )
 }
 
 interface CallOverlayProps {
@@ -241,6 +277,17 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
   const [isMinimized, setIsMinimized] = useState(false)
   const [outgoingRinging, setOutgoingRinging] = useState(false)
   const turnUsageRef = useRef({ sent: 0, received: 0 })
+
+  // The minimized call banner owns the top safe-area inset, so stop the app
+  // header from adding it a second time while the banner is visible.
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const active = callState !== 'IDLE' && isMinimized
+    document.body.classList.toggle('mapstar-call-banner-active', active)
+    return () => {
+      document.body.classList.remove('mapstar-call-banner-active')
+    }
+  }, [callState, isMinimized])
 
   const cleanupCall = useCallback(() => {
     ringbackPlayer.stop()
@@ -1751,6 +1798,16 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
     return `${m}:${s}`
   }
 
+  // WhatsApp-style duration for the compact bar: 0:05, 1:02:03.
+  const formatCompactDuration = (secs: number) => {
+    const h = Math.floor(secs / 3600)
+    const m = Math.floor((secs % 3600) / 60)
+    const s = Math.floor(secs % 60)
+      .toString()
+      .padStart(2, '0')
+    return h > 0 ? `${h}:${m.toString().padStart(2, '0')}:${s}` : `${m}:${s}`
+  }
+
   return (
     <>
       {/* Keep this element mounted across every call state. Recreating it when
@@ -2020,75 +2077,90 @@ export default function CallOverlay({ user, activeCallTarget, onCallClosed }: Ca
       </div>
       )}
       {callState !== 'IDLE' && isMinimized && (
-        <div className="fixed inset-x-0 bottom-24 z-50 px-4 pointer-events-none">
-          <div className="pointer-events-auto max-w-md mx-auto rounded-3xl bg-[#111B21]/95 backdrop-blur-md border border-white/15 px-4 py-3 shadow-2xl text-white flex items-center gap-3">
+        <div
+          data-mapstar-call-banner
+          className="relative z-30 order-first w-full shrink-0 select-none bg-[#13181C] text-white [padding-top:env(safe-area-inset-top)]"
+        >
+          <div className="flex h-[60px] w-full items-center justify-between gap-1 px-[15px]">
+            {callState === 'INCOMING_RINGING' ? (
+              <button
+                type="button"
+                onClick={handleRejectCall}
+                title="Decline Call"
+                aria-label="Decline Call"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F30037] text-white transition hover:bg-[#ff1c4f] active:scale-95"
+              >
+                <MaterialCallEndIcon className="h-[22px] w-[22px]" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={toggleMic}
+                disabled={callState !== 'CONNECTED'}
+                title={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+                aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+                aria-pressed={micMuted}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#252C30] text-white transition hover:bg-[#30383D] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <MaterialMicIcon muted={micMuted} className="h-5 w-5" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsMinimized(false)}
-              title="Expand call"
-              className="flex items-center gap-3 min-w-0 flex-1 text-left"
+              title="Return to call"
+              aria-label="Return to call"
+              className="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[#7CE895] transition active:opacity-80"
             >
-              <span className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-br from-[#3B6FE0] to-[#1E3355] flex items-center justify-center border border-white/15">
-                {isVideoCall ? (
-                  <Video className="h-5 w-5 text-white" />
-                ) : (
-                  <Phone className="h-5 w-5 text-white" />
-                )}
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-bold">{peerName}</span>
-                <span className="block text-[11px] text-slate-300">
-                  {callState === 'INCOMING_RINGING' && 'Incoming call…'}
-                  {callState === 'OUTGOING_CALLING' && (outgoingRinging ? 'Ringing…' : 'Calling…')}
-                  {callState === 'CONNECTING' && 'Connecting…'}
-                  {callState === 'CONNECTED' && formatDuration(duration)}
-                  {callState === 'BUSY' && 'User is busy'}
-                  {callState === 'REJECTED' && 'Call declined'}
-                  {callState === 'ENDED' && 'Call ended'}
-                </span>
+              {isVideoCall ? (
+                <MaterialVideocamIcon className="h-4 w-4 shrink-0" />
+              ) : (
+                <MaterialPhoneIcon className="h-4 w-4 shrink-0" />
+              )}
+              <span className="truncate text-[15px] font-medium leading-none tracking-[0.01em]">
+                {peerName || 'Mapstar Call'} -{' '}
+                {callState === 'INCOMING_RINGING'
+                  ? 'Incoming call…'
+                  : callState === 'OUTGOING_CALLING'
+                    ? outgoingRinging
+                      ? 'Ringing…'
+                      : 'Calling…'
+                    : callState === 'CONNECTING'
+                      ? 'Connecting…'
+                      : callState === 'CONNECTED'
+                        ? formatCompactDuration(duration)
+                        : callState === 'BUSY'
+                          ? 'Busy'
+                          : callState === 'REJECTED'
+                            ? 'Declined'
+                            : callState === 'ENDED'
+                              ? 'Call ended'
+                              : ''}
               </span>
             </button>
+
             {callState === 'INCOMING_RINGING' ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleAcceptCall()}
-                  title="Accept Call"
-                  aria-label="Accept Call"
-                  className="h-11 w-11 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
-                >
-                  <Phone className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRejectCall}
-                  title="Decline Call"
-                  aria-label="Decline Call"
-                  className="h-11 w-11 shrink-0 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
-                >
-                  <PhoneOff className="h-5 w-5" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => handleAcceptCall()}
+                title="Accept Call"
+                aria-label="Accept Call"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1FA855] text-white transition hover:bg-[#25D366] active:scale-95"
+              >
+                <MaterialPhoneIcon className="h-5 w-5" />
+              </button>
             ) : (
               <button
                 type="button"
                 onClick={() => handleEndCall(true)}
                 title="End Call"
                 aria-label="End Call"
-                className="h-11 w-11 shrink-0 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg active:scale-95 transition"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F30037] text-white transition hover:bg-[#ff1c4f] active:scale-95"
               >
-                <PhoneOff className="h-5 w-5" />
+                <MaterialCallEndIcon className="h-[22px] w-[22px]" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setIsMinimized(false)}
-              title="Expand call"
-              aria-label="Expand call"
-              className="h-9 w-9 shrink-0 rounded-full bg-white/10 border border-white/15 text-white flex items-center justify-center active:scale-95 transition"
-            >
-              <Maximize2 className="h-4 w-4" />
-            </button>
           </div>
         </div>
       )}

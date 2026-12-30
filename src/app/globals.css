@@ -156,6 +156,11 @@
   }
 }
 
+/* Minimized call banner owns the top safe-area inset; keep the app header flush below it. */
+body.mapstar-call-banner-active .mapstar-app-header {
+  padding-top: 0 !important;
+}
+
 /* Ambient white / blue / gold canvas */
 .mapstar-ambient {
   background-color: #F7FAFF;
