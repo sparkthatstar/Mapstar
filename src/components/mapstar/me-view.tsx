@@ -710,6 +710,12 @@ export default function MeView({
       user.role === 'AGENT' ||
       user.role === 'LANDLORD' ||
       user.agentApprovalStatus === 'APPROVED')
+
+  // Anyone able to list anything gets the floating My Listings button:
+  // the server allows any active account to list marketplace items (cars
+  // additionally need selling privileges; houses need approval/admin,
+  // enforced server-side at publish time).
+  const canAccessMyListings = !user.status || user.status === 'ACTIVE'
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
   const kycInProgress = Boolean(
     kycStatus?.status &&
@@ -1635,7 +1641,7 @@ export default function MeView({
       </Dialog>
 
       {/* Floating My Listings shortcut (bottom-right) + sheet */}
-      {canPostListings && !myListingsSheetOpen && (
+      {canAccessMyListings && !myListingsSheetOpen && (
         <button
           type="button"
           onClick={() => setMyListingsSheetOpen(true)}
@@ -1654,7 +1660,7 @@ export default function MeView({
         </button>
       )}
 
-      {canPostListings && myListingsSheetOpen && (
+      {canAccessMyListings && myListingsSheetOpen && (
         <div className="fixed inset-0 z-50">
           <button
             type="button"
