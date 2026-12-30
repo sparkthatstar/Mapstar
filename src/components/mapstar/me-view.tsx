@@ -145,6 +145,7 @@ export default function MeView({
   const [myAppeals, setMyAppeals] = useState<AppealRecord[]>([])
   const [loadingAppeals, setLoadingAppeals] = useState(false)
   const [myListings, setMyListings] = useState<any[]>([])
+  const [myListingsSheetOpen, setMyListingsSheetOpen] = useState(false)
   const [myDeals, setMyDeals] = useState<any[]>([])
   const [receiptDeal, setReceiptDeal] = useState<any | null>(null)
   const [startingPaymentDealId, setStartingPaymentDealId] = useState<string | null>(null)
@@ -718,6 +719,96 @@ export default function MeView({
   const isAgentOrAdmin =
     user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED' || user.role === 'AGENT'
 
+  function renderMyListingItem(item: any) {
+    return (
+      <div
+        key={item.id}
+        className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200/80 dark:border-slate-800 space-y-2.5"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setMyListingsSheetOpen(false)
+            onOpenListingDetail?.(item.id)
+          }}
+          title="View listing"
+          className="block w-full text-left cursor-pointer"
+        >
+          <div className="flex items-start gap-1.5">
+            {item.category === 'CARS' ? (
+              <Car className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+            ) : (
+              <Building className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0 mt-0.5" />
+            )}
+            <p className="text-[13px] leading-snug font-semibold text-slate-900 dark:text-white break-words">
+              {item.title}
+            </p>
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 break-words">
+            {item.city}{item.state ? `, ${item.state}` : ''} · ₦{Number(item.price || item.annualRent || 0).toLocaleString()}
+          </p>
+          {item.lastRenewedAt && (
+            <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-0.5 break-words">
+              Last renewed: {new Date(item.lastRenewedAt).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            </p>
+          )}
+        </button>
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 dark:border-slate-800 pt-2.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={renewingId === item.id || renewingAll}
+            onClick={() => handleRenewListing(item.id)}
+            title="Confirm availability and improve visibility"
+            className="h-8 px-2.5 text-[11px] text-[#2A54BF] border-[#DCE7F7] hover:bg-[#EAF0FE] dark:text-[#7FA8FF] dark:border-[#223250] rounded-xl cursor-pointer"
+          >
+            {renewingId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Renew'}
+          </Button>
+          {item.featured ? (
+            <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px]">
+              ★ Premium
+            </Badge>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={redeemingId === item.id || starCredits < starCreditsCost}
+              onClick={() => handleRedeemPremium(item.id)}
+              title={`Redeem ${starCreditsCost} Star Credits for Premium Listing`}
+              className="h-8 px-2.5 text-[11px] text-amber-700 border-amber-300 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-800/60 rounded-xl cursor-pointer"
+            >
+              {redeemingId === item.id ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <>
+                  <Sparkles className="h-3 w-3 mr-1" /> Boost ({starCreditsCost} pts)
+                </>
+              )}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={delistingId === item.id}
+            onClick={() => handleDelist(item.id)}
+            className="h-8 px-2.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-xl shrink-0"
+          >
+            {delistingId === item.id ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <>
+                <Trash2 className="h-3.5 w-3.5 mr-1" /> Delist
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#F8FAFC] dark:bg-[#080F1C]">
       <div className="max-w-2xl mx-auto space-y-6">
@@ -1191,90 +1282,7 @@ export default function MeView({
             </p>
           ) : (
             <div className="space-y-2">
-              {myListings.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200/80 dark:border-slate-800 space-y-2.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onOpenListingDetail?.(item.id)}
-                    title="View listing"
-                    className="block w-full text-left cursor-pointer"
-                  >
-                    <div className="flex items-start gap-1.5">
-                      {item.category === 'CARS' ? (
-                        <Car className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <Building className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0 mt-0.5" />
-                      )}
-                      <p className="text-[13px] leading-snug font-semibold text-slate-900 dark:text-white break-words">
-                        {item.title}
-                      </p>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 break-words">
-                      {item.city}{item.state ? `, ${item.state}` : ''} · ₦{Number(item.price || item.annualRent || 0).toLocaleString()}
-                    </p>
-                    {item.lastRenewedAt && (
-                      <p className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-0.5 break-words">
-                        Last renewed: {new Date(item.lastRenewedAt).toLocaleString('en-NG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    )}
-                  </button>
-                  <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 dark:border-slate-800 pt-2.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={renewingId === item.id || renewingAll}
-                      onClick={() => handleRenewListing(item.id)}
-                      title="Confirm availability and improve visibility"
-                      className="h-8 px-2.5 text-[11px] text-[#2A54BF] border-[#DCE7F7] hover:bg-[#EAF0FE] dark:text-[#7FA8FF] dark:border-[#223250] rounded-xl cursor-pointer"
-                    >
-                      {renewingId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Renew'}
-                    </Button>
-                    {item.featured ? (
-                      <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px]">
-                        ★ Premium
-                      </Badge>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={redeemingId === item.id || starCredits < starCreditsCost}
-                        onClick={() => handleRedeemPremium(item.id)}
-                        title={`Redeem ${starCreditsCost} Star Credits for Premium Listing`}
-                        className="h-8 px-2.5 text-[11px] text-amber-700 border-amber-300 hover:bg-amber-50 dark:text-amber-300 dark:border-amber-800/60 rounded-xl cursor-pointer"
-                      >
-                        {redeemingId === item.id ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <>
-                            <Sparkles className="h-3 w-3 mr-1" /> Boost ({starCreditsCost} pts)
-                          </>
-                        )}
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={delistingId === item.id}
-                      onClick={() => handleDelist(item.id)}
-                      className="h-8 px-2.5 text-[11px] text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-xl shrink-0"
-                    >
-                      {delistingId === item.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <>
-                          <Trash2 className="h-3.5 w-3.5 mr-1" /> Delist
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              ))}
+              {myListings.map((item) => renderMyListingItem(item))}
             </div>
           )}
         </div>
@@ -1662,6 +1670,86 @@ export default function MeView({
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Floating My Listings shortcut (bottom-right) + sheet */}
+      {canPostListings && !myListingsSheetOpen && (
+        <button
+          type="button"
+          onClick={() => setMyListingsSheetOpen(true)}
+          aria-label="Open my listings"
+          title="My Listings"
+          className="fixed right-4 z-40 h-14 w-14 rounded-full bg-[#0F1E3D] dark:bg-[#16233A] text-white shadow-[0_10px_28px_-8px_rgba(15,30,61,0.55)] ring-2 ring-[#D4AF37]/70 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 5.25rem)' }}
+        >
+          <Building className="h-6 w-6" />
+          {myListings.length > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#D4AF37] text-[#0F1E3D] text-[10px] font-black flex items-center justify-center">
+              {myListings.length}
+            </span>
+          )}
+        </button>
+      )}
+
+      {canPostListings && myListingsSheetOpen && (
+        <div className="fixed inset-0 z-50">
+          <button
+            type="button"
+            aria-label="Close my listings"
+            onClick={() => setMyListingsSheetOpen(false)}
+            className="absolute inset-0 bg-black/50 cursor-pointer"
+          />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] flex flex-col bg-[#F8FAFC] dark:bg-[#0B1322] rounded-t-3xl border-t border-[#DCE7F7] dark:border-[#223250] shadow-2xl animate-in slide-in-from-bottom duration-300">
+            <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-4 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Building className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+                  My Listings ({myListings.length})
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Tap a listing to view it
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {myListings.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={renewingAll}
+                    onClick={() => handleRenewListing()}
+                    className="h-8 px-3 text-[11px] font-bold border-[#3B6FE0]/40 text-[#2A54BF] hover:bg-[#EAF0FE] dark:text-[#7FA8FF] dark:border-[#223250] dark:hover:bg-[#16233A] rounded-xl cursor-pointer"
+                  >
+                    {renewingAll ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                    ) : null}
+                    Renew All
+                  </Button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Close"
+                  onClick={() => setMyListingsSheetOpen(false)}
+                  className="h-8 w-8 rounded-full bg-slate-100 dark:bg-[#16233A] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            <div
+              className="flex-1 overflow-y-auto p-4 space-y-2"
+              style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
+            >
+              {myListings.length === 0 ? (
+                <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-8">
+                  You have no active listings yet.
+                </p>
+              ) : (
+                myListings.map((item) => renderMyListingItem(item))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
