@@ -1251,43 +1251,6 @@ export default function MeView({
         </div>
 
 
-        {/* My Listings (listing-privileged users only) */}
-        {canPostListings && (
-        <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Building className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
-              My Listings ({myListings.length})
-            </h3>
-            {myListings.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={renewingAll}
-                onClick={() => handleRenewListing()}
-                className="h-8 px-3 text-[11px] font-bold border-[#3B6FE0]/40 text-[#2A54BF] hover:bg-[#EAF0FE] dark:border-[#2E5CCB]/60 dark:text-[#7FA8FF] dark:hover:bg-[#16233A] rounded-xl cursor-pointer"
-              >
-                {renewingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
-                Renew All
-              </Button>
-            )}
-          </div>
-          <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
-            Renewing listings confirms they are still available and helps improve listing visibility.
-          </p>
-          {myListings.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              You have no active listings yet.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {myListings.map((item) => renderMyListingItem(item))}
-            </div>
-          )}
-        </div>
-        )}
-
         {/* My Deals & Verified Reviews */}
         <div className="bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
@@ -1678,12 +1641,13 @@ export default function MeView({
           onClick={() => setMyListingsSheetOpen(true)}
           aria-label="Open my listings"
           title="My Listings"
-          className="fixed right-4 z-40 h-14 w-14 rounded-full bg-[#0F1E3D] dark:bg-[#16233A] text-white shadow-[0_10px_28px_-8px_rgba(15,30,61,0.55)] ring-2 ring-[#D4AF37]/70 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
-          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 5.25rem)' }}
+          className="fixed right-4 z-[60] h-12 pl-4 pr-5 rounded-full bg-[#0F1E3D] dark:bg-[#16233A] text-white shadow-[0_10px_28px_-8px_rgba(15,30,61,0.55)] ring-2 ring-[#D4AF37]/70 flex items-center gap-2 cursor-pointer active:scale-95 transition-transform"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 6rem)' }}
         >
-          <Building className="h-6 w-6" />
+          <Building className="h-5 w-5 shrink-0" />
+          <span className="text-xs font-black whitespace-nowrap">My Listings</span>
           {myListings.length > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#D4AF37] text-[#0F1E3D] text-[10px] font-black flex items-center justify-center">
+            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#D4AF37] text-[#0F1E3D] text-[10px] font-black flex items-center justify-center">
               {myListings.length}
             </span>
           )}
