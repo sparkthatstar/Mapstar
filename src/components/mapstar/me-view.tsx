@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { GLOBAL_REFRESH_EVENT } from '@/components/mapstar/invisible-auto-refresh'
 import { createPortal } from 'react-dom'
 import {
   User,
@@ -315,9 +316,20 @@ export default function MeView({
       if (document.visibilityState === 'visible') refresh()
     }
     const onChanged = () => fetchMyListings()
+    let globalInFlight = false
+    const onGlobalRefresh = async () => {
+      if (document.visibilityState !== 'visible' || globalInFlight) return
+      globalInFlight = true
+      try {
+        await Promise.allSettled([fetchMyListings(), fetchMyDeals()])
+      } finally {
+        globalInFlight = false
+      }
+    }
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('mapstar:listings-changed', onChanged)
+    window.addEventListener(GLOBAL_REFRESH_EVENT, onGlobalRefresh)
     const t = setInterval(() => {
       if (document.visibilityState === 'visible') refresh()
     }, 30000)
@@ -325,9 +337,10 @@ export default function MeView({
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('mapstar:listings-changed', onChanged)
+      window.removeEventListener(GLOBAL_REFRESH_EVENT, onGlobalRefresh)
       clearInterval(t)
     }
-  }, [user?.id, fetchMyListings])
+  }, [user?.id, fetchMyListings, fetchMyDeals])
 
   // Keep the local user object in sync once Didit confirms the identity.
   useEffect(() => {

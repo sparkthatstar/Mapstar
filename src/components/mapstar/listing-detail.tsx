@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useCallback } from 'react'
+import { useBackNavigation } from '@/hooks/use-back-navigation'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -53,6 +54,9 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
   const touchStartXRef = useRef<number | null>(null)
   const [bidAmount, setBidAmount] = useState('')
   const [placingBid, setPlacingBid] = useState(false)
+
+  const closeFullscreenMedia = useCallback(() => setFullscreenMedia(false), [])
+  useBackNavigation(Boolean(open && fullscreenMedia && listing), closeFullscreenMedia)
 
   if (!listing) return null
 

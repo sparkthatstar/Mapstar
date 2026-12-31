@@ -56,6 +56,8 @@ import type { PendingDirectMessage } from '@/components/mapstar/chat-view'
 import type { CallTarget } from '@/components/mapstar/call-overlay'
 import { initNativeCalling, isNativePlatform, clearNativeDeviceToken } from '@/lib/native-calls'
 import { subscribeUserToPush } from '@/lib/notifications'
+import { GLOBAL_REFRESH_EVENT } from '@/components/mapstar/invisible-auto-refresh'
+import { useBackNavigation } from '@/hooks/use-back-navigation'
 import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
@@ -198,6 +200,7 @@ export default function Home() {
     }
     window.addEventListener('mapstar:unread-changed', onUnreadChanged)
     window.addEventListener('mapstar:unread-refresh', onUnreadRefresh)
+    window.addEventListener(GLOBAL_REFRESH_EVENT, onUnreadRefresh)
     loadUnread()
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') loadUnread()
@@ -207,6 +210,7 @@ export default function Home() {
       clearInterval(timer)
       window.removeEventListener('mapstar:unread-changed', onUnreadChanged)
       window.removeEventListener('mapstar:unread-refresh', onUnreadRefresh)
+      window.removeEventListener(GLOBAL_REFRESH_EVENT, onUnreadRefresh)
     }
   }, [user?.id])
 
@@ -498,6 +502,23 @@ export default function Home() {
     } catch {}
   }
 
+  // Phone/browser back button support for every modal, sheet, and view layer
+  const closeDetail = useCallback(() => setDetailOpen(false), [])
+  const closeFilter = useCallback(() => setFilterOpen(false), [])
+  const closeSavedSheet = useCallback(() => setSavedSheetOpen(false), [])
+  const closeListProperty = useCallback(() => setListPropertyOpen(false), [])
+  const closeAuth = useCallback(() => setAuthOpen(false), [])
+  const closeSellerProfile = useCallback(() => setSellerProfileOpen(false), [])
+  const exitMapView = useCallback(() => setView('list'), [])
+
+  useBackNavigation(detailOpen, closeDetail)
+  useBackNavigation(filterOpen, closeFilter)
+  useBackNavigation(savedSheetOpen, closeSavedSheet)
+  useBackNavigation(listPropertyOpen, closeListProperty)
+  useBackNavigation(authOpen, closeAuth)
+  useBackNavigation(sellerProfileOpen, closeSellerProfile)
+  useBackNavigation(view === 'map', exitMapView)
+
   // Mount the heavy map bundle only after the user actually opens Map view.
   // List-only visitors never download Mapbox.
   useEffect(() => {
@@ -574,6 +595,114 @@ export default function Home() {
       })
       .catch(() => {})
   }, [])
+
+  // Subscribe to the 1s invisible global refresh button so listings, auth/user,
+  // and fees stay responsive to database changes without UI flicker.
+  const lastListingsDigestRef = useRef<string>('')
+  const lastUserDigestRef = useRef<string>('')
+  const lastFeesDigestRef = useRef<string>('')
+  const globalRefreshInFlightRef = useRef<{ listings: boolean; auth: boolean; fees: boolean }>({
+    listings: false,
+    auth: false,
+    fees: false,
+  })
+
+  useEffect(() => {
+    let cancelled = false
+
+    const refreshListings = async () => {
+      if (globalRefreshInFlightRef.current.listings) return
+      globalRefreshInFlightRef.current.listings = true
+      try {
+        const res = await fetch('/api/listings', { cache: 'no-store' })
+        if (!res.ok || cancelled) return
+        const d = await res.json()
+        if (!d.listings || !Array.isArray(d.listings) || cancelled) return
+        const digest = JSON.stringify(d.listings)
+        if (digest !== lastListingsDigestRef.current) {
+          lastListingsDigestRef.current = digest
+          setListingsData(d.listings)
+          setListingsLoadSucceeded(true)
+          const liveIds = new Set<string>((d.listings as MockListing[]).map((l) => l.id))
+          setSavedStored((prev) => {
+            const next = prev.filter((s) => liveIds.has(s.id))
+            if (next.length === prev.length) return prev
+            persistStoredSaved(next, user?.id ?? null)
+            return next
+          })
+        }
+      } catch {
+      } finally {
+        globalRefreshInFlightRef.current.listings = false
+      }
+    }
+
+    const refreshAuth = async () => {
+      if (globalRefreshInFlightRef.current.auth) return
+      globalRefreshInFlightRef.current.auth = true
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' })
+        if (!res.ok || cancelled) return
+        const d = await res.json()
+        if (cancelled) return
+        const digest = JSON.stringify(d.user ?? null)
+        if (digest !== lastUserDigestRef.current) {
+          lastUserDigestRef.current = digest
+          if (d.user) {
+            setUser(d.user)
+            try {
+              localStorage.setItem('mapstar_user', JSON.stringify(d.user))
+            } catch {}
+          } else {
+            try {
+              localStorage.removeItem('mapstar_user')
+            } catch {}
+            setUser(null)
+          }
+        }
+      } catch {
+      } finally {
+        globalRefreshInFlightRef.current.auth = false
+      }
+    }
+
+    const refreshFees = async () => {
+      if (globalRefreshInFlightRef.current.fees) return
+      globalRefreshInFlightRef.current.fees = true
+      try {
+        const res = await fetch('/api/fees', { cache: 'no-store' })
+        if (!res.ok || cancelled) return
+        const d = await res.json()
+        if (cancelled) return
+        const nextFees = {
+          ...d.config,
+          providerFeeRates: d.providerFeeRates,
+          mapstarFeeRates: d.mapstarFeeRates,
+        }
+        const digest = JSON.stringify(nextFees)
+        if (digest !== lastFeesDigestRef.current) {
+          lastFeesDigestRef.current = digest
+          setFees(nextFees)
+        }
+      } catch {
+      } finally {
+        globalRefreshInFlightRef.current.fees = false
+      }
+    }
+
+    const onGlobalRefresh = () => {
+      if (document.visibilityState !== 'visible') return
+      void refreshListings()
+      void refreshAuth()
+      void refreshFees()
+    }
+
+    window.addEventListener(GLOBAL_REFRESH_EVENT, onGlobalRefresh)
+    return () => {
+      cancelled = true
+      window.removeEventListener(GLOBAL_REFRESH_EVENT, onGlobalRefresh)
+    }
+  }, [user?.id])
 
   // Native (Capacitor) calling bridges: push registration + incoming-call events.
   useEffect(() => {
