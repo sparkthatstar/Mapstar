@@ -46,9 +46,11 @@ import {
   Copy,
   Link2,
   Handshake,
+  Mic,
 } from 'lucide-react'
 import { RichMessageText, extractMessageLinks, normalizeLink } from '@/components/mapstar/rich-message-text'
 import { copyText } from '@/components/mapstar/group-chat-ui'
+import VoiceNotePlayer from '@/components/mapstar/voice-note-player'
 import CallOverlay, { CallTarget } from '@/components/mapstar/call-overlay'
 import { groupRealtimeTopic, subscribeRealtimePokes, userRealtimeTopic } from '@/lib/group-realtime-client'
 import { requestCallMediaPermission } from '@/lib/native-calls'
@@ -2201,6 +2203,180 @@ export default function ChatView({
     }
   }
 
+  // Voice note recording for World Chat & DMs
+  const [voiceRecording, setVoiceRecording] = useState<{ seconds: number } | null>(null)
+  const [uploadingVoiceNote, setUploadingVoiceNote] = useState(false)
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null)
+  const voiceStreamRef = useRef<MediaStream | null>(null)
+  const voiceChunksRef = useRef<Blob[]>([])
+  const voiceMimeRef = useRef<string>('audio/webm')
+  const voiceStartRef = useRef<number>(0)
+  const voiceCancelledRef = useRef<boolean>(false)
+
+  const stopVoiceTracks = useCallback(() => {
+    if (voiceStreamRef.current) {
+      voiceStreamRef.current.getTracks().forEach((t) => {
+        try {
+          t.stop()
+        } catch {}
+      })
+      voiceStreamRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!voiceRecording) return
+    const timer = setInterval(() => {
+      setVoiceRecording((r) => (r ? { seconds: r.seconds + 1 } : null))
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [Boolean(voiceRecording)])
+
+  useEffect(() => {
+    return () => {
+      stopVoiceTracks()
+    }
+  }, [stopVoiceTracks])
+
+  const sendVoiceNoteFile = async (file: File, durationSec: number) => {
+    if (!user || !currentChannelId) return
+    setUploadingVoiceNote(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      fd.append('type', 'audio')
+      const upRes = await fetch('/api/storage/upload', { method: 'POST', body: fd })
+      const upData = await upRes.json().catch(() => ({}))
+      if (!upRes.ok || !upData?.url) {
+        throw new Error(upData?.error || 'Could not upload voice note')
+      }
+
+      const formattedContent = `[VOICE_NOTE:${JSON.stringify({
+        url: upData.url,
+        durationSec: Math.max(1, Math.round(durationSec)),
+      })}]`
+
+      const optimisticMsg: ChatMessage = {
+        id: `temp-vn-${Date.now()}`,
+        channelId: currentChannelId,
+        senderId: user.id,
+        senderName: user.fullName || user.email.split('@')[0],
+        senderRole: (user.role as any) || 'MEMBER',
+        content: formattedContent,
+        createdAt: new Date().toISOString(),
+      }
+      isAtBottomRef.current = true
+      pendingMessagesRef.current.set(optimisticMsg.id, optimisticMsg)
+      if (currentChannelIdRef.current === optimisticMsg.channelId) {
+        setMessages((prev) => [...prev, optimisticMsg])
+      }
+      setTimeout(() => scrollToBottom('auto'), 10)
+
+      const replyingPayload = replyingToMessage
+      setReplyingToMessage(null)
+
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channelId: currentChannelId,
+          content: formattedContent,
+          replyTo: replyingPayload,
+        }),
+      })
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || 'Failed to send voice note')
+      }
+      const data = await res.json()
+      if (data.message) {
+        pendingMessagesRef.current.delete(optimisticMsg.id)
+        pendingMessagesRef.current.set(data.message.id, data.message)
+        setMessages((prev) => prev.map((m) => (m.id === optimisticMsg.id ? data.message : m)))
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not send voice note')
+    } finally {
+      setUploadingVoiceNote(false)
+    }
+  }
+
+  const startVoiceRecording = async () => {
+    if (voiceRecording || uploadingVoiceNote) return
+    if (!user) {
+      onOpenAuth('login')
+      return
+    }
+    if (user.status === 'BANNED' || user.status === 'SUSPENDED') {
+      toast.error('Your account cannot send messages right now.')
+      return
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      toast.error('Voice recording is not supported in this browser.')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      voiceStreamRef.current = stream
+      const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
+      const mime = candidates.find((t) => {
+        try {
+          return MediaRecorder.isTypeSupported(t)
+        } catch {
+          return false
+        }
+      }) || ''
+      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream)
+      voiceMimeRef.current = mime || recorder.mimeType || 'audio/webm'
+      voiceChunksRef.current = []
+      voiceCancelledRef.current = false
+      voiceStartRef.current = Date.now()
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) voiceChunksRef.current.push(e.data)
+      }
+      recorder.onstop = () => {
+        const wasCancelled = voiceCancelledRef.current
+        const chunks = voiceChunksRef.current
+        const duration = Math.max(1, (Date.now() - voiceStartRef.current) / 1000)
+        const blobType = voiceMimeRef.current || 'audio/webm'
+        stopVoiceTracks()
+        setVoiceRecording(null)
+        if (wasCancelled || chunks.length === 0) return
+        const blob = new Blob(chunks, { type: blobType })
+        const baseType = blobType.split(';')[0]
+        const ext = baseType.includes('mp4') ? 'm4a' : baseType.includes('ogg') ? 'ogg' : 'webm'
+        const file = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: baseType })
+        void sendVoiceNoteFile(file, duration)
+      }
+      voiceRecorderRef.current = recorder
+      recorder.start(250)
+      setVoiceRecording({ seconds: 0 })
+    } catch {
+      stopVoiceTracks()
+      toast.error('Microphone permission is needed to record a voice note.')
+    }
+  }
+
+  const finishVoiceRecording = (send: boolean) => {
+    const rec = voiceRecorderRef.current
+    if (!rec) {
+      setVoiceRecording(null)
+      stopVoiceTracks()
+      return
+    }
+    voiceCancelledRef.current = !send
+    try {
+      if (rec.state !== 'inactive') rec.stop()
+      else {
+        stopVoiceTracks()
+        setVoiceRecording(null)
+      }
+    } catch {
+      stopVoiceTracks()
+      setVoiceRecording(null)
+    }
+  }
+
   // Insert an emoji at the caret so typing is not interrupted
   const insertEmoji = useCallback((emoji: string) => {
     const el = messageInputRef.current
@@ -2730,17 +2906,34 @@ export default function ChatView({
     }
   }
 
-  // Helper to parse lodge attachment, reply metadata, and call logs from content
+  // Helper to parse lodge attachment, reply metadata, call logs, and voice notes from content
   function parseLodgeId(content: string): {
     lodgeId?: string
     replyMeta?: { id: string; senderName: string; text: string }
     callLog?: { status: string; duration: number; callerName?: string }
+    voiceNote?: { url: string; durationSec?: number }
     cleanText: string
   } {
     let cleanText = content
     let lodgeId: string | undefined = undefined
     let replyMeta: { id: string; senderName: string; text: string } | undefined = undefined
     let callLog: { status: string; duration: number; callerName?: string } | undefined = undefined
+    let voiceNote: { url: string; durationSec?: number } | undefined = undefined
+
+    // Check for voice note
+    const voiceMatch = cleanText.match(/\[VOICE_NOTE:(.*?)\]/)
+    if (voiceMatch && voiceMatch[1]) {
+      try {
+        const parsed = JSON.parse(voiceMatch[1])
+        if (parsed && typeof parsed.url === 'string') {
+          voiceNote = {
+            url: parsed.url,
+            durationSec: typeof parsed.durationSec === 'number' ? parsed.durationSec : undefined,
+          }
+          cleanText = cleanText.replace(voiceMatch[0], '').trim()
+        }
+      } catch {}
+    }
 
     // Check for call log
     const callMatch = cleanText.match(/\[CALL_LOG:(.*?)\]/)
@@ -2767,7 +2960,7 @@ export default function ChatView({
       cleanText = cleanText.replace(lodgeMatch[0], '').trim()
     }
 
-    return { lodgeId, replyMeta, callLog, cleanText }
+    return { lodgeId, replyMeta, callLog, voiceNote, cleanText }
   }
 
   // Filtered live listings for the attachment dialog
@@ -4447,7 +4640,7 @@ export default function ChatView({
                     )
                     const canDelete = isMe || isAdmin
                     const isDeleting = deletingId === msg.id
-                    const { lodgeId, replyMeta, callLog, cleanText } = parseLodgeId(msg.content)
+                    const { lodgeId, replyMeta, callLog, voiceNote, cleanText } = parseLodgeId(msg.content)
                     const messageLinks = extractMessageLinks(cleanText)
                     const attachedListing = lodgeId
                       ? availableLodges.find((l) => l.id === lodgeId) ||
@@ -4460,7 +4653,7 @@ export default function ChatView({
                         key={msg.id}
                         messageId={msg.id}
                         isMe={isMe}
-                        className={index === 0 ? '' : isContinuation ? 'mt-0.5' : 'mt-3'}
+                        className={index === 0 ? '' : isContinuation ? 'mt-0.5' : 'mt-2'}
                         onSwipeReply={() => handleSwipeReply(msg, cleanText)}
                       >
                         <div
@@ -4562,7 +4755,7 @@ export default function ChatView({
                           onDoubleClick={() =>
                             handleSwipeReply(
                               msg,
-                              cleanText || (lodgeId ? 'Attached listing' : callLog ? 'Voice call' : 'Message')
+                              cleanText || (voiceNote ? 'Voice note' : lodgeId ? 'Attached listing' : callLog ? 'Voice call' : 'Message')
                             )
                           }
                           className={`max-w-md sm:max-w-lg rounded-[20px] px-4 py-2.5 text-[15px] shadow-[0_4px_14px_-6px_rgba(15,27,45,0.14)] leading-relaxed ${
@@ -4571,6 +4764,17 @@ export default function ChatView({
                               : 'bg-white/95 text-[#0F1B2D] border border-white rounded-bl-sm'
                           }`}
                         >
+                          {/* Voice Note Player */}
+                          {voiceNote && (
+                            <div className="mb-0.5">
+                              <VoiceNotePlayer
+                                src={voiceNote.url}
+                                durationSec={voiceNote.durationSec}
+                                own={isMe}
+                              />
+                            </div>
+                          )}
+
                           {/* Call Log Card Display (Feature 5) */}
                           {callLog && (
                             <div className={`flex items-center gap-2.5 p-2 mb-1.5 rounded-xl border ${
@@ -4910,6 +5114,36 @@ export default function ChatView({
                     <Lock className="h-4 w-4 text-[#3B6FE0]" />
                     <span>You cannot message Mapstar Admin here. Please use Help &amp; Support for assistance.</span>
                   </div>
+                ) : voiceRecording ? (
+                  /* Live Voice Note Recording Bar */
+                  <div className="flex items-center gap-2 rounded-full bg-rose-50 border border-rose-200 px-3 py-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                    <span className="text-[12.5px] font-bold text-rose-700 truncate">
+                      Recording voice note
+                    </span>
+                    <span className="ml-auto text-[12px] font-extrabold text-rose-600 tabular-nums shrink-0">
+                      {Math.floor(voiceRecording.seconds / 60)}:
+                      {String(voiceRecording.seconds % 60).padStart(2, '0')}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => finishVoiceRecording(false)}
+                      className="h-8 w-8 p-0 text-rose-600 hover:bg-rose-100 rounded-full shrink-0 cursor-pointer"
+                      title="Cancel voice note"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => finishVoiceRecording(true)}
+                      className="h-8 px-3.5 bg-[#0B1B3B] hover:bg-[#1044B2] text-white border-2 border-[#D4AF37] rounded-full font-bold shrink-0 cursor-pointer shadow-sm"
+                      title="Send voice note"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 ) : (
                   /* Main Form */
                   <form onSubmit={handleSend} className="flex items-center gap-1.5 sm:gap-2">
@@ -4946,18 +5180,35 @@ export default function ChatView({
                         ? `Message ${conversationTitle}…`
                         : 'Sign in to chat with sellers, buyers & members…'
                     }
-                    disabled={sending}
+                    disabled={sending || uploadingVoiceNote}
                     className="h-9.5 text-[15px] bg-[#F4F8FF] border-[#DCE7F7] rounded-full px-4 flex-1 focus:border-[#1044B2]"
                   />
 
                   {user ? (
-                    <Button
-                      type="submit"
-                      disabled={(!input.trim() && !selectedLodgeToAttach) || sending}
-                      className="h-9.5 px-4 bg-[#0B1B3B] hover:bg-[#1044B2] text-white border-2 border-[#D4AF37] rounded-full font-bold shrink-0 cursor-pointer shadow-sm"
-                    >
-                      <Send className="h-4 w-4" />
-                    </Button>
+                    input.trim() || selectedLodgeToAttach ? (
+                      <Button
+                        type="submit"
+                        disabled={(!input.trim() && !selectedLodgeToAttach) || sending || uploadingVoiceNote}
+                        className="h-9.5 px-4 bg-[#0B1B3B] hover:bg-[#1044B2] text-white border-2 border-[#D4AF37] rounded-full font-bold shrink-0 cursor-pointer shadow-sm"
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        disabled={uploadingVoiceNote || sending}
+                        onClick={() => void startVoiceRecording()}
+                        className="h-9.5 w-9.5 p-0 bg-[#1044B2] hover:bg-[#0B1B3B] text-white rounded-full shrink-0 cursor-pointer shadow-sm flex items-center justify-center"
+                        title="Record voice note"
+                        aria-label="Record voice note"
+                      >
+                        {uploadingVoiceNote ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Mic className="h-4 w-4" />
+                        )}
+                      </Button>
+                    )
                   ) : (
                     <Button
                       type="button"

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import VoiceNotePlayer from './voice-note-player'
 import {
   BarChart3,
   CalendarDays,
@@ -394,28 +395,12 @@ export default function GroupMessageBubble({
           )}
 
           {message.type === 'AUDIO' && message.mediaUrl && (
-            <div
-              className={`mb-1.5 rounded-xl px-2.5 py-2 ${own ? 'bg-white/15' : 'bg-[#F6F9FF] border border-[#DCE7F7]'}`}
-            >
-              <div className="flex items-center gap-2 mb-1">
-                <span
-                  className={`h-7 w-7 rounded-full flex items-center justify-center ${
-                    own ? 'bg-white/20' : 'bg-[#3B6FE0] text-white'
-                  }`}
-                >
-                  <PhoneCall className="h-3.5 w-3.5" />
-                </span>
-                <div className="min-w-0">
-                  <div className={`text-[11px] font-bold ${own ? 'text-white' : 'text-[#0F1B2D]'}`}>
-                    {message.mediaName && message.mediaName !== 'Voice note' ? message.mediaName : 'Voice note'}
-                  </div>
-                  <div className={`text-[9px] ${own ? 'text-white/70' : 'text-[#5F7291]'}`}>
-                    {message.durationSec ? formatDuration(message.durationSec) : 'Audio'}
-                    {message.mediaSize ? ` · ${formatBytes(message.mediaSize)}` : ''}
-                  </div>
-                </div>
-              </div>
-              <audio src={message.mediaUrl} controls preload="metadata" className="w-full h-8" />
+            <div className="mb-1">
+              <VoiceNotePlayer
+                src={message.mediaUrl}
+                durationSec={message.durationSec}
+                own={own}
+              />
             </div>
           )}
 

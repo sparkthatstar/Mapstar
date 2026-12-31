@@ -57,7 +57,7 @@ import type { CallTarget } from '@/components/mapstar/call-overlay'
 import { initNativeCalling, isNativePlatform, clearNativeDeviceToken } from '@/lib/native-calls'
 import { subscribeUserToPush } from '@/lib/notifications'
 import { GLOBAL_REFRESH_EVENT } from '@/components/mapstar/invisible-auto-refresh'
-import { useBackNavigation } from '@/hooks/use-back-navigation'
+import { useBackNavigation, getActiveBackStackDepth } from '@/hooks/use-back-navigation'
 import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
@@ -466,6 +466,20 @@ export default function Home() {
 
   // Sync tab with URL search parameter (?tab=chat, ?tab=me, ?tab=settings, etc.) on initial mount and back/forward
   useEffect(() => {
+    const ensureHomeAnchor = () => {
+      try {
+        const params = new URLSearchParams(window.location.search)
+        if (
+          window.location.pathname === '/' &&
+          !params.has('tab') &&
+          getActiveBackStackDepth() === 0 &&
+          !window.history.state?.mapstarHomeAnchor
+        ) {
+          window.history.pushState({ mapstarHomeAnchor: true }, '', window.location.href)
+        }
+      } catch {}
+    }
+
     function readTabFromUrl() {
       try {
         const params = new URLSearchParams(window.location.search)
@@ -474,10 +488,12 @@ export default function Home() {
           setBottomTab(tabParam)
         } else {
           setBottomTab('listings')
+          ensureHomeAnchor()
         }
       } catch {}
     }
 
+    ensureHomeAnchor()
     readTabFromUrl()
     window.addEventListener('popstate', readTabFromUrl)
     return () => window.removeEventListener('popstate', readTabFromUrl)

@@ -21,17 +21,16 @@ export default function BackButtonBridge() {
     let cancelled = false
 
     Promise.resolve(
-      capApp.addListener('backButton', ({ canGoBack }: { canGoBack?: boolean }) => {
+      capApp.addListener('backButton', () => {
         const hasOverlay = getActiveBackStackDepth() > 0
         const hasTabParam = new URLSearchParams(window.location.search).has('tab')
         const isSubRoute = window.location.pathname !== '/'
 
-        if (hasOverlay || canGoBack || hasTabParam || isSubRoute) {
+        if (hasOverlay || hasTabParam || isSubRoute) {
           window.history.back()
           return
         }
-
-        capApp.exitApp?.()
+        // Already on the home listings page with no overlays: stay on home page.
       })
     )
       .then((listenerHandle) => {
