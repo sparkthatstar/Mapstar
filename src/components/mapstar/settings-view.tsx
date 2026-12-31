@@ -144,8 +144,7 @@ export default function SettingsView({
       (!user.status || user.status === 'ACTIVE') &&
       (user.role === 'ADMIN' ||
         user.agentApprovalStatus === 'APPROVED' ||
-        ((user as any).approvedCategories?.length ?? 0) > 0 ||
-        Boolean(currentBank))
+        ((user as any).approvedCategories?.length ?? 0) > 0)
   )
   const [savingBank, setSavingBank] = useState(false)
 

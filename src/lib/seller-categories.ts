@@ -97,9 +97,9 @@ export function legacyApprovedCategories(
   if (user.agentApprovalStatus === 'APPROVED') return [...LISTING_CATEGORIES]
   // Legacy role grants (pre-ledger approvals set the account role directly).
   if (user.role === 'AGENT' || user.role === 'LANDLORD') return [...LISTING_CATEGORIES]
-  // Everyone else keeps only their pre-existing vehicle privilege; every
-  // other category requires its own admin approval (ledger above).
-  return user.canSellCars !== false ? ['CARS'] : []
+  // Everyone else: no categories until an admin approves one or more via
+  // an application (sellers-only surfaces stay gated to approved sellers).
+  return []
 }
 
 /** Categories this user is currently approved to list (ledger-first). */
@@ -124,12 +124,8 @@ export function canListCategoryForUser(
 ): boolean {
   if (user.role === 'ADMIN') return true
   if (state?.hasLedger) return state.byCategory.get(category) === 'APPROVED'
-  // Legacy rules (no per-category ledger rows yet for this user)
-  if (category === 'REAL_ESTATE') return user.agentApprovalStatus === 'APPROVED'
-  if (category === 'CARS') return user.canSellCars !== false
-  return (
-    user.agentApprovalStatus === 'APPROVED' ||
-    user.role === 'AGENT' ||
-    user.role === 'LANDLORD'
-  )
+  // Legacy rules (no per-category ledger rows yet): only pre-existing
+  // approved agents/roles keep blanket access; everyone else must apply
+  // and be approved per category.
+  return legacyApprovedCategories(user).includes(category)
 }
