@@ -7,6 +7,7 @@ import {
   LEDGER_ACCOUNTS,
   getLedgerBalancesByAccount,
   runFinanceReconciliation,
+  postJournal,
 } from '@/lib/finance/ledger'
 
 export const dynamic = 'force-dynamic'
@@ -83,7 +84,11 @@ export async function GET(req: NextRequest) {
     .filter((r) => r.kind === 'SPEEDUP')
     .reduce((s, r) => s + (Number(r._sum?.totalDebitNaira) || 0), 0)
 
+  const accountQuery = (searchParams.get('account') || '').trim().slice(0, 80)
   const journalWhere: any = {}
+  if (accountQuery) {
+    journalWhere.account = accountQuery
+  }
   if (refQuery) {
     journalWhere.OR = [
       { journalRef: { contains: refQuery } },
@@ -310,6 +315,50 @@ export async function POST(req: NextRequest) {
       })
       .catch(() => {})
     return NextResponse.json({ success: true })
+  }
+  if (action === 'adjustment') {
+    // Authorised correction journal: balanced, immutable, with reason +
+    // admin audit. Lines: [{account, debitNaira?, creditNaira?, ownerUserId?}]
+    const reference =
+      typeof body?.reference === 'string' && body.reference.trim()
+        ? body.reference.trim().slice(0, 120)
+        : `ADJ_${Date.now()}`
+    const memo = typeof body?.memo === 'string' ? body.memo.trim().slice(0, 300) : ''
+    if (!memo) {
+      return NextResponse.json({ error: 'A reason/memo is required for adjustments' }, { status: 400 })
+    }
+    const rawLines = Array.isArray(body?.lines) ? body.lines : []
+    const lines = rawLines
+      .map((l: any) => ({
+        account: String(l?.account || '').trim(),
+        ownerUserId: l?.ownerUserId ? String(l.ownerUserId).trim() : null,
+        debitNaira: Math.round(Number(l?.debitNaira) || 0),
+        creditNaira: Math.round(Number(l?.creditNaira) || 0),
+      }))
+      .filter((l: any) => l.account)
+    if (lines.length < 2) {
+      return NextResponse.json({ error: 'At least two adjustment lines are required' }, { status: 400 })
+    }
+    const result = await postJournal({
+      reference,
+      lines,
+      memo: `Adjustment: ${memo}`,
+      createdBy: auth.email || 'admin',
+    })
+    if (result.skipped) {
+      return NextResponse.json(
+        { error: 'Ledger unavailable — run prisma/sql/financial_ledger.sql first.' },
+        { status: 502 }
+      )
+    }
+    return NextResponse.json({
+      success: true,
+      reference,
+      alreadyPosted: result.alreadyPosted || false,
+      message: result.alreadyPosted
+        ? 'Adjustment already posted with that reference.'
+        : 'Adjustment journal posted.',
+    })
   }
   if (action === 'run-reconciliation') {
     const result = await runFinanceReconciliation().catch(() => null)

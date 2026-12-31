@@ -251,6 +251,32 @@ export default function StarPowerView({
   const [financeProvider, setFinanceProvider] = useState<string | null>(null)
   const [financeLedger, setFinanceLedger] = useState<'flutter' | 'pl' | null>(null)
   const [financeCounts, setFinanceCounts] = useState({ alerts: 3, payouts: 3, journals: 10, payments: 10 })
+  const [financeAccountFilter, setFinanceAccountFilter] = useState('')
+  const [expandedJournals, setExpandedJournals] = useState<Record<string, boolean>>({})
+  const [adjForm, setAdjForm] = useState({
+    reference: '',
+    debitAccount: 'flutterwave_payout_balance',
+    creditAccount: 'available_seller_payables',
+    amount: '',
+    ownerUserId: '',
+    memo: '',
+  })
+  const [savingAdj, setSavingAdj] = useState(false)
+  const groupedJournals = useMemo(() => {
+    const map = new Map<string, any[]>()
+    for (const e of financeData?.journalEntries || []) {
+      const arr = map.get(e.journalRef) || []
+      arr.push(e)
+      map.set(e.journalRef, arr)
+    }
+    return [...map.entries()].map(([ref, lines]: any) => ({
+      ref,
+      lines,
+      memo: lines[0]?.memo || '',
+      total: lines.reduce((s: number, l: any) => s + (Number(l.debitNaira) || 0), 0),
+      at: lines[0]?.createdAt || null,
+    }))
+  }, [financeData])
   const [dbUsage, setDbUsage] = useState<any>(null)
   const [loadingDbUsage, setLoadingDbUsage] = useState(false)
   const FINANCE_PROVIDER_OPTIONS = [
@@ -403,10 +429,13 @@ export default function StarPowerView({
     }
   }
 
-  async function fetchFinance(refQuery = financeRefQuery) {
+  async function fetchFinance(refQuery = financeRefQuery, accountQuery = financeAccountFilter) {
     setLoadingFinance(true)
     try {
-      const qs = refQuery.trim() ? `?ref=${encodeURIComponent(refQuery.trim())}` : ''
+      const params = new URLSearchParams()
+      if (refQuery.trim()) params.set('ref', refQuery.trim())
+      if (accountQuery.trim()) params.set('account', accountQuery.trim())
+      const qs = params.toString() ? `?${params.toString()}` : ''
       const res = await fetch(`/api/admin/finance${qs}`)
       if (res.ok) {
         const data = await res.json()
@@ -414,6 +443,65 @@ export default function StarPowerView({
       }
     } catch {} finally {
       setLoadingFinance(false)
+    }
+  }
+
+  function drillToLedger(filter: { account?: string; ref?: string }) {
+    setFinanceAccountFilter(filter.account || '')
+    setFinanceRefQuery(filter.ref || '')
+    setFinanceLedger('flutter')
+    fetchFinance(filter.ref || '', filter.account || '')
+  }
+
+  async function handleAdjSubmit() {
+    const amount = Math.round(Number(adjForm.amount))
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('Enter a valid adjustment amount.')
+      return
+    }
+    if (adjForm.debitAccount === adjForm.creditAccount) {
+      toast.error('Debit and credit accounts must differ.')
+      return
+    }
+    if (!adjForm.memo.trim()) {
+      toast.error('A reason/memo is required for adjustments.')
+      return
+    }
+    setSavingAdj(true)
+    try {
+      const res = await fetch('/api/admin/finance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'adjustment',
+          reference: adjForm.reference.trim() || undefined,
+          memo: adjForm.memo,
+          lines: [
+            {
+              account: adjForm.debitAccount,
+              debitNaira: amount,
+              ownerUserId: adjForm.ownerUserId.trim() || undefined,
+            },
+            {
+              account: adjForm.creditAccount,
+              creditNaira: amount,
+              ownerUserId: adjForm.ownerUserId.trim() || undefined,
+            },
+          ],
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.success !== false) {
+        toast.success(data.message || 'Adjustment journal posted')
+        setAdjForm((p) => ({ ...p, reference: '', amount: '', memo: '' }))
+        await fetchFinance()
+      } else {
+        toast.error(data.error || 'Failed to post adjustment')
+      }
+    } catch {
+      toast.error('Error posting adjustment')
+    } finally {
+      setSavingAdj(false)
     }
   }
 
@@ -1857,7 +1945,7 @@ export default function StarPowerView({
                       className="group flex flex-col items-center gap-3 text-center cursor-pointer"
                     >
                       <div className={`relative h-24 w-24 sm:h-28 sm:w-28 ${item.shape} bg-gradient-to-br ${item.color} p-[2px] shadow-xl shadow-black/40 transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-105 group-active:scale-95`}>
-                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center ${starLight ? 'bg-white/95 border-[#DCE7F7] shadow-sm' : 'bg-[#080F1C]/65 border-white/20'}`}>
+                        <div className={`h-full w-full ${item.shape} backdrop-blur-sm border flex items-center justify-center bg-[#080F1C]/45 border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]`}>
                           <Icon className="h-9 w-9 sm:h-10 sm:w-10 text-white drop-shadow-[0_3px_8px_rgba(0,0,0,.8)]" />
                         </div>
                         {item.count > 0 && (
@@ -2983,6 +3071,25 @@ export default function StarPowerView({
                 <p className="text-center text-xs text-slate-500 py-10">Loading finance ledger…</p>
               ) : financeData ? (
                 <>
+                  {financeAccountFilter && (
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-slate-400">
+                        Account filter:{' '}
+                        <strong className="font-mono text-emerald-300">{financeAccountFilter}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFinanceAccountFilter('')
+                          fetchFinance(financeRefQuery, '')
+                        }}
+                        className="underline text-slate-300 hover:text-white font-semibold cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     {[
                       ['Total customer payments', financeData.totals?.totalCustomerPaymentsNaira || 0],
@@ -3084,6 +3191,84 @@ export default function StarPowerView({
                       ))}
                     </div>
                   )}
+
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-2 text-xs">
+                    <p className="font-bold text-slate-200">Adjustment journal (authorised corrections only)</p>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Corrections are new balanced journals — posted entries are never edited. A reason is required and recorded.
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] text-slate-500">Debit account</label>
+                        <select
+                          value={adjForm.debitAccount}
+                          onChange={(e) => setAdjForm((p) => ({ ...p, debitAccount: e.target.value }))}
+                          className="mt-0.5 h-9 w-full rounded-xl border border-slate-700 bg-slate-900 px-2.5 text-xs text-slate-200 cursor-pointer"
+                        >
+                          {['flutterwave_collection', 'flutterwave_payout_balance', 'pending_seller_payables', 'available_seller_payables', 'mapstar_commission_revenue', 'seller_withdrawal_fees', 'flutterwave_processing_fees', 'payout_clearing', 'seller_advances', 'refund_dispute_liabilities'].map((a) => (
+                            <option key={a} value={a}>{a}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-500">Credit account</label>
+                        <select
+                          value={adjForm.creditAccount}
+                          onChange={(e) => setAdjForm((p) => ({ ...p, creditAccount: e.target.value }))}
+                          className="mt-0.5 h-9 w-full rounded-xl border border-slate-700 bg-slate-900 px-2.5 text-xs text-slate-200 cursor-pointer"
+                        >
+                          {['flutterwave_collection', 'flutterwave_payout_balance', 'pending_seller_payables', 'available_seller_payables', 'mapstar_commission_revenue', 'seller_withdrawal_fees', 'flutterwave_processing_fees', 'payout_clearing', 'seller_advances', 'refund_dispute_liabilities'].map((a) => (
+                            <option key={a} value={a}>{a}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] text-slate-500">Amount (₦)</label>
+                        <Input
+                          type="number"
+                          min={1}
+                          inputMode="numeric"
+                          value={adjForm.amount}
+                          onChange={(e) => setAdjForm((p) => ({ ...p, amount: e.target.value }))}
+                          placeholder="e.g. 5000"
+                          className="mt-0.5 h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-500">Owner user ID (optional)</label>
+                        <Input
+                          value={adjForm.ownerUserId}
+                          onChange={(e) => setAdjForm((p) => ({ ...p, ownerUserId: e.target.value }))}
+                          placeholder="seller user id"
+                          className="mt-0.5 h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_2fr] gap-2 items-end">
+                      <Input
+                        value={adjForm.reference}
+                        onChange={(e) => setAdjForm((p) => ({ ...p, reference: e.target.value }))}
+                        placeholder="Reference (optional, auto-generated)"
+                        className="h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
+                      />
+                      <Input
+                        value={adjForm.memo}
+                        onChange={(e) => setAdjForm((p) => ({ ...p, memo: e.target.value }))}
+                        placeholder="Reason for adjustment (required)…"
+                        className="h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={handleAdjSubmit}
+                      disabled={savingAdj}
+                      className="h-8 px-3.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {savingAdj ? 'Posting…' : 'Post adjustment journal'}
+                    </Button>
+                  </div>
 
                   {financeData &&
                     ((financeData.alerts || []).length > financeCounts.alerts ||
@@ -3210,41 +3395,118 @@ export default function StarPowerView({
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 text-xs">
-                      <p className={`text-[10px] font-bold uppercase tracking-wider ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>Income</p>
-                      {[
-                        ['Success fees (seller commission)', financeData.profitLoss.income.successFees],
-                        ['Member service fees', financeData.profitLoss.income.memberServiceFees],
-                        ['Agreement fees', financeData.profitLoss.income.agreementFees],
-                        ['Mapstar transaction fees', financeData.profitLoss.income.mapstarTransactionFees],
-                        ['Withdrawal fees (charged to sellers)', financeData.profitLoss.income.withdrawalFees],
-                      ].map(([label, value]: any) => (
-                        <div key={String(label)} className="flex items-center justify-between">
-                          <span className={starLight ? 'text-[#5F4A12]' : 'text-slate-300'}>{label}</span>
-                          <strong className={starLight ? 'text-[#0F1B2D]' : 'text-white'}>{formatNaira(Number(value) || 0)}</strong>
+                    <div
+                      className={`grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x border-t ${
+                        starLight ? 'border-[#E4C35A]/60 divide-[#E4C35A]/60' : 'border-slate-700 divide-slate-800'
+                      }`}
+                    >
+                      <div className="p-4 space-y-1.5 text-xs">
+                        <p className={`text-[10px] font-bold uppercase tracking-wider ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>
+                          Credit — Income (money in)
+                        </p>
+                        {[
+                          ['Success fees (seller commission)', financeData.profitLoss.income.successFees, { account: 'mapstar_commission_revenue' }],
+                          ['Member service fees', financeData.profitLoss.income.memberServiceFees, { account: 'mapstar_commission_revenue' }],
+                          ['Agreement fees', financeData.profitLoss.income.agreementFees, { account: 'mapstar_commission_revenue' }],
+                          ['Mapstar transaction fees', financeData.profitLoss.income.mapstarTransactionFees, { account: 'mapstar_commission_revenue' }],
+                          ['Withdrawal fees (charged to sellers)', financeData.profitLoss.income.withdrawalFees, { account: 'seller_withdrawal_fees' }],
+                        ].map(([label, value, drill]: any) => (
+                          <button
+                            key={String(label)}
+                            type="button"
+                            onClick={() => drillToLedger(drill)}
+                            title="View journal lines in the Flutter Ledger"
+                            className="w-full flex items-center justify-between gap-2 cursor-pointer group"
+                          >
+                            <span className={`${starLight ? 'text-[#5F4A12]' : 'text-slate-300'} group-hover:underline`}>{label}</span>
+                            <strong className={starLight ? 'text-[#0F1B2D]' : 'text-white'}>{formatNaira(Number(value) || 0)}</strong>
+                          </button>
+                        ))}
+                        <div className={`flex items-center justify-between pt-1.5 border-t ${starLight ? 'border-[#E4C35A]/60' : 'border-slate-700'}`}>
+                          <span className="font-bold">Total credit (income)</span>
+                          <strong>{formatNaira(Number(financeData.profitLoss.totalIncomeNaira) || 0)}</strong>
                         </div>
-                      ))}
-                      <div className={`flex items-center justify-between pt-1.5 border-t ${starLight ? 'border-[#E4C35A]/60' : 'border-slate-700'}`}>
-                        <span className="font-bold">Total income</span>
-                        <strong>{formatNaira(Number(financeData.profitLoss.totalIncomeNaira) || 0)}</strong>
+                      </div>
+
+                      <div className="p-4 space-y-1.5 text-xs">
+                        <p className={`text-[10px] font-bold uppercase tracking-wider ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>Debit — Expenses (money out)</p>
+                        {[
+                          ['Flutterwave processing fees (actual)', financeData.profitLoss.expenses.flutterwaveProcessingFees, { account: 'flutterwave_processing_fees' }],
+                          ['Refunds issued (escrow)', financeData.profitLoss.expenses.refundsIssued, { ref: 'REFUND_' }],
+                        ].map(([label, value, drill]: any) => (
+                          <button
+                            key={String(label)}
+                            type="button"
+                            onClick={() => drillToLedger(drill)}
+                            title="View journal lines in the Flutter Ledger"
+                            className="w-full flex items-center justify-between gap-2 cursor-pointer group"
+                          >
+                            <span className={`${starLight ? 'text-[#5F4A12]' : 'text-slate-300'} group-hover:underline`}>{label}</span>
+                            <strong className={starLight ? 'text-[#0F1B2D]' : 'text-white'}>({formatNaira(Number(value) || 0)})</strong>
+                          </button>
+                        ))}
+                        <div className={`flex items-center justify-between pt-1.5 border-t ${starLight ? 'border-[#E4C35A]/60' : 'border-slate-700'}`}>
+                          <span className="font-bold">Total debit (expenses)</span>
+                          <strong>({formatNaira(Number(financeData.profitLoss.totalExpensesNaira) || 0)})</strong>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 text-xs">
-                      <p className={`text-[10px] font-bold uppercase tracking-wider ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>Expenses</p>
-                      {[
-                        ['Flutterwave processing fees (actual)', financeData.profitLoss.expenses.flutterwaveProcessingFees],
-                        ['Refunds issued (escrow)', financeData.profitLoss.expenses.refundsIssued],
-                      ].map(([label, value]: any) => (
-                        <div key={String(label)} className="flex items-center justify-between">
-                          <span className={starLight ? 'text-[#5F4A12]' : 'text-slate-300'}>{label}</span>
-                          <strong className={starLight ? 'text-[#0F1B2D]' : 'text-white'}>({formatNaira(Number(value) || 0)})</strong>
-                        </div>
-                      ))}
-                      <div className={`flex items-center justify-between pt-1.5 border-t ${starLight ? 'border-[#E4C35A]/60' : 'border-slate-700'}`}>
-                        <span className="font-bold">Total expenses</span>
-                        <strong>({formatNaira(Number(financeData.profitLoss.totalExpensesNaira) || 0)})</strong>
+                    <div className="space-y-2 text-xs">
+                      <div>
+                        <p className={`text-[10px] font-bold uppercase tracking-wider ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>
+                          All transactions — every journal
+                        </p>
+                        <p className={`text-[11px] mt-0.5 ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>
+                          Every payment, payout, pending settlement and adjustment is recorded here. Tap a journal to expand its debit/credit lines.
+                        </p>
                       </div>
+                      {groupedJournals.length === 0 ? (
+                        <p className={starLight ? 'text-[#8A6D2F] py-4 text-center' : 'text-slate-500 py-4 text-center'}>
+                          No journal entries yet — run prisma/sql/financial_ledger.sql, then every verified payment posts here automatically.
+                        </p>
+                      ) : (
+                        groupedJournals.slice(0, financeCounts.journals).map((g: any) => (
+                          <div
+                            key={g.ref}
+                            className={`rounded-xl border overflow-hidden ${starLight ? 'border-[#E4C35A]/70 bg-white/70' : 'border-slate-800 bg-[#0B1322]'}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedJournals((p) => ({ ...p, [g.ref]: !p[g.ref] }))
+                              }
+                              className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left cursor-pointer"
+                            >
+                              <span className={`font-mono truncate ${starLight ? 'text-[#5F4A12]' : 'text-slate-300'}`}>{g.ref}</span>
+                              <span className={`truncate flex-1 text-left ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>{g.memo}</span>
+                              <span className={`font-mono font-bold shrink-0 ${starLight ? 'text-[#0F1B2D]' : 'text-white'}`}>
+                                ₦{Number(g.total || 0).toLocaleString()}
+                              </span>
+                              <ChevronDown
+                                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${expandedJournals[g.ref] ? 'rotate-180' : ''} ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}
+                              />
+                            </button>
+                            {expandedJournals[g.ref] && (
+                              <div className={`border-t px-3.5 py-2 space-y-1 ${starLight ? 'border-[#E4C35A]/50' : 'border-slate-800'}`}>
+                                {g.lines.map((l: any) => (
+                                  <div key={l.id} className="flex items-center justify-between gap-2">
+                                    <span className={`font-mono truncate ${starLight ? 'text-[#5F4A12]' : 'text-slate-400'}`}>
+                                      {l.account}
+                                      {l.ownerUserId ? ` · ${String(l.ownerUserId).slice(0, 8)}…` : ''}
+                                    </span>
+                                    <span className={`font-mono font-bold shrink-0 ${starLight ? 'text-[#0F1B2D]' : 'text-white'}`}>
+                                      {Number(l.debitNaira) > 0
+                                        ? `Dr ${formatNaira(Number(l.debitNaira) || 0)}`
+                                        : `Cr ${formatNaira(Number(l.creditNaira) || 0)}`}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
                 )}
