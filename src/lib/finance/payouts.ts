@@ -100,6 +100,8 @@ export async function initiatePayoutTransfer(
       (err as any)?.message || 'Flutterwave rejected the transfer'
     const testNote = config.secretKey.startsWith('FLWSECK_TEST-')
       ? ' (test-mode key — real bank transfers need a live FLWSECK key)'
+      : /whitelist/i.test(providerMessage)
+      ? ' — Flutterwave requires IP whitelisting for transfers: whitelist your server egress IP in Dashboard → Settings → Security → IP Whitelisting. Vercel serverless has no fixed IP: use Vercel Static Egress IPs, or set FLW_TRANSFER_PROXY_URL to the relay in scripts/flutterwave-relay.mjs (whitelist the relay IP).'
       : ''
     console.error(
       '[FINANCE] Transfer initiation definitively rejected (ref=%s):',

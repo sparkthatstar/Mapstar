@@ -90,17 +90,19 @@ export function isFlutterwaveWebhookConfigured(): boolean {
 async function flutterwaveFetch(
   path: string,
   config: FlutterwaveConfig,
-  init: RequestInit
+  init: RequestInit,
+  opts?: { baseUrl?: string; extraHeaders?: Record<string, string> }
 ): Promise<Record<string, any>> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
-    const res = await fetch(`${FLUTTERWAVE_API_BASE}${path}`, {
+    const res = await fetch(`${opts?.baseUrl || FLUTTERWAVE_API_BASE}${path}`, {
       ...init,
       headers: {
         Authorization: `Bearer ${config.secretKey}`,
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...(opts?.extraHeaders || {}),
         ...(init.headers || {}),
       },
       cache: 'no-store',
@@ -399,6 +401,29 @@ function normalizeTransfer(data: any, fallbackReference: string): FlutterwaveTra
 }
 
 /**
+ * Transfer/service calls require Flutterwave IP whitelisting. Vercel
+ * serverless egress IPs are dynamic, so when FLW_TRANSFER_PROXY_URL is set
+ * (a fixed-IP relay, see scripts/flutterwave-relay.mjs), transfer calls
+ * route through it with a shared-secret header; otherwise they call
+ * Flutterwave directly (works when the calling IP is whitelisted, e.g.
+ * Vercel Static Egress IPs).
+ */
+async function transferFetch(
+  path: string,
+  config: FlutterwaveConfig,
+  init: RequestInit
+): Promise<Record<string, any>> {
+  const proxyUrl = (process.env.FLW_TRANSFER_PROXY_URL || '').trim().replace(/\/+$/, '')
+  if (!proxyUrl) return flutterwaveFetch(path, config, init)
+  return flutterwaveFetch(path, config, init, {
+    baseUrl: proxyUrl,
+    extraHeaders: {
+      'x-mapstar-proxy-secret': (process.env.FLW_TRANSFER_PROXY_SECRET || '').trim(),
+    },
+  })
+}
+
+/**
  * GET /v3/transfers/fee — live fee quotation for an NGN bank transfer.
  * Fees are NEVER hardcoded: always quoted from Flutterwave at quote time.
  */
@@ -406,7 +431,7 @@ export async function getTransferFee(
   config: FlutterwaveConfig,
   amountNaira: number
 ): Promise<number> {
-  const json = await flutterwaveFetch(
+  const json = await transferFetch(
     `/transfers/fee?amount=${encodeURIComponent(String(amountNaira))}&currency=NGN&type=account`,
     config,
     { method: 'GET' }
@@ -439,7 +464,7 @@ export async function initiateBankTransfer(
     callbackUrl?: string
   }
 ): Promise<FlutterwaveTransferResult> {
-  const json = await flutterwaveFetch('/transfers', config, {
+  const json = await transferFetch('/transfers', config, {
     method: 'POST',
     body: JSON.stringify({
       account_bank: input.accountBank,
@@ -461,7 +486,7 @@ export async function getTransferById(
   config: FlutterwaveConfig,
   id: string
 ): Promise<FlutterwaveTransferResult> {
-  const json = await flutterwaveFetch(
+  const json = await transferFetch(
     `/transfers/${encodeURIComponent(id)}`,
     config,
     { method: 'GET' }
@@ -474,7 +499,7 @@ export async function getTransferByReference(
   config: FlutterwaveConfig,
   reference: string
 ): Promise<FlutterwaveTransferResult | null> {
-  const json = await flutterwaveFetch(
+  const json = await transferFetch(
     `/transfers?reference=${encodeURIComponent(reference)}`,
     config,
     { method: 'GET' }
