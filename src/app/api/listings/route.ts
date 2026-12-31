@@ -17,6 +17,10 @@ import {
   normalizeCategory,
   type ListingCategoryType,
 } from '@/lib/categories'
+import {
+  getSellerCategoryState,
+  canListCategoryForUser,
+} from '@/lib/seller-categories'
 
 export const dynamic = 'force-dynamic'
 
@@ -461,24 +465,34 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Per-category listing privileges: each category needs its own admin
+    // approval (ledger-backed). Users with no ledger rows keep legacy rules
+    // (approved agents: houses; canSellCars: vehicles; any active: items).
+    const categoryState = await getSellerCategoryState(user.id).catch(() => null)
+    const canListThisCategory = canListCategoryForUser(
+      {
+        id: user.id,
+        role: dbUser.role,
+        canSellCars: dbUser.canSellCars,
+        agentApprovalStatus: dbUser.agent?.approvalStatus || null,
+      },
+      category,
+      categoryState
+    )
+    if (!canListThisCategory) {
+      return NextResponse.json(
+        {
+          error:
+            category === 'REAL_ESTATE'
+              ? 'Only sellers approved for Houses and Administrators can publish house listings. Please apply for approval under "Me".'
+              : 'Your account is not approved to list in this category yet. Apply for approval under "Me".',
+        },
+        { status: 403 }
+      )
+    }
+
     if (category === 'REAL_ESTATE') {
-      const isApprovedAgent = dbUser.agent?.approvalStatus === 'APPROVED'
-      if (dbUser.role !== 'ADMIN' && !isApprovedAgent) {
-        return NextResponse.json(
-          {
-            error:
-              'Only approved sellers and Administrators can publish real estate listings. Please apply for seller approval under "Me".',
-          },
-          { status: 403 }
-        )
-      }
     } else if (category === 'CARS') {
-      if (dbUser.role !== 'ADMIN' && !dbUser.canSellCars) {
-        return NextResponse.json(
-          { error: 'Vehicle listing privileges are currently suspended for this account.' },
-          { status: 403 }
-        )
-      }
 
       const {
         title,

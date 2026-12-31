@@ -241,6 +241,27 @@ function parseDmParticipants(channelId: string): string[] {
   return clean.split('-').filter(Boolean)
 }
 
+async function getAdminRepliesEnabled(channelId: string): Promise<boolean> {
+  const rows = await db.chatMessage
+    .findMany({
+      where: {
+        channelId: 'system-admin-reply-settings',
+        content: { contains: `"channelId":"${channelId}"` },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: { content: true },
+    })
+    .catch(() => [] as Array<{ content: string }>)
+  for (const r of rows as Array<{ content: string }>) {
+    try {
+      const p = JSON.parse(r.content)
+      if (p.channelId === channelId) return p.repliesEnabled === true
+    } catch {}
+  }
+  return false
+}
+
 async function authorizeChannelAccess(params: {
   channelId: string
   userId?: string | null
@@ -382,6 +403,22 @@ export async function GET(req: NextRequest) {
         oldestCreatedAt: oldestMessage?.createdAt || null,
         isAdmin,
       })
+    }
+
+    // 1b. Admin DM reply permission for a conversation (admin-controlled)
+    if (searchParams.get('action') === 'admin-reply-settings') {
+      const channelId = searchParams.get('channelId') || ''
+      if (!channelId.startsWith('dm-')) {
+        return NextResponse.json({ error: 'Valid dm channelId is required' }, { status: 400 })
+      }
+      if (!isAdmin) {
+        const participants = parseDmParticipants(channelId)
+        if (!currentUser || !participants.includes(currentUser.id)) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+        }
+      }
+      const repliesEnabled = await getAdminRepliesEnabled(channelId).catch(() => false)
+      return NextResponse.json({ channelId, repliesEnabled })
     }
 
     // 2. Discover public channels and groups with live moderation and membership counts
@@ -2568,10 +2605,13 @@ export async function POST(req: NextRequest) {
             select: { role: true },
           })
           if (other?.role === 'ADMIN') {
-            return NextResponse.json(
-              { error: 'You cannot message Mapstar Admin. Please use Help & Support.' },
-              { status: 403 }
-            )
+            const repliesEnabled = await getAdminRepliesEnabled(channelId).catch(() => false)
+            if (!repliesEnabled) {
+              return NextResponse.json(
+                { error: 'You cannot message Mapstar Admin. Please use Help & Support.' },
+                { status: 403 }
+              )
+            }
           }
         }
       } catch {}

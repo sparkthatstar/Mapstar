@@ -255,14 +255,17 @@ export default function Home() {
   }, [savedStored, listingsData, listingsLoaded, listingsLoadSucceeded])
   const savedCount = savedEntries.length
 
-  // Post Listing button access: administrators and approved sellers/members.
+  // Post Listing button access: administrators and anyone approved to list
+  // in at least one category (per-category approvals from /api/auth/me,
+  // with legacy agent/canSellCars grants expanded server-side).
   const canPostListings = Boolean(
     user &&
       (!user.status || user.status === 'ACTIVE') &&
       (user.role === 'ADMIN' ||
         user.role === 'AGENT' ||
         user.role === 'LANDLORD' ||
-        user.agentApprovalStatus === 'APPROVED'),
+        user.agentApprovalStatus === 'APPROVED' ||
+        ((user as any).approvedCategories?.length ?? 0) > 0),
   )
 
   // Saved-listings storage: guests use the legacy device-local key; signed-in
@@ -1236,6 +1239,15 @@ export default function Home() {
                 <StarPowerView
                   user={user}
                   onOpenListingDetail={openListing}
+                  onOpenSellerChat={(target) => {
+                    try {
+                      localStorage.setItem(
+                        'mapstar_pending_seller_chat',
+                        JSON.stringify(target)
+                      )
+                    } catch {}
+                    handleTabChange('chat')
+                  }}
                 />
               )}
 
@@ -1919,6 +1931,9 @@ export default function Home() {
         open={listPropertyOpen}
         onOpenChange={setListPropertyOpen}
         user={user}
+        approvedCategories={
+          user?.role === 'ADMIN' ? null : ((user as any)?.approvedCategories ?? null)
+        }
         onListingCreated={handleListingCreated}
       />
       {/* Global In-App Voice Calling Overlay - Active across all tabs for instant call signaling (Feature 5) */}

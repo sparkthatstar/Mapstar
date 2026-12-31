@@ -6,6 +6,11 @@ import {
   processVerificationApplication,
 } from '@/lib/verification'
 import { db } from '@/lib/db'
+import { LISTING_CATEGORIES, type ListingCategoryType } from '@/lib/categories'
+import {
+  getSellerCategoryState,
+  setSellerCategoryStatus,
+} from '@/lib/seller-categories'
 import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
@@ -122,10 +127,42 @@ export async function GET(req: NextRequest) {
       }
     })
 
+    // Enrich each application with its per-category privilege state
+    // (latest ledger row per user+category wins).
+    const categoryRows = await db.chatMessage
+      .findMany({
+        where: { channelId: 'system-seller-categories' },
+        orderBy: { createdAt: 'desc' },
+        take: 5000,
+        select: { content: true },
+      })
+      .catch(() => [] as Array<{ content: string }>)
+    const latestByUserCat = new Map<string, string>()
+    for (const r of categoryRows as Array<{ content: string }>) {
+      try {
+        const p = JSON.parse(r.content)
+        if (!p.userId || !p.category) continue
+        const key = `${p.userId}:${p.category}`
+        if (!latestByUserCat.has(key)) latestByUserCat.set(key, String(p.status || ''))
+      } catch {}
+    }
+    const enrichedApplications = listingApplications.map((a: any) => {
+      const pending: string[] = []
+      const approved: string[] = []
+      const rejected: string[] = []
+      for (const cat of LISTING_CATEGORIES) {
+        const s = latestByUserCat.get(`${a.userId}:${cat}`)
+        if (s === 'PENDING') pending.push(cat)
+        else if (s === 'APPROVED') approved.push(cat)
+        else if (s === 'REJECTED') rejected.push(cat)
+      }
+      return { ...a, categoryApprovals: { pending, approved, rejected } }
+    })
+
     return NextResponse.json({
       success: true,
-      applications: listingApplications,
-      listingApplications,
+      applications: enrichedApplications,
+      listingApplications: enrichedApplications,
       verifiedAccounts,
       count: listingApplications.length,
       pendingCount: listingApplications.filter((a) => a.status === 'PENDING').length,
@@ -156,7 +193,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Action is required' }, { status: 400 })
     }
 
-    const validTargetActions = new Set(['GRANT_USER', 'REVOKE_USER', ...PROCESS_ACTIONS])
+    const validTargetActions = new Set([
+      'GRANT_USER',
+      'REVOKE_USER',
+      'APPROVE_CATEGORY',
+      'REJECT_CATEGORY',
+      'CLEAR_QUEUE',
+      ...PROCESS_ACTIONS,
+    ])
     if (!validTargetActions.has(action)) {
       return NextResponse.json({ error: 'Unsupported verification action' }, { status: 400 })
     }
@@ -229,6 +273,126 @@ export async function POST(req: NextRequest) {
         success: true,
         role: targetRole,
         message: `Listing privileges granted as ${targetRole}.`,
+      })
+    }
+
+    if (action === 'CLEAR_QUEUE') {
+      const pendingApps = await db.verificationApplication.findMany({
+        where: { type: { in: ['LANDLORD', 'AGENT'] }, status: 'PENDING' },
+        select: { id: true, userId: true },
+      })
+      const affectedUserIds = [...new Set(pendingApps.map((a) => a.userId))]
+      for (const uid of affectedUserIds) {
+        const state = await getSellerCategoryState(uid).catch(() => null)
+        if (state) {
+          for (const [cat, st] of state.byCategory) {
+            if (st === 'PENDING') {
+              await setSellerCategoryStatus({
+                userId: uid,
+                category: cat,
+                status: 'CLEARED',
+                updatedBy: auth.email,
+              }).catch(() => {})
+            }
+          }
+        }
+      }
+      if (pendingApps.length > 0) {
+        await db.verificationApplication
+          .deleteMany({ where: { id: { in: pendingApps.map((a) => a.id) } } })
+          .catch(() => {})
+      }
+      if (affectedUserIds.length > 0) {
+        await db.agent
+          .updateMany({
+            where: { userId: { in: affectedUserIds }, approvalStatus: 'PENDING' },
+            data: {
+              approvalStatus: 'REJECTED',
+              rejectionReason: 'Application queue cleared by administrator',
+            },
+          })
+          .catch(() => {})
+      }
+      return NextResponse.json({
+        success: true,
+        clearedCount: pendingApps.length,
+        message: `Cleared ${pendingApps.length} pending application(s) from the review queue.`,
+      })
+    }
+
+    if (action === 'APPROVE_CATEGORY' || action === 'REJECT_CATEGORY') {
+      const category = body?.category
+      if (!applicationId || typeof applicationId !== 'string') {
+        return NextResponse.json({ error: 'applicationId is required' }, { status: 400 })
+      }
+      if (
+        typeof category !== 'string' ||
+        !(LISTING_CATEGORIES as string[]).includes(category)
+      ) {
+        return NextResponse.json({ error: 'Valid category is required' }, { status: 400 })
+      }
+      const appRow = await db.verificationApplication.findUnique({
+        where: { id: applicationId },
+        select: { userId: true, type: true },
+      })
+      if (!appRow) {
+        return NextResponse.json({ error: 'Application not found' }, { status: 404 })
+      }
+      const cat = category as ListingCategoryType
+      const status = action === 'APPROVE_CATEGORY' ? 'APPROVED' : 'REJECTED'
+      await setSellerCategoryStatus({
+        userId: appRow.userId,
+        category: cat,
+        status: status as 'APPROVED' | 'REJECTED',
+        updatedBy: auth.email,
+      })
+      if (status === 'APPROVED') {
+        await db.user
+          .update({
+            where: { id: appRow.userId },
+            data: { role: 'AGENT', ninVerified: true, bvnVerified: true } as any,
+          })
+          .catch(() => {})
+        await db.agent
+          .upsert({
+            where: { userId: appRow.userId },
+            update: {
+              approvalStatus: 'APPROVED',
+              approvedAt: new Date(),
+              approvedBy: auth.email || 'admin',
+              rejectionReason: null,
+            },
+            create: {
+              userId: appRow.userId,
+              approvalStatus: 'APPROVED',
+              approvedAt: new Date(),
+              approvedBy: auth.email || 'admin',
+            },
+          })
+          .catch(() => {})
+      }
+      // Settle the application once no categories remain pending for the user.
+      const stateAfter = await getSellerCategoryState(appRow.userId).catch(() => null)
+      if (stateAfter) {
+        const vals = [...stateAfter.byCategory.values()]
+        if (!vals.includes('PENDING')) {
+          await db.verificationApplication
+            .update({
+              where: { id: applicationId },
+              data: {
+                status: vals.includes('APPROVED') ? 'APPROVED' : 'REJECTED',
+                reviewedAt: new Date(),
+                reviewedBy: auth.email,
+              },
+            })
+            .catch(() => {})
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        category: cat,
+        status,
+        message: `${cat} ${status.toLowerCase()} for seller.`,
       })
     }
 

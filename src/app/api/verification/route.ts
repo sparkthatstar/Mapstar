@@ -5,6 +5,8 @@ import {
   getUserVerificationApplications,
 } from '@/lib/verification'
 import { checkRateLimit } from '@/lib/rate-limit'
+import { LISTING_CATEGORIES, type ListingCategoryType } from '@/lib/categories'
+import { setSellerCategoryStatus } from '@/lib/seller-categories'
 
 export const dynamic = 'force-dynamic'
 
@@ -105,6 +107,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'BVN must be an 11-digit number.' }, { status: 400 })
     }
 
+    const requestedCategories: ListingCategoryType[] = Array.isArray(body?.categories)
+      ? (body.categories as unknown[]).filter(
+          (c): c is ListingCategoryType =>
+            typeof c === 'string' && (LISTING_CATEGORIES as string[]).includes(c)
+        )
+      : []
+
     const businessName = cleanField(body?.businessName, 120)
     const propertyOrOfficeAddress = cleanField(body?.propertyOrOfficeAddress, 300)
     const notes = cleanField(body?.notes, 1000)
@@ -126,13 +135,21 @@ export async function POST(req: NextRequest) {
 
     if (normalizedType === 'AGENT') {
       const { db } = await import('@/lib/db')
+      const existingAgent = await db.agent
+        .findUnique({
+          where: { userId: user.id },
+          select: { approvalStatus: true },
+        })
+        .catch(() => null)
+      // Never downgrade an already-approved agent back to PENDING on re-apply.
+      const keepApproved = existingAgent?.approvalStatus === 'APPROVED'
       await db.agent.upsert({
         where: { userId: user.id },
         update: {
-          approvalStatus: 'PENDING',
+          approvalStatus: keepApproved ? undefined : 'PENDING',
           agencyName: businessName || undefined,
           bio: notes || undefined,
-          rejectionReason: null,
+          rejectionReason: keepApproved ? undefined : null,
         },
         create: {
           userId: user.id,
@@ -141,6 +158,18 @@ export async function POST(req: NextRequest) {
           bio: notes || null,
         },
       })
+
+      // Per-category privileges: record a PENDING ledger entry for every
+      // category the applicant intends to list into. Admins approve per
+      // category in Star Power → Applications to Sell.
+      for (const category of requestedCategories) {
+        await setSellerCategoryStatus({
+          userId: user.id,
+          category,
+          status: 'PENDING',
+          updatedBy: user.email,
+        }).catch(() => {})
+      }
     }
 
     return NextResponse.json({

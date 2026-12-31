@@ -46,6 +46,7 @@ import {
 import { toast } from 'sonner'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { formatNaira } from '@/lib/mock-data'
+import { LISTING_CATEGORIES, MARKETPLACE_CATEGORIES } from '@/lib/categories'
 import AccountAppealPortal, { AppealResponsesList, AppealRecord } from '@/components/mapstar/account-appeal-portal'
 import WalletDashboard from '@/components/mapstar/wallet-dashboard'
 import IntegrityScoreCard from '@/components/mapstar/integrity-score-card'
@@ -139,6 +140,7 @@ export default function MeView({
   const [businessName, setBusinessName] = useState('')
   const [propertyAddress, setPropertyAddress] = useState('')
   const [listingNotes, setListingNotes] = useState('')
+  const [applyCategories, setApplyCategories] = useState<string[]>(['REAL_ESTATE'])
   const [submittingListing, setSubmittingListing] = useState(false)
 
   const [myApplications, setMyApplications] = useState<any[]>([])
@@ -625,6 +627,10 @@ export default function MeView({
       toast.error('Please provide a business or office address.')
       return
     }
+    if (applyCategories.length === 0) {
+      toast.error('Please select at least one category you intend to list in.')
+      return
+    }
 
     setSubmittingListing(true)
     try {
@@ -633,6 +639,7 @@ export default function MeView({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           type: listingRole,
+          categories: applyCategories,
           businessName: businessName.trim() || undefined,
           propertyOrOfficeAddress: propertyAddress.trim(),
           notes: listingNotes.trim() || undefined,
@@ -649,6 +656,7 @@ export default function MeView({
         setBusinessName('')
         setPropertyAddress('')
         setListingNotes('')
+        setApplyCategories(['REAL_ESTATE'])
         fetchMyApplications()
       } else {
         toast.error(data.error || 'Failed to submit listing application.')
@@ -711,11 +719,18 @@ export default function MeView({
       user.role === 'LANDLORD' ||
       user.agentApprovalStatus === 'APPROVED')
 
-  // Anyone able to list anything gets the floating My Listings button:
-  // the server allows any active account to list marketplace items (cars
-  // additionally need selling privileges; houses need approval/admin,
-  // enforced server-side at publish time).
-  const canAccessMyListings = !user.status || user.status === 'ACTIVE'
+  // Anyone approved to list in at least one category gets the floating
+  // My Listings button — the same factor gating the Post Listing button
+  // (per-category approvals from /api/auth/me, legacy grants expanded
+  // server-side). Existing sellers with listings always see it too.
+  const canAccessMyListings =
+    (!user.status || user.status === 'ACTIVE') &&
+    (user.role === 'ADMIN' ||
+      user.role === 'AGENT' ||
+      user.role === 'LANDLORD' ||
+      user.agentApprovalStatus === 'APPROVED' ||
+      ((user as any).approvedCategories?.length ?? 0) > 0 ||
+      myListings.length > 0)
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
   const kycInProgress = Boolean(
     kycStatus?.status &&
@@ -1593,6 +1608,44 @@ export default function MeView({
                 className="mt-1 h-9 text-xs rounded-xl"
                 required
               />
+            </div>
+
+            <div>
+              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                Categories you intend to list in *
+              </Label>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Each category needs its own admin approval. You can only publish listings in categories approved for you.
+              </p>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                {LISTING_CATEGORIES.map((catId) => {
+                  const checked = applyCategories.includes(catId)
+                  return (
+                    <label
+                      key={catId}
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer transition ${
+                        checked
+                          ? 'border-[#C9A227] bg-[#FBF3D5] text-[#7A5C00] dark:bg-[#2A2110] dark:text-[#E4C35A]'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0F172A] text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setApplyCategories((prev) =>
+                            e.target.checked
+                              ? [...prev, catId]
+                              : prev.filter((c) => c !== catId)
+                          )
+                        }
+                        className="h-3.5 w-3.5 accent-[#3B6FE0]"
+                      />
+                      {MARKETPLACE_CATEGORIES[catId].shortLabel}
+                    </label>
+                  )
+                })}
+              </div>
             </div>
 
             <div>

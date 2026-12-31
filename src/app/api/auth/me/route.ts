@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getUserSession } from '@/lib/user-auth'
 import { db } from '@/lib/db'
+import { resolveApprovedCategories } from '@/lib/seller-categories'
 import { checkRateLimit } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
@@ -56,6 +57,15 @@ export async function GET(req: NextRequest) {
           status: (dbUser?.status as any) || user.status,
           canSellCars: dbUser?.canSellCars ?? true,
           agentApprovalStatus: (dbUser?.agent?.approvalStatus as any) || (user as any).agentApprovalStatus || null,
+          approvedCategories: await resolveApprovedCategories({
+            id: user.id,
+            role: (dbUser?.role as any) || user.role,
+            canSellCars: dbUser?.canSellCars ?? true,
+            agentApprovalStatus:
+              (dbUser?.agent?.approvalStatus as any) ||
+              (user as any).agentApprovalStatus ||
+              null,
+          }).catch(() => [] as string[]),
         },
       },
       { headers: { 'Cache-Control': 'no-store' } }

@@ -60,6 +60,7 @@ import { Switch } from '@/components/ui/switch'
 import { toast } from 'sonner'
 import { AuthedUser } from '@/components/mapstar/login-signup-dialog'
 import { MockListing, formatNaira } from '@/lib/mock-data'
+import { MARKETPLACE_CATEGORIES } from '@/lib/categories'
 import WalletDashboard from '@/components/mapstar/wallet-dashboard'
 import {
   Dialog,
@@ -72,13 +73,15 @@ import {
 interface StarPowerViewProps {
   user: AuthedUser | null
   onOpenListingDetail?: (id: string) => void
+  onOpenSellerChat?: (target: { userId: string; name: string; email?: string }) => void
 }
 
-type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'agent_chats' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity' | 'calls' | 'api_management'
+type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity' | 'calls' | 'api_management'
 
 export default function StarPowerView({
   user,
   onOpenListingDetail,
+  onOpenSellerChat,
 }: StarPowerViewProps) {
   const [activeTab, setActiveTab] = useState<StarPowerTab | null>(null)
   const [starLight, setStarLight] = useState(false)
@@ -153,6 +156,8 @@ export default function StarPowerView({
   const [verifications, setVerifications] = useState<any[]>([])
   const [verifiedAccounts, setVerifiedAccounts] = useState<any[]>([])
   const [loadingVerifications, setLoadingVerifications] = useState(false)
+  const [confirmClearQueue, setConfirmClearQueue] = useState(false)
+  const [clearingQueue, setClearingQueue] = useState(false)
   const [processingVerifId, setProcessingVerifId] = useState<string | null>(null)
   const [revokingUserId, setRevokingUserId] = useState<string | null>(null)
 
@@ -893,6 +898,51 @@ export default function StarPowerView({
     }
   }
 
+  async function handleApproveCategory(applicationId: string, category: string) {
+    setProcessingVerifId(applicationId)
+    try {
+      const res = await fetch('/api/admin/verifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applicationId, action: 'APPROVE_CATEGORY', category }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.success !== false) {
+        toast.success(data.message || 'Category approved')
+        fetchVerifications()
+      } else {
+        toast.error(data.error || data.message || 'Failed to approve category')
+      }
+    } catch {
+      toast.error('Error approving category')
+    } finally {
+      setProcessingVerifId(null)
+    }
+  }
+
+  async function handleClearQueue() {
+    setClearingQueue(true)
+    try {
+      const res = await fetch('/api/admin/verifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'CLEAR_QUEUE' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.success !== false) {
+        toast.success(data.message || 'Review queue cleared')
+        setConfirmClearQueue(false)
+        fetchVerifications()
+      } else {
+        toast.error(data.error || 'Failed to clear queue')
+      }
+    } catch {
+      toast.error('Error clearing queue')
+    } finally {
+      setClearingQueue(false)
+    }
+  }
+
   // Action: Process verification application
   async function handleProcessVerification(applicationId: string, action: string) {
     setProcessingVerifId(applicationId)
@@ -1585,26 +1635,6 @@ export default function StarPowerView({
           </button>
 
           <button
-            onClick={() => {
-              setActiveTab('agent_chats')
-              fetchAgentChatThreads()
-            }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
-              activeTab === 'agent_chats'
-                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-            }`}
-          >
-            <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-            <span>Seller Support Chats</span>
-            {agentChatThreads.length > 0 && (
-              <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px] ml-1">
-                {agentChatThreads.length}
-              </Badge>
-            )}
-          </button>
-
-          <button
             onClick={() => setActiveTab('listings')}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
               activeTab === 'listings'
@@ -1749,7 +1779,6 @@ export default function StarPowerView({
                   { id: 'users' as const, title: 'Users & Login Activity', icon: Users, count: usersList.length, color: 'from-amber-400 via-amber-500 to-amber-700', shape: 'rounded-[28%_36%_26%_34%]' },
                   { id: 'appeals' as const, title: 'Account & Group Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
                   { id: 'verifications' as const, title: 'Applications to Sell', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
-                  { id: 'agent_chats' as const, title: 'Seller Support Chats', icon: Sparkles, count: agentChatThreads.length, color: 'from-yellow-200 via-amber-500 to-amber-800', shape: 'rounded-[36%_28%_38%_24%]' },
                   { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
                   { id: 'database' as const, title: 'Database Hub', icon: Database, count: 0, color: 'from-violet-300 via-purple-600 to-slate-950', shape: 'rounded-[42%_24%_36%_26%]' },
                   { id: 'chats' as const, title: 'Chat Storage & Space', icon: MessageSquare, count: chatStats?.totalCount || 0, color: 'from-cyan-300 via-sky-600 to-blue-950', shape: 'rounded-[30%_38%_24%_34%]' },
@@ -1765,7 +1794,6 @@ export default function StarPowerView({
                       type="button"
                       onClick={() => {
                         setActiveTab(item.id)
-                        if (item.id === 'agent_chats') fetchAgentChatThreads()
                         if (item.id === 'chats') fetchChatStats()
                         if (item.id === 'complaints') {
                           fetchComplaints()
@@ -2479,6 +2507,36 @@ export default function StarPowerView({
                     <RefreshCw className={`h-3 w-3 mr-1 ${loadingVerifications ? 'animate-spin' : ''}`} />
                     Refresh
                   </Button>
+                  {!confirmClearQueue ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setConfirmClearQueue(true)}
+                      className="h-8 text-xs border-rose-800/60 bg-rose-950/30 text-rose-300 hover:bg-rose-950/60 cursor-pointer"
+                    >
+                      Clear review queue
+                    </Button>
+                  ) : (
+                    <>
+                      <span className="text-[11px] text-rose-300 font-semibold">Clear all pending?</span>
+                      <Button
+                        size="sm"
+                        onClick={handleClearQueue}
+                        disabled={clearingQueue}
+                        className="h-8 text-xs bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer"
+                      >
+                        {clearingQueue ? 'Clearing…' : 'Yes, clear'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setConfirmClearQueue(false)}
+                        className="h-8 text-xs text-slate-400 cursor-pointer"
+                      >
+                        Keep
+                      </Button>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -2516,6 +2574,21 @@ export default function StarPowerView({
                             <Badge className="bg-slate-800 text-slate-300 text-[10px]">
                               Applying as: {app.type}
                             </Badge>
+                            <button
+                              type="button"
+                              title="Chat with this seller"
+                              aria-label="Chat with seller"
+                              onClick={() =>
+                                onOpenSellerChat?.({
+                                  userId: app.userId,
+                                  name: app.fullName || app.userEmail,
+                                  email: app.userEmail,
+                                })
+                              }
+                              className="h-6 w-6 rounded-md bg-slate-800 hover:bg-slate-700 text-amber-300 flex items-center justify-center cursor-pointer shrink-0"
+                            >
+                              <MessageSquare className="h-3.5 w-3.5" />
+                            </button>
                           </div>
                           <span className="text-xs text-slate-400">{app.userEmail}</span>
                         </div>
@@ -2543,6 +2616,42 @@ export default function StarPowerView({
                         &quot;{app.notes}&quot;
                       </p>
                     )}
+
+                    {app.categoryApprovals &&
+                      (app.categoryApprovals.pending.length > 0 ||
+                        app.categoryApprovals.approved.length > 0) && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] uppercase tracking-wide text-slate-500 font-bold mr-1">
+                            Categories:
+                          </span>
+                          {app.categoryApprovals.approved.map((cat: string) => (
+                            <Badge
+                              key={cat}
+                              className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]"
+                            >
+                              ✓{' '}
+                              {MARKETPLACE_CATEGORIES[
+                                cat as keyof typeof MARKETPLACE_CATEGORIES
+                              ]?.shortLabel || cat}
+                            </Badge>
+                          ))}
+                          {app.status === 'PENDING' &&
+                            app.categoryApprovals.pending.map((cat: string) => (
+                              <button
+                                key={cat}
+                                type="button"
+                                disabled={processingVerifId === app.id}
+                                onClick={() => handleApproveCategory(app.id, cat)}
+                                className="h-6 px-2 rounded-md bg-[#3B6FE0]/20 hover:bg-[#3B6FE0]/40 border border-[#3B6FE0]/40 text-[#7FA8FF] text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                              >
+                                Approve{' '}
+                                {MARKETPLACE_CATEGORIES[
+                                  cat as keyof typeof MARKETPLACE_CATEGORIES
+                                ]?.shortLabel || cat}
+                              </button>
+                            ))}
+                        </div>
+                      )}
 
                     {/* Actions */}
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
@@ -2691,245 +2800,6 @@ export default function StarPowerView({
             </div>
           )}
 
-          {/* =========================================================================
-              TAB 2b: AGENT/LANDLORD CHATS & PHYSICAL VERIFICATION (UPGRADE TO GRADE III)
-             ========================================================================= */}
-          {activeTab === 'agent_chats' && (
-            <div className="space-y-4">
-              {/* Header */}
-              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
-                <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-amber-400" />
-                    Seller Support Chats
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Connect directly with approved sellers. Coordinate physical listing inspections and upgrade verified listings to Grade III.
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={fetchAgentChatThreads}
-                  className="h-8 text-xs border-slate-700 bg-slate-800/60 text-slate-300 cursor-pointer"
-                >
-                  <RefreshCw className={`h-3 w-3 mr-1 ${loadingAgentChats ? 'animate-spin' : ''}`} />
-                  Refresh Chats
-                </Button>
-              </div>
-
-              {/* Two-Column Chat Container */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 h-[580px] bg-[#0B1322] border border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-                {/* Left Column: Thread List */}
-                <div className="md:col-span-4 border-r border-slate-800 flex flex-col h-full bg-[#080F1C]/80">
-                  <div className="p-3 border-b border-slate-800 flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-300">Active Conversations</span>
-                    <Badge className="bg-slate-800 text-slate-300 text-[10px] font-mono">
-                      {agentChatThreads.length}
-                    </Badge>
-                  </div>
-
-                  <div className="flex-1 overflow-y-auto divide-y divide-slate-800/60">
-                    {loadingAgentChats && agentChatThreads.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-500">
-                        <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2 text-amber-400" />
-                        Loading seller threads...
-                      </div>
-                    ) : agentChatThreads.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-500">
-                        No seller chats yet.
-                      </div>
-                    ) : (
-                      agentChatThreads.map((t: any) => {
-                        const isSelected = selectedAgentThread?.channelId === t.channelId
-                        return (
-                          <button
-                            key={t.channelId}
-                            onClick={() => {
-                              setSelectedAgentThread(t)
-                              fetchThreadMessages(t.channelId)
-                            }}
-                            className={`w-full text-left p-3 transition cursor-pointer flex flex-col gap-1 ${
-                              isSelected
-                                ? 'bg-amber-500/15 border-l-2 border-amber-400'
-                                : 'hover:bg-slate-800/40'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-white truncate max-w-[140px]">
-                                {t.user?.fullName || t.lastSenderName || 'Seller'}
-                              </span>
-                              <Badge className="bg-slate-800 text-slate-400 text-[9px]">
-                                {t.user?.role || 'LISTER'}
-                              </Badge>
-                            </div>
-                            <p className="text-[11px] text-slate-400 truncate">
-                              {t.lastMessage}
-                            </p>
-                            <span className="text-[9px] text-slate-500">
-                              {new Date(t.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </button>
-                        )
-                      })
-                    )}
-                  </div>
-                </div>
-
-                {/* Right Column: Chat Window & Lodge Upgrade Actions */}
-                <div className="md:col-span-8 flex flex-col h-full bg-[#0B1322]">
-                  {selectedAgentThread ? (
-                    <>
-                      {/* Active Contact Header */}
-                      <div className="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/40">
-                        <div className="flex items-center gap-2.5">
-                          <div className="h-8 w-8 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-amber-300 text-xs">
-                            {(selectedAgentThread.user?.fullName || '?').charAt(0).toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-white">
-                                {selectedAgentThread.user?.fullName || selectedAgentThread.lastSenderName}
-                              </span>
-                              <Badge className="bg-amber-500/20 text-amber-300 text-[9px] border-amber-500/30">
-                                {selectedAgentThread.user?.role || 'LISTER'}
-                              </Badge>
-                              {selectedAgentThread.user?.ninVerified || selectedAgentThread.user?.bvnVerified ? (
-                                <Badge className="bg-emerald-500/20 text-emerald-300 text-[9px] border-emerald-500/30">
-                                  Identity Verified
-                                </Badge>
-                              ) : null}
-                            </div>
-                            <span className="text-[10px] text-slate-400">
-                              {selectedAgentThread.user?.email || selectedAgentThread.channelId}
-                            </span>
-                          </div>
-                        </div>
-
-                        {selectedAgentThread.user?.phone && (
-                          <span className="text-xs font-mono text-slate-300">
-                            📞 {selectedAgentThread.user.phone}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Associated Listings & Grade III Physical Upgrade Section */}
-                      {selectedAgentThread.listings && selectedAgentThread.listings.length > 0 && (
-                        <div className="p-3 bg-slate-950/60 border-b border-slate-800/80 space-y-2">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1">
-                              <Building className="h-3.5 w-3.5 text-amber-400" />
-                              Listings ({selectedAgentThread.listings.length})
-                            </span>
-                            <span className="text-slate-400 text-[10px]">
-                              Verify on-site to upgrade to Grade III
-                            </span>
-                          </div>
-
-                          <div className="flex gap-2 overflow-x-auto pb-1">
-                            {selectedAgentThread.listings.map((l: any) => (
-                              <div
-                                key={l.id}
-                                className="bg-[#0B1322] border border-slate-800 rounded-xl p-2.5 min-w-[220px] max-w-[240px] shrink-0 text-xs space-y-1.5"
-                              >
-                                <div className="font-bold text-white truncate">{l.title || 'Listing'}</div>
-                                <div className="text-[10px] text-slate-400 truncate">
-                                  {l.area}, {l.city} · {formatNaira(l.annualRent)}/yr
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Message Thread Body */}
-                      <div className="flex-1 p-4 overflow-y-auto bg-[#080F1C]/40">
-                        {agentChatMessages.map((msg: any, index: number) => {
-                          const isAdminSender = msg.senderRole === 'ADMIN'
-                          const senderKey =
-                            msg.senderId || (isAdminSender ? '__admin__' : msg.senderName)
-                          const prevMsg = index > 0 ? agentChatMessages[index - 1] : null
-                          const prevSenderKey = prevMsg
-                            ? prevMsg.senderId ||
-                              (prevMsg.senderRole === 'ADMIN' ? '__admin__' : prevMsg.senderName)
-                            : null
-                          const isContinuation = Boolean(
-                            prevMsg &&
-                              prevSenderKey === senderKey &&
-                              new Date(prevMsg.createdAt).toDateString() ===
-                                new Date(msg.createdAt).toDateString()
-                          )
-                          return (
-                            <div
-                              key={msg.id}
-                              className={`flex flex-col ${isAdminSender ? 'items-end' : 'items-start'} ${
-                                index === 0 ? '' : isContinuation ? 'mt-0.5' : 'mt-3'
-                              }`}
-                            >
-                              {!isContinuation && (
-                                <div className="flex items-center gap-1.5 mb-0.5 px-1">
-                                  <span className="text-[10px] font-bold text-slate-400">
-                                    {isAdminSender ? 'Admin' : msg.senderName}
-                                  </span>
-                                </div>
-                              )}
-                              <div
-                                className={`max-w-[75%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
-                                  isAdminSender
-                                    ? 'bg-[#3B6FE0] text-white rounded-br-xs'
-                                    : 'bg-slate-800 text-slate-100 rounded-bl-xs border border-slate-700/60'
-                                }`}
-                              >
-                                <p className="whitespace-pre-wrap">{msg.content}</p>
-                                <div
-                                  className={`mt-0.5 text-[8px] leading-none text-right ${
-                                    isAdminSender ? 'text-white/65' : 'text-slate-500'
-                                  }`}
-                                >
-                                  {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </div>
-                              </div>
-                            </div>
-                          )
-                        })}
-                      </div>
-
-                      {/* Reply Input Form */}
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault()
-                          handleSendAdminReply()
-                        }}
-                        className="p-2.5 bg-slate-900 border-t border-slate-800 flex items-center gap-2"
-                      >
-                        <Input
-                          value={adminReplyText}
-                          onChange={(e) => setAdminReplyText(e.target.value)}
-                          placeholder="Type response to lister regarding inspection or Grade III..."
-                          className="flex-1 h-9 text-xs bg-[#080F1C] border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
-                        />
-                        <Button
-                          type="submit"
-                          disabled={sendingAdminReply || !adminReplyText.trim()}
-                          className="h-9 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl cursor-pointer"
-                        >
-                          {sendingAdminReply ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-3.5 w-3.5 mr-1" /> Reply</>}
-                        </Button>
-                      </form>
-                    </>
-                  ) : (
-                    <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                      Select a seller conversation on the left.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* =========================================================================
-              TAB 3: DIRECT DATABASE LISTINGS MANAGEMENT & CLEARING
-             ========================================================================= */}
           {activeTab === 'listings' && (
             <div className="space-y-5">
               {/* Top Warning & Clear Database Listings Control */}

@@ -51,6 +51,8 @@ interface ListPropertyDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   user: AuthedUser | null
+  /** Categories this user may list (per-category approvals). Null/undefined = unrestricted client-side (admin or legacy session); the server always enforces. */
+  approvedCategories?: string[] | null
   onListingCreated: (listing: MockListing, updatedUser?: AuthedUser) => void
 }
 
@@ -68,17 +70,30 @@ export default function ListPropertyDialog({
   open,
   onOpenChange,
   user,
+  approvedCategories,
   onListingCreated,
 }: ListPropertyDialogProps) {
+  const restrictedCategories: string[] | null = Array.isArray(approvedCategories)
+    ? approvedCategories
+    : null
   const canPostProperty = Boolean(
-    user && (user.role === 'ADMIN' || user.agentApprovalStatus === 'APPROVED')
+    user &&
+      (!restrictedCategories || restrictedCategories.includes('REAL_ESTATE'))
   )
-  const canPostCar = Boolean(user && user.canSellCars !== false)
+  const canPostCar = Boolean(
+    user && (!restrictedCategories || restrictedCategories.includes('CARS'))
+  )
 
-  // Category selection: REAL_ESTATE (approved agents/admins) or CARS & Marketplace items (any active user)
-  const [category, setCategory] = useState<ListingCategoryType>(
-    canPostProperty ? 'REAL_ESTATE' : 'CARS'
-  )
+  // Category selection defaults to the first approved category when the
+  // user's listing privileges are category-restricted.
+  const initialCategory: ListingCategoryType = restrictedCategories
+    ? ((restrictedCategories.find((c) =>
+        (LISTING_CATEGORIES as string[]).includes(c)
+      ) as ListingCategoryType) || 'CARS')
+    : canPostProperty
+    ? 'REAL_ESTATE'
+    : 'CARS'
+  const [category, setCategory] = useState<ListingCategoryType>(initialCategory)
 
   // Marketplace item fields (ELECTRONICS, FASHION, HOME_GOODS, OTHER_ITEMS)
   const [itemSubcategory, setItemSubcategory] = useState('')
@@ -643,6 +658,9 @@ export default function ListPropertyDialog({
                   {LISTING_CATEGORIES.map((catId) => {
                     const meta = MARKETPLACE_CATEGORIES[catId]
                     const isSelected = category === catId
+                    const isLocked = Boolean(
+                      restrictedCategories && !restrictedCategories.includes(catId)
+                    )
                     const Icon =
                       catId === 'REAL_ESTATE'
                         ? Home
@@ -659,17 +677,23 @@ export default function ListPropertyDialog({
                       <button
                         key={catId}
                         type="button"
+                        disabled={isLocked}
+                        title={isLocked ? 'Requires admin approval for this category' : undefined}
                         onClick={() => {
+                          if (isLocked) {
+                            setError('This category needs admin approval. Apply under "Me" first.')
+                            return
+                          }
                           setCategory(catId)
                           setItemSubcategory(meta.subcategories[0] || '')
                           setCustomSubcategory('')
                           setError(null)
                         }}
-                        className={`flex flex-col p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        className={`flex flex-col p-2.5 rounded-xl border text-left transition ${
                           isSelected
-                            ? 'border-[#C9A227] bg-[#FBF3D5] ring-1 ring-[#C9A227] text-[#7A5C00] dark:bg-[#2A2110] dark:border-[#C9A227] dark:ring-[#C9A227] dark:text-[#E4C35A]'
-                            : 'border-[#E5DAC8] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#3B2314] dark:border-[#382618] dark:bg-[#120C08] dark:hover:bg-[#24160E] dark:text-stone-300'
-                        }`}
+                            ? 'border-[#C9A227] bg-[#FBF3D5] ring-1 ring-[#C9A227] text-[#7A5C00] dark:bg-[#2A2110] dark:border-[#C9A227] dark:ring-[#C9A227] dark:text-[#E4C35A] cursor-pointer'
+                            : 'border-[#E5DAC8] bg-[#FAF7F2] hover:bg-[#F3ECE2] text-[#3B2314] dark:border-[#382618] dark:bg-[#120C08] dark:hover:bg-[#24160E] dark:text-stone-300 cursor-pointer'
+                        } ${isLocked ? 'opacity-45 cursor-not-allowed' : ''}`}
                       >
                         <div className="flex items-center justify-between mb-1">
                           <div className="flex items-center gap-1.5 font-semibold text-xs text-[#0F1B2D] dark:text-[#EAF2FF]">
@@ -679,9 +703,11 @@ export default function ListPropertyDialog({
                           {isSelected && <Check className="h-3.5 w-3.5 text-[#B08A1E] dark:text-[#E4C35A]" />}
                         </div>
                         <span className="text-[10px] text-[#5F7291] dark:text-[#93A7C4] leading-tight line-clamp-2">
-                          {catId === 'REAL_ESTATE'
+                          {isLocked
+                            ? 'Requires Approval'
+                            : catId === 'REAL_ESTATE'
                             ? canPostProperty
-                              ? 'Approved Seller · Property'
+                              ? 'Approved Seller · Houses'
                               : 'Requires Seller Approval'
                             : meta.description}
                         </span>

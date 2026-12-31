@@ -714,7 +714,7 @@ export default function ChatView({
 
   // Social layout & mobile master-detail navigation states
   const [activeChatOpen, setActiveChatOpen] = useState(false)
-  const [chatFilter, setChatFilter] = useState<'all' | 'dms' | 'groups' | 'admin_dms'>('all')
+  const [chatFilter, setChatFilter] = useState<'all' | 'dms' | 'groups' | 'admin_dms' | 'sellers'>('all')
   const [fabOpen, setFabOpen] = useState(false)
 
   // Dedicated search for public groups in the Groups section.
@@ -946,6 +946,10 @@ export default function ChatView({
   const [loadingAdminDMs, setLoadingAdminDMs] = useState(false)
   const [adminDMSearchQuery, setAdminDMSearchQuery] = useState('')
   const [selectedAdminDM, setSelectedAdminDM] = useState<any | null>(null)
+  const [sellerThreads, setSellerThreads] = useState<any[]>([])
+  const [loadingSellers, setLoadingSellers] = useState(false)
+  const [adminRepliesEnabled, setAdminRepliesEnabled] = useState(false)
+  const [togglingAdminReplies, setTogglingAdminReplies] = useState(false)
 
   // Admin broadcast composer + landlord/agent directory
   const [broadcastOpen, setBroadcastOpen] = useState(false)
@@ -1302,6 +1306,116 @@ export default function ChatView({
       setLoadingAdminDMs(false)
     }
   }, [isAdmin])
+
+  const fetchSellerThreads = useCallback(async () => {
+    if (!isAdmin) return
+    setLoadingSellers(true)
+    try {
+      const res = await fetch('/api/chat?action=agent-chats')
+      if (res.ok) {
+        const data = await res.json()
+        setSellerThreads(data.threads || [])
+      }
+    } catch (e) {
+      console.warn('Failed to fetch seller chats:', e)
+    } finally {
+      setLoadingSellers(false)
+    }
+  }, [isAdmin])
+
+  function openSellerThread(t: any) {
+    openDMChat({
+      id: t.channelId,
+      channelId: t.channelId,
+      otherUserId: t.userId,
+      name: t.user?.fullName || t.user?.email || 'Seller',
+      role: (t.user?.role as any) || 'AGENT',
+      verified: false,
+      lastMessage: t.lastMessage,
+      lastTime: t.lastTime
+        ? new Date(t.lastTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : undefined,
+    } as any)
+  }
+
+  function openSellerThreadDirect(target: { userId: string; name?: string; email?: string }) {
+    openDMChat({
+      id: `agent_support_${target.userId}`,
+      channelId: `agent_support_${target.userId}`,
+      otherUserId: target.userId,
+      name: target.name || target.email || 'Seller',
+      role: 'AGENT' as any,
+      verified: false,
+    } as any)
+  }
+
+  // Deep link from Star Power → Applications chat icon: open the seller DM
+  // under the Sellers chat filter.
+  useEffect(() => {
+    if (!isAdmin) return
+    let target: any = null
+    try {
+      const raw = localStorage.getItem('mapstar_pending_seller_chat')
+      if (raw) {
+        target = JSON.parse(raw)
+        localStorage.removeItem('mapstar_pending_seller_chat')
+      }
+    } catch {}
+    if (!target?.userId) return
+    setChatFilter('sellers')
+    fetchSellerThreads()
+    openSellerThreadDirect(target)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin])
+
+  // Whether this user may reply in the current admin DM (admin-controlled).
+  useEffect(() => {
+    if (!currentChannelId?.startsWith('dm-')) {
+      setAdminRepliesEnabled(false)
+      return
+    }
+    let cancelled = false
+    fetch(
+      `/api/chat?action=admin-reply-settings&channelId=${encodeURIComponent(currentChannelId)}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled) setAdminRepliesEnabled(d?.repliesEnabled === true)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [currentChannelId])
+
+  async function handleToggleAdminReplies() {
+    if (!currentChannelId?.startsWith('dm-') || togglingAdminReplies) return
+    const next = !adminRepliesEnabled
+    setTogglingAdminReplies(true)
+    try {
+      const res = await fetch('/api/admin/api-management', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'set-admin-reply-enabled',
+          channelId: currentChannelId,
+          enabled: next,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Failed to update reply setting')
+      setAdminRepliesEnabled(next)
+      toast.success(
+        next
+          ? 'The user can now reply in this admin DM.'
+          : 'User replies disabled for this admin DM.'
+      )
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update reply setting')
+    } finally {
+      setTogglingAdminReplies(false)
+    }
+  }
 
   // Initial load: Fetch public channels, prompt notification permissions, register service worker and user DMs
   useEffect(() => {
@@ -2666,8 +2780,9 @@ export default function ChatView({
   const isAdminDMBlocked =
     activeTab === 'dms' &&
     Boolean(user) &&
-    user?.role !== 'ADMIN' &&
-    activeDM?.role === 'ADMIN'
+    user.role !== 'ADMIN' &&
+    activeDM?.role === 'ADMIN' &&
+    !adminRepliesEnabled
 
   const conversationTitle =
     activeTab === 'world'
@@ -3133,6 +3248,32 @@ export default function ChatView({
                   <span>Admin DMs</span>
                 </button>
               )}
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatFilter('sellers')
+                    fetchSellerThreads()
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full text-[13px] font-bold whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer ${
+                    chatFilter === 'sellers'
+                      ? 'bg-amber-500 text-white border-2 border-[#D4AF37] shadow-sm'
+                      : 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100'
+                  }`}
+                  title="Seller support chats (agent_support threads)"
+                >
+                  <Briefcase className="h-3.5 w-3.5" />
+                  <span>Sellers chat</span>
+                  {sellerThreads.length > 0 && (
+                    <span className={`text-[11px] px-1.5 py-0.2 rounded-full font-extrabold ${
+                      chatFilter === 'sellers' ? 'bg-white text-amber-700' : 'bg-amber-200 text-amber-800'
+                    }`}>
+                      {sellerThreads.length > 99 ? '99+' : sellerThreads.length}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
 
             {chatFilter === 'groups' && (
@@ -3559,6 +3700,61 @@ export default function ChatView({
                     </div>
                   )
                 })}
+
+            {/* Seller Support Chats List (admin only, 'sellers' filter) */}
+            {isAdmin && chatFilter === 'sellers' && (
+              <div>
+                <div className="m-2.5 p-2.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-900/60 rounded-xl text-center text-[12px] text-amber-900 dark:text-amber-200 flex items-center justify-between shadow-2xs">
+                  <span className="font-bold flex items-center gap-1.5">
+                    <Briefcase className="h-3.5 w-3.5 text-amber-600" />
+                    <span>Seller Support Chats ({sellerThreads.length})</span>
+                  </span>
+                  <button
+                    onClick={fetchSellerThreads}
+                    className="underline text-amber-700 dark:text-amber-400 hover:text-amber-900 font-semibold cursor-pointer"
+                  >
+                    Sync
+                  </button>
+                </div>
+                <div className="px-2 space-y-1 pb-3">
+                  {loadingSellers && sellerThreads.length === 0 ? (
+                    <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">
+                      Loading seller chats…
+                    </p>
+                  ) : sellerThreads.length === 0 ? (
+                    <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">
+                      No seller support chats yet.
+                    </p>
+                  ) : (
+                    sellerThreads.map((t: any) => (
+                      <button
+                        key={t.channelId}
+                        type="button"
+                        onClick={() => openSellerThread(t)}
+                        className="w-full text-left p-2.5 rounded-xl hover:bg-white/80 dark:hover:bg-white/5 border border-transparent hover:border-[#DCE7F7] cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[13px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] truncate">
+                            {t.user?.fullName || t.user?.email || t.userId}
+                          </span>
+                          <span className="text-[10px] text-slate-400 shrink-0">
+                            {t.lastTime
+                              ? new Date(t.lastTime).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : ''}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          {t.lastMessage || ''}
+                        </p>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Admin DM Surveillance List (Shown only in 'admin_dms' filter) */}
             {isAdmin && chatFilter === 'admin_dms' && (
@@ -4054,6 +4250,24 @@ export default function ChatView({
                       {selectedAdminDM?.title || currentChannelId}
                     </span>
                   </div>
+                  {currentChannelId.startsWith('dm-') && (
+                    <button
+                      onClick={handleToggleAdminReplies}
+                      disabled={togglingAdminReplies}
+                      className="shrink-0 ml-2 px-2.5 py-1 bg-white/20 hover:bg-white/30 rounded-lg text-[13px] font-bold cursor-pointer transition disabled:opacity-60"
+                      title={
+                        adminRepliesEnabled
+                          ? 'User can reply in this DM — tap to disable replies'
+                          : 'User cannot reply in this DM — tap to enable replies'
+                      }
+                    >
+                      {togglingAdminReplies
+                        ? 'Updating…'
+                        : adminRepliesEnabled
+                        ? 'Replies: On'
+                        : 'Replies: Off'}
+                    </button>
+                  )}
                   <button
                     onClick={() => handleClearActiveDMText(currentChannelId)}
                     className="shrink-0 ml-2 px-2.5 py-1 bg-white/20 hover:bg-white/30 rounded-lg text-[13px] font-bold cursor-pointer transition flex items-center gap-1"

@@ -310,6 +310,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, settings })
     }
 
+    if (action === 'set-admin-reply-enabled') {
+      const channelId = typeof body?.channelId === 'string' ? body.channelId.trim() : ''
+      if (!channelId.startsWith('dm-') || channelId.length > 120) {
+        return NextResponse.json({ error: 'Valid dm channelId is required' }, { status: 400 })
+      }
+      const repliesEnabled = Boolean(body?.enabled)
+      await db.chatMessage.create({
+        data: {
+          channelId: 'system-admin-reply-settings',
+          senderId: admin.label,
+          senderName: 'Admin reply settings',
+          senderRole: 'ADMIN' as any,
+          content: JSON.stringify({
+            channelId,
+            repliesEnabled,
+            at: new Date().toISOString(),
+          }),
+        },
+      })
+      return NextResponse.json({ success: true, channelId, repliesEnabled })
+    }
+
     if (action === 'set-checkpoints') {
       if (!Array.isArray(body.thresholds)) {
         return NextResponse.json({ error: 'thresholds (array) is required' }, { status: 400 })
