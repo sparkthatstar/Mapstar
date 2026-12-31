@@ -744,6 +744,13 @@ export default function MeView({
       user.agentApprovalStatus === 'APPROVED' ||
       ((user as any).approvedCategories?.length ?? 0) > 0 ||
       myListings.length > 0)
+  // Integrity score is a sellers-only feature (like wallet/Post/My Listings):
+  // shown only to approved sellers, not merely anyone with listings.
+  const isApprovedSeller =
+    (!user.status || user.status === 'ACTIVE') &&
+    (user.role === 'ADMIN' ||
+      user.agentApprovalStatus === 'APPROVED' ||
+      ((user as any).approvedCategories?.length ?? 0) > 0)
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
   const kycInProgress = Boolean(
     kycStatus?.status &&
@@ -915,7 +922,7 @@ export default function MeView({
                     </div>
                   </div>
                 </div>
-                <IntegrityScoreCard userId={user.id} compact />
+                {isApprovedSeller && <IntegrityScoreCard userId={user.id} compact />}
               </div>
             }
           />

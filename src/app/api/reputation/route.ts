@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { LISTING_CATEGORIES, type ListingCategoryType } from '@/lib/categories'
 import { computeAgentMIS } from '@/lib/integrity/score'
+import { resolveApprovedCategories } from '@/lib/seller-categories'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,6 +40,7 @@ export async function GET(req: NextRequest) {
         fullName: true,
         role: true,
         status: true,
+        canSellCars: true,
         ninVerified: true,
         bvnVerified: true,
         createdAt: true,
@@ -69,7 +71,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    const [realEstateActiveCount, otherCategoryCounts, integrity] = await Promise.all([
+    const [realEstateActiveCount, otherCategoryCounts] = await Promise.all([
       db.listing.count({
         where: {
           category: 'REAL_ESTATE',
@@ -89,7 +91,6 @@ export async function GET(req: NextRequest) {
         },
         _count: { _all: true },
       }),
-      computeAgentMIS(userId).catch(() => null),
     ])
 
     const activeCountByCategory: Record<ListingCategoryType, number> = {
@@ -106,6 +107,23 @@ export async function GET(req: NextRequest) {
         activeCountByCategory[cat] = row._count._all
       }
     }
+
+    // Integrity score is a sellers-only feature: only compute/return it for
+    // approved sellers (admin, approved agent/landlord roles, or approved
+    // for at least one category). Everyone else gets null.
+    const approvedCats = await resolveApprovedCategories({
+      id: user.id,
+      role: user.role,
+      canSellCars: (user as any).canSellCars ?? true,
+      agentApprovalStatus: (user.agent as any)?.approvalStatus || null,
+    }).catch(() => [] as string[])
+    const isSeller =
+      user.role === 'ADMIN' ||
+      user.role === 'AGENT' ||
+      user.role === 'LANDLORD' ||
+      (user.agent as any)?.approvalStatus === 'APPROVED' ||
+      approvedCats.length > 0
+    const integrity = isSeller ? await computeAgentMIS(userId).catch(() => null) : null
 
     const credibility: Record<string, any> = {}
     for (const cat of LISTING_CATEGORIES) {
