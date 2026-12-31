@@ -40,6 +40,7 @@ import {
   XCircle,
   CreditCard,
   Map,
+  ChevronDown,
   Phone,
   PhoneCall,
   PhoneIncoming,
@@ -178,6 +179,7 @@ export default function StarPowerView({
   const [deletingListingId, setDeletingListingId] = useState<string | null>(null)
   const [confirmClearAllListings, setConfirmClearAllListings] = useState(false)
   const [clearingListings, setClearingListings] = useState(false)
+  const [seeding, setSeeding] = useState(false)
 
   // Wipe database state
   const [wipingDatabase, setWipingDatabase] = useState(false)
@@ -263,13 +265,15 @@ export default function StarPowerView({
   })
   const [savingAdj, setSavingAdj] = useState(false)
   const groupedJournals = useMemo(() => {
-    const map = new Map<string, any[]>()
+    // `Map` in this file is the lucide icon import shadowing the global
+    // constructor — construct explicitly via globalThis.
+    const journalMap = new (globalThis as any).Map()
     for (const e of financeData?.journalEntries || []) {
-      const arr = map.get(e.journalRef) || []
+      const arr = journalMap.get(e.journalRef) || []
       arr.push(e)
-      map.set(e.journalRef, arr)
+      journalMap.set(e.journalRef, arr)
     }
-    return [...map.entries()].map(([ref, lines]: any) => ({
+    return [...journalMap.entries()].map(([ref, lines]: any) => ({
       ref,
       lines,
       memo: lines[0]?.memo || '',
