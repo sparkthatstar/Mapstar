@@ -4,6 +4,7 @@ import {
   verifyFlutterwaveWebhookSignature,
 } from '@/lib/payments/flutterwave'
 import { reconcilePaymentByReference } from '@/lib/payments/store'
+import { applyPayoutOutcome } from '@/lib/finance/payouts'
 import { recordWebhookEventOnce, releaseWebhookEvent } from '@/lib/kyc/store'
 
 export const dynamic = 'force-dynamic'
@@ -54,6 +55,52 @@ export async function POST(req: NextRequest) {
   }
 
   const event = typeof payload.event === 'string' ? payload.event : ''
+
+  // Transfer outcomes (seller payouts / Speed Ups): apply exactly once via
+  // the payout state machine; duplicates are absorbed by the ledger's
+  // unique references and terminal-state checks.
+  if (event.startsWith('transfer.')) {
+    const tData = payload.data && typeof payload.data === 'object' ? payload.data : null
+    const reference = typeof tData?.reference === 'string' ? tData.reference.trim() : ''
+    if (!reference) return NextResponse.json({ ok: true, ignored: true })
+    const statusRaw = String(tData?.status || '').toUpperCase()
+    const outcome =
+      statusRaw === 'SUCCESSFUL' || statusRaw === 'SUCCESS'
+        ? 'SUCCESSFUL'
+        : statusRaw === 'FAILED'
+        ? 'FAILED'
+        : statusRaw === 'REVERSED'
+        ? 'REVERSED'
+        : null
+    if (!outcome) return NextResponse.json({ ok: true, ignored: true })
+
+    const transferEventId = `${event}:${reference}:${statusRaw}`.slice(0, 200)
+    let firstTransferDelivery = false
+    try {
+      firstTransferDelivery = await recordWebhookEventOnce(
+        'flutterwave',
+        transferEventId,
+        event.slice(0, 80)
+      )
+    } catch {
+      return NextResponse.json({ error: 'Temporary processing error' }, { status: 500 })
+    }
+    if (!firstTransferDelivery) {
+      return NextResponse.json({ ok: true, duplicate: true })
+    }
+    try {
+      await applyPayoutOutcome(reference, outcome as 'SUCCESSFUL' | 'FAILED' | 'REVERSED')
+    } catch (err) {
+      await releaseWebhookEvent('flutterwave', transferEventId)
+      console.error(
+        '[API /api/webhooks/flutterwave] transfer processing error:',
+        err instanceof Error ? err.name : 'unknown'
+      )
+      return NextResponse.json({ error: 'Temporary processing error' }, { status: 500 })
+    }
+    return NextResponse.json({ ok: true })
+  }
+
   if (event !== 'charge.completed') {
     return NextResponse.json({ ok: true, ignored: true })
   }

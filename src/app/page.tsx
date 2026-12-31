@@ -1269,6 +1269,7 @@ export default function Home() {
                     }
                   }}
                   onOpenListingDetail={openListing}
+                  onOpenSettings={() => handleTabChange('settings')}
                   onUserUpdated={(updatedUser) => updateUser(updatedUser)}
                 />
               )}

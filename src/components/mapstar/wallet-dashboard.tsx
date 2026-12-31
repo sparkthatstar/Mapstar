@@ -20,6 +20,7 @@ interface WalletDashboardProps {
   title?: string
   headerSlot?: React.ReactNode
   onWalletLoaded?: (data: { starCredits: number; starCreditsPerPremiumListing: number }) => void
+  onAddBankDetails?: () => void
 }
 
 // Module-level cache so revisiting Me (remounts) doesn't refetch the wallet
@@ -32,12 +33,21 @@ export default function WalletDashboard({
   title,
   headerSlot,
   onWalletLoaded,
+  onAddBankDetails,
 }: WalletDashboardProps) {
   const [totalBalanceNaira, setTotalBalanceNaira] = useState(0)
   const [subWallets, setSubWallets] = useState<any[]>([])
   const [starCredits, setStarCredits] = useState(0)
   const [starCreditsCost, setStarCreditsCost] = useState(500)
   const [withdrawals, setWithdrawals] = useState<any[]>([])
+  const [pendingSettlement, setPendingSettlement] = useState(0)
+  const [advancesOutstanding, setAdvancesOutstanding] = useState(0)
+  const [totalEarnings, setTotalEarnings] = useState(0)
+  const [bankAccount, setBankAccount] = useState<any>(null)
+  const [payouts, setPayouts] = useState<any[]>([])
+  const [dialogMode, setDialogMode] = useState<'withdraw' | 'speedup'>('withdraw')
+  const [quote, setQuote] = useState<any>(null)
+  const [quoting, setQuoting] = useState(false)
   const [loadingWallet, setLoadingWallet] = useState(true)
   const [showBalance, setShowBalance] = useState(true)
 
@@ -56,6 +66,11 @@ export default function WalletDashboard({
       setStarCredits(data.starCredits ?? 0)
       setStarCreditsCost(data.starCreditsPerPremiumListing ?? 500)
       setWithdrawals(data.withdrawals || [])
+      setPendingSettlement(Number(data.pendingSettlementNaira) || 0)
+      setAdvancesOutstanding(Number(data.speedupAdvancesOutstandingNaira) || 0)
+      setTotalEarnings(Number(data.totalEarningsNaira) || 0)
+      setBankAccount(data.bankAccount || null)
+      setPayouts(Array.isArray(data.payouts) ? data.payouts : [])
       onWalletLoaded?.({
         starCredits: data.starCredits ?? 0,
         starCreditsPerPremiumListing: data.starCreditsPerPremiumListing ?? 500,
@@ -96,32 +111,116 @@ export default function WalletDashboard({
 
   async function handleWithdraw(e: React.FormEvent) {
     e.preventDefault()
+    const netAmount = Math.round(Number(amountNaira))
+
+    // Super wallet keeps the legacy manual-bank flow (admin-managed).
+    if (scope === 'super') {
+      setSubmitting(true)
+      try {
+        const res = await fetch('/api/wallets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'withdraw',
+            scope,
+            provider,
+            amountNaira: netAmount,
+            bankName: bankName.trim(),
+            accountNumber: accountNumber.trim(),
+            accountName: accountName.trim(),
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Withdrawal failed')
+        toast.success(data.message || 'Withdrawal submitted!')
+        setWithdrawOpen(false)
+        setAmountNaira('')
+        walletCache.delete(scope)
+        fetchWallets(true)
+      } catch (err: any) {
+        toast.error(err?.message || 'Withdrawal failed')
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    if (!Number.isFinite(netAmount) || netAmount < 100) {
+      toast.error('Minimum payout is ₦100.')
+      return
+    }
+
+    // Step 1: quote the live Flutterwave transfer fee (never hardcoded).
+    if (!quote) {
+      setQuoting(true)
+      try {
+        const res = await fetch('/api/wallets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: dialogMode === 'speedup' ? 'quote-speedup' : 'quote-withdraw',
+            amountNaira: netAmount,
+          }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(data.error || 'Could not quote the transfer fee.')
+        setQuote(data)
+        toast.success(
+          `Transfer fee ₦${Number(data.feeNaira || 0).toLocaleString()} — total debit ₦${Number(data.totalDebitNaira || 0).toLocaleString()}`
+        )
+      } catch (err: any) {
+        toast.error(err?.message || 'Could not quote the transfer fee.')
+      } finally {
+        setQuoting(false)
+      }
+      return
+    }
+
+    // Step 2: confirm — pays out directly to the registered bank account.
     setSubmitting(true)
     try {
       const res = await fetch('/api/wallets', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'withdraw',
+          action: dialogMode === 'speedup' ? 'speedup' : 'withdraw',
           scope,
           provider,
-          amountNaira: Number(amountNaira),
-          bankName: bankName.trim(),
-          accountNumber: accountNumber.trim(),
-          accountName: accountName.trim(),
+          amountNaira: netAmount,
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Withdrawal failed')
-      toast.success(data.message || 'Withdrawal submitted!')
+      if (!res.ok) throw new Error(data.error || 'Payout failed')
+      toast.success(
+        data.message ||
+          (dialogMode === 'speedup' ? 'Speed Up submitted!' : 'Withdrawal submitted!')
+      )
       setWithdrawOpen(false)
       setAmountNaira('')
+      setQuote(null)
       walletCache.delete(scope)
       fetchWallets(true)
     } catch (err: any) {
-      toast.error(err?.message || 'Withdrawal failed')
+      toast.error(err?.message || 'Payout failed')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleRefreshPayout(payoutId: string) {
+    try {
+      const res = await fetch('/api/wallets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'refresh-payout', payoutId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not refresh payout status')
+      toast.success(data.message || 'Payout status refreshed')
+      walletCache.delete(scope)
+      fetchWallets(true)
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not refresh payout status')
     }
   }
 
@@ -174,10 +273,29 @@ export default function WalletDashboard({
               </div>
             </div>
           )}
+          {scope === 'user' && pendingSettlement > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setDialogMode('speedup')
+                setQuote(null)
+                setWithdrawOpen(true)
+              }}
+              className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#0F1B2D] text-xs font-black cursor-pointer shadow-sm"
+              title="Get pending earnings paid to your bank account now"
+            >
+              ⚡ Speed Up
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
-            onClick={() => setWithdrawOpen(true)}
+            onClick={() => {
+              setDialogMode('withdraw')
+              setQuote(null)
+              setWithdrawOpen(true)
+            }}
             className="h-9 px-4 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer"
           >
             <ArrowUpRight className="h-3.5 w-3.5 mr-1" /> Withdraw
@@ -222,12 +340,90 @@ export default function WalletDashboard({
       </div>
 
       {scope === 'user' && (
-        <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4]">
-          Earn Star Credits on every Mapstar Direct or Escrow transaction. Redeem {starCreditsCost} Star Credits for a Premium Listing under My Listings below.
-        </p>
+        <div className="rounded-2xl bg-[#F6F9FF] dark:bg-[#0F172A] border border-[#DCE7F7]/80 dark:border-slate-800 px-3.5 py-3 space-y-1.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[#5F7291] dark:text-[#93A7C4] font-semibold">Total earnings</span>
+            <strong className="text-[#0F1B2D] dark:text-white">
+              {loadingWallet ? '…' : showBalance ? `₦${totalEarnings.toLocaleString()}` : '₦••••••'}
+            </strong>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#5F7291] dark:text-[#93A7C4] font-semibold">Pending settlement</span>
+            <strong className="text-amber-700 dark:text-amber-300">
+              {loadingWallet ? '…' : showBalance ? `₦${pendingSettlement.toLocaleString()}` : '₦••••••'}
+            </strong>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#5F7291] dark:text-[#93A7C4] font-semibold">Available to withdraw</span>
+            <strong className="text-emerald-700 dark:text-emerald-300">
+              {loadingWallet ? '…' : showBalance ? `₦${totalBalanceNaira.toLocaleString()}` : '₦••••••'}
+            </strong>
+          </div>
+          {advancesOutstanding > 0 && (
+            <div className="flex items-center justify-between">
+              <span className="text-[#5F7291] dark:text-[#93A7C4] font-semibold">Speed Up advances outstanding</span>
+              <strong className="text-[#0F1B2D] dark:text-white">
+                {showBalance ? `₦${advancesOutstanding.toLocaleString()}` : '₦••••••'}
+              </strong>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+            <span className="text-[#5F7291] dark:text-[#93A7C4] font-semibold">Payout bank account</span>
+            {bankAccount ? (
+              <span className="font-bold text-[#0F1B2D] dark:text-white truncate">
+                {bankAccount.bankName} · {bankAccount.accountLast4}
+                {bankAccount.verifiedAt ? ' · Verified' : ''}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onAddBankDetails?.()}
+                className="font-bold text-[#3B6FE0] dark:text-[#7FA8FF] underline cursor-pointer shrink-0"
+              >
+                Add in Settings › Finance
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] leading-relaxed">
+            Earn Star Credits on every Mapstar Direct or Escrow transaction. Redeem {starCreditsCost} Star Credits for a Premium Listing via the floating My Listings button.
+            Pending earnings settle into your available balance automatically; Speed Up pays them to your bank immediately with no second withdrawal needed.
+          </p>
+        </div>
       )}
 
-      {withdrawals.length > 0 && (
+      {scope === 'user' && payouts.length > 0 ? (
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4]">
+            Payout History
+          </div>
+          {payouts.slice(0, 6).map((p) => {
+            const isPending = ['REQUESTED', 'FEE_QUOTED', 'APPROVED', 'PROCESSING'].includes(p.status)
+            return (
+              <div key={p.id} className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <span className="truncate">
+                  {p.kind === 'SPEEDUP' ? '⚡ Speed Up' : 'Withdrawal'} · {p.bankName || ''}{' '}
+                  {p.accountLast4 || ''}
+                </span>
+                <span className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono font-bold">
+                    ₦{Number(p.amountNaira).toLocaleString()} · fee ₦{Number(p.feeNaira || 0).toLocaleString()} · {p.status}
+                  </span>
+                  {isPending && (
+                    <button
+                      type="button"
+                      onClick={() => handleRefreshPayout(p.id)}
+                      title="Refresh transfer status with Flutterwave"
+                      className="underline text-[#3B6FE0] dark:text-[#7FA8FF] font-bold cursor-pointer"
+                    >
+                      Refresh
+                    </button>
+                  )}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      ) : withdrawals.length > 0 ? (
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
           <div className="text-[10px] font-bold uppercase tracking-wider text-[#5F7291]">
             Recent Withdrawals
@@ -239,14 +435,20 @@ export default function WalletDashboard({
             </div>
           ))}
         </div>
-      )}
+      ) : null}
 
       <Dialog open={withdrawOpen} onOpenChange={setWithdrawOpen}>
         <DialogContent className="max-w-md bg-white dark:bg-[#0B1322] border border-slate-200 dark:border-slate-800 rounded-3xl p-6">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold">Withdraw Funds</DialogTitle>
+            <DialogTitle className="text-base font-bold">
+              {dialogMode === 'speedup' ? 'Speed Up Payout' : 'Withdraw Funds'}
+            </DialogTitle>
             <DialogDescription className="text-xs">
-              Transfer funds from your financial API sub-wallet to your Nigerian bank account.
+              {scope === 'super'
+                ? 'Transfer funds from your financial API sub-wallet to your Nigerian bank account.'
+                : dialogMode === 'speedup'
+                ? 'Pay your pending earnings directly to your registered bank account now. No further withdrawal is needed for this amount.'
+                : 'Transfer your available balance to the bank account registered in Settings › Finance.'}
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleWithdraw} className="space-y-3 mt-2">
@@ -267,56 +469,102 @@ export default function WalletDashboard({
               </select>
             </div>
             <div>
-              <Label className="text-xs font-semibold">Amount (₦)</Label>
+              <Label className="text-xs font-semibold">
+                {scope === 'user' ? 'Amount you will receive (₦)' : 'Amount (₦)'}
+              </Label>
               <Input
                 type="number"
                 min={100}
                 required
                 value={amountNaira}
-                onChange={(e) => setAmountNaira(e.target.value)}
+                onChange={(e) => {
+                  setAmountNaira(e.target.value)
+                  setQuote(null)
+                }}
                 placeholder="e.g. 50000"
                 className="mt-1 h-9 text-xs rounded-xl"
               />
             </div>
-            <div>
-              <Label className="text-xs font-semibold">Bank Name</Label>
-              <Input
-                required
-                value={bankName}
-                onChange={(e) => setBankName(e.target.value)}
-                placeholder="e.g. Access Bank, GTBank, OPay"
-                className="mt-1 h-9 text-xs rounded-xl"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <Label className="text-xs font-semibold">Account Number</Label>
-                <Input
-                  required
-                  maxLength={10}
-                  value={accountNumber}
-                  onChange={(e) => setAccountNumber(e.target.value)}
-                  placeholder="10 digits"
-                  className="mt-1 h-9 text-xs rounded-xl"
-                />
+            {scope === 'user' &&
+              (bankAccount ? (
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  To: <strong>{bankAccount.bankName} {bankAccount.accountLast4}</strong>
+                  {bankAccount.accountName ? ` (${bankAccount.accountName})` : ''}
+                </p>
+              ) : (
+                <p className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
+                  No bank account registered — add one in Settings › Finance first.
+                </p>
+              ))}
+            {scope === 'user' && quote && (
+              <div className="rounded-xl bg-slate-50 dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 p-3 space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Amount to receive</span>
+                  <strong>₦{Number(quote.netNaira || 0).toLocaleString()}</strong>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Transfer fee (Flutterwave)</span>
+                  <strong>₦{Number(quote.feeNaira || 0).toLocaleString()}</strong>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-800">
+                  <span className="font-bold">Total debit</span>
+                  <strong>₦{Number(quote.totalDebitNaira || 0).toLocaleString()}</strong>
+                </div>
               </div>
-              <div>
-                <Label className="text-xs font-semibold">Account Name</Label>
-                <Input
-                  required
-                  value={accountName}
-                  onChange={(e) => setAccountName(e.target.value)}
-                  placeholder="Full Name"
-                  className="mt-1 h-9 text-xs rounded-xl"
-                />
-              </div>
-            </div>
+            )}
+            {scope === 'super' && (
+              <>
+                <div>
+                  <Label className="text-xs font-semibold">Bank Name</Label>
+                  <Input
+                    required
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="e.g. Access Bank, GTBank, OPay"
+                    className="mt-1 h-9 text-xs rounded-xl"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label className="text-xs font-semibold">Account Number</Label>
+                    <Input
+                      required
+                      maxLength={10}
+                      value={accountNumber}
+                      onChange={(e) => setAccountNumber(e.target.value)}
+                      placeholder="10 digits"
+                      className="mt-1 h-9 text-xs rounded-xl"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs font-semibold">Account Name</Label>
+                    <Input
+                      required
+                      value={accountName}
+                      onChange={(e) => setAccountName(e.target.value)}
+                      placeholder="Full Name"
+                      className="mt-1 h-9 text-xs rounded-xl"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
             <Button
               type="submit"
-              disabled={submitting}
-              className="w-full h-10 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer"
+              disabled={submitting || quoting}
+              className="w-full h-10 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
             >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Submit Withdrawal'}
+              {submitting || quoting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : scope === 'super' ? (
+                'Submit Withdrawal'
+              ) : !quote ? (
+                'Get fee quote'
+              ) : dialogMode === 'speedup' ? (
+                'Confirm Speed Up payout'
+              ) : (
+                'Confirm withdrawal'
+              )}
             </Button>
           </form>
         </DialogContent>

@@ -12,6 +12,13 @@ import {
 } from '@/lib/payments/flutterwave'
 import { computeTenancyBreakdown, type TenancyBreakdown } from '@/lib/payments/tenancy'
 import { isFlutterwaveEnabled, getApiSettings, computeProviderFeeNaira } from '@/lib/api-settings'
+import {
+  postPaymentAllocation,
+  postReleaseToAvailable,
+  postJournal,
+  createReconciliationAlert,
+  LEDGER_ACCOUNTS,
+} from '@/lib/finance/ledger'
 
 export const PAYMENT_STATUSES = {
   PENDING: 'PENDING',
@@ -349,6 +356,39 @@ export async function reconcilePaymentByReference(input: {
     })
 
     const latest = await db.payment.findUnique({ where: { id: payment.id } })
+
+    if (applied) {
+      // Double-entry allocation of the verified payment (idempotent by
+      // payment reference; best-effort until ledger tables are migrated).
+      try {
+        const bd: any = ((latest as any)?.breakdown as any) || {}
+        const sellerId = await db.deal
+          .findUnique({ where: { id: payment.dealId }, select: { sellerId: true } })
+          .then((d) => d?.sellerId || null)
+          .catch(() => null)
+        await postPaymentAllocation({
+          paymentRef: payment.reference,
+          dealId: payment.dealId,
+          paymentId: payment.id,
+          sellerId,
+          chargedAmountNaira: payment.amountNaira,
+          sellerShareNaira: Number(bd.totalLandlordReceives) || 0,
+          platformFeesNaira:
+            (Number(bd.successFee) || 0) +
+            (Number(bd.memberServiceFee) || 0) +
+            (Number(bd.agreementFee) || 0) +
+            (Number(bd.mapstarTransactionFee) || 0),
+          liabilitiesNaira: (Number(bd.cautionFee) || 0) + (Number(bd.stampDuty) || 0),
+          providerFeeNaira: Number(bd.providerProcessingFee) || 0,
+          sellerAccount: LEDGER_ACCOUNTS.PENDING_SELLER,
+          externalRef: (latest as any)?.providerTransactionId || null,
+          createdBy: 'escrow-reconcile',
+        })
+      } catch (err: any) {
+        console.error('[FINANCE] HELD allocation post failed:', err?.message || err)
+      }
+    }
+
     return { status: applied ? 'held' : 'already_processed', payment: latest }
   }
 
@@ -397,6 +437,7 @@ export async function releaseEscrowPayment(input: {
     }
   }
 
+  let releaseCreditAmount = 0
   const released = await db.$transaction(async (tx) => {
     const claimed = await tx.payment.updateMany({
       where: { id: payment.id, status: 'HELD' },
@@ -434,12 +475,60 @@ export async function releaseEscrowPayment(input: {
         },
       })
     }
+
+    // Credit the seller wallet with the released landlord share, net of any
+    // Speed Up advances already paid against this payment (no double-pay:
+    // advanced amounts bypass the wallet entirely).
+    if (payment.deal?.sellerId) {
+      const bd: any = payment.breakdown || {}
+      const landlordShare = Number(bd.totalLandlordReceives) || 0
+      const advancesAgg = await tx.sellerPayout.aggregate({
+        where: {
+          paymentId: payment.id,
+          kind: 'SPEEDUP',
+          status: { notIn: ['FAILED', 'REVERSED'] },
+        },
+        _sum: { totalDebitNaira: true },
+      }).catch(() => null)
+      const advancesTaken = Number((advancesAgg as any)?._sum?.totalDebitNaira) || 0
+      const creditAmount = Math.max(0, landlordShare - advancesTaken)
+      releaseCreditAmount = creditAmount
+      if (creditAmount > 0) {
+        await tx.wallet.upsert({
+          where: {
+            userId_provider: {
+              userId: payment.deal.sellerId,
+              provider: 'FLUTTERWAVE',
+            },
+          },
+          update: { balanceNaira: { increment: creditAmount } },
+          create: {
+            userId: payment.deal.sellerId,
+            provider: 'FLUTTERWAVE',
+            balanceNaira: creditAmount,
+          },
+        })
+      }
+    }
     return true
   })
 
   if (!released) {
     return { ok: false, status: 409, error: 'Payment status changed. Refresh and try again.' }
   }
+
+  if (releaseCreditAmount > 0 && payment.deal?.sellerId) {
+    await postReleaseToAvailable({
+      paymentRef: payment.reference,
+      dealId: payment.dealId,
+      paymentId: payment.id,
+      sellerId: payment.deal.sellerId,
+      amountNaira: releaseCreditAmount,
+    }).catch((err: any) =>
+      console.error('[FINANCE] release journal failed:', err?.message || err)
+    )
+  }
+
   const updated = await db.payment.findUnique({ where: { id: payment.id } })
   return { ok: true, status: 200, payment: updated }
 }
@@ -496,6 +585,7 @@ export async function refundEscrowPayment(input: {
       `Mapstar escrow refund ${payment.reference}`
     )
 
+    let refundApplied = false
     await db.$transaction(async (tx) => {
       const updated = await tx.payment.updateMany({
         where: { id: payment.id, status: 'REFUNDING' },
@@ -508,12 +598,76 @@ export async function refundEscrowPayment(input: {
         },
       })
       if (updated.count > 0) {
+        refundApplied = true
         await tx.deal.updateMany({
           where: { id: payment.dealId, status: { not: 'CANCELLED' } },
           data: { status: 'CANCELLED', cancelledAt: new Date() },
         })
       }
     })
+
+    if (refundApplied) {
+      try {
+        const bd: any = payment.breakdown || {}
+        const sellerId = await db.deal
+          .findUnique({ where: { id: payment.dealId }, select: { sellerId: true } })
+          .then((d) => d?.sellerId || null)
+          .catch(() => null)
+        await postJournal({
+          reference: `REFUND_${payment.reference}`,
+          dealId: payment.dealId,
+          paymentId: payment.id,
+          externalRef: refund.providerRefundId,
+          memo: 'Escrow refund reversal',
+          createdBy: input.adminEmail,
+          lines: [
+            {
+              account: LEDGER_ACCOUNTS.PENDING_SELLER,
+              ownerUserId: sellerId,
+              debitNaira: Number(bd.totalLandlordReceives) || 0,
+            },
+            {
+              account: LEDGER_ACCOUNTS.COMMISSION_REVENUE,
+              debitNaira:
+                (Number(bd.successFee) || 0) +
+                (Number(bd.memberServiceFee) || 0) +
+                (Number(bd.agreementFee) || 0) +
+                (Number(bd.mapstarTransactionFee) || 0),
+            },
+            {
+              account: LEDGER_ACCOUNTS.REFUND_LIABILITIES,
+              debitNaira: (Number(bd.cautionFee) || 0) + (Number(bd.stampDuty) || 0),
+            },
+            {
+              account: LEDGER_ACCOUNTS.PROCESSING_FEES,
+              debitNaira: Number(bd.providerProcessingFee) || 0,
+            },
+            { account: LEDGER_ACCOUNTS.FLW_COLLECTION, creditNaira: payment.amountNaira },
+          ],
+        })
+        const advAgg = await db.sellerPayout
+          .aggregate({
+            where: {
+              paymentId: payment.id,
+              kind: 'SPEEDUP',
+              status: { notIn: ['FAILED', 'REVERSED'] },
+            },
+            _sum: { totalDebitNaira: true },
+          })
+          .catch(() => null)
+        if ((Number((advAgg as any)?._sum?.totalDebitNaira) || 0) > 0) {
+          await createReconciliationAlert({
+            type: 'REFUND_AFTER_SPEEDUP',
+            reference: payment.reference,
+            amountNaira: payment.amountNaira,
+            reason:
+              'Escrow refunded after a Speed Up advance was taken against this payment; the advance already satisfied the entitlement — review manually, do not auto-recover from the seller.',
+          })
+        }
+      } catch (err: any) {
+        console.error('[FINANCE] refund reversal post failed:', err?.message || err)
+      }
+    }
 
     const updated = await db.payment.findUnique({ where: { id: payment.id } })
     return { ok: true, status: 200, payment: updated }

@@ -58,6 +58,7 @@ interface MeViewProps {
   onOpenListProperty?: () => void
   onUserUpdated?: (updatedUser: AuthedUser) => void
   onOpenListingDetail?: (listingId: string) => void
+  onOpenSettings?: () => void
 }
 
 function paymentStatusLabel(status: string): string {
@@ -123,6 +124,7 @@ export default function MeView({
   onLogout,
   onUserUpdated,
   onOpenListingDetail,
+  onOpenSettings,
 }: MeViewProps) {
   // 1. Help & Support state (Simplified & effective, embedded under Me)
   const [showComplaintForm, setShowComplaintForm] = useState(false)
@@ -864,10 +866,11 @@ export default function MeView({
         )}
 
         {/* Merged Profile & Wallet Card (or compact Profile Card for Members) */}
-        {isAgentOrAdmin ? (
+        {user ? (
           <WalletDashboard
             scope={user.role === 'ADMIN' ? 'super' : 'user'}
             title={user.role === 'ADMIN' ? 'Super Wallet Balance' : 'Total Wallet Balance'}
+            onAddBankDetails={() => onOpenSettings?.()}
             onWalletLoaded={({ starCredits: sc, starCreditsPerPremiumListing: cost }) => {
               setStarCredits(sc)
               setStarCreditsCost(cost)

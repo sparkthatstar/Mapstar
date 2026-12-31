@@ -379,6 +379,174 @@ export async function refundTransaction(
   return { providerRefundId, status }
 }
 
+export interface FlutterwaveTransferResult {
+  id: string | null
+  reference: string
+  status: string
+  amount: number | null
+  fee: number | null
+}
+
+function normalizeTransfer(data: any, fallbackReference: string): FlutterwaveTransferResult {
+  const d = data && typeof data === 'object' ? data : {}
+  return {
+    id: d.id !== undefined && d.id !== null ? String(d.id) : null,
+    reference: typeof d.reference === 'string' && d.reference ? d.reference : fallbackReference,
+    status: typeof d.status === 'string' ? d.status : '',
+    amount: Number.isFinite(Number(d.amount)) ? Number(d.amount) : null,
+    fee: d.fee !== undefined && d.fee !== null && Number.isFinite(Number(d.fee)) ? Number(d.fee) : null,
+  }
+}
+
+/**
+ * GET /v3/transfers/fee — live fee quotation for an NGN bank transfer.
+ * Fees are NEVER hardcoded: always quoted from Flutterwave at quote time.
+ */
+export async function getTransferFee(
+  config: FlutterwaveConfig,
+  amountNaira: number
+): Promise<number> {
+  const json = await flutterwaveFetch(
+    `/transfers/fee?amount=${encodeURIComponent(String(amountNaira))}&currency=NGN&type=account`,
+    config,
+    { method: 'GET' }
+  )
+  const data: any = json?.data
+  const entries = Array.isArray(data) ? data : data ? [data] : []
+  const ngn = entries.find((e: any) => String(e?.currency || '').toUpperCase() === 'NGN') || entries[0]
+  const fee = Number(ngn?.fee)
+  if (!Number.isFinite(fee) || fee < 0) {
+    throw new FlutterwaveError('Flutterwave returned an invalid transfer fee', 502, false)
+  }
+  return Math.round(fee)
+}
+
+/**
+ * POST /v3/transfers — initiate an NGN bank transfer from the merchant's
+ * Flutterwave balance. The caller-supplied `reference` is the idempotency
+ * key: Flutterwave refuses a second transfer with the same reference, so
+ * retries MUST reuse it.
+ */
+export async function initiateBankTransfer(
+  config: FlutterwaveConfig,
+  input: {
+    amountNaira: number
+    accountBank: string
+    accountNumber: string
+    reference: string
+    narration?: string
+    beneficiaryName?: string
+    callbackUrl?: string
+  }
+): Promise<FlutterwaveTransferResult> {
+  const json = await flutterwaveFetch('/transfers', config, {
+    method: 'POST',
+    body: JSON.stringify({
+      account_bank: input.accountBank,
+      account_number: input.accountNumber,
+      amount: Math.round(input.amountNaira),
+      currency: 'NGN',
+      debit_currency: 'NGN',
+      reference: input.reference,
+      narration: (input.narration || 'Mapstar seller payout').slice(0, 100),
+      ...(input.beneficiaryName ? { beneficiary_name: input.beneficiaryName } : {}),
+      ...(input.callbackUrl ? { callback_url: input.callbackUrl } : {}),
+    }),
+  })
+  return normalizeTransfer(json?.data, input.reference)
+}
+
+/** GET /v3/transfers/:id — status of a transfer by its numeric Flutterwave id. */
+export async function getTransferById(
+  config: FlutterwaveConfig,
+  id: string
+): Promise<FlutterwaveTransferResult> {
+  const json = await flutterwaveFetch(
+    `/transfers/${encodeURIComponent(id)}`,
+    config,
+    { method: 'GET' }
+  )
+  return normalizeTransfer(json?.data, '')
+}
+
+/** GET /v3/transfers?reference=… — lookup by our idempotency reference. */
+export async function getTransferByReference(
+  config: FlutterwaveConfig,
+  reference: string
+): Promise<FlutterwaveTransferResult | null> {
+  const json = await flutterwaveFetch(
+    `/transfers?reference=${encodeURIComponent(reference)}`,
+    config,
+    { method: 'GET' }
+  )
+  const arr = Array.isArray(json?.data) ? json.data : []
+  if (!arr.length) return null
+  return normalizeTransfer(arr[0], reference)
+}
+
+export interface FlutterwaveBalance {
+  currency: string
+  availableBalance: number | null
+  ledgerBalance: number | null
+}
+
+/** GET /v3/balances — wallet balances across currencies (available + ledger). */
+export async function getFlutterwaveBalances(
+  config: FlutterwaveConfig
+): Promise<FlutterwaveBalance[]> {
+  const json = await flutterwaveFetch('/balances', config, { method: 'GET' })
+  const data: any = json?.data
+  const items = Array.isArray(data) ? data : data && typeof data === 'object' ? [data] : []
+  const numOrNull = (v: any) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? n : null
+  }
+  return items.map((b: any) => ({
+    currency: typeof b?.currency === 'string' ? b.currency.toUpperCase() : 'NGN',
+    availableBalance: numOrNull(b?.available_balance),
+    ledgerBalance: numOrNull(b?.ledger_balance),
+  }))
+}
+
+/** POST /v3/accounts/resolve — resolve an NGN account number to its holder name. */
+export async function resolveBankAccount(
+  config: FlutterwaveConfig,
+  input: { accountNumber: string; accountBank: string }
+): Promise<{ accountNumber: string; accountName: string; bankCode: string }> {
+  const json = await flutterwaveFetch('/accounts/resolve', config, {
+    method: 'POST',
+    body: JSON.stringify({
+      account_number: input.accountNumber,
+      account_bank: input.accountBank,
+    }),
+  })
+  const d: any = json?.data || {}
+  const accountName = typeof d.account_name === 'string' ? d.account_name.trim() : ''
+  if (!accountName) {
+    throw new FlutterwaveError('Flutterwave could not resolve this account number', 502, false)
+  }
+  return {
+    accountNumber: typeof d.account_number === 'string' ? d.account_number : input.accountNumber,
+    accountName,
+    bankCode: typeof d.bank_code === 'string' && d.bank_code ? d.bank_code : input.accountBank,
+  }
+}
+
+/** GET /v3/banks/NG — Nigerian banks with their transfer codes. */
+export async function listNigeriaBanks(
+  config: FlutterwaveConfig
+): Promise<Array<{ code: string; name: string }>> {
+  const json = await flutterwaveFetch('/banks/NG', config, { method: 'GET' })
+  const data: any = json?.data
+  const items = Array.isArray(data) ? data : []
+  return items
+    .map((b: any) => ({
+      code: b?.code !== undefined && b?.code !== null ? String(b.code) : '',
+      name: typeof b?.name === 'string' ? b.name.trim() : '',
+    }))
+    .filter((b: { code: string; name: string }) => b.code && b.name)
+}
+
 /**
  * Flutterwave sends the configured Secret Hash verbatim in the `verif-hash`
  * header. Compare digests in constant time so the check is safe against

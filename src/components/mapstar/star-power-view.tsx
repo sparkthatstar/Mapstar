@@ -76,7 +76,7 @@ interface StarPowerViewProps {
   onOpenSellerChat?: (target: { userId: string; name: string; email?: string }) => void
 }
 
-type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity' | 'calls' | 'api_management'
+type StarPowerTab = 'users' | 'appeals' | 'verifications' | 'finance' | 'listings' | 'database' | 'chats' | 'complaints' | 'activity' | 'calls' | 'api_management'
 
 export default function StarPowerView({
   user,
@@ -247,6 +247,11 @@ export default function StarPowerView({
   const [loadingApiMgmt, setLoadingApiMgmt] = useState(false)
   const [togglingTurn, setTogglingTurn] = useState(false)
   const [togglingFw, setTogglingFw] = useState(false)
+  const [financeData, setFinanceData] = useState<any>(null)
+  const [loadingFinance, setLoadingFinance] = useState(false)
+  const [financeRefQuery, setFinanceRefQuery] = useState('')
+  const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null)
+  const [runningReconciliation, setRunningReconciliation] = useState(false)
   const [providerRatesInput, setProviderRatesInput] = useState<
     Record<string, { percent: string; fixedNaira: string; capNaira: string }>
   >({})
@@ -439,6 +444,64 @@ export default function StarPowerView({
       toast.error('Failed to save Mapstar fee rates')
     } finally {
       setSavingMapstarRates(false)
+    }
+  }
+
+  async function fetchFinance(refQuery = financeRefQuery) {
+    setLoadingFinance(true)
+    try {
+      const qs = refQuery.trim() ? `?ref=${encodeURIComponent(refQuery.trim())}` : ''
+      const res = await fetch(`/api/admin/finance${qs}`)
+      if (res.ok) {
+        const data = await res.json()
+        setFinanceData(data)
+      }
+    } catch {} finally {
+      setLoadingFinance(false)
+    }
+  }
+
+  async function handleResolveAlert(alertId: string) {
+    setResolvingAlertId(alertId)
+    try {
+      const res = await fetch('/api/admin/finance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'resolve-alert', alertId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.success !== false) {
+        toast.success('Alert resolved')
+        await fetchFinance()
+      } else {
+        toast.error(data.error || 'Failed to resolve alert')
+      }
+    } catch {
+      toast.error('Error resolving alert')
+    } finally {
+      setResolvingAlertId(null)
+    }
+  }
+
+  async function handleRunReconciliation() {
+    setRunningReconciliation(true)
+    try {
+      const res = await fetch('/api/admin/finance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'run-reconciliation' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.success !== false) {
+        toast.success('Reconciliation complete')
+        await fetchFinance()
+      } else {
+        toast.error(data.error || 'Reconciliation failed')
+      }
+    } catch {
+      toast.error('Error running reconciliation')
+    } finally {
+      setRunningReconciliation(false)
     }
   }
 
@@ -1650,6 +1713,21 @@ export default function StarPowerView({
           </button>
 
           <button
+            onClick={() => {
+              setActiveTab('finance')
+              fetchFinance()
+            }}
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
+              activeTab === 'finance'
+                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+            }`}
+          >
+            <CreditCard className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Finance</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('database')}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
               activeTab === 'database'
@@ -1780,6 +1858,7 @@ export default function StarPowerView({
                   { id: 'appeals' as const, title: 'Account & Group Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
                   { id: 'verifications' as const, title: 'Applications to Sell', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
                   { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
+                  { id: 'finance' as const, title: 'Finance — Flutter Ledger', icon: CreditCard, count: (financeData?.alerts || []).filter((a: any) => a.status === 'OPEN').length, color: 'from-emerald-300 via-green-600 to-emerald-950', shape: 'rounded-[30%_34%_28%_38%]' },
                   { id: 'database' as const, title: 'Database Hub', icon: Database, count: 0, color: 'from-violet-300 via-purple-600 to-slate-950', shape: 'rounded-[42%_24%_36%_26%]' },
                   { id: 'chats' as const, title: 'Chat Storage & Space', icon: MessageSquare, count: chatStats?.totalCount || 0, color: 'from-cyan-300 via-sky-600 to-blue-950', shape: 'rounded-[30%_38%_24%_34%]' },
                   { id: 'complaints' as const, title: 'Complaints & Moderation', icon: ShieldAlert, count: complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length, color: 'from-red-300 via-red-600 to-rose-950', shape: 'rounded-[38%_26%_40%_22%]' },
@@ -1794,6 +1873,7 @@ export default function StarPowerView({
                       type="button"
                       onClick={() => {
                         setActiveTab(item.id)
+                        if (item.id === 'finance') fetchFinance()
                         if (item.id === 'chats') fetchChatStats()
                         if (item.id === 'complaints') {
                           fetchComplaints()
@@ -2797,6 +2877,153 @@ export default function StarPowerView({
                   )}
                 </div>
               </div>
+            </div>
+          )}
+
+          {activeTab === 'finance' && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#0B1322] border border-slate-800 rounded-2xl p-4 shadow-sm">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-emerald-400" />
+                    Finance — Flutter Ledger
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Immutable double-entry ledger vs live Flutterwave balances. Posted entries are never edited — corrections use reversing/adjustment journals.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    value={financeRefQuery}
+                    onChange={(e) => setFinanceRefQuery(e.target.value)}
+                    placeholder="Filter by reference / deal / payout…"
+                    className="h-8 w-56 text-xs border-slate-700 bg-slate-800/60 text-slate-200 rounded-lg"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => fetchFinance()}
+                    className="h-8 text-xs border-slate-700 bg-slate-800/60 text-slate-300 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3 w-3 mr-1 ${loadingFinance ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={handleRunReconciliation}
+                    disabled={runningReconciliation}
+                    className="h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer"
+                  >
+                    {runningReconciliation ? 'Reconciling…' : 'Run reconciliation'}
+                  </Button>
+                </div>
+              </div>
+
+              {loadingFinance && !financeData ? (
+                <p className="text-center text-xs text-slate-500 py-10">Loading finance ledger…</p>
+              ) : financeData ? (
+                <>
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    {[
+                      ['Total customer payments', financeData.totals?.totalCustomerPaymentsNaira || 0],
+                      ['Seller liabilities', financeData.totals?.sellerLiabilitiesNaira || 0],
+                      ['Pending seller earnings', financeData.totals?.pendingSellerEarningsNaira || 0],
+                      ['Available seller earnings', financeData.totals?.availableSellerEarningsNaira || 0],
+                      ['Mapstar commission revenue', financeData.totals?.commissionRevenueNaira || 0],
+                      ['Withdrawals (successful)', financeData.totals?.withdrawalsNaira || 0],
+                      ['Speed Up advances outstanding', financeData.totals?.advancesOutstandingNaira || 0],
+                      ['Withdrawal + processing fees', (financeData.totals?.withdrawalFeesNaira || 0) + (financeData.totals?.processingFeesNaira || 0)],
+                    ].map(([label, value]) => (
+                      <div key={String(label)} className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1">
+                        <p className="font-bold text-slate-200">{label}</p>
+                        <p className="text-base font-black text-white">{formatNaira(Number(value) || 0)}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-1.5 text-xs">
+                    <p className="font-bold text-slate-200">Flutterwave balances (live) vs ledger asset accounts (NGN)</p>
+                    <p className="text-slate-300">
+                      Flutterwave available:{' '}
+                      <strong className="text-white">
+                        {formatNaira(Number((financeData.flutterwaveBalances || []).find((b: any) => b.currency === 'NGN')?.availableBalance) || 0)}
+                      </strong>{' '}
+                      · Flutterwave ledger balance:{' '}
+                      <strong className="text-white">
+                        {formatNaira(Number((financeData.flutterwaveBalances || []).find((b: any) => b.currency === 'NGN')?.ledgerBalance) || 0)}
+                      </strong>
+                    </p>
+                    <p className="text-slate-400">
+                      Ledger collection (debits): {formatNaira(Number(financeData.totals?.collectionBalanceNaira) || 0)} ·
+                      Ledger payout balance outflow (credits): {formatNaira(Math.abs(Number(financeData.totals?.payoutBalanceNaira) || 0))}
+                      <span className="block text-[10px] text-slate-500 mt-1">
+                        The console balance includes escrow principal awaiting payout plus unsettled timing differences; the super wallet is platform commissions/fees only.
+                      </span>
+                    </p>
+                  </div>
+
+                  {(financeData.alerts || []).length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                        Reconciliation alerts ({(financeData.alerts || []).filter((a: any) => a.status === 'OPEN').length} open)
+                      </h4>
+                      {(financeData.alerts || []).slice(0, 20).map((a: any) => (
+                        <div key={a.id} className={`rounded-xl border px-3.5 py-3 text-xs flex items-start justify-between gap-3 ${a.status === 'OPEN' ? 'bg-rose-950/30 border-rose-900/60' : 'bg-slate-900/50 border-slate-800 opacity-60'}`}>
+                          <div className="min-w-0">
+                            <p className="font-bold text-rose-200">{a.type} · {a.status}{a.reference ? ` · ${a.reference}` : ''}</p>
+                            <p className="text-slate-400 mt-0.5">{a.reason}</p>
+                            <p className="text-[10px] text-slate-500 mt-0.5">{new Date(a.createdAt).toLocaleString()}</p>
+                          </div>
+                          {a.status === 'OPEN' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={resolvingAlertId === a.id}
+                              onClick={() => handleResolveAlert(a.id)}
+                              className="h-7 px-2.5 text-[11px] border-emerald-800 bg-emerald-950/40 text-emerald-300 cursor-pointer shrink-0"
+                            >
+                              {resolvingAlertId === a.id ? '…' : 'Resolve'}
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(financeData.discrepancies || []).length > 0 && (
+                    <div className="rounded-xl border border-amber-900/60 bg-amber-950/20 px-3.5 py-3 space-y-1 text-xs">
+                      <p className="font-bold text-amber-200">Latest reconciliation discrepancies</p>
+                      {(financeData.discrepancies || []).slice(0, 10).map((d: any, i: number) => (
+                        <p key={i} className="text-amber-100/80">
+                          {d.type}{d.reference ? ` · ${d.reference}` : ''}: {d.reason}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      Recent ledger entries {financeRefQuery.trim() ? `(filtered: ${financeRefQuery.trim()})` : ''}
+                    </h4>
+                    {(financeData.journalEntries || []).length === 0 ? (
+                      <p className="text-xs text-slate-500 py-6 text-center">No ledger entries yet. Run prisma/sql/financial_ledger.sql, then payments will post here automatically.</p>
+                    ) : (
+                      <div className="rounded-xl border border-slate-800 overflow-hidden">
+                        {(financeData.journalEntries || []).map((e: any) => (
+                          <div key={e.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-3.5 py-2.5 bg-[#0B1322] border-b border-slate-800/70 text-[11px]">
+                            <span className="font-mono text-slate-300 truncate">{e.journalRef} · {e.account}{e.ownerUserId ? ` · ${String(e.ownerUserId).slice(0, 8)}…` : ''}</span>
+                            <span className="text-slate-400 truncate">{e.memo || ''}</span>
+                            <span className="font-mono font-bold text-white shrink-0">
+                              {Number(e.debitNaira) > 0 ? `Dr ₦${Number(e.debitNaira).toLocaleString()}` : `Cr ₦${Number(e.creditNaira).toLocaleString()}`}
+                            </span>
+                            <span className="text-slate-500 shrink-0">{new Date(e.createdAt).toLocaleString()}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : null}
             </div>
           )}
 

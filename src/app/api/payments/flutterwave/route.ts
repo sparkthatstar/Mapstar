@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getUserSession } from '@/lib/user-auth'
 import { getFeeConfig } from '@/lib/fees'
 import { getApiSettings, computeProviderFeeNaira } from '@/lib/api-settings'
+import { postPaymentAllocation, LEDGER_ACCOUNTS } from '@/lib/finance/ledger'
 import { SUPER_WALLET_USER_ID } from '@/app/api/wallets/route'
 
 export const dynamic = 'force-dynamic'
@@ -307,6 +308,27 @@ export async function POST(req: NextRequest) {
 
       return d
     })
+
+    // Double-entry allocation for this verified payment (idempotent by
+    // payment reference; seller share is immediately available here because
+    // the wallet was credited in the transaction above).
+    try {
+      await postPaymentAllocation({
+        paymentRef: txRef || deal.paymentRef || deal.id,
+        dealId: deal.id,
+        sellerId: deal.sellerId,
+        chargedAmountNaira: paidAmount,
+        sellerShareNaira: sellerNet,
+        platformFeesNaira: platformFee,
+        liabilitiesNaira: 0,
+        providerFeeNaira: expectedProviderFee,
+        sellerAccount: LEDGER_ACCOUNTS.AVAILABLE_SELLER,
+        externalRef: transactionId ? String(transactionId) : txRef || null,
+        createdBy: 'flutterwave-verify',
+      })
+    } catch (err: any) {
+      console.error('[FINANCE] direct payment allocation post failed:', err?.message || err)
+    }
 
     return NextResponse.json({
       ok: true,

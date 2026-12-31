@@ -31,6 +31,7 @@ import {
   Download,
   Smartphone,
   Settings as SettingsIcon,
+  Landmark,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -103,6 +104,84 @@ export default function SettingsView({
   // Phone privacy settings state
   const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
   const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
+
+  // Finance: seller payout bank account (Settings › Finance)
+  const [bankOptions, setBankOptions] = useState<Array<{ code: string; name: string }>>([])
+  const [bankCode, setBankCode] = useState('')
+  const [bankAccountNumber, setBankAccountNumber] = useState('')
+  const [bankAccountName, setBankAccountName] = useState('')
+  const [currentBank, setCurrentBank] = useState<any>(null)
+  const [savingBank, setSavingBank] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    fetch('/api/finance/banks')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.banks) setBankOptions(d.banks)
+      })
+      .catch(() => {})
+    fetch('/api/me/bank-account')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setCurrentBank(d.bank || null)
+          if (d.bank?.bankCode) setBankCode(d.bank.bankCode)
+          if (d.bank?.accountName) setBankAccountName(d.bank.accountName)
+        }
+      })
+      .catch(() => {})
+  }, [user?.id])
+
+  async function handleSaveBankAccount() {
+    const digits = bankAccountNumber.replace(/\s+/g, '')
+    if (!bankCode) {
+      toast.error('Select your bank.')
+      return
+    }
+    if (!/^\d{10}$/.test(digits)) {
+      toast.error('Enter a valid 10-digit account number.')
+      return
+    }
+    setSavingBank(true)
+    try {
+      const res = await fetch('/api/me/bank-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bankCode,
+          accountNumber: digits,
+          accountName: bankAccountName.trim() || undefined,
+          bankName: bankOptions.find((b) => b.code === bankCode)?.name,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not save bank account.')
+      setCurrentBank(data.bank || null)
+      if (data.bank?.accountName) setBankAccountName(data.bank.accountName)
+      toast.success(data.message || 'Bank account saved.')
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not save bank account.')
+    } finally {
+      setSavingBank(false)
+    }
+  }
+
+  async function handleRemoveBankAccount() {
+    try {
+      const res = await fetch('/api/me/bank-account', { method: 'DELETE' })
+      if (res.ok) {
+        setCurrentBank(null)
+        setBankAccountNumber('')
+        setBankAccountName('')
+        toast.success('Bank account removed.')
+      } else {
+        toast.error('Could not remove bank account.')
+      }
+    } catch {
+      toast.error('Network error removing bank account.')
+    }
+  }
 
   // Read receipts privacy state
   const [readReceipts, setReadReceipts] = useState(true)
@@ -1010,6 +1089,106 @@ export default function SettingsView({
             </div>
           </div>
 
+        </div>
+
+        {/* FINANCE: Seller payout bank account */}
+        <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
+              <Landmark className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Finance — Payout Bank Account
+            </h3>
+            <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
+              Withdrawals and Speed Up payouts are sent directly to this Nigerian bank account via Flutterwave.
+              Settled earnings stay in your wallet until you withdraw them.
+            </p>
+          </div>
+
+          {currentBank && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 px-3.5 py-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-emerald-800 dark:text-emerald-200 truncate">
+                  {currentBank.bankName} · {currentBank.accountLast4}
+                </p>
+                <p className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 truncate">
+                  {currentBank.accountName || 'Account name not verified'}
+                  {currentBank.verifiedAt ? ' · Verified' : ''}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleRemoveBankAccount}
+                className="h-8 px-3 text-[11px] font-bold border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:hover:bg-rose-950/30 rounded-xl cursor-pointer shrink-0"
+              >
+                Remove
+              </Button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Bank</Label>
+              <select
+                value={bankCode}
+                onChange={(e) => setBankCode(e.target.value)}
+                className="mt-1 h-10 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 text-xs text-slate-800 dark:text-slate-100 cursor-pointer"
+              >
+                <option value="">Select your bank</option>
+                {bankOptions.map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                Account number (10 digits)
+              </Label>
+              <Input
+                inputMode="numeric"
+                maxLength={10}
+                value={bankAccountNumber}
+                onChange={(e) => setBankAccountNumber(e.target.value.replace(/[^\d]/g, ''))}
+                placeholder="e.g. 0123456789"
+                className="mt-1 h-10 text-xs rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div>
+            <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Account name
+            </Label>
+            <Input
+              value={bankAccountName}
+              onChange={(e) => setBankAccountName(e.target.value)}
+              placeholder="Verified automatically from your bank details"
+              className="mt-1 h-10 text-xs rounded-xl"
+            />
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+              We verify the name with your bank via Flutterwave. Only enter it manually if verification is unavailable.
+            </p>
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              size="sm"
+              disabled={savingBank}
+              onClick={handleSaveBankAccount}
+              className="h-9 px-4 text-xs font-bold bg-[#3B6FE0] hover:bg-[#2A54BF] text-white rounded-xl cursor-pointer disabled:opacity-60"
+            >
+              {savingBank ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Verifying…
+                </>
+              ) : (
+                'Verify & save bank account'
+              )}
+            </Button>
+          </div>
         </div>
 
         {/* 3. DOWNLOAD THE MAPSTAR APP SECTION */}

@@ -40,6 +40,11 @@ model User {
   phoneVerifiedAt DateTime?
   canSellCars  Boolean  @default(true)
   starCredits  Int      @default(0)
+  bankCode          String?
+  bankName          String?
+  bankAccountNumber String?
+  bankAccountName   String?
+  bankVerifiedAt    DateTime?
   avatarUrl    String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @default(now()) @updatedAt
@@ -449,6 +454,75 @@ model WithdrawalRequest {
   createdAt     DateTime @default(now())
 
   @@index([userId])
+}
+
+// ---------------------------------------------------------------------
+// Financial ledger (immutable double-entry) + seller payouts + alerts
+// ---------------------------------------------------------------------
+
+model FinancialLedgerEntry {
+  id          String   @id @default(cuid())
+  journalRef  String
+  lineIndex   Int
+  currency    String   @default("NGN")
+  account     String
+  ownerUserId String?
+  debitNaira  Int      @default(0)
+  creditNaira Int      @default(0)
+  dealId      String?
+  paymentId   String?
+  payoutId    String?
+  externalRef String?
+  memo        String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  @@unique([journalRef, lineIndex])
+  @@index([account, currency])
+  @@index([ownerUserId, account])
+  @@index([journalRef])
+}
+
+model SellerPayout {
+  id              String   @id @default(cuid())
+  userId          String
+  provider        String   @default("FLUTTERWAVE")
+  kind            String   @default("WITHDRAW")
+  amountNaira     Int
+  feeNaira        Int      @default(0)
+  totalDebitNaira Int
+  bankCode        String
+  bankName        String?
+  accountNumber   String
+  accountName     String?
+  status          String   @default("REQUESTED")
+  reference       String   @unique
+  flutterwaveId   String?
+  flutterwaveRef  String?
+  dealId          String?
+  paymentId       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model ReconciliationAlert {
+  id          String    @id @default(cuid())
+  type        String
+  reference   String?
+  amountNaira Int?
+  currency    String    @default("NGN")
+  account     String?
+  reason      String
+  status      String    @default("OPEN")
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+  resolvedBy  String?
+
+  @@index([status])
+  @@index([type, reference])
 }
 
 // ---------------------------------------------------------------------
