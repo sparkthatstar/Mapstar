@@ -131,11 +131,12 @@ export async function POST(req: NextRequest) {
               tx_ref: txRef,
               amount,
               currency: 'NGN',
-              payment_options: 'card,banktransfer,ussd,account,mobilemoney',
+              payment_options: 'card,banktransfer,ussd,account,opay',
               redirect_url: `${origin}/?flw_tx_ref=${encodeURIComponent(txRef)}&dealId=${encodeURIComponent(deal.id)}`,
               customer: {
                 email: user.email,
                 name: user.fullName || user.email,
+                ...(user.phone ? { phone_number: user.phone } : {}),
               },
               customizations: {
                 title: 'Mapstar Direct Purchase',
@@ -167,6 +168,7 @@ export async function POST(req: NextRequest) {
               customer: {
                 email: user.email,
                 name: user.fullName || user.email,
+                ...(user.phone ? { phone_number: user.phone } : {}),
               },
               listingTitle: deal.listing?.property?.title || 'Mapstar Marketplace Purchase',
             })

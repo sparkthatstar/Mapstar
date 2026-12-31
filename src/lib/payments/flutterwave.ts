@@ -216,7 +216,7 @@ export async function createStandardCheckout(
     name: input.customer.name || input.customer.email,
   }
   if (input.customer.phone) {
-    customer.phonenumber = input.customer.phone
+    customer.phone_number = input.customer.phone
   }
 
   const payload: Record<string, unknown> = {
@@ -224,7 +224,7 @@ export async function createStandardCheckout(
     amount: input.amountNaira,
     currency: input.currency || 'NGN',
     redirect_url: redirectUrl.toString(),
-    payment_options: 'card,banktransfer,ussd,account,mobilemoney',
+    payment_options: 'card,banktransfer,ussd,account,opay',
     customer,
     customizations: {
       title: 'Mapstar Secure Escrow',

@@ -271,7 +271,7 @@ export default function PinnedDealBanner({
               tx_ref: initData.txRef,
               amount: initData.amount,
               currency: 'NGN',
-              payment_options: 'card, banktransfer, ussd',
+              payment_options: 'card, banktransfer, ussd, account, opay',
               customer: initData.customer || {},
               customizations: {
                 title: 'Mapstar Direct Purchase',
