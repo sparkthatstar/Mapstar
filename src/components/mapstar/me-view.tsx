@@ -1709,13 +1709,12 @@ export default function MeView({
           onClick={() => setMyListingsSheetOpen(true)}
           aria-label="Open my listings"
           title="My Listings"
-          className="fixed right-4 z-[80] h-12 pl-4 pr-5 rounded-full bg-[#0F1E3D] dark:bg-[#16233A] text-white shadow-[0_10px_28px_-8px_rgba(15,30,61,0.55)] ring-2 ring-[#D4AF37]/70 flex items-center gap-2 cursor-pointer active:scale-95 transition-transform"
+          className="fixed right-4 z-[80] h-14 w-14 rounded-full bg-[#0F1E3D] dark:bg-[#16233A] text-white shadow-[0_10px_28px_-8px_rgba(15,30,61,0.55)] ring-2 ring-[#D4AF37]/70 flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
           style={{ bottom: 'calc(env(safe-area-inset-bottom) + 7rem)' }}
         >
-          <Building className="h-5 w-5 shrink-0" />
-          <span className="text-xs font-black whitespace-nowrap">My Listings</span>
+          <Building className="h-6 w-6" />
           {myListings.length > 0 && (
-            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#D4AF37] text-[#0F1E3D] text-[10px] font-black flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#D4AF37] text-[#0F1E3D] text-[10px] font-black flex items-center justify-center">
               {myListings.length}
             </span>
           )}
