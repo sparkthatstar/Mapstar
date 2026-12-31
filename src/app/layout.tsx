@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import InvisibleAutoRefresh from "@/components/mapstar/invisible-auto-refresh";
+import BackButtonBridge from "@/components/mapstar/back-button-bridge";
 
 const inter = Inter({
   variable: "--font-geist-sans",
@@ -57,6 +58,7 @@ export default function RootLayout({
       >
         <ThemeProvider>
           <InvisibleAutoRefresh />
+          <BackButtonBridge />
           {children}
           <Toaster />
           <Sonner position="top-right" richColors />

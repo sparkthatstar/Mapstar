@@ -57,6 +57,7 @@ import type { CallTarget } from '@/components/mapstar/call-overlay'
 import { initNativeCalling, isNativePlatform, clearNativeDeviceToken } from '@/lib/native-calls'
 import { subscribeUserToPush } from '@/lib/notifications'
 import { GLOBAL_REFRESH_EVENT } from '@/components/mapstar/invisible-auto-refresh'
+import { useBackNavigation } from '@/hooks/use-back-navigation'
 import Mapstar3DIcon from '@/components/mapstar/mapstar-3d-icon'
 import MapstarWordmark from '@/components/mapstar/mapstar-wordmark'
 import FestiveMapstarBrand from '@/components/mapstar/festive-brand'
@@ -500,6 +501,23 @@ export default function Home() {
       }
     } catch {}
   }
+
+  // Phone/browser back button support for every modal, sheet, and view layer
+  const closeDetail = useCallback(() => setDetailOpen(false), [])
+  const closeFilter = useCallback(() => setFilterOpen(false), [])
+  const closeSavedSheet = useCallback(() => setSavedSheetOpen(false), [])
+  const closeListProperty = useCallback(() => setListPropertyOpen(false), [])
+  const closeAuth = useCallback(() => setAuthOpen(false), [])
+  const closeSellerProfile = useCallback(() => setSellerProfileOpen(false), [])
+  const exitMapView = useCallback(() => setView('list'), [])
+
+  useBackNavigation(detailOpen, closeDetail)
+  useBackNavigation(filterOpen, closeFilter)
+  useBackNavigation(savedSheetOpen, closeSavedSheet)
+  useBackNavigation(listPropertyOpen, closeListProperty)
+  useBackNavigation(authOpen, closeAuth)
+  useBackNavigation(sellerProfileOpen, closeSellerProfile)
+  useBackNavigation(view === 'map', exitMapView)
 
   // Mount the heavy map bundle only after the user actually opens Map view.
   // List-only visitors never download Mapbox.
