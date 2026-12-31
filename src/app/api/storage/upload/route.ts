@@ -18,6 +18,7 @@ function getSupabaseKey(): string {
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MB
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024 // 50 MB
+const MAX_AUDIO_BYTES = 15 * 1024 * 1024 // 15 MB
 /**
  * When cloud storage is unavailable we fall back to an inline data URL. That
  * value is stored in the database, so keep it small or a listing row can grow
@@ -35,6 +36,18 @@ const IMAGE_TYPES = new Set([
 
 const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime'])
 
+const AUDIO_TYPES = new Set([
+  'audio/webm',
+  'audio/mp4',
+  'audio/m4a',
+  'audio/x-m4a',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+])
+
 const EXTENSION_BY_TYPE: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -44,6 +57,15 @@ const EXTENSION_BY_TYPE: Record<string, string> = {
   'video/mp4': 'mp4',
   'video/webm': 'webm',
   'video/quicktime': 'mov',
+  'audio/webm': 'webm',
+  'audio/mp4': 'm4a',
+  'audio/m4a': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/ogg': 'ogg',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
 }
 
 /**
@@ -72,14 +94,16 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData()
     const file = formData.get('file') as File | null
-    const type = (formData.get('type') as string) === 'video' ? 'video' : 'image'
+    const rawType = formData.get('type') as string
+    const type = rawType === 'video' ? 'video' : rawType === 'audio' ? 'audio' : 'image'
 
     if (!file || typeof file === 'string') {
       return NextResponse.json({ error: 'No file provided in upload request.' }, { status: 400 })
     }
 
-    const contentType = (file.type || '').toLowerCase()
-    const allowedTypes = type === 'video' ? VIDEO_TYPES : IMAGE_TYPES
+    const contentType = (file.type || '').toLowerCase().split(';')[0].trim()
+    const allowedTypes =
+      type === 'video' ? VIDEO_TYPES : type === 'audio' ? AUDIO_TYPES : IMAGE_TYPES
 
     if (!allowedTypes.has(contentType)) {
       return NextResponse.json(
@@ -87,13 +111,16 @@ export async function POST(req: NextRequest) {
           error:
             type === 'video'
               ? 'Unsupported video type. Use MP4, WebM or MOV.'
+              : type === 'audio'
+              ? 'Unsupported audio type. Use WebM, M4A, OGG, MP3 or WAV.'
               : 'Unsupported image type. Use JPEG, PNG, WebP, AVIF or GIF.',
         },
         { status: 415 }
       )
     }
 
-    const maxBytes = type === 'video' ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES
+    const maxBytes =
+      type === 'video' ? MAX_VIDEO_BYTES : type === 'audio' ? MAX_AUDIO_BYTES : MAX_IMAGE_BYTES
     if (file.size > maxBytes) {
       return NextResponse.json(
         { error: `File is too large. Maximum size is ${Math.round(maxBytes / (1024 * 1024))} MB.` },
@@ -114,7 +141,9 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const fileExt = EXTENSION_BY_TYPE[contentType] || (type === 'video' ? 'mp4' : 'jpg')
+    const fileExt =
+      EXTENSION_BY_TYPE[contentType] ||
+      (type === 'video' ? 'mp4' : type === 'audio' ? 'webm' : 'jpg')
     const safeOwnerId = user.id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'user'
     const fileName = `${type}s/${safeOwnerId}_${Date.now()}_${randomBytes(8).toString('hex')}.${fileExt}`
     const safeFileName =

@@ -528,7 +528,11 @@ export default function GroupChatWorkspace({
   return (
     <div className="absolute inset-0 z-40 bg-[#F6F9FF] flex flex-col overflow-hidden select-text">
       {/* ============================= TOP BAR ============================= */}
-      <header className="shrink-0 h-13 min-h-[52px] bg-white border-b border-[#DCE7F7] flex items-center gap-2 px-2 sm:px-3.5 relative z-30">
+      <header
+        className={`shrink-0 h-13 min-h-[52px] bg-white border-b border-[#DCE7F7] items-center gap-2 px-2 sm:px-3.5 relative z-30 ${
+          selectedGroupId ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
         <button
           type="button"
           onClick={onClose}
