@@ -4368,6 +4368,19 @@ export default function StarPowerView({
                     <p className="text-slate-300">Stamp duty collected: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.stampDutyNaira || 0)}</strong></p>
                     <p className="text-slate-300">Deposit still held: <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.cautionHeldNaira || 0)}</strong></p>
                     <p className="text-slate-300">Seller receivable (held): <strong className="text-white">{formatNaira(apiMgmt?.flutterwaveStats?.landlordReceivableNaira || 0)}</strong></p>
+                    <p className="text-slate-300">
+                      Live NGN merchant balance:{' '}
+                      <strong className="text-white">
+                        {(() => {
+                          const ngn = (apiMgmt?.flutterwaveBalances || []).find(
+                            (b: any) => b.currency === 'NGN'
+                          )
+                          return ngn
+                            ? `${formatNaira(Number(ngn.availableBalance) || 0)} available · ${formatNaira(Number(ngn.ledgerBalance) || 0)} ledger`
+                            : 'Unavailable (check live key / permissions)'
+                        })()}
+                      </strong>
+                    </p>
                     <p className="text-slate-500">Successful {apiMgmt?.flutterwaveStats?.successfulCount ?? 0} · Refunded {apiMgmt?.flutterwaveStats?.refundedCount ?? 0} · Pending {apiMgmt?.flutterwaveStats?.pendingCount ?? 0}</p>
                   </div>
                 </div>

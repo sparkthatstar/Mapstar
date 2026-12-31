@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getAdminSession } from '@/lib/admin-auth'
-import { isFlutterwaveConfigured, isFlutterwaveWebhookConfigured } from '@/lib/payments/flutterwave'
+import {
+  isFlutterwaveConfigured,
+  isFlutterwaveWebhookConfigured,
+  getFlutterwaveConfig,
+  getFlutterwaveBalances,
+} from '@/lib/payments/flutterwave'
 import { getUserSession } from '@/lib/user-auth'
 import { checkRateLimit } from '@/lib/rate-limit'
 import {
@@ -178,6 +183,21 @@ export async function GET(req: NextRequest) {
     if (row) firebaseLastAttempt = JSON.parse(row.content)
   } catch {}
 
+  // Live Flutterwave wallet balances (available = payout-ready, ledger =
+  // total incl. unsettled) — fetched fresh server-side on each request so
+  // admins see the merchant account's actual NGN position.
+  let flutterwaveBalances: Array<{
+    currency: string
+    availableBalance: number | null
+    ledgerBalance: number | null
+  }> | null = null
+  const flwConfigForBalances = getFlutterwaveConfig()
+  if (flwConfigForBalances) {
+    try {
+      flutterwaveBalances = await getFlutterwaveBalances(flwConfigForBalances)
+    } catch {}
+  }
+
   return NextResponse.json({
     ok: true,
     turnEnabled: settings ? settings.turnEnabled : true,
@@ -196,6 +216,7 @@ export async function GET(req: NextRequest) {
     mapstarFeeRates: settings?.mapstarFeeRates ?? {},
     flutterwaveConfigured: isFlutterwaveConfigured(),
     flutterwaveWebhookConfigured: isFlutterwaveWebhookConfigured(),
+    flutterwaveBalances,
     flutterwaveStats: {
       totalVolumeNaira,
       flutterwaveFeesNaira,
