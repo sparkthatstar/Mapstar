@@ -95,10 +95,11 @@ export function legacyApprovedCategories(
 ): ListingCategoryType[] {
   if (user.role === 'ADMIN') return [...LISTING_CATEGORIES]
   if (user.agentApprovalStatus === 'APPROVED') return [...LISTING_CATEGORIES]
-  const cats: ListingCategoryType[] = []
-  if (user.canSellCars !== false) cats.push('CARS')
-  cats.push('ELECTRONICS', 'FASHION', 'HOME_GOODS', 'OTHER_ITEMS')
-  return cats
+  // Legacy role grants (pre-ledger approvals set the account role directly).
+  if (user.role === 'AGENT' || user.role === 'LANDLORD') return [...LISTING_CATEGORIES]
+  // Everyone else keeps only their pre-existing vehicle privilege; every
+  // other category requires its own admin approval (ledger above).
+  return user.canSellCars !== false ? ['CARS'] : []
 }
 
 /** Categories this user is currently approved to list (ledger-first). */
@@ -126,5 +127,9 @@ export function canListCategoryForUser(
   // Legacy rules (no per-category ledger rows yet for this user)
   if (category === 'REAL_ESTATE') return user.agentApprovalStatus === 'APPROVED'
   if (category === 'CARS') return user.canSellCars !== false
-  return true
+  return (
+    user.agentApprovalStatus === 'APPROVED' ||
+    user.role === 'AGENT' ||
+    user.role === 'LANDLORD'
+  )
 }

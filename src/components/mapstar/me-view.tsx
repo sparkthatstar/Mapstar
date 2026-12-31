@@ -731,9 +731,8 @@ export default function MeView({
   const canPostListings =
     (!user.status || user.status === 'ACTIVE') &&
     (user.role === 'ADMIN' ||
-      user.role === 'AGENT' ||
-      user.role === 'LANDLORD' ||
-      user.agentApprovalStatus === 'APPROVED')
+      user.agentApprovalStatus === 'APPROVED' ||
+      ((user as any).approvedCategories?.length ?? 0) > 0)
 
   // Anyone approved to list in at least one category gets the floating
   // My Listings button — the same factor gating the Post Listing button
@@ -742,11 +741,8 @@ export default function MeView({
   const canAccessMyListings =
     (!user.status || user.status === 'ACTIVE') &&
     (user.role === 'ADMIN' ||
-      user.role === 'AGENT' ||
-      user.role === 'LANDLORD' ||
       user.agentApprovalStatus === 'APPROVED' ||
       ((user as any).approvedCategories?.length ?? 0) > 0 ||
-      (user as any).canSellCars !== false ||
       myListings.length > 0)
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
   const kycInProgress = Boolean(
@@ -881,7 +877,7 @@ export default function MeView({
         )}
 
         {/* Merged Profile & Wallet Card (or compact Profile Card for Members) */}
-        {user ? (
+        {canAccessMyListings ? (
           <WalletDashboard
             scope={user.role === 'ADMIN' ? 'super' : 'user'}
             title={user.role === 'ADMIN' ? 'Super Wallet Balance' : 'Total Wallet Balance'}

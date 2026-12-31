@@ -266,8 +266,6 @@ export default function Home() {
     user &&
       (!user.status || user.status === 'ACTIVE') &&
       (user.role === 'ADMIN' ||
-        user.role === 'AGENT' ||
-        user.role === 'LANDLORD' ||
         user.agentApprovalStatus === 'APPROVED' ||
         ((user as any).approvedCategories?.length ?? 0) > 0),
   )
