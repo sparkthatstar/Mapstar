@@ -1,6 +1,7 @@
 import { db } from '@/lib/db'
 import {
   getFlutterwaveConfig,
+  getFlutterwaveBalances,
   getTransferFee,
   initiateBankTransfer,
   FlutterwaveError,
@@ -95,14 +96,41 @@ export async function initiatePayoutTransfer(
         .catch(() => {})
       return { initiated: false, ambiguous: true }
     }
+    const providerMessage =
+      (err as any)?.message || 'Flutterwave rejected the transfer'
+    const testNote = config.secretKey.startsWith('FLWSECK_TEST-')
+      ? ' (test-mode key — real bank transfers need a live FLWSECK key)'
+      : ''
     console.error(
       '[FINANCE] Transfer initiation definitively rejected (ref=%s):',
       payout.reference,
-      err?.message || err
+      providerMessage
     )
-    await applyPayoutOutcome(payout.id, 'FAILED', 'Flutterwave rejected the transfer')
-    return { initiated: false, failed: true }
+    await applyPayoutOutcome(
+      payout.id,
+      'FAILED',
+      `Flutterwave rejected the transfer: ${providerMessage}`
+    )
+    return { initiated: false, failed: true, errorMessage: `${providerMessage}${testNote}` }
   }
+}
+
+/**
+ * Pre-flight check: can the Flutterwave payout balance cover this debit?
+ * Uses the live NGN available balance. When Flutterwave is unconfigured
+ * (sandbox/manual recording) the check passes; when the balance endpoint
+ * returns an unexpected shape, initiation remains the authority.
+ */
+export async function checkFlutterwavePayoutBalance(
+  totalDebitNaira: number
+): Promise<{ ok: boolean; availableBalance: number | null; configured: boolean }> {
+  const config = getFlutterwaveConfig()
+  if (!config) return { ok: true, availableBalance: null, configured: false }
+  const balances = await getFlutterwaveBalances(config)
+  const ngn = balances.find((b) => b.currency === 'NGN')
+  const available = ngn?.availableBalance ?? null
+  if (available === null) return { ok: true, availableBalance: null, configured: true }
+  return { ok: available >= totalDebitNaira, availableBalance: available, configured: true }
 }
 
 export async function reservePayoutLedger(payout: any): Promise<void> {

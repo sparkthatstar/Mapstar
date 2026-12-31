@@ -13,6 +13,7 @@ import {
   initiatePayoutTransfer,
   reservePayoutLedger,
   applyPayoutOutcome,
+  checkFlutterwavePayoutBalance,
 } from '@/lib/finance/payouts'
 import {
   getFlutterwaveConfig,
@@ -322,6 +323,19 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       )
     }
+    const flwBalance = await checkFlutterwavePayoutBalance(totalDebit).catch(() => ({
+      ok: true,
+      availableBalance: null,
+      configured: false,
+    }))
+    if (!flwBalance.ok) {
+      return NextResponse.json(
+        {
+          error: `Flutterwave payout balance is currently ₦${Number(flwBalance.availableBalance || 0).toLocaleString()}, but this Speed Up needs ₦${totalDebit.toLocaleString()} including fees. Settlements may still be pending — try again once funds settle.`,
+        },
+        { status: 409 }
+      )
+    }
     const chosen =
       entitlements.find((p) => p.remainingNaira >= totalDebit) || entitlements[0]
     const reference = `MP_SPEEDUP_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
@@ -348,7 +362,9 @@ export async function POST(req: NextRequest) {
     const initiated = await initiatePayoutTransfer(payout, origin)
     if (initiated.failed) {
       return NextResponse.json(
-        { error: 'Speed Up transfer was rejected by Flutterwave. Your pending earnings are unchanged.' },
+        {
+          error: `Speed Up transfer was rejected by Flutterwave: ${initiated.errorMessage || 'rejected'}. Your pending earnings are unchanged.`,
+        },
         { status: 502 }
       )
     }
@@ -416,6 +432,21 @@ export async function POST(req: NextRequest) {
       }
       const feeNaira = quote.feeNaira
       const totalDebit = netAmount + feeNaira
+
+      const flwBalance = await checkFlutterwavePayoutBalance(totalDebit).catch(() => ({
+        ok: true,
+        availableBalance: null,
+        configured: false,
+      }))
+      if (!flwBalance.ok) {
+        return NextResponse.json(
+          {
+            error: `Flutterwave payout balance is currently ₦${Number(flwBalance.availableBalance || 0).toLocaleString()}, but this withdrawal needs ₦${totalDebit.toLocaleString()} including fees. Settlements may still be pending — try again once funds settle.`,
+          },
+          { status: 409 }
+        )
+      }
+
       const reference = `MP_PAYOUT_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
       const origin = req.headers.get('origin') || 'https://mapstar1.vercel.app'
 
@@ -470,7 +501,9 @@ export async function POST(req: NextRequest) {
       const initiated = await initiatePayoutTransfer(created.payout, origin)
       if (initiated.failed) {
         return NextResponse.json(
-          { error: 'Bank transfer was rejected by Flutterwave. Your balance has been restored.' },
+          {
+            error: `Bank transfer was rejected by Flutterwave: ${initiated.errorMessage || 'rejected'}. Your balance has been restored.`,
+          },
           { status: 502 }
         )
       }
