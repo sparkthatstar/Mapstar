@@ -1,0 +1,18 @@
+[Unit]
+Description=Mapstar Flutterwave transfer relay (fixed-IP egress for IP whitelisting)
+After=network.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/mapstar-relay.env
+ExecStart=/usr/bin/node /opt/mapstar-relay/flutterwave-relay.mjs
+Restart=always
+RestartSec=3
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadOnlyPaths=/opt/mapstar-relay
+
+[Install]
+WantedBy=multi-user.target
