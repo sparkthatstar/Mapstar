@@ -111,6 +111,21 @@ export default function SettingsView({
   // Finance: seller payout bank account (Settings › Finance)
   const [bankOptions, setBankOptions] = useState<Array<{ code: string; name: string }>>([])
   const [bankCode, setBankCode] = useState('')
+  const [bankQuery, setBankQuery] = useState('')
+  const [bankDropdownOpen, setBankDropdownOpen] = useState(false)
+  const filteredBanks = bankOptions.filter((b) => {
+    const q = bankQuery.trim().toLowerCase()
+    if (!q) return true
+    return b.name.toLowerCase().includes(q) || b.code.toLowerCase().includes(q)
+  })
+
+  useEffect(() => {
+    if (!bankQuery && bankCode && bankOptions.length > 0) {
+      const match = bankOptions.find((b) => b.code === bankCode)
+      if (match) setBankQuery(match.name)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bankOptions, bankCode])
   const [bankAccountNumber, setBankAccountNumber] = useState('')
   const [bankAccountName, setBankAccountName] = useState('')
   const [currentBank, setCurrentBank] = useState<any>(null)
@@ -1130,20 +1145,63 @@ export default function SettingsView({
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div className="relative">
               <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">Bank</Label>
-              <select
-                value={bankCode}
-                onChange={(e) => setBankCode(e.target.value)}
-                className="mt-1 h-10 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] px-3 text-xs text-slate-800 dark:text-slate-100 cursor-pointer"
-              >
-                <option value="">Select your bank</option>
-                {bankOptions.map((b) => (
-                  <option key={b.code} value={b.code}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+              <Input
+                value={bankQuery}
+                onChange={(e) => {
+                  setBankQuery(e.target.value)
+                  setBankDropdownOpen(true)
+                  const match = bankOptions.find(
+                    (b) => b.name.toLowerCase() === e.target.value.trim().toLowerCase()
+                  )
+                  setBankCode(match ? match.code : '')
+                }}
+                onFocus={() => setBankDropdownOpen(true)}
+                onBlur={() => window.setTimeout(() => setBankDropdownOpen(false), 120)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setBankDropdownOpen(false)
+                }}
+                placeholder="Search your bank…"
+                autoComplete="off"
+                className="mt-1 h-10 text-xs rounded-xl"
+              />
+              {bankDropdownOpen && (
+                <div className="absolute left-0 right-0 top-full mt-1 z-30 max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] shadow-xl">
+                  {bankOptions.length === 0 ? (
+                    <p className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                      Loading banks…
+                    </p>
+                  ) : filteredBanks.length === 0 ? (
+                    <p className="px-3 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                      No banks match “{bankQuery}”
+                    </p>
+                  ) : (
+                    filteredBanks.slice(0, 60).map((b) => (
+                      <button
+                        key={b.code}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault()
+                          setBankCode(b.code)
+                          setBankQuery(b.name)
+                          setBankDropdownOpen(false)
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left text-xs cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5 ${
+                          b.code === bankCode
+                            ? 'font-bold text-[#3B6FE0] dark:text-[#7FA8FF]'
+                            : 'text-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        <span className="truncate">{b.name}</span>
+                        <span className="text-[10px] text-slate-400 font-mono shrink-0">
+                          {b.code}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
             <div>
               <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
