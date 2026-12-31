@@ -136,6 +136,17 @@ export default function SettingsView({
   const [bankAccountNumber, setBankAccountNumber] = useState('')
   const [bankAccountName, setBankAccountName] = useState('')
   const [currentBank, setCurrentBank] = useState<any>(null)
+  // Finance (payout bank account) is for approved sellers only — same
+  // factor as Post Listing / My Listings. Users with an already-attached
+  // bank account keep access so they can manage it.
+  const canAccessFinance = Boolean(
+    user &&
+      (!user.status || user.status === 'ACTIVE') &&
+      (user.role === 'ADMIN' ||
+        user.agentApprovalStatus === 'APPROVED' ||
+        ((user as any).approvedCategories?.length ?? 0) > 0 ||
+        Boolean(currentBank))
+  )
   const [savingBank, setSavingBank] = useState(false)
 
   useEffect(() => {
@@ -1170,7 +1181,8 @@ export default function SettingsView({
 
         </div>
 
-        {/* FINANCE: Seller payout bank account */}
+        {/* FINANCE: Seller payout bank account (approved sellers only) */}
+        {canAccessFinance && (
         <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
           <button
             type="button"
@@ -1326,6 +1338,7 @@ export default function SettingsView({
           </>
           )}
         </div>
+        )}
 
         {/* 3. DOWNLOAD THE MAPSTAR APP SECTION */}
         <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
