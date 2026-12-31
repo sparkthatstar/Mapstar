@@ -13,6 +13,7 @@ import {
   subscribeUserToPush,
 } from '@/lib/notifications'
 import { subscribeRealtimePokes, userRealtimeTopic } from '@/lib/group-realtime-client'
+import { GLOBAL_REFRESH_EVENT } from '@/components/mapstar/invisible-auto-refresh'
 
 interface NotificationManagerProps {
   user: AuthedUser | null
@@ -204,10 +205,12 @@ export default function NotificationManager({
     }
     window.addEventListener('focus', onVisible)
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener(GLOBAL_REFRESH_EVENT, onVisible)
     return () => {
       clearInterval(timer)
       window.removeEventListener('focus', onVisible)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener(GLOBAL_REFRESH_EVENT, onVisible)
     }
   }, [user, pollUnseenNotifications])
 

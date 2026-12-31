@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback, useLayoutEffect } from 'react'
+import { GLOBAL_REFRESH_EVENT } from '@/components/mapstar/invisible-auto-refresh'
 import {
   Users,
   MessageSquare,
@@ -1480,10 +1481,12 @@ export default function ChatView({
     }
     window.addEventListener('focus', onVisible)
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener(GLOBAL_REFRESH_EVENT, onVisible)
     return () => {
       clearInterval(timer)
       window.removeEventListener('focus', onVisible)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener(GLOBAL_REFRESH_EVENT, onVisible)
     }
   }, [active, privateGroupsOpen, runDirectorySync])
 
@@ -2060,10 +2063,12 @@ export default function ChatView({
     }
     window.addEventListener('focus', onVisible)
     document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener(GLOBAL_REFRESH_EVENT, onVisible)
     return () => {
       clearInterval(timer)
       window.removeEventListener('focus', onVisible)
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener(GLOBAL_REFRESH_EVENT, onVisible)
       chatPollInFlightRef.current = false
     }
   }, [currentChannelId, active, privateGroupsOpen, syncActiveMessages])

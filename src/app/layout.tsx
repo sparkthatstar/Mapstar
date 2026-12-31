@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
+import InvisibleAutoRefresh from "@/components/mapstar/invisible-auto-refresh";
 
 const inter = Inter({
   variable: "--font-geist-sans",
@@ -55,6 +56,7 @@ export default function RootLayout({
         className={`${inter.variable} ${orbitron.variable} antialiased min-h-screen bg-[#F6F9FF] dark:bg-[#0B1220] text-[#0F1B2D] dark:text-[#EAF2FF] transition-colors duration-200`}
       >
         <ThemeProvider>
+          <InvisibleAutoRefresh />
           {children}
           <Toaster />
           <Sonner position="top-right" richColors />

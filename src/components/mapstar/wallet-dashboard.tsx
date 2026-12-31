@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { GLOBAL_REFRESH_EVENT } from '@/components/mapstar/invisible-auto-refresh'
 import { Wallet, ArrowUpRight, Sparkles, Loader2, CheckCircle2, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -105,8 +106,24 @@ export default function WalletDashboard({
     [scope, applyWalletData]
   )
 
+  const refreshInFlightRef = useRef(false)
+
   useEffect(() => {
     fetchWallets()
+  }, [fetchWallets])
+
+  useEffect(() => {
+    const onGlobalRefresh = async () => {
+      if (document.visibilityState !== 'visible' || refreshInFlightRef.current) return
+      refreshInFlightRef.current = true
+      try {
+        await fetchWallets(true)
+      } finally {
+        refreshInFlightRef.current = false
+      }
+    }
+    window.addEventListener(GLOBAL_REFRESH_EVENT, onGlobalRefresh)
+    return () => window.removeEventListener(GLOBAL_REFRESH_EVENT, onGlobalRefresh)
   }, [fetchWallets])
 
   async function handleWithdraw(e: React.FormEvent) {
