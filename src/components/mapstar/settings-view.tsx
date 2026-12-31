@@ -108,6 +108,13 @@ export default function SettingsView({
   const [phoneVisibility, setPhoneVisibility] = useState<'EVERYONE' | 'REGISTERED' | 'CONNECTIONS' | 'PRIVATE'>('PRIVATE')
   const [savingPhonePrivacy, setSavingPhonePrivacy] = useState(false)
 
+  // Collapsible settings sections (headers always visible; tap to open)
+  const [openSections, setOpenSections] = useState<
+    Record<'privacy' | 'device' | 'about' | 'faq' | 'finance', boolean>
+  >({ privacy: false, device: false, about: false, faq: false, finance: false })
+  const toggleSection = (key: keyof typeof openSections) =>
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }))
+
   // Finance: seller payout bank account (Settings › Finance)
   const [bankOptions, setBankOptions] = useState<Array<{ code: string; name: string }>>([])
   const [bankCode, setBankCode] = useState('')
@@ -627,16 +634,28 @@ export default function SettingsView({
 
         {/* Privacy & Contact Settings Section */}
         <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-          <div>
-            <h2 className="text-sm sm:text-base font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] flex items-center gap-2">
-              <Lock className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
-              Privacy &amp; Contact
-            </h2>
-            <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-0.5">
-              Control who can reveal your phone number on your profile. Anti-scraping protection is always active.
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => toggleSection('privacy')}
+            aria-expanded={openSections.privacy}
+            className="w-full flex items-start justify-between gap-3 text-left cursor-pointer"
+          >
+            <span className="block">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#0F1B2D] dark:text-[#EAF2FF] flex items-center gap-2">
+                <Lock className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+                Privacy &amp; Contact
+              </h2>
+              <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-0.5">
+                Control who can reveal your phone number on your profile. Anti-scraping protection is always active.
+              </p>
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 mt-1 text-[#5F7291] dark:text-[#93A7C4] transition-transform duration-200 ${openSections.privacy ? 'rotate-180' : ''}`}
+            />
+          </button>
 
+          {openSections.privacy && (
+          <>
           {user ? (
             <div className="space-y-3">
               <div className="p-4 rounded-2xl bg-[#F6F9FF] dark:bg-[#0B1220] border border-[#DCE7F7]/80 dark:border-[#223250] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -711,17 +730,27 @@ export default function SettingsView({
               </Button>
             </div>
           )}
+          </>
+          )}
         </div>
 
         {/* 1. Device Permissions Section */}
         <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-[#DCE7F7]/70 dark:border-[#223250] pb-3">
-            <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => toggleSection('device')}
+              aria-expanded={openSections.device}
+              className="flex items-center gap-2 cursor-pointer text-left"
+            >
               <Compass className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
               <h2 className="text-sm font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
                 Device Access & Hardware Controls
               </h2>
-            </div>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[#5F7291] dark:text-[#93A7C4] transition-transform duration-200 ${openSections.device ? 'rotate-180' : ''}`}
+              />
+            </button>
             <Button
               variant="ghost"
               size="sm"
@@ -732,6 +761,8 @@ export default function SettingsView({
             </Button>
           </div>
 
+          {openSections.device && (
+          <>
           <Button
             type="button"
             onClick={requestCallPermissions}
@@ -1010,22 +1041,38 @@ export default function SettingsView({
               </div>
             )}
           </div>
+          </>
+          )}
         </div>
 
         {/* 2. ABOUT MAPSTAR SECTION (Replacing Regulated Fee Guarantee, including Rights & FAQs) */}
         <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
           <div className="border-b border-[#DCE7F7]/70 dark:border-[#223250] pb-3">
-            <div className="flex items-center gap-2">
-              <Info className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
-              <h2 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
-                About Mapstar
-              </h2>
-            </div>
-            <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
-              Nigeria&apos;s verified marketplace for property, vehicles, electronics, fashion, home goods &amp; more. Built to bring safety, fairness, and transparent pricing to every transaction.
-            </p>
+            <button
+              type="button"
+              onClick={() => toggleSection('about')}
+              aria-expanded={openSections.about}
+              className="w-full flex items-start justify-between gap-3 text-left cursor-pointer"
+            >
+              <span className="block">
+                <span className="flex items-center gap-2">
+                  <Info className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF]" />
+                  <h2 className="text-base font-bold text-[#0F1B2D] dark:text-[#EAF2FF]">
+                    About Mapstar
+                  </h2>
+                </span>
+                <p className="text-xs text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
+                  Nigeria&apos;s verified marketplace for property, vehicles, electronics, fashion, home goods &amp; more. Built to bring safety, fairness, and transparent pricing to every transaction.
+                </p>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 mt-1 text-[#5F7291] dark:text-[#93A7C4] transition-transform duration-200 ${openSections.about ? 'rotate-180' : ''}`}
+              />
+            </button>
           </div>
 
+          {openSections.about && (
+          <>
           {/* Core Rights & Consumer Protections */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
@@ -1072,13 +1119,26 @@ export default function SettingsView({
           </div>
 
           <Separator className="bg-[#DCE7F7]/70 dark:bg-[#223250]" />
+          </>
+          )}
 
           {/* Frequently Asked Questions (FAQ) Accordion */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
-              <HelpCircle className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Frequently Asked Questions (FAQs)
-            </h3>
+            <button
+              type="button"
+              onClick={() => toggleSection('faq')}
+              aria-expanded={openSections.faq}
+              className="w-full flex items-center justify-between gap-2 cursor-pointer text-left"
+            >
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
+                <HelpCircle className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Frequently Asked Questions (FAQs)
+              </h3>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[#5F7291] dark:text-[#93A7C4] transition-transform duration-200 ${openSections.faq ? 'rotate-180' : ''}`}
+              />
+            </button>
 
+            {openSections.faq && (
             <div className="space-y-2 divide-y divide-[#DCE7F7]/50 dark:divide-[#223250]/60">
               {FAQS.map((faq, idx) => {
                 const isOpen = expandedFaq === idx
@@ -1105,22 +1165,35 @@ export default function SettingsView({
                 )
               })}
             </div>
+            )}
           </div>
 
         </div>
 
         {/* FINANCE: Seller payout bank account */}
         <div className="bg-white dark:bg-[#101A2B] border border-[#DCE7F7] dark:border-[#223250] rounded-3xl p-5 sm:p-6 shadow-sm space-y-3">
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
-              <Landmark className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Finance — Payout Bank Account
-            </h3>
-            <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
-              Withdrawals and Speed Up payouts are sent directly to this Nigerian bank account via Flutterwave.
-              Settled earnings stay in your wallet until you withdraw them.
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => toggleSection('finance')}
+            aria-expanded={openSections.finance}
+            className="w-full flex items-start justify-between gap-3 text-left cursor-pointer"
+          >
+            <span className="block">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
+                <Landmark className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" /> Finance — Payout Bank Account
+              </h3>
+              <p className="text-[11px] text-[#5F7291] dark:text-[#93A7C4] mt-1 leading-relaxed">
+                Withdrawals and Speed Up payouts are sent directly to this Nigerian bank account via Flutterwave.
+                Settled earnings stay in your wallet until you withdraw them.
+              </p>
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 mt-0.5 text-[#5F7291] dark:text-[#93A7C4] transition-transform duration-200 ${openSections.finance ? 'rotate-180' : ''}`}
+            />
+          </button>
 
+          {openSections.finance && (
+          <>
           {currentBank && (
             <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 px-3.5 py-3">
               <div className="min-w-0">
@@ -1250,6 +1323,8 @@ export default function SettingsView({
               )}
             </Button>
           </div>
+          </>
+          )}
         </div>
 
         {/* 3. DOWNLOAD THE MAPSTAR APP SECTION */}
