@@ -1,7 +1,7 @@
 {
-  "versionName": "1.0.36",
-  "versionCode": 1036,
+  "versionName": "1.0.37",
+  "versionCode": 1037,
   "url": "https://github.com/sparkthatstar/Mapstar/releases/download/android-latest/mapstar.apk",
-  "notes": "Automated Android build 36",
-  "sha256": "77f8881b91d996915d859c703dc01ff183d7471be276c6591fd5aa383b50a3ca"
+  "notes": "Automated Android build 37",
+  "sha256": "7ed72bb1b077ded73a8918b8dec2f452b318c4ce64df29c2ac424448f490e0b2"
 }
