@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import {
   User,
   Shield,
@@ -732,6 +733,7 @@ export default function MeView({
       user.role === 'LANDLORD' ||
       user.agentApprovalStatus === 'APPROVED' ||
       ((user as any).approvedCategories?.length ?? 0) > 0 ||
+      (user as any).canSellCars !== false ||
       myListings.length > 0)
   const isIdentityVerified = Boolean(user.ninVerified || user.bvnVerified)
   const kycInProgress = Boolean(
@@ -1696,15 +1698,19 @@ export default function MeView({
         </DialogContent>
       </Dialog>
 
-      {/* Floating My Listings shortcut (bottom-right) + sheet */}
+      {/* Floating My Listings shortcut (bottom-right) + sheet.
+          Portalled to document.body so ancestor transforms/clipping in
+          the scroll container can never hide or misposition it. */}
+      {createPortal(
+        <>
       {canAccessMyListings && !myListingsSheetOpen && (
         <button
           type="button"
           onClick={() => setMyListingsSheetOpen(true)}
           aria-label="Open my listings"
           title="My Listings"
-          className="fixed right-4 z-[60] h-12 pl-4 pr-5 rounded-full bg-[#0F1E3D] dark:bg-[#16233A] text-white shadow-[0_10px_28px_-8px_rgba(15,30,61,0.55)] ring-2 ring-[#D4AF37]/70 flex items-center gap-2 cursor-pointer active:scale-95 transition-transform"
-          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 6rem)' }}
+          className="fixed right-4 z-[80] h-12 pl-4 pr-5 rounded-full bg-[#0F1E3D] dark:bg-[#16233A] text-white shadow-[0_10px_28px_-8px_rgba(15,30,61,0.55)] ring-2 ring-[#D4AF37]/70 flex items-center gap-2 cursor-pointer active:scale-95 transition-transform"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom) + 7rem)' }}
         >
           <Building className="h-5 w-5 shrink-0" />
           <span className="text-xs font-black whitespace-nowrap">My Listings</span>
@@ -1775,6 +1781,9 @@ export default function MeView({
             </div>
           </div>
         </div>
+      )}
+        </>,
+        document.body
       )}
     </div>
   )
