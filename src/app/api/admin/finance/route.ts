@@ -209,8 +209,61 @@ export async function GET(req: NextRequest) {
     }
   })
 
+  // Profit & Loss (Mapstar as a business): income from fees Mapstar
+  // collects vs expenses it bears (provider fees it absorbs on direct
+  // payouts are recorded in the ledger processing-fees account; actual
+  // Flutterwave app_fees are summed from payment breakdowns).
+  const plPaymentRows = await db.payment
+    .findMany({
+      where: { paidAt: { not: null } },
+      take: 2000,
+      select: { breakdown: true, status: true, amountNaira: true },
+    })
+    .catch(() => [] as any[])
+  let plSuccessFees = 0
+  let plMemberServiceFees = 0
+  let plAgreementFees = 0
+  let plMapstarFees = 0
+  let plProviderFeesActual = 0
+  let plRefundsIssued = 0
+  for (const p of plPaymentRows as any[]) {
+    const bd: any = p.breakdown || {}
+    plSuccessFees += Number(bd.successFee) || 0
+    plMemberServiceFees += Number(bd.memberServiceFee) || 0
+    plAgreementFees += Number(bd.agreementFee) || 0
+    plMapstarFees += Number(bd.mapstarTransactionFee) || 0
+    plProviderFeesActual += Number(bd.providerFees?.appFee) || 0
+    if (p.status === 'REFUNDED') plRefundsIssued += Number(p.amountNaira) || 0
+  }
+  const plWithdrawalFees = -debitBal(A.WITHDRAWAL_FEES)
+  // NOTE debitBal returns debit-credit; income accounts are credit-normal so
+  // negate via totals below instead — recompute directly from balances:
+  const plIncome = {
+    successFees: plSuccessFees,
+    memberServiceFees: plMemberServiceFees,
+    agreementFees: plAgreementFees,
+    mapstarTransactionFees: plMapstarFees,
+    withdrawalFees: (balances as any)[A.WITHDRAWAL_FEES]
+      ? Number((balances as any)[A.WITHDRAWAL_FEES].debit) || 0
+      : 0,
+  }
+  const plTotalIncome = Object.values(plIncome).reduce((s, v) => s + v, 0)
+  const plExpenses = {
+    flutterwaveProcessingFees: plProviderFeesActual,
+    refundsIssued: plRefundsIssued,
+  }
+  const plTotalExpenses = Object.values(plExpenses).reduce((s, v) => s + v, 0)
+  const profitLoss = {
+    income: plIncome,
+    totalIncomeNaira: plTotalIncome,
+    expenses: plExpenses,
+    totalExpensesNaira: plTotalExpenses,
+    profitNaira: plTotalIncome - plTotalExpenses,
+  }
+
   return NextResponse.json({
     ok: true,
+    profitLoss,
     sellerBalances,
     recentPayouts,
     recentPayments,

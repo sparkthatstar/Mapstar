@@ -423,7 +423,7 @@ export default function WalletDashboard({
                 </span>
                 <span className="flex items-center gap-2 shrink-0">
                   <span className="font-mono font-bold">
-                    ₦{Number(p.amountNaira).toLocaleString()} · fee ₦{Number(p.feeNaira || 0).toLocaleString()} · {p.status}
+                    ₦{Number(p.amountNaira).toLocaleString()} · Flutterwave processing fee: ₦{Number(p.feeNaira || 0).toLocaleString()} · {p.status}
                   </span>
                   {isPending && (
                     <button
@@ -520,7 +520,7 @@ export default function WalletDashboard({
                   <strong>₦{Number(quote.netNaira || 0).toLocaleString()}</strong>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Transfer fee (Flutterwave)</span>
+                  <span className="text-slate-500">Flutterwave processing fee:</span>
                   <strong>₦{Number(quote.feeNaira || 0).toLocaleString()}</strong>
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-slate-800">

@@ -471,7 +471,7 @@ export default function ListingDetail({ listing, open, onOpenChange, fees, isSav
                         <FeeRow label="Member service fee" value={formatNaira(fees.memberServiceFee)} />
                         <FeeRow label="Agreement + e-sign fee" value={formatNaira(fees.agreementFee)} hint="First agreement free for eligible sellers" />
                         {fees.providerProcessingFee > 0 && (
-                          <FeeRow label="Payment processing fee" value={formatNaira(fees.providerProcessingFee)} hint="Charged by your payment provider (card / bank transfer)" />
+                          <FeeRow label="Flutterwave processing fee" value={formatNaira(fees.providerProcessingFee)} hint="Charged by your payment provider (card / bank transfer)" />
                         )}
                         {fees.mapstarTransactionFee > 0 && (
                           <FeeRow label="Mapstar transaction fee" value={formatNaira(fees.mapstarTransactionFee)} />

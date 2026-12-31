@@ -248,6 +248,17 @@ export default function StarPowerView({
   const [togglingTurn, setTogglingTurn] = useState(false)
   const [togglingFw, setTogglingFw] = useState(false)
   const [financeData, setFinanceData] = useState<any>(null)
+  const [financeProvider, setFinanceProvider] = useState<string | null>(null)
+  const [financeLedger, setFinanceLedger] = useState<'flutter' | 'pl' | null>(null)
+  const [financeCounts, setFinanceCounts] = useState({ alerts: 3, payouts: 3, journals: 10, payments: 10 })
+  const [dbUsage, setDbUsage] = useState<any>(null)
+  const [loadingDbUsage, setLoadingDbUsage] = useState(false)
+  const FINANCE_PROVIDER_OPTIONS = [
+    { id: 'FLUTTERWAVE', label: 'Flutterwave', status: 'ACTIVE', blurb: 'Collections, escrow settlement, bank-transfer payouts, reconciliation.' },
+    { id: 'PAYSTACK', label: 'Paystack', status: 'COMING_SOON', blurb: 'Direct purchase rail — integration coming soon. Mapstar fee rates already configurable.' },
+    { id: 'ESCROW_PAY', label: 'EscrowPay', status: 'COMING_SOON', blurb: 'Escrow-protected purchase rail — integration coming soon.' },
+    { id: 'KETA_PAY', label: 'KetaPay', status: 'COMING_SOON', blurb: 'Escrow-protected purchase rail — integration coming soon.' },
+  ]
   const [loadingFinance, setLoadingFinance] = useState(false)
   const [financeRefQuery, setFinanceRefQuery] = useState('')
   const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null)
@@ -449,6 +460,21 @@ export default function StarPowerView({
       setRunningReconciliation(false)
     }
   }
+
+  async function fetchDbUsage() {
+    setLoadingDbUsage(true)
+    try {
+      const res = await fetch('/api/admin/database-usage')
+      if (res.ok) setDbUsage(await res.json())
+    } catch {} finally {
+      setLoadingDbUsage(false)
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === 'database') fetchDbUsage()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab])
 
   async function handleToggleFirebase(next: boolean) {
     setTogglingFirebase(true)
@@ -1803,7 +1829,7 @@ export default function StarPowerView({
                   { id: 'appeals' as const, title: 'Account & Group Appeals', icon: Scale, count: pendingAppealsCount, color: 'from-rose-400 via-pink-600 to-fuchsia-900', shape: 'rounded-[38%_24%_32%_28%]' },
                   { id: 'verifications' as const, title: 'Applications to Sell', icon: Shield, count: verifications.filter((v) => v.status === 'PENDING').length, color: 'from-emerald-300 via-teal-500 to-cyan-900', shape: 'rounded-[28%_38%_22%_40%]' },
                   { id: 'listings' as const, title: 'Manage & Clear Listings', icon: Building, count: listings.length, color: 'from-sky-300 via-blue-600 to-indigo-950', shape: 'rounded-[24%_40%_30%_36%]' },
-                  { id: 'finance' as const, title: 'Finance — Flutter Ledger', icon: CreditCard, count: (financeData?.alerts || []).filter((a: any) => a.status === 'OPEN').length, color: 'from-emerald-300 via-green-600 to-emerald-950', shape: 'rounded-[30%_34%_28%_38%]' },
+                  { id: 'finance' as const, title: 'Finance', icon: CreditCard, count: (financeData?.alerts || []).filter((a: any) => a.status === 'OPEN').length, color: 'from-emerald-300 via-green-600 to-emerald-950', shape: 'rounded-[30%_34%_28%_38%]' },
                   { id: 'database' as const, title: 'Database Hub', icon: Database, count: 0, color: 'from-violet-300 via-purple-600 to-slate-950', shape: 'rounded-[42%_24%_36%_26%]' },
                   { id: 'chats' as const, title: 'Chat Storage & Space', icon: MessageSquare, count: chatStats?.totalCount || 0, color: 'from-cyan-300 via-sky-600 to-blue-950', shape: 'rounded-[30%_38%_24%_34%]' },
                   { id: 'complaints' as const, title: 'Complaints & Moderation', icon: ShieldAlert, count: complaints.filter((c) => c.status === 'OPEN').length + channelReports.filter((r) => r.status === 'OPEN').length + userReports.filter((r) => r.status === 'OPEN').length, color: 'from-red-300 via-red-600 to-rose-950', shape: 'rounded-[38%_26%_40%_22%]' },
@@ -2831,7 +2857,7 @@ export default function StarPowerView({
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <CreditCard className="h-4 w-4 text-emerald-400" />
-                    Finance — Flutter Ledger
+                    Finance
                   </h3>
                   <p className="text-xs text-slate-400 mt-0.5">
                     Immutable double-entry ledger vs live Flutterwave balances. Posted entries are never edited — corrections use reversing/adjustment journals.
@@ -2863,6 +2889,88 @@ export default function StarPowerView({
                   </Button>
                 </div>
               </div>
+
+              {!financeProvider ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {FINANCE_PROVIDER_OPTIONS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setFinanceProvider(p.id)
+                        setFinanceLedger(null)
+                        if (p.id === 'FLUTTERWAVE') fetchFinance()
+                      }}
+                      className="text-left rounded-2xl border border-slate-800 bg-[#0B1322] hover:border-emerald-500/50 px-4 py-4 shadow-sm cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-black text-white flex items-center gap-2">
+                          <CreditCard className="h-4 w-4 text-emerald-400" /> {p.label}
+                        </span>
+                        <Badge
+                          className={
+                            p.status === 'ACTIVE'
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]'
+                              : 'bg-slate-800 text-slate-400 text-[10px]'
+                          }
+                        >
+                          {p.status === 'ACTIVE' ? 'Active' : 'Coming soon'}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">{p.blurb}</p>
+                    </button>
+                  ))}
+                </div>
+              ) : financeProvider !== 'FLUTTERWAVE' ? (
+                <div className="rounded-2xl border border-slate-800 bg-[#0B1322] px-4 py-5 shadow-sm space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setFinanceProvider(null)}
+                    className="h-8 px-3 rounded-xl border border-slate-700 bg-slate-800/60 text-slate-200 text-xs font-bold cursor-pointer"
+                  >
+                    ← All financial APIs
+                  </button>
+                  <p className="text-sm font-bold text-white">
+                    {FINANCE_PROVIDER_OPTIONS.find((p) => p.id === financeProvider)?.label} — coming soon
+                  </p>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    This rail isn’t integrated yet. Its Mapstar transaction-fee rate is already configurable under
+                    API Management → Flutterwave. Customers will be able to pay via this provider once it goes live;
+                    its ledger will appear here alongside the Flutter Ledger.
+                  </p>
+                </div>
+              ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setFinanceProvider(null)
+                      setFinanceLedger(null)
+                    }}
+                    className="h-8 text-xs border-slate-700 bg-slate-800/60 text-slate-300 cursor-pointer"
+                  >
+                    ← All financial APIs
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => setFinanceLedger('flutter')}
+                    className={`h-8 text-xs font-bold cursor-pointer ${financeLedger === 'flutter' ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800/60 text-slate-300 border border-slate-700 hover:bg-slate-800'}`}
+                  >
+                    Flutter Ledger
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => setFinanceLedger('pl')}
+                    className={`h-8 text-xs font-bold cursor-pointer ${financeLedger === 'pl' ? 'bg-amber-500 hover:bg-amber-400 text-[#0F1B2D]' : 'bg-slate-800/60 text-slate-300 border border-slate-700 hover:bg-slate-800'}`}
+                  >
+                    Profit/Loss Ledger
+                  </Button>
+                </div>
+
+                {financeLedger === 'flutter' && (
+                <>
 
               {!loadingFinance && !financeData && (
                 <p className="text-xs text-rose-300 bg-rose-950/30 border border-rose-900/60 rounded-xl px-3.5 py-3">
@@ -2950,7 +3058,7 @@ export default function StarPowerView({
                   {(financeData.recentPayouts || []).length > 0 && (
                     <div className="space-y-2">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">Recent payouts</h4>
-                      {(financeData.recentPayouts || []).slice(0, 15).map((p: any) => (
+                      {(financeData.recentPayouts || []).slice(0, financeCounts.payouts).map((p: any) => (
                         <div key={p.id} className="rounded-xl border border-slate-800 bg-[#0B1322] px-3.5 py-2.5 text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                           <span className="text-slate-300 truncate">
                             {p.kind === 'SPEEDUP' ? '⚡ Speed Up' : 'Withdrawal'} · {p.bankName || ''} {p.accountLast4 || ''} · <span className="font-mono">{p.reference}</span>
@@ -2966,23 +3074,44 @@ export default function StarPowerView({
                   {(financeData.recentPayments || []).length > 0 && (
                     <div className="space-y-2">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">Recent customer payments</h4>
-                      {(financeData.recentPayments || []).slice(0, 15).map((p: any) => (
+                      {(financeData.recentPayments || []).slice(0, financeCounts.payments).map((p: any) => (
                         <div key={p.id} className="rounded-xl border border-slate-800 bg-[#0B1322] px-3.5 py-2.5 text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                           <span className="font-mono text-slate-300 truncate">{p.reference} · {p.status}</span>
                           <span className="text-slate-400 shrink-0">
-                            {formatNaira(Number(p.amountNaira) || 0)} · FLW fee {p.providerAppFee != null ? formatNaira(Number(p.providerAppFee) || 0) : '—'} · Mapstar fee {p.mapstarFee != null ? formatNaira(Number(p.mapstarFee) || 0) : '—'}
+                            {formatNaira(Number(p.amountNaira) || 0)} · Flutterwave processing fee: {p.providerAppFee != null ? formatNaira(Number(p.providerAppFee) || 0) : '—'} · Mapstar fee: {p.mapstarFee != null ? formatNaira(Number(p.mapstarFee) || 0) : '—'}
                           </span>
                         </div>
                       ))}
                     </div>
                   )}
 
+                  {financeData &&
+                    ((financeData.alerts || []).length > financeCounts.alerts ||
+                      (financeData.recentPayouts || []).length > financeCounts.payouts ||
+                      (financeData.journalEntries || []).length > financeCounts.journals ||
+                      (financeData.recentPayments || []).length > financeCounts.payments) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFinanceCounts((p) => ({
+                            alerts: p.alerts + 7,
+                            payouts: p.payouts + 7,
+                            journals: p.journals + 7,
+                            payments: p.payments + 7,
+                          }))
+                        }
+                        className="h-8 px-3.5 self-start rounded-xl bg-slate-800/80 border border-slate-700 text-slate-200 text-[11px] font-bold cursor-pointer"
+                      >
+                        See more… (+7)
+                      </button>
+                    )}
+
                   {(financeData.alerts || []).length > 0 && (
                     <div className="space-y-2">
                       <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                         Reconciliation alerts ({(financeData.alerts || []).filter((a: any) => a.status === 'OPEN').length} open)
                       </h4>
-                      {(financeData.alerts || []).slice(0, 20).map((a: any) => (
+                      {(financeData.alerts || []).slice(0, financeCounts.alerts).map((a: any) => (
                         <div key={a.id} className={`rounded-xl border px-3.5 py-3 text-xs flex items-start justify-between gap-3 ${a.status === 'OPEN' ? 'bg-rose-950/30 border-rose-900/60' : 'bg-slate-900/50 border-slate-800 opacity-60'}`}>
                           <div className="min-w-0">
                             <p className="font-bold text-rose-200">{a.type} · {a.status}{a.reference ? ` · ${a.reference}` : ''}</p>
@@ -3024,7 +3153,7 @@ export default function StarPowerView({
                       <p className="text-xs text-slate-500 py-6 text-center">No ledger entries yet. Run prisma/sql/financial_ledger.sql, then payments will post here automatically.</p>
                     ) : (
                       <div className="rounded-xl border border-slate-800 overflow-hidden">
-                        {(financeData.journalEntries || []).map((e: any) => (
+                        {(financeData.journalEntries || []).slice(0, financeCounts.journals).map((e: any) => (
                           <div key={e.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-3.5 py-2.5 bg-[#0B1322] border-b border-slate-800/70 text-[11px]">
                             <span className="font-mono text-slate-300 truncate">{e.journalRef} · {e.account}{e.ownerUserId ? ` · ${String(e.ownerUserId).slice(0, 8)}…` : ''}</span>
                             <span className="text-slate-400 truncate">{e.memo || ''}</span>
@@ -3039,10 +3168,92 @@ export default function StarPowerView({
                   </div>
                 </>
               ) : null}
+                </>
+                )}
+
+                {financeLedger === 'pl' && financeData?.profitLoss && (
+                  <div
+                    className={`rounded-3xl border p-5 space-y-4 ${
+                      starLight
+                        ? 'border-[#E4C35A] bg-gradient-to-br from-[#FFF8E6] via-white to-[#FDF3D7] shadow-[0_0_28px_rgba(201,162,39,0.22)]'
+                        : 'border-slate-800 bg-slate-900/50'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <div>
+                        <h4 className={`text-base font-black ${starLight ? 'text-[#7A5C00]' : 'text-white'}`}>
+                          Profit &amp; Loss — Mapstar
+                        </h4>
+                        <p className={`text-[11px] mt-0.5 ${starLight ? 'text-[#8A6D2F]' : 'text-slate-400'}`}>
+                          Income from fees Mapstar collects, less expenses borne by the business. Every transaction sits on the debit or credit side of the ledger.
+                        </p>
+                      </div>
+                      <div className="flex items-stretch gap-3">
+                        <div className={`rounded-2xl px-4 py-2.5 text-right ${starLight ? 'bg-[#0F1E3D] text-white' : 'bg-slate-800 text-white'}`}>
+                          <div className="text-[10px] font-bold uppercase tracking-wider opacity-70">Profit</div>
+                          <div className="text-xl font-black">{formatNaira(Number(financeData.profitLoss.profitNaira) || 0)}</div>
+                        </div>
+                        <div className={`rounded-2xl px-4 py-2.5 text-right border ${starLight ? 'border-[#E4C35A] bg-white/80 text-[#0F1B2D]' : 'border-slate-700 bg-slate-950 text-white'}`}>
+                          <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+                            Balance available (Flutterwave NGN)
+                          </div>
+                          <div className="text-xl font-black">
+                            {formatNaira(
+                              Number(
+                                (financeData.flutterwaveBalances || []).find(
+                                  (b: any) => b.currency === 'NGN'
+                                )?.availableBalance
+                              ) || 0
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 text-xs">
+                      <p className={`text-[10px] font-bold uppercase tracking-wider ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>Income</p>
+                      {[
+                        ['Success fees (seller commission)', financeData.profitLoss.income.successFees],
+                        ['Member service fees', financeData.profitLoss.income.memberServiceFees],
+                        ['Agreement fees', financeData.profitLoss.income.agreementFees],
+                        ['Mapstar transaction fees', financeData.profitLoss.income.mapstarTransactionFees],
+                        ['Withdrawal fees (charged to sellers)', financeData.profitLoss.income.withdrawalFees],
+                      ].map(([label, value]: any) => (
+                        <div key={String(label)} className="flex items-center justify-between">
+                          <span className={starLight ? 'text-[#5F4A12]' : 'text-slate-300'}>{label}</span>
+                          <strong className={starLight ? 'text-[#0F1B2D]' : 'text-white'}>{formatNaira(Number(value) || 0)}</strong>
+                        </div>
+                      ))}
+                      <div className={`flex items-center justify-between pt-1.5 border-t ${starLight ? 'border-[#E4C35A]/60' : 'border-slate-700'}`}>
+                        <span className="font-bold">Total income</span>
+                        <strong>{formatNaira(Number(financeData.profitLoss.totalIncomeNaira) || 0)}</strong>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 text-xs">
+                      <p className={`text-[10px] font-bold uppercase tracking-wider ${starLight ? 'text-[#8A6D2F]' : 'text-slate-500'}`}>Expenses</p>
+                      {[
+                        ['Flutterwave processing fees (actual)', financeData.profitLoss.expenses.flutterwaveProcessingFees],
+                        ['Refunds issued (escrow)', financeData.profitLoss.expenses.refundsIssued],
+                      ].map(([label, value]: any) => (
+                        <div key={String(label)} className="flex items-center justify-between">
+                          <span className={starLight ? 'text-[#5F4A12]' : 'text-slate-300'}>{label}</span>
+                          <strong className={starLight ? 'text-[#0F1B2D]' : 'text-white'}>({formatNaira(Number(value) || 0)})</strong>
+                        </div>
+                      ))}
+                      <div className={`flex items-center justify-between pt-1.5 border-t ${starLight ? 'border-[#E4C35A]/60' : 'border-slate-700'}`}>
+                        <span className="font-bold">Total expenses</span>
+                        <strong>({formatNaira(Number(financeData.profitLoss.totalExpensesNaira) || 0)})</strong>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </>
+              )}
             </div>
           )}
-
           {activeTab === 'listings' && (
+
             <div className="space-y-5">
               {/* Top Warning & Clear Database Listings Control */}
               <div className="bg-gradient-to-r from-rose-950/30 via-slate-900 to-slate-900 border border-rose-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
@@ -3226,6 +3437,75 @@ export default function StarPowerView({
              ========================================================================= */}
           {activeTab === 'database' && (
             <div className="space-y-5">
+              <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                    <Database className="h-4 w-4 text-violet-400" /> Supabase storage (Free tier)
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={fetchDbUsage}
+                    className="h-7 px-2.5 text-[11px] border-slate-700 bg-slate-800/60 text-slate-300 cursor-pointer"
+                  >
+                    <RefreshCw className={`h-3 w-3 mr-1 ${loadingDbUsage ? 'animate-spin' : ''}`} /> Refresh
+                  </Button>
+                </div>
+                {loadingDbUsage && !dbUsage ? (
+                  <p className="text-xs text-slate-500">Loading storage usage…</p>
+                ) : dbUsage ? (
+                  <>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">Database</span>
+                        <strong className="text-white">
+                          {dbUsage.dbSizeBytes != null
+                            ? `${(Number(dbUsage.dbSizeBytes) / 1024 / 1024).toFixed(1)} MB / 500 MB (${(Number(dbUsage.dbPercentUsed) || 0).toFixed(1)}%)`
+                            : 'Unavailable'}
+                        </strong>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${Number(dbUsage.dbPercentUsed || 0) > 90 ? 'bg-rose-500' : Number(dbUsage.dbPercentUsed || 0) > 75 ? 'bg-amber-400' : 'bg-emerald-500'}`}
+                          style={{ width: `${Math.max(1.5, Number(dbUsage.dbPercentUsed) || 0)}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">File storage</span>
+                        <strong className="text-white">
+                          {dbUsage.storageBytes != null
+                            ? `${(Number(dbUsage.storageBytes) / 1024 / 1024).toFixed(1)} MB / 1 GB (${(Number(dbUsage.storagePercentUsed) || 0).toFixed(1)}%)`
+                            : 'Unavailable'}
+                        </strong>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${Number(dbUsage.storagePercentUsed || 0) > 90 ? 'bg-rose-500' : Number(dbUsage.storagePercentUsed || 0) > 75 ? 'bg-amber-400' : 'bg-emerald-500'}`}
+                          style={{ width: `${Math.max(1.5, Number(dbUsage.storagePercentUsed) || 0)}%` }}
+                        />
+                      </div>
+                    </div>
+                    {(dbUsage.topTables || []).length > 0 && (
+                      <div className="pt-1 space-y-1 text-[11px]">
+                        <p className="text-slate-500 font-bold uppercase tracking-wide">Largest tables</p>
+                        {(dbUsage.topTables || []).slice(0, 5).map((t: any) => (
+                          <div key={t.name} className="flex items-center justify-between">
+                            <span className="text-slate-300 font-mono truncate">{t.name}</span>
+                            <span className="text-slate-500 shrink-0">
+                              {t.bytes != null ? `${(Number(t.bytes) / 1024 / 1024).toFixed(1)} MB` : '—'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-500">Storage usage unavailable — refresh to retry.</p>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-[#0B1322] border border-slate-800 rounded-2xl p-5 shadow-sm">
                   <div className="flex items-center justify-between">
