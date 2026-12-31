@@ -252,10 +252,6 @@ export default function StarPowerView({
   const [financeRefQuery, setFinanceRefQuery] = useState('')
   const [resolvingAlertId, setResolvingAlertId] = useState<string | null>(null)
   const [runningReconciliation, setRunningReconciliation] = useState(false)
-  const [providerRatesInput, setProviderRatesInput] = useState<
-    Record<string, { percent: string; fixedNaira: string; capNaira: string }>
-  >({})
-  const [savingProviderRates, setSavingProviderRates] = useState(false)
   const [mapstarRatesInput, setMapstarRatesInput] = useState<
     Record<string, { percent: string; fixedNaira: string; capNaira: string }>
   >({})
@@ -342,57 +338,6 @@ export default function StarPowerView({
       toast.error('Failed to update Flutterwave setting')
     } finally {
       setTogglingFw(false)
-    }
-  }
-
-  useEffect(() => {
-    const rates = apiMgmt?.providerFeeRates
-    if (!rates || typeof rates !== 'object') return
-    const next: Record<string, { percent: string; fixedNaira: string; capNaira: string }> = {}
-    for (const [id, r] of Object.entries(rates as any)) {
-      next[id] = {
-        percent: String((r as any)?.percent ?? 0),
-        fixedNaira: String((r as any)?.fixedNaira ?? 0),
-        capNaira: String((r as any)?.capNaira ?? 0),
-      }
-    }
-    setProviderRatesInput(next)
-  }, [apiMgmt?.providerFeeRates])
-
-  async function handleSaveProviderRates() {
-    const rates: Record<string, { percent: number; fixedNaira: number; capNaira: number }> = {}
-    for (const [id, v] of Object.entries(providerRatesInput)) {
-      const percent = Number(v.percent)
-      const fixedNaira = Number(v.fixedNaira)
-      const capNaira = Number(v.capNaira)
-      if (
-        !Number.isFinite(percent) || percent < 0 || percent > 100 ||
-        !Number.isFinite(fixedNaira) || fixedNaira < 0 ||
-        !Number.isFinite(capNaira) || capNaira < 0
-      ) {
-        toast.error(`Invalid fee rate for ${id} — check percent (0–100), fixed and cap (₦)`)
-        return
-      }
-      rates[id] = { percent, fixedNaira: Math.round(fixedNaira), capNaira: Math.round(capNaira) }
-    }
-    setSavingProviderRates(true)
-    try {
-      const res = await fetch('/api/admin/api-management', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'set-provider-fee-rates', rates }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (res.ok) {
-        toast.success('Provider fee rates saved')
-        await fetchApiManagement()
-      } else {
-        toast.error(data.error || 'Failed to save provider fee rates')
-      }
-    } catch {
-      toast.error('Failed to save provider fee rates')
-    } finally {
-      setSavingProviderRates(false)
     }
   }
 
@@ -1907,7 +1852,7 @@ export default function StarPowerView({
               <div className="w-full max-w-5xl mt-8 space-y-4">
                 <WalletDashboard
                   scope="super"
-                  title="Super Wallet (Flutterwave & Integrated Financial APIs)"
+                  title="Star Wallet (Flutterwave & Integrated Financial APIs)"
                 />
                 <form
                   onSubmit={handleSaveStarCreditsConfig}
@@ -2919,6 +2864,13 @@ export default function StarPowerView({
                 </div>
               </div>
 
+              {!loadingFinance && !financeData && (
+                <p className="text-xs text-rose-300 bg-rose-950/30 border border-rose-900/60 rounded-xl px-3.5 py-3">
+                  Finance data could not be loaded. If the ledger tables are missing, run
+                  `prisma/sql/financial_ledger.sql` in Supabase → SQL Editor, then refresh.
+                </p>
+              )}
+
               {loadingFinance && !financeData ? (
                 <p className="text-center text-xs text-slate-500 py-10">Loading finance ledger…</p>
               ) : financeData ? (
@@ -2957,10 +2909,73 @@ export default function StarPowerView({
                       Ledger collection (debits): {formatNaira(Number(financeData.totals?.collectionBalanceNaira) || 0)} ·
                       Ledger payout balance outflow (credits): {formatNaira(Math.abs(Number(financeData.totals?.payoutBalanceNaira) || 0))}
                       <span className="block text-[10px] text-slate-500 mt-1">
-                        The console balance includes escrow principal awaiting payout plus unsettled timing differences; the super wallet is platform commissions/fees only.
+                        The console balance includes escrow principal awaiting payout plus unsettled timing differences; the Star wallet holds platform commissions/fees only.
                       </span>
                     </p>
                   </div>
+
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-2 text-xs">
+                    <p className="font-bold text-slate-200">Ledger account balances (NGN, derived from journal entries)</p>
+                    {Object.entries(financeData.accountBalances || {}).length === 0 ? (
+                      <p className="text-slate-500">No ledger entries yet — run prisma/sql/financial_ledger.sql, then payments post automatically.</p>
+                    ) : (
+                      <div className="space-y-1">
+                        {Object.entries(financeData.accountBalances || {}).map(([account, b]: any) => (
+                          <div key={account} className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-slate-300 truncate">{account}</span>
+                            <span className="text-slate-400 shrink-0">
+                              Dr {formatNaira(Number(b.debit) || 0)} · Cr {formatNaira(Number(b.credit) || 0)} ·{' '}
+                              <strong className="text-white">Net {formatNaira(Number(b.netDebit) || 0)}</strong>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {(financeData.sellerBalances || []).length > 0 && (
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-3 space-y-2 text-xs">
+                      <p className="font-bold text-slate-200">Seller balances (ledger payables by seller)</p>
+                      {(financeData.sellerBalances || []).map((s: any) => (
+                        <div key={s.userId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                          <span className="font-mono text-slate-300 truncate">{String(s.userId).slice(0, 12)}…</span>
+                          <span className="text-slate-400 shrink-0">
+                            Pending {formatNaira(Number(s.pending) || 0)} · Available {formatNaira(Number(s.available) || 0)} · Advances {formatNaira(Number(s.advances) || 0)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(financeData.recentPayouts || []).length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">Recent payouts</h4>
+                      {(financeData.recentPayouts || []).slice(0, 15).map((p: any) => (
+                        <div key={p.id} className="rounded-xl border border-slate-800 bg-[#0B1322] px-3.5 py-2.5 text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                          <span className="text-slate-300 truncate">
+                            {p.kind === 'SPEEDUP' ? '⚡ Speed Up' : 'Withdrawal'} · {p.bankName || ''} {p.accountLast4 || ''} · <span className="font-mono">{p.reference}</span>
+                          </span>
+                          <span className="text-slate-400 shrink-0">
+                            Net {formatNaira(Number(p.amountNaira) || 0)} · Fee {formatNaira(Number(p.feeNaira) || 0)} · {p.status} · {p.createdAt ? new Date(p.createdAt).toLocaleString() : ''}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(financeData.recentPayments || []).length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">Recent customer payments</h4>
+                      {(financeData.recentPayments || []).slice(0, 15).map((p: any) => (
+                        <div key={p.id} className="rounded-xl border border-slate-800 bg-[#0B1322] px-3.5 py-2.5 text-[11px] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                          <span className="font-mono text-slate-300 truncate">{p.reference} · {p.status}</span>
+                          <span className="text-slate-400 shrink-0">
+                            {formatNaira(Number(p.amountNaira) || 0)} · FLW fee {p.providerAppFee != null ? formatNaira(Number(p.providerAppFee) || 0) : '—'} · Mapstar fee {p.mapstarFee != null ? formatNaira(Number(p.mapstarFee) || 0) : '—'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
                   {(financeData.alerts || []).length > 0 && (
                     <div className="space-y-2">
@@ -4256,91 +4271,12 @@ export default function StarPowerView({
                     className="data-[state=checked]:bg-emerald-500"
                   />
                 </div>
-                <div className="rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 space-y-3">
-                  <div>
-                    <p className="text-sm font-bold text-white">Provider processing fees (charged to payer)</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                      The fee each provider deducts from settlements (percent and/or fixed ₦, optional cap; 0 cap = uncapped).
-                      It is grossed up onto the payer&rsquo;s charge at checkout — borne by the payer, not Mapstar — and
-                      reconciled against the provider&rsquo;s actual reported fee.
-                    </p>
-                  </div>
-                  {(['FLUTTERWAVE', 'PAYSTACK', 'ESCROW_PAY', 'KETA_PAY'] as const).map((pid) => (
-                    <div key={pid} className="space-y-1.5">
-                      <p className="text-[11px] font-bold text-slate-300">{pid}</p>
-                      <div className="grid grid-cols-3 gap-2">
-                        <div>
-                          <label className="text-[10px] text-slate-500">Percent %</label>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="any"
-                            inputMode="decimal"
-                            value={providerRatesInput[pid]?.percent ?? ''}
-                            onChange={(e) =>
-                              setProviderRatesInput((prev) => ({
-                                ...prev,
-                                [pid]: { percent: e.target.value, fixedNaira: prev[pid]?.fixedNaira ?? '0', capNaira: prev[pid]?.capNaira ?? '0' },
-                              }))
-                            }
-                            placeholder={String((apiMgmt?.providerFeeRates as any)?.[pid]?.percent ?? 0)}
-                            className="mt-0.5 h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] text-slate-500">Fixed ₦</label>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="1"
-                            inputMode="numeric"
-                            value={providerRatesInput[pid]?.fixedNaira ?? ''}
-                            onChange={(e) =>
-                              setProviderRatesInput((prev) => ({
-                                ...prev,
-                                [pid]: { percent: prev[pid]?.percent ?? '0', fixedNaira: e.target.value, capNaira: prev[pid]?.capNaira ?? '0' },
-                              }))
-                            }
-                            placeholder={String((apiMgmt?.providerFeeRates as any)?.[pid]?.fixedNaira ?? 0)}
-                            className="mt-0.5 h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] text-slate-500">Cap ₦ (0 = none)</label>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="1"
-                            inputMode="numeric"
-                            value={providerRatesInput[pid]?.capNaira ?? ''}
-                            onChange={(e) =>
-                              setProviderRatesInput((prev) => ({
-                                ...prev,
-                                [pid]: { percent: prev[pid]?.percent ?? '0', fixedNaira: prev[pid]?.fixedNaira ?? '0', capNaira: e.target.value },
-                              }))
-                            }
-                            placeholder={String((apiMgmt?.providerFeeRates as any)?.[pid]?.capNaira ?? 0)}
-                            className="mt-0.5 h-9 text-xs bg-slate-900 border-slate-700 text-white rounded-xl"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  <Button
-                    size="sm"
-                    onClick={handleSaveProviderRates}
-                    disabled={savingProviderRates || !apiMgmt}
-                    className="h-8 px-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black rounded-xl cursor-pointer disabled:opacity-50"
-                  >
-                    {savingProviderRates ? 'Saving…' : 'Save provider fee rates'}
-                  </Button>
-                </div>
                 <div className="rounded-xl border border-amber-800/50 bg-amber-950/20 px-4 py-3 space-y-3">
                   <div>
                     <p className="text-sm font-bold text-amber-200">Mapstar transaction fees (collected by Mapstar)</p>
                     <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
                       Mapstar&rsquo;s own fee per provider (percent and/or fixed ₦, optional cap; 0 cap = uncapped), charged to the
-                      payer on top of the deal amount and credited to the super wallet. Applies per payment provider when
+                      payer on top of the deal amount and credited to the Star wallet. Applies per payment provider when
                       that provider is used; set 0 for no collection. Defaults are 0 — configure before enabling.
                     </p>
                   </div>

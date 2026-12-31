@@ -880,7 +880,7 @@ export default function MeView({
         {canAccessMyListings ? (
           <WalletDashboard
             scope={user.role === 'ADMIN' ? 'super' : 'user'}
-            title={user.role === 'ADMIN' ? 'Super Wallet Balance' : 'Total Wallet Balance'}
+            title={user.role === 'ADMIN' ? 'Star Wallet Balance' : 'Total Wallet Balance'}
             onAddBankDetails={() => onOpenSettings?.()}
             onWalletLoaded={({ starCredits: sc, starCreditsPerPremiumListing: cost }) => {
               setStarCredits(sc)

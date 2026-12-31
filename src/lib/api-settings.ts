@@ -211,10 +211,27 @@ export async function setApiSettings(
     updatedAt: new Date().toISOString(),
     updatedBy: updatedBy || 'admin',
   }
+  // ChatMessage.senderId references User.id — admin labels are emails/names,
+  // which previously violated the FK and made every settings save fail with
+  // "Failed to update API settings" when signed in via the admin session.
+  // Resolve a real admin user id for the row's sender (audit label preserved
+  // inside the JSON content itself).
+  let senderId = next.updatedBy
+  const senderExists = senderId
+    ? await db.user
+        .findUnique({ where: { id: senderId }, select: { id: true } })
+        .catch(() => null)
+    : null
+  if (!senderExists) {
+    const firstAdmin = await db.user
+      .findFirst({ where: { role: 'ADMIN' }, orderBy: { createdAt: 'asc' }, select: { id: true } })
+      .catch(() => null)
+    if (firstAdmin) senderId = firstAdmin.id
+  }
   await db.chatMessage.create({
     data: {
       channelId: SETTINGS_CHANNEL,
-      senderId: next.updatedBy,
+      senderId,
       senderName: 'API management',
       senderRole: 'ADMIN' as any,
       content: JSON.stringify(next),

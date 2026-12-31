@@ -103,17 +103,15 @@ export async function POST(req: NextRequest) {
     const txRef = `MAPSTAR_FLW_${deal.id}_${Date.now()}`
     const baseAmount = Number(body.amount) > 0 ? Math.round(Number(body.amount)) : deal.agreedPrice
     const feeSettings = await getApiSettings().catch(() => null)
-    const providerFeeEstimate = computeProviderFeeNaira(
-      feeSettings?.providerFeeRates?.FLUTTERWAVE,
-      baseAmount
-    )
     const mapstarFeeEstimate = computeProviderFeeNaira(
       feeSettings?.mapstarFeeRates?.FLUTTERWAVE,
       baseAmount
     )
-    // Gross up: the payer bears Flutterwave's processing fee and Mapstar's
-    // own per-provider transaction fee on top of the deal amount.
-    const amount = baseAmount + providerFeeEstimate + mapstarFeeEstimate
+    // Gross up ONLY Mapstar's own per-provider transaction fee onto the
+    // payer's charge. Flutterwave's own processing fee is not configured
+    // or grossed up — Mapstar does not control what the provider charges;
+    // it is deducted by Flutterwave from settlement and recorded at verify.
+    const amount = baseAmount + mapstarFeeEstimate
 
     if (v3Candidates.length > 0) {
       const origin = req.headers.get('origin') || 'https://mapstar1.vercel.app'
@@ -160,7 +158,6 @@ export async function POST(req: NextRequest) {
               mode: 'live',
               txRef,
               amount,
-              providerFeeEstimate,
               mapstarFeeEstimate,
               baseAmount,
               paymentLink: flwData.data.link,
@@ -195,7 +192,6 @@ export async function POST(req: NextRequest) {
       mode: 'sandbox',
       txRef,
       amount,
-      providerFeeEstimate,
       mapstarFeeEstimate,
       baseAmount,
       paymentLink: null,
@@ -248,14 +244,16 @@ export async function POST(req: NextRequest) {
 
     const feeConfig = await getFeeConfig()
     // Fee model (per admin configuration):
-    //  - Flutterwave's processing fee is charged to the PAYER (grossed up
-    //    at initiation), so it is NOT deducted from Mapstar's credits here;
-    //    Flutterwave's actual app_fee is reported for reconciliation only.
+    //  - Flutterwave's processing fee is whatever Flutterwave deducts from
+    //    settlement (Mapstar does not control or configure it, and it is
+    //    NOT grossed onto the payer or deducted from Mapstar's credits);
+    //    the actual app_fee is reported for reconciliation only.
     //  - Mapstar's own per-provider transaction fee (admin-configured
-    //    percent/fixed) is also collected from the payer and credited to
-    //    the super wallet on top of the success-fee commission.
+    //    percent/fixed) is collected from the payer (grossed up at
+    //    initiation) and credited to the Star Wallet on top of the
+    //    success-fee commission.
     // Base is the pre-fee deal amount; paidAmount from Flutterwave is the
-    // gross charged total (base + both fees) for post-change payments.
+    // gross charged total (base + Mapstar fee) for post-change payments.
     const baseAmount = deal.agreedPrice
     const successFee = Math.round((baseAmount * feeConfig.successFeePercent) / 100)
     const feeSettings = await getApiSettings().catch(() => null)
@@ -323,7 +321,7 @@ export async function POST(req: NextRequest) {
         sellerShareNaira: sellerNet,
         platformFeesNaira: platformFee,
         liabilitiesNaira: 0,
-        providerFeeNaira: expectedProviderFee,
+        providerFeeNaira: 0,
         sellerAccount: LEDGER_ACCOUNTS.AVAILABLE_SELLER,
         externalRef: transactionId ? String(transactionId) : txRef || null,
         createdBy: 'flutterwave-verify',

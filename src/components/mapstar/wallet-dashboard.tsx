@@ -253,7 +253,7 @@ export default function WalletDashboard({
         <div>
           <div className="text-[11px] font-bold uppercase tracking-wider text-[#5F7291] dark:text-[#93A7C4] flex items-center gap-1.5">
             <Wallet className="h-3.5 w-3.5 text-[#3B6FE0] dark:text-[#7FA8FF]" />
-            <span>{title || (scope === 'super' ? 'Admin Super Wallet' : 'Total Wallet Balance')}</span>
+            <span>{title || (scope === 'super' ? 'Admin Star Wallet' : 'Total Wallet Balance')}</span>
             <button
               type="button"
               onClick={() => setShowBalance((prev) => !prev)}

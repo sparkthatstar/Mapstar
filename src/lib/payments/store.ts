@@ -127,20 +127,13 @@ export async function initiateTenancyCheckout(input: {
     return { ok: false, status: 400, error: 'Listing fees could not be calculated.' }
   }
 
-  // Snapshot both fee rates and gross them onto the payer's charge:
-  //  - the provider's own processing fee (Flutterwave deducts it from the
-  //    settlement it pays Mapstar), charged to the payer, not Mapstar;
-  //  - Mapstar's own per-provider transaction fee (admin-configured),
-  //    collected from the payer on top of the tenancy total.
-  // Actual provider fee is reconciled against Flutterwave's app_fee at HELD.
+  // Snapshot Mapstar's own per-provider transaction fee (admin-configured)
+  // and gross it onto the payer's charge. The provider's own processing
+  // fee is NOT configured or grossed up — Mapstar does not control what
+  // Flutterwave charges; its actual app_fee is recorded at HELD only.
   const feeSettings = await getApiSettings().catch(() => null)
-  const flwRate = feeSettings?.providerFeeRates?.FLUTTERWAVE
   const mapstarRate = feeSettings?.mapstarFeeRates?.FLUTTERWAVE
   breakdown.providerId = 'FLUTTERWAVE'
-  breakdown.providerFeePercent = flwRate?.percent ?? 0
-  breakdown.providerFeeFixedNaira = flwRate?.fixedNaira ?? 0
-  breakdown.providerFeeCapNaira = flwRate?.capNaira ?? 0
-  breakdown.providerProcessingFee = computeProviderFeeNaira(flwRate, breakdown.totalMemberPays)
   breakdown.mapstarFeePercent = mapstarRate?.percent ?? 0
   breakdown.mapstarFeeFixedNaira = mapstarRate?.fixedNaira ?? 0
   breakdown.mapstarFeeCapNaira = mapstarRate?.capNaira ?? 0
@@ -148,10 +141,11 @@ export async function initiateTenancyCheckout(input: {
     mapstarRate,
     breakdown.totalMemberPays
   )
-  const chargedAmount =
-    breakdown.totalMemberPays +
-    breakdown.providerProcessingFee +
-    breakdown.mapstarTransactionFee
+  // NOTE: the provider's own processing fee is NOT grossed onto the payer
+  // and NOT configured here — Mapstar does not control what Flutterwave
+  // charges; Flutterwave deducts its actual fee from settlement and we
+  // record it at HELD for reporting only.
+  const chargedAmount = breakdown.totalMemberPays + breakdown.mapstarTransactionFee
 
   const existingPayments = await db.payment.findMany({
     where: { dealId },
@@ -352,6 +346,33 @@ export async function reconcilePaymentByReference(input: {
         where: { id: payment.dealId, status: 'INITIATED' },
         data: { status: 'INSPECTION_SCHEDULED' },
       })
+
+      // Credit Mapstar's platform fees (success + member service + agreement
+      // + own transaction fee) to the Star Wallet projection. This claim
+      // runs exactly once per payment (status-guarded updateMany above),
+      // so the Star Wallet now corresponds to fees actually charged.
+      const bdPlatform: any = payment.breakdown || {}
+      const platformCredit =
+        (Number(bdPlatform.successFee) || 0) +
+        (Number(bdPlatform.memberServiceFee) || 0) +
+        (Number(bdPlatform.agreementFee) || 0) +
+        (Number(bdPlatform.mapstarTransactionFee) || 0)
+      if (platformCredit > 0) {
+        await tx.wallet.upsert({
+          where: {
+            userId_provider: {
+              userId: 'SUPER_ADMIN_WALLET',
+              provider: 'FLUTTERWAVE',
+            },
+          },
+          update: { balanceNaira: { increment: platformCredit } },
+          create: {
+            userId: 'SUPER_ADMIN_WALLET',
+            provider: 'FLUTTERWAVE',
+            balanceNaira: platformCredit,
+          },
+        })
+      }
       return true
     })
 

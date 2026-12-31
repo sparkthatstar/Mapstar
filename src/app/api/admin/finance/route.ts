@@ -117,8 +117,103 @@ export async function GET(req: NextRequest) {
     })
     .catch(() => [] as any[])
 
+  const sellerBalanceRows = await db.financialLedgerEntry
+    .groupBy({
+      by: ['ownerUserId', 'account'],
+      where: { ownerUserId: { not: null }, currency: 'NGN' },
+      _sum: { debitNaira: true, creditNaira: true },
+    })
+    .catch(() => [] as any[])
+  const sellerBalancesMap = new Map<
+    string,
+    { pending: number; available: number; advances: number }
+  >()
+  for (const r of sellerBalanceRows as any[]) {
+    if (!r.ownerUserId) continue
+    const cur = sellerBalancesMap.get(r.ownerUserId) || {
+      pending: 0,
+      available: 0,
+      advances: 0,
+    }
+    const netCredit = (Number(r._sum?.creditNaira) || 0) - (Number(r._sum?.debitNaira) || 0)
+    if (r.account === A.PENDING_SELLER) cur.pending = netCredit
+    else if (r.account === A.AVAILABLE_SELLER) cur.available = netCredit
+    else if (r.account === A.SELLER_ADVANCES) cur.advances = -netCredit
+    sellerBalancesMap.set(r.ownerUserId, cur)
+  }
+  const sellerBalances = [...sellerBalancesMap.entries()]
+    .map(([userId, v]) => ({ userId, ...v }))
+    .filter((s) => s.pending || s.available || s.advances)
+    .slice(0, 50)
+
+  const recentPayoutRows = await db.sellerPayout
+    .findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        userId: true,
+        kind: true,
+        amountNaira: true,
+        feeNaira: true,
+        totalDebitNaira: true,
+        status: true,
+        reference: true,
+        bankName: true,
+        accountNumber: true,
+        createdAt: true,
+      },
+    })
+    .catch(() => [] as any[])
+  const recentPayouts = (recentPayoutRows as any[]).map((p) => ({
+    id: p.id,
+    userId: p.userId,
+    kind: p.kind,
+    amountNaira: p.amountNaira,
+    feeNaira: p.feeNaira,
+    totalDebitNaira: p.totalDebitNaira,
+    status: p.status,
+    reference: p.reference,
+    bankName: p.bankName,
+    accountLast4: p.accountNumber ? `••••${String(p.accountNumber).slice(-4)}` : null,
+    createdAt: p.createdAt?.toISOString?.() || p.createdAt,
+  }))
+
+  const recentPaymentRows = await db.payment
+    .findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        reference: true,
+        status: true,
+        amountNaira: true,
+        dealId: true,
+        paidAt: true,
+        breakdown: true,
+      },
+    })
+    .catch(() => [] as any[])
+  const recentPayments = (recentPaymentRows as any[]).map((p) => {
+    const bd: any = p.breakdown || {}
+    return {
+      id: p.id,
+      reference: p.reference,
+      status: p.status,
+      amountNaira: p.amountNaira,
+      dealId: p.dealId,
+      paidAt: p.paidAt?.toISOString?.() || p.paidAt || null,
+      providerAppFee: bd.providerFees?.appFee ?? null,
+      providerExpectedFee: bd.providerFees?.expectedFee ?? bd.providerProcessingFee ?? null,
+      mapstarFee: bd.mapstarTransactionFee ?? null,
+    }
+  })
+
   return NextResponse.json({
     ok: true,
+    sellerBalances,
+    recentPayouts,
+    recentPayments,
     totals: {
       totalCustomerPaymentsNaira,
       sellerLiabilitiesNaira:
