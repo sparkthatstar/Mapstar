@@ -13,6 +13,22 @@ const DEAL_NEXT_STATUSES = new Set(['INSPECTION_SCHEDULED', 'INSPECTION_COMPLETE
 // only when BOTH sides have confirmed (2/2) after payment was received.
 const FINALISE_CHANNEL = 'system-deal-finalise'
 
+/** Post a system-styled notice into the deal's DM so both parties see price/cancel events in chat. */
+async function postDealChatNotice(deal: any, actor: any, text: string) {
+  try {
+    const channelId = `dm-${[deal.buyerId, deal.sellerId].sort().join('__')}`
+    await db.chatMessage.create({
+      data: {
+        channelId,
+        senderId: actor.id,
+        senderName: actor.fullName || actor.email || 'User',
+        senderRole: actor.role || 'MEMBER',
+        content: `MAPSTAR_DEAL_NOTICE:${text}`,
+      },
+    })
+  } catch {}
+}
+
 interface FinaliseConfirmation {
   userId: string
   side: 'buyer' | 'seller'
@@ -313,7 +329,7 @@ export async function POST(req: NextRequest) {
       // Sellers can renegotiate the price live while negotiation is ongoing
       // (before any payment is received). Buyers see the new price in the
       // pinned deal banner (poll + update events).
-      if (deal.sellerId !== user.id && user.role !== 'ADMIN') {
+      if (deal.sellerId !== user.id) {
         return NextResponse.json(
           { error: 'Only the seller can edit the deal price.' },
           { status: 403 }
@@ -348,6 +364,11 @@ export async function POST(req: NextRequest) {
         where: { id: dealId },
         data: { agreedPrice: newPrice },
       })
+      await postDealChatNotice(
+        deal,
+        user,
+        `Price updated to ₦${newPrice.toLocaleString()} by the seller.`
+      )
       return NextResponse.json({ ok: true, deal: updated, message: 'Price updated.' })
     }
 
@@ -359,6 +380,7 @@ export async function POST(req: NextRequest) {
         where: { id: dealId },
         data: { status: 'CANCELLED', cancelledAt: new Date() },
       })
+      await postDealChatNotice(deal, user, 'This deal has been cancelled.')
       return NextResponse.json({ ok: true, deal: updated })
     }
 

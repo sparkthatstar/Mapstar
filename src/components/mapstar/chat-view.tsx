@@ -3011,7 +3011,7 @@ export default function ChatView({
       : activeTab === 'admin_dms'
       ? selectedAdminDM ? `${selectedAdminDM.messageCount || 0} messages · Live Surveillance` : 'Platform Oversight'
       : activeTab === 'dms'
-      ? activeDM?.listingTitle ? `Regarding: ${activeDM.listingTitle}` : 'Direct Conversation'
+      ? 'Direct Conversation'
       : activeTab === 'groups'
       ? `${activeGroup?.category} · Community Group`
       : `${activeBroadcast?.badgeText} · Official Channel`
@@ -3056,7 +3056,7 @@ export default function ChatView({
       {/* =========================================================================
           TOP APP BAR: Floating Rounded Socials Header Card
          ========================================================================= */}
-      <div className="shrink-0 px-3 pt-2.5 pb-1.5 z-20">
+      <div data-no-swipe="true" className="shrink-0 px-3 pt-2.5 pb-1.5 z-20">
         <header className="relative rounded-[24px] bg-white/95 backdrop-blur-md border border-white/90 shadow-[0_6px_22px_-8px_rgba(15,27,45,0.12)] px-3.5 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {activeChatOpen && (
@@ -3109,9 +3109,7 @@ export default function ChatView({
               <p className="text-[12px] text-[#5F7291] truncate">
                 {activeChatOpen
                   ? dmProfileUserId
-                    ? activeDM?.listingTitle
-                      ? `Regarding: ${activeDM.listingTitle} · Tap for contact info`
-                      : 'Tap here for contact info'
+                    ? 'Tap here for contact info'
                     : conversationSubtitle
                   : 'Chats, Groups & Communities'}
               </p>
@@ -4398,26 +4396,6 @@ export default function ChatView({
             </div>
           ) : (
             <>
-              {/* Optional Active Listing Context Header */}
-              {activeTab === 'dms' && activeDM?.listingId && (
-                <div className="shrink-0 bg-amber-50/70 border-b border-amber-200/60 px-4 py-2 flex items-center justify-between text-[15px]">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <Building2 className="h-3.5 w-3.5 text-[#3B6FE0] shrink-0" />
-                    <span className="text-[#3B6FE0] truncate font-medium">
-                      Discussing: <strong>{activeDM.listingTitle}</strong>
-                    </span>
-                  </div>
-                  {onOpenListingDetail && (
-                    <button
-                      onClick={() => onOpenListingDetail(activeDM.listingId!)}
-                      className="text-[13px] font-bold text-[#3B6FE0] underline hover:text-amber-800 shrink-0 ml-2 cursor-pointer"
-                    >
-                      View Listing
-                    </button>
-                  )}
-                </div>
-              )}
-
               {activeTab === 'dms' && activeDM && user && (
                 <PinnedDealBanner
                   currentUserId={user.id}
@@ -4641,6 +4619,15 @@ export default function ChatView({
                     const canDelete = isMe || isAdmin
                     const isDeleting = deletingId === msg.id
                     const { lodgeId, replyMeta, callLog, voiceNote, cleanText } = parseLodgeId(msg.content)
+                    if (msg.content.startsWith('MAPSTAR_DEAL_NOTICE:')) {
+                      return (
+                        <div key={msg.id} id={`msg-${msg.id}`} className="flex justify-center my-2 px-4">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-950/50 border border-amber-300/70 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 px-3 py-1 text-[11px] font-bold text-center shadow-xs">
+                            {msg.content.slice('MAPSTAR_DEAL_NOTICE:'.length)}
+                          </span>
+                        </div>
+                      )
+                    }
                     const messageLinks = extractMessageLinks(cleanText)
                     const attachedListing = lodgeId
                       ? availableLodges.find((l) => l.id === lodgeId) ||

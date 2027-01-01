@@ -497,8 +497,15 @@ export default function UserProfileDialog({
             </p>
           </div>
 
-          {/* Mapstar Integrity Score (MIS) */}
-          {integrity && <IntegrityScoreCard userId={profileUser.id} initialData={integrity} compact />}
+          {/* Mapstar Integrity Score (MIS) — sellers only; the card shows
+              its skeleton structure while the score loads */}
+          {(profileUser.role === 'ADMIN' ||
+            profileUser.role === 'AGENT' ||
+            profileUser.role === 'LANDLORD' ||
+            (profileUser as any).agentApprovalStatus === 'APPROVED' ||
+            ((profileUser as any).approvedCategories?.length ?? 0) > 0) && (
+            <IntegrityScoreCard userId={profileUser.id} initialData={integrity} compact />
+          )}
 
           {/* Contact Details */}
           <div className="p-3 bg-white dark:bg-[#0B1220] rounded-2xl border border-[#DCE7F7]/70 dark:border-[#14213A] space-y-2.5">

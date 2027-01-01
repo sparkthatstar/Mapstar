@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Handshake,
   X,
@@ -67,6 +67,7 @@ export default function PinnedDealBanner({
   const [flwTxRef, setFlwTxRef] = useState<string | null>(null)
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
   const [editingPrice, setEditingPrice] = useState(false)
+  const dealTouchRef = useRef<{ x: number; y: number } | null>(null)
   const [priceDraft, setPriceDraft] = useState('')
   const [savingPrice, setSavingPrice] = useState(false)
 
@@ -516,7 +517,23 @@ export default function PinnedDealBanner({
         </div>
       )}
       {deal && (
-      <div className="px-4 py-2.5 bg-[#EAF0FE]/90 dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250] flex flex-col gap-1.5 text-xs">
+      <div
+        data-no-swipe="true"
+        onTouchStart={(e) => {
+          dealTouchRef.current = { x: e.touches[0]?.clientX ?? 0, y: e.touches[0]?.clientY ?? 0 }
+        }}
+        onTouchEnd={(e) => {
+          const start = dealTouchRef.current
+          dealTouchRef.current = null
+          if (!start || activeDeals.length <= 1) return
+          const dx = (e.changedTouches[0]?.clientX ?? start.x) - start.x
+          const dy = (e.changedTouches[0]?.clientY ?? start.y) - start.y
+          if (Math.abs(dy) > Math.abs(dx) || Math.abs(dx) < 50) return
+          if (dx < 0) setSelectedIdx((p) => (p < activeDeals.length - 1 ? p + 1 : 0))
+          else setSelectedIdx((p) => (p > 0 ? p - 1 : activeDeals.length - 1))
+        }}
+        className="px-4 py-2.5 bg-[#EAF0FE]/90 dark:bg-[#101A2B] border-b border-[#DCE7F7] dark:border-[#223250] flex flex-col gap-1.5 text-xs"
+      >
         {activeDeals.length > 1 && (
           <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#DCE7F7]/70 dark:border-[#223250]">
             <span className="text-[11px] font-bold text-[#2A54BF] dark:text-[#7FA8FF]">
@@ -543,7 +560,12 @@ export default function PinnedDealBanner({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          title="View listing"
+          onClick={() => onOpenListingDetail?.(deal.listingId)}
+          className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+        >
           <Handshake className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0" />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -554,7 +576,7 @@ export default function PinnedDealBanner({
                 {stageLabel}
               </Badge>
               {editingPrice ? (
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                   <span className="font-bold text-[#2A54BF] dark:text-[#7FA8FF]">₦</span>
                   <Input
                     type="number"
@@ -592,7 +614,8 @@ export default function PinnedDealBanner({
                       type="button"
                       title="Edit price while negotiating"
                       aria-label="Edit price"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation()
                         setPriceDraft(String(deal.agreedPrice || ''))
                         setEditingPrice(true)
                       }}
@@ -610,6 +633,7 @@ export default function PinnedDealBanner({
               )}
             </div>
           </div>
+        </button>
         </div>
 
         <div className="w-full flex items-center justify-between gap-3 pt-1">
@@ -693,7 +717,6 @@ export default function PinnedDealBanner({
               </span>
             )}
           </div>
-        </div>
         </div>
       </div>
       )}
