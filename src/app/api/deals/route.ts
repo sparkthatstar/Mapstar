@@ -181,7 +181,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}))
     const action = typeof body?.action === 'string' ? body.action : 'CREATE'
-    if (!['CREATE', 'ADVANCE', 'CANCEL'].includes(action)) {
+    if (!['CREATE', 'ADVANCE', 'CANCEL', 'RECORD_BANK_TRANSFER', 'EDIT_PRICE'].includes(action)) {
       return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
     }
 
@@ -307,6 +307,48 @@ export async function POST(req: NextRequest) {
         deal: updated,
         message: 'Bank transfer recorded. Note: Mapstar can neither account for nor verify this purchase.',
       })
+    }
+
+    if (action === 'EDIT_PRICE') {
+      // Sellers can renegotiate the price live while negotiation is ongoing
+      // (before any payment is received). Buyers see the new price in the
+      // pinned deal banner (poll + update events).
+      if (deal.sellerId !== user.id && user.role !== 'ADMIN') {
+        return NextResponse.json(
+          { error: 'Only the seller can edit the deal price.' },
+          { status: 403 }
+        )
+      }
+      if (deal.status === 'CANCELLED' || deal.status === 'DEAL_COMPLETED') {
+        return NextResponse.json(
+          { error: 'This deal can no longer be renegotiated.' },
+          { status: 400 }
+        )
+      }
+      const paidPayment = await db.payment
+        .findFirst({
+          where: { dealId, status: { in: ['HELD', 'RELEASED'] } },
+          select: { id: true },
+        })
+        .catch(() => null)
+      if (deal.paidAt || paidPayment) {
+        return NextResponse.json(
+          { error: 'Price can only be changed before payment is received.' },
+          { status: 400 }
+        )
+      }
+      const newPrice = Math.round(Number(body.agreedPrice))
+      if (!Number.isFinite(newPrice) || newPrice <= 0 || newPrice > 1e12) {
+        return NextResponse.json(
+          { error: 'Enter a valid price above ₦0.' },
+          { status: 400 }
+        )
+      }
+      const updated = await db.deal.update({
+        where: { id: dealId },
+        data: { agreedPrice: newPrice },
+      })
+      return NextResponse.json({ ok: true, deal: updated, message: 'Price updated.' })
     }
 
     if (action === 'CANCEL') {

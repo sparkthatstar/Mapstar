@@ -3400,7 +3400,7 @@ export default function StarPowerView({
                     </div>
 
                     <div
-                      className={`grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x border-t ${
+                      className={`flex flex-col divide-y border-t ${
                         starLight ? 'border-[#E4C35A]/60 divide-[#E4C35A]/60' : 'border-slate-700 divide-slate-800'
                       }`}
                     >

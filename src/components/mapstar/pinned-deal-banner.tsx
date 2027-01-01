@@ -17,8 +17,10 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  Pencil,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import {
   Dialog,
@@ -64,6 +66,9 @@ export default function PinnedDealBanner({
   const [flwPaymentLink, setFlwPaymentLink] = useState<string | null>(null)
   const [flwTxRef, setFlwTxRef] = useState<string | null>(null)
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
+  const [editingPrice, setEditingPrice] = useState(false)
+  const [priceDraft, setPriceDraft] = useState('')
+  const [savingPrice, setSavingPrice] = useState(false)
 
   const deal = activeDeals[Math.min(selectedIdx, Math.max(0, activeDeals.length - 1))] || null
 
@@ -123,7 +128,7 @@ export default function PinnedDealBanner({
     const t = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       loadMatchingDeal()
-    }, 30000)
+    }, 10000)
     return () => clearInterval(t)
   }, [loadMatchingDeal])
 
@@ -132,7 +137,11 @@ export default function PinnedDealBanner({
       loadMatchingDeal()
     }
     window.addEventListener('mapstar:deal-created', onDealCreated)
-    return () => window.removeEventListener('mapstar:deal-created', onDealCreated)
+    window.addEventListener('mapstar:deal-updated', onDealCreated)
+    return () => {
+      window.removeEventListener('mapstar:deal-created', onDealCreated)
+      window.removeEventListener('mapstar:deal-updated', onDealCreated)
+    }
   }, [loadMatchingDeal])
 
   const activeDeal = deal || finalisedDeal
@@ -328,6 +337,35 @@ export default function PinnedDealBanner({
     }
   }
 
+  async function handleSavePrice() {
+    if (!deal || savingPrice) return
+    const newPrice = Math.round(Number(priceDraft.replace(/[^\d]/g, '')))
+    if (!Number.isFinite(newPrice) || newPrice <= 0) {
+      toast.error('Enter a valid price above ₦0.')
+      return
+    }
+    setSavingPrice(true)
+    try {
+      const res = await fetch('/api/deals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'EDIT_PRICE', dealId: deal.id, agreedPrice: newPrice }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not update price')
+      toast.success('Price updated — the buyer sees the new price in this chat.')
+      setEditingPrice(false)
+      window.dispatchEvent(
+        new CustomEvent('mapstar:deal-updated', { detail: { dealId: deal.id } })
+      )
+      await loadMatchingDeal()
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not update price')
+    } finally {
+      setSavingPrice(false)
+    }
+  }
+
   async function handleFinaliseDeal() {
     if (!deal) return
     if (!isPaid) {
@@ -515,9 +553,56 @@ export default function PinnedDealBanner({
               <Badge className="bg-[#3B6FE0] text-white text-[10px] px-2 py-0">
                 {stageLabel}
               </Badge>
-              <span className="font-mono font-bold text-[#2A54BF] dark:text-[#7FA8FF]">
-                ₦{Number(deal.agreedPrice || 0).toLocaleString()}
-              </span>
+              {editingPrice ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="font-bold text-[#2A54BF] dark:text-[#7FA8FF]">₦</span>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    value={priceDraft}
+                    onChange={(e) => setPriceDraft(e.target.value)}
+                    disabled={savingPrice}
+                    autoFocus
+                    className="h-7 w-28 text-xs font-bold rounded-lg bg-white dark:bg-[#0B1322]"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingPrice}
+                    onClick={handleSavePrice}
+                    className="h-7 px-2.5 text-[11px] font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg cursor-pointer disabled:opacity-60"
+                  >
+                    {savingPrice ? 'Saving…' : 'Save'}
+                  </Button>
+                  <button
+                    type="button"
+                    disabled={savingPrice}
+                    onClick={() => setEditingPrice(false)}
+                    aria-label="Cancel price edit"
+                    className="h-7 w-7 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-60"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              ) : (
+                <span className="font-mono font-bold text-[#2A54BF] dark:text-[#7FA8FF] inline-flex items-center gap-1">
+                  ₦{Number(deal.agreedPrice || 0).toLocaleString()}
+                  {isSeller && !isCompleted && !isPaid && (
+                    <button
+                      type="button"
+                      title="Edit price while negotiating"
+                      aria-label="Edit price"
+                      onClick={() => {
+                        setPriceDraft(String(deal.agreedPrice || ''))
+                        setEditingPrice(true)
+                      }}
+                      className="p-1 rounded-md text-[#3B6FE0] dark:text-[#7FA8FF] hover:bg-[#3B6FE0]/10 cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </span>
+              )}
               {deal.paymentMethod && (
                 <Badge variant="outline" className="text-[10px] px-1.5 py-0">
                   {deal.paymentMethod === 'BANK_TRANSFER' ? 'Bank Transfer (Unverified)' : deal.paymentMethod}

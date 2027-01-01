@@ -119,7 +119,7 @@ export async function initiateTenancyCheckout(input: {
   try {
     const feeConfig = await getFeeConfig()
     breakdown = computeTenancyBreakdown({
-      annualRent: Number(deal.listing.annualRent),
+      annualRent: Number(deal.agreedPrice) || Number(deal.listing.annualRent),
       cautionFee: Number(deal.listing.cautionFee || 0),
       config: feeConfig,
     })
