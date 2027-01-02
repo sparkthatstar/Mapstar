@@ -4709,50 +4709,8 @@ export default function ChatView({
                             isDeleting ? 'opacity-40 pointer-events-none' : ''
                           }`}
                         >
-                        {/* Sender info with WhatsApp-Style Avatar & Clickable Profile (moved to hover overlay for grouped messages) */}
-                        <div
-                          className={
-                            isContinuation
-                              ? 'absolute -top-3 right-1 z-20 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/95 dark:bg-slate-900/95 shadow-xs border border-slate-200/60 dark:border-slate-700/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition'
-                              : 'flex items-center gap-1.5 mb-1 px-1'
-                          }
-                        >
-                          {!isContinuation && !isMe && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
-                              }}
-                              className="h-5 w-5 rounded-full bg-amber-200 dark:bg-amber-900/60 text-[#3B6FE0] dark:text-amber-300 flex items-center justify-center font-bold text-[12px] shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-500 transition shadow-2xs"
-                              title={`View ${msg.senderName}'s Profile`}
-                            >
-                              {msg.senderName.charAt(0).toUpperCase()}
-                            </button>
-                          )}
-                          {!isContinuation && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                if (!isMe) {
-                                  e.stopPropagation()
-                                  handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
-                                }
-                              }}
-                              className={`text-[13px] font-bold text-[#0F1B2D] dark:text-[#EAF2FF] ${
-                                !isMe ? 'hover:underline cursor-pointer' : ''
-                              }`}
-                            >
-                              {isMe ? 'You' : msg.senderName}
-                            </button>
-                          )}
-                          {!isContinuation && (
-                            <span className="text-[11px] text-[#5F7291]">
-                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          )}
-
-                          {/* Copy message (visible on touch devices, hover on desktop) */}
+                        {/* Floating hover action bar (Copy / Reply / Delete) — takes zero vertical space */}
+                        <div className="absolute -top-3 right-1 z-20 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/95 dark:bg-slate-900/95 shadow-xs border border-slate-200/60 dark:border-slate-700/60 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
                           {cleanText && (
                             <button
                               type="button"
@@ -4761,7 +4719,7 @@ export default function ChatView({
                                 if (ok) toast.success('Message copied')
                                 else toast.error('Could not copy message')
                               }}
-                              className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-[#5F7291] hover:text-[#3B6FE0] p-0.5 ml-1 transition cursor-pointer"
+                              className="text-[#5F7291] hover:text-[#3B6FE0] p-0.5 transition cursor-pointer"
                               title="Copy message"
                               aria-label="Copy message"
                             >
@@ -4769,7 +4727,6 @@ export default function ChatView({
                             </button>
                           )}
 
-                          {/* WhatsApp-Style Reply Action Button (always visible on mobile, hover on desktop) */}
                           <button
                             type="button"
                             onClick={() =>
@@ -4778,18 +4735,17 @@ export default function ChatView({
                                 cleanText || (lodgeId ? 'Attached listing' : callLog ? 'Voice call' : 'Message')
                               )
                             }
-                            className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 text-[#5F7291] hover:text-[#3B6FE0] p-0.5 ml-1 transition cursor-pointer inline-flex items-center gap-0.5"
+                            className="text-[#5F7291] hover:text-[#3B6FE0] p-0.5 transition cursor-pointer inline-flex items-center gap-0.5"
                             title="Reply to message (or swipe right)"
                             aria-label="Reply to message"
                           >
                             <Reply className="h-3.5 w-3.5" />
                           </button>
 
-                          {/* Delete message to preserve database space */}
                           {canDelete && (
                             <button
                               onClick={() => handleDeleteMessage(msg.id)}
-                              className="opacity-0 group-hover:opacity-100 text-rose-500 hover:text-rose-700 p-0.5 ml-0.5 transition cursor-pointer"
+                              className="text-rose-500 hover:text-rose-700 p-0.5 transition cursor-pointer"
                               title="Delete message from database"
                             >
                               <Trash2 className="h-3 w-3" />
@@ -4805,12 +4761,27 @@ export default function ChatView({
                               cleanText || (voiceNote ? 'Voice note' : lodgeId ? 'Attached listing' : callLog ? 'Voice call' : 'Message')
                             )
                           }
-                          className={`max-w-md sm:max-w-lg rounded-[20px] px-4 py-2.5 text-[15px] shadow-[0_4px_14px_-6px_rgba(15,27,45,0.14)] leading-relaxed ${
+                          className={`max-w-md sm:max-w-lg rounded-2xl px-3 py-2 text-[14px] shadow-xs leading-snug ${
                             isMe
                               ? 'bg-[#1044B2] text-white rounded-br-sm'
-                              : 'bg-white/95 text-[#0F1B2D] border border-white rounded-bl-sm'
+                              : 'bg-white text-[#0F1B2D] border border-[#DCE7F7] rounded-bl-sm'
                           }`}
                         >
+                          {!isContinuation && !isMe && activeTab !== 'dms' && (
+                            <div className="mb-0.5 flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleOpenUserProfile(msg.senderId, msg.senderName, msg.senderRole)
+                                }}
+                                className="text-[11px] font-extrabold text-[#3B6FE0] hover:underline cursor-pointer truncate"
+                                title={`View ${msg.senderName}'s Profile`}
+                              >
+                                {msg.senderName}
+                              </button>
+                            </div>
+                          )}
                           {/* Voice Note Player */}
                           {voiceNote && (
                             <div className="mb-0.5">
@@ -5010,8 +4981,8 @@ export default function ChatView({
                           </div>
                         </div>
 
-                        {/* Hover Quick Reaction Buttons */}
-                        <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 mt-0.5 px-1 transition">
+                        {/* Hover Quick Reaction Buttons — hidden when not hovered so spacing stays tight */}
+                        <div className="hidden group-hover:flex items-center gap-1 mt-0.5 px-1 transition">
                           {['👍', '🔥', '🏠', '❤️'].map((emoji) => (
                             <button
                               key={emoji}
