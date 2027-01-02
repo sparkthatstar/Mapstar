@@ -380,7 +380,11 @@ export async function POST(req: NextRequest) {
         where: { id: dealId },
         data: { status: 'CANCELLED', cancelledAt: new Date() },
       })
-      await postDealChatNotice(deal, user, 'This deal has been cancelled.')
+      await postDealChatNotice(
+        deal,
+        user,
+        `This deal has been cancelled by the ${user.id === deal.sellerId ? 'seller' : 'customer'}.`
+      )
       return NextResponse.json({ ok: true, deal: updated })
     }
 

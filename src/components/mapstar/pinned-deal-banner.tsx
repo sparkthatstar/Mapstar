@@ -560,18 +560,18 @@ export default function PinnedDealBanner({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          title="View listing"
-          onClick={() => onOpenListingDetail?.(deal.listingId)}
-          className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
-        >
+        <div className="flex items-center gap-2 min-w-0">
           <Handshake className="h-4 w-4 text-[#3B6FE0] dark:text-[#7FA8FF] shrink-0" />
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-bold text-[#0F1B2D] dark:text-[#EAF2FF] truncate max-w-[180px] sm:max-w-[260px]">
+              <button
+                type="button"
+                title="View listing"
+                onClick={() => onOpenListingDetail?.(deal.listingId)}
+                className="font-bold text-[#0F1B2D] dark:text-[#EAF2FF] underline decoration-[#3B6FE0]/60 underline-offset-2 truncate max-w-[180px] sm:max-w-[260px] text-left cursor-pointer hover:text-[#3B6FE0] dark:hover:text-[#7FA8FF]"
+              >
                 {listingTitle}
-              </span>
+              </button>
               <Badge className="bg-[#3B6FE0] text-white text-[10px] px-2 py-0">
                 {stageLabel}
               </Badge>
@@ -633,7 +633,7 @@ export default function PinnedDealBanner({
               )}
             </div>
           </div>
-        </button>
+        </div>
         </div>
 
         <div className="w-full flex items-center justify-between gap-3 pt-1">
