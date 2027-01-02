@@ -222,6 +222,22 @@ export default function Home() {
   const [pendingDirectMessage, setPendingDirectMessage] = useState<PendingDirectMessage | null>(null)
   const [sellerProfileOpen, setSellerProfileOpen] = useState(false)
   const [sellerProfileUser, setSellerProfileUser] = useState<UserProfileData | null>(null)
+  const [chatTabVisited, setChatTabVisited] = useState(false)
+
+  useEffect(() => {
+    if (bottomTab === 'chat') {
+      setChatTabVisited(true)
+    }
+  }, [bottomTab])
+
+  // Preload Socials & Group Chat chunks shortly after initial render so opening them is instant
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void import('@/components/mapstar/chat-view')
+      void import('@/components/mapstar/group-chat-workspace')
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Functional saved / bookmarked listings state.
   // Stored entries carry a small snapshot (title/category/photo/price) captured at
@@ -1350,9 +1366,10 @@ export default function Home() {
               aria-hidden={bottomTab !== tab}
             >
               {/* TAB 1: Real-time Property Socials & Community Hub */}
-              {tab === 'chat' && bottomTab === 'chat' && (
+              {tab === 'chat' && (bottomTab === 'chat' || chatTabVisited) && (
                 <ChatView
                   user={user}
+                  active={bottomTab === 'chat'}
                   onOpenAuth={(mode) => {
                     setAuthMode(mode || 'login')
                     setAuthOpen(true)

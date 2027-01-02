@@ -236,11 +236,99 @@ export default function GroupMessageBubble({
 
   const highlightedClass = highlighted ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-[#F6F9FF]' : ''
 
+  // Swipe-right-to-tag (reply) gesture
+  const [swipeX, setSwipeX] = useState(0)
+  const [swipeTriggered, setSwipeTriggered] = useState(false)
+  const [swiping, setSwiping] = useState(false)
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null)
+  const swipeDirRef = useRef<boolean | null>(null)
+  const SWIPE_THRESHOLD = 45
+  const MAX_SWIPE = 72
+
+  const handleSwipeTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return
+    swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+    swipeDirRef.current = null
+    setSwiping(true)
+  }
+
+  const handleSwipeTouchMove = (e: React.TouchEvent) => {
+    if (!swipeStartRef.current || e.touches.length !== 1) return
+    const dx = e.touches[0].clientX - swipeStartRef.current.x
+    const dy = e.touches[0].clientY - swipeStartRef.current.y
+    if (swipeDirRef.current === null) {
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+        swipeDirRef.current = Math.abs(dx) > Math.abs(dy) && dx > 0
+      } else {
+        return
+      }
+    }
+    if (!swipeDirRef.current) return
+    if (dx > 0) {
+      let offset = dx
+      if (offset > SWIPE_THRESHOLD) {
+        offset = SWIPE_THRESHOLD + (offset - SWIPE_THRESHOLD) * 0.35
+      }
+      offset = Math.min(offset, MAX_SWIPE)
+      setSwipeX(offset)
+      setSwipeTriggered(offset >= SWIPE_THRESHOLD)
+    } else {
+      setSwipeX(0)
+      setSwipeTriggered(false)
+    }
+  }
+
+  const handleSwipeTouchEnd = () => {
+    if (!swiping) return
+    setSwiping(false)
+    if (swipeX >= SWIPE_THRESHOLD || swipeTriggered) {
+      handlers.onReply(message)
+    }
+    setSwipeX(0)
+    setSwipeTriggered(false)
+    swipeStartRef.current = null
+    swipeDirRef.current = null
+  }
+
   return (
     <div
       id={`msg-${message.id}`}
-      className={`group/bubble flex ${own ? 'justify-end' : 'justify-start'} items-end gap-1.5 px-1 scroll-mt-24`}
+      data-no-swipe="true"
+      data-swipeable-row="true"
+      onTouchStart={handleSwipeTouchStart}
+      onTouchMove={handleSwipeTouchMove}
+      onTouchEnd={handleSwipeTouchEnd}
+      onTouchCancel={handleSwipeTouchEnd}
+      className="relative overflow-visible touch-pan-y scroll-mt-24"
     >
+      {/* Reply/Tag indicator on the left */}
+      {swipeX > 2 && (
+        <div
+          className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none z-10"
+          style={{
+            transform: `translateY(-50%) scale(${Math.min(1.15, Math.max(0.4, swipeX / 35))})`,
+            opacity: Math.min(1, Math.max(0, swipeX / 22)),
+          }}
+        >
+          <div
+            className={`h-7 w-7 rounded-full flex items-center justify-center shadow-xs transition-colors ${
+              swipeTriggered
+                ? 'bg-[#3B6FE0] text-white shadow-md ring-2 ring-amber-400'
+                : 'bg-[#E9F0FC] text-[#3B6FE0] border border-[#DCE7F7]'
+            }`}
+          >
+            <Reply className="h-3.5 w-3.5" />
+          </div>
+        </div>
+      )}
+
+      <div
+        className={`group/bubble flex ${own ? 'justify-end' : 'justify-start'} items-end gap-1.5 px-1`}
+        style={{
+          transform: swipeX > 0 ? `translateX(${swipeX}px)` : undefined,
+          transition: swiping ? 'none' : 'transform 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
+        }}
+      >
       {!own && (
         isContinuation ? (
           <span aria-hidden="true" className="mb-1 hidden h-6 w-6 shrink-0 sm:block" />
@@ -771,6 +859,7 @@ export default function GroupMessageBubble({
         </div>,
           document.body
         )}
+      </div>
     </div>
   )
 }

@@ -45,6 +45,7 @@ import { subscribeRealtimePokes, userRealtimeTopic } from '@/lib/group-realtime-
 interface GroupChatWorkspaceProps {
   user: GroupChatUser
   initialGroupId?: string | null
+  initialGroupSummary?: GroupSummary | null
   initialInviteToken?: string | null
   initialCallId?: string | null
   initialCreate?: boolean
@@ -86,6 +87,7 @@ function notificationIcon(type: string) {
 export default function GroupChatWorkspace({
   user,
   initialGroupId,
+  initialGroupSummary,
   initialInviteToken,
   initialCallId,
   initialCreate,
@@ -97,10 +99,24 @@ export default function GroupChatWorkspace({
     else toast.success(msg)
   }, [])
 
-  const [groups, setGroups] = useState<GroupSummary[]>([])
+  const groupsCacheKey = `mapstar_group_summaries_${user.id}`
+  const [groups, setGroups] = useState<GroupSummary[]>(() => {
+    let cached: GroupSummary[] = []
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(groupsCacheKey)
+        const parsed = raw ? JSON.parse(raw) : null
+        if (Array.isArray(parsed)) cached = parsed
+      } catch {}
+    }
+    if (initialGroupSummary && !cached.some((g) => g.id === initialGroupSummary.id)) {
+      cached = [initialGroupSummary, ...cached]
+    }
+    return cached
+  })
   const [publicGroups, setPublicGroups] = useState<PublicGroupDiscovery[]>([])
   const [joiningPublicId, setJoiningPublicId] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !initialGroupSummary)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [directoryTab, setDirectoryTab] = useState<'mine' | 'discover'>('mine')
@@ -176,6 +192,9 @@ export default function GroupChatWorkspace({
       const data = await apiJson('/api/groups')
       const nextGroups = Array.isArray(data?.groups) ? data.groups : []
       setGroups((prev) => (JSON.stringify(prev) === JSON.stringify(nextGroups) ? prev : nextGroups))
+      try {
+        localStorage.setItem(groupsCacheKey, JSON.stringify(nextGroups))
+      } catch {}
       setError(null)
       setOpeningGroupId((cur) => (cur ? null : cur))
       void fetchPublicGroups(publicQueryRef.current, true)
@@ -406,26 +425,7 @@ export default function GroupChatWorkspace({
     setSelectedGroupId(groupId)
     setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, unreadCount: 0 } : g)))
     markGroupNotificationsRead(groupId)
-    if (typeof window !== 'undefined' && window.innerWidth < 768 && !window.history.state?.mapstarGroupId) {
-      window.history.pushState(
-        { ...(window.history.state || {}), mapstarGroupId: groupId },
-        '',
-        window.location.href
-      )
-    }
   }
-
-  useEffect(() => {
-    const onPopState = () => {
-      if (typeof window !== 'undefined' && window.innerWidth < 768 && !window.history.state?.mapstarGroupId) {
-        setSelectedGroupId(null)
-        setSelectedCallId(null)
-        setOpenInfoForGroup(null)
-      }
-    }
-    window.addEventListener('popstate', onPopState)
-    return () => window.removeEventListener('popstate', onPopState)
-  }, [])
 
   const onConversationRead = useCallback(
     (groupId: string) => {
@@ -446,23 +446,25 @@ export default function GroupChatWorkspace({
   const handleLeft = useCallback(
     (groupId: string) => {
       setGroups((prev) => prev.filter((g) => g.id !== groupId))
-      setSelectedGroupId((cur) => (cur === groupId ? null : cur))
+      setSelectedGroupId(null)
       setSelectedCallId(null)
       loadGroups(true)
       loadNotifications(true)
+      onClose()
     },
-    [loadGroups, loadNotifications]
+    [loadGroups, loadNotifications, onClose]
   )
 
   const handleDeleted = useCallback(
     (groupId: string) => {
       setGroups((prev) => prev.filter((g) => g.id !== groupId))
-      setSelectedGroupId((cur) => (cur === groupId ? null : cur))
+      setSelectedGroupId(null)
       setSelectedCallId(null)
       loadGroups(true)
       loadNotifications(true)
+      onClose()
     },
-    [loadGroups, loadNotifications]
+    [loadGroups, loadNotifications, onClose]
   )
 
   const openGroupAfterJoin = (groupId: string) => {
@@ -526,443 +528,10 @@ export default function GroupChatWorkspace({
   const showConversationMissing = Boolean(selectedGroupId) && !selectedGroup && !showConversationLoading
 
   return (
-    <div className="absolute inset-0 z-40 bg-[#F6F9FF] flex flex-col overflow-hidden select-text">
-      {/* ============================= TOP BAR ============================= */}
-      <header
-        className={`shrink-0 h-13 min-h-[52px] bg-white border-b border-[#DCE7F7] items-center gap-2 px-2 sm:px-3.5 relative z-30 ${
-          selectedGroupId ? 'hidden lg:flex' : 'flex'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          className="h-9 pl-1.5 pr-2.5 rounded-xl hover:bg-[#F6F9FF] text-[#5F7291] hover:text-[#0F1B2D] flex items-center gap-1.5 transition cursor-pointer shrink-0"
-          title="Back to Mapstar Socials"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          <span className="hidden sm:inline text-[11px] font-bold">Socials</span>
-        </button>
-
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="h-8 w-8 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] text-white flex items-center justify-center shadow-xs shrink-0">
-            <Users className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[13px] font-extrabold tracking-tight text-[#0F1B2D] truncate">Group Chats</span>
-            </div>
-            <div className="text-[9.5px] text-[#5F7291] truncate hidden sm:block">
-              Group messaging, calls, polls &amp; events
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1" />
-
-        <button
-          type="button"
-          onClick={() => {
-            setNotificationsOpen((v) => !v)
-            if (!notificationsOpen) loadNotifications(true)
-          }}
-          className={`relative h-9 w-9 rounded-xl flex items-center justify-center transition cursor-pointer ${
-            notificationsOpen
-              ? 'bg-[#E9F0FC] text-[#3B6FE0]'
-              : 'text-[#5F7291] hover:bg-[#F6F9FF] hover:text-[#3B6FE0]'
-          }`}
-          title="Group notifications"
-          aria-label={`Group notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-        >
-          <Bell className="h-4 w-4" />
-          {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[8.5px] font-extrabold flex items-center justify-center ring-2 ring-white">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="h-9 px-2.5 sm:px-3 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] hover:brightness-105 text-white text-[11px] font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
-          title="Create a new group"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">New group</span>
-        </button>
-      </header>
-
-      {/* ============================= BODY ============================= */}
+    <div data-no-swipe="true" className="absolute inset-0 z-40 bg-[#F6F9FF] flex flex-col overflow-hidden select-text">
       <div className="flex-1 min-h-0 flex relative">
-        {/* Directory */}
-        <aside
-          className={`${
-            selectedGroupId ? 'hidden md:flex' : 'flex'
-          } w-full md:w-[330px] lg:w-[350px] shrink-0 flex-col bg-white border-r border-[#DCE7F7] min-h-0`}
-        >
-          <div className="shrink-0 p-2.5 space-y-2 border-b border-[#EDF3FD]">
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F6F9FF] border border-[#DCE7F7]">
-              <button
-                type="button"
-                onClick={() => setDirectoryTab('mine')}
-                className={`h-8 rounded-lg text-[10.5px] font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  directoryTab === 'mine'
-                    ? 'bg-white text-[#0F1B2D] shadow-xs'
-                    : 'text-[#5F7291] hover:text-[#0F1B2D]'
-                }`}
-              >
-                <Users className="h-3.5 w-3.5" /> My Groups
-              </button>
-              <button
-                type="button"
-                onClick={() => setDirectoryTab('discover')}
-                className={`h-8 rounded-lg text-[10.5px] font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  directoryTab === 'discover'
-                    ? 'bg-white text-emerald-700 shadow-xs'
-                    : 'text-[#5F7291] hover:text-[#0F1B2D]'
-                }`}
-              >
-                <Globe className="h-3.5 w-3.5" /> Discover Public
-              </button>
-            </div>
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#93A4BE]" />
-              <input
-                value={directoryTab === 'mine' ? query : publicQuery}
-                onChange={(e) =>
-                  directoryTab === 'mine' ? setQuery(e.target.value) : setPublicQuery(e.target.value)
-                }
-                placeholder={directoryTab === 'mine' ? 'Search my groups…' : 'Search public groups…'}
-                className="w-full h-9 rounded-xl border border-[#DCE7F7] bg-[#F6F9FF] pl-8 pr-8 text-[11.5px] text-[#0F1B2D] placeholder:text-[#93A4BE] outline-none focus:border-[#3B6FE0] focus:bg-white transition"
-              />
-              {(directoryTab === 'mine' ? query : publicQuery) && (
-                <button
-                  type="button"
-                  onClick={() => (directoryTab === 'mine' ? setQuery('') : setPublicQuery(''))}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded-full hover:bg-[#E9F0FC] text-[#5F7291] flex items-center justify-center cursor-pointer"
-                  title="Clear search"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-            {directoryTab === 'mine' ? (
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setJoinPromptOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[10px] font-bold text-[#3B6FE0] hover:bg-[#EDF3FD] transition cursor-pointer"
-                >
-                  <Link2 className="h-3 w-3" /> Join with invite link
-                </button>
-                <span className="text-[9.5px] font-semibold text-[#93A4BE]">
-                  {groups.length} group{groups.length === 1 ? '' : 's'}
-                  {totalGroupUnread > 0 ? ` · ${totalGroupUnread} unread` : ''}
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[9.5px] font-semibold text-[#5F7291]">
-                  Search any public group by name or topic
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void fetchPublicGroups(publicQuery, false)}
-                  disabled={loadingPublic}
-                  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[9.5px] font-bold text-emerald-700 hover:bg-emerald-50 transition cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-3 w-3 ${loadingPublic ? 'animate-spin' : ''}`} /> Refresh
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
-            {directoryTab === 'discover' && (
-              <div className="px-3 py-2 flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 border-b border-[#EDF3FD]">
-                <span className="flex items-center gap-1.5">
-                  <Globe className="h-3 w-3" /> Public Groups
-                </span>
-                <span className="normal-case tracking-normal font-bold text-[9.5px] text-[#5F7291]">
-                  {loadingPublic ? 'Searching…' : `${filteredPublicGroups.length} found`}
-                </span>
-              </div>
-            )}
-
-            {directoryTab === 'mine' && loading && groups.length === 0 && (
-              <div className="p-2 space-y-1.5">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <div key={i} className="flex items-center gap-2.5 rounded-2xl px-2 py-2">
-                    <div className="h-11 w-11 rounded-2xl bg-[#EDF3FD] animate-pulse shrink-0" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-3 w-2/3 rounded bg-[#EDF3FD] animate-pulse" />
-                      <div className="h-2.5 w-5/6 rounded bg-[#EDF3FD] animate-pulse" />
-                    </div>
-                  </div>
-                ))}
-                <div className="flex items-center justify-center gap-2 py-3 text-[10.5px] text-[#5F7291]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#3B6FE0]" /> Loading your groups…
-                </div>
-              </div>
-            )}
-
-            {directoryTab === 'mine' && !loading && error && groups.length === 0 && (
-              <div className="px-4 py-8 flex flex-col items-center text-center gap-2.5">
-                <div className="h-12 w-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center">
-                  <AlertTriangle className="h-5 w-5 text-rose-500" />
-                </div>
-                <div className="text-[12px] font-extrabold text-[#0F1B2D]">Couldn&apos;t load groups</div>
-                <p className="text-[10.5px] text-[#5F7291] leading-relaxed max-w-[230px] break-words">{error}</p>
-                <button
-                  type="button"
-                  onClick={() => loadGroups(false)}
-                  className="mt-1 h-8 px-3 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[10.5px] font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Try again
-                </button>
-              </div>
-            )}
-
-            {directoryTab === 'mine' && !error && !loading && groups.length === 0 && (
-              <div className="px-4 py-8 flex flex-col items-center text-center gap-2.5">
-                <div className="h-14 w-14 rounded-3xl bg-gradient-to-br from-[#E9F0FC] to-[#F6F9FF] border border-[#DCE7F7] flex items-center justify-center">
-                  <Users className="h-6 w-6 text-[#3B6FE0]" />
-                </div>
-                <div className="text-[12.5px] font-extrabold text-[#0F1B2D]">No group chats yet</div>
-                <p className="text-[10.5px] text-[#5F7291] leading-relaxed max-w-[230px]">
-                  Create a private group for your estate, team, family or friends, or discover a public group to join.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setDirectoryTab('discover')}
-                  className="mt-1 h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
-                >
-                  <Globe className="h-3.5 w-3.5" /> Discover public groups
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreateOpen(true)}
-                  className="h-8 px-3 rounded-xl border border-[#DCE7F7] bg-white text-[10.5px] font-bold text-[#3B6FE0] hover:bg-[#F6F9FF] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="h-3 w-3" /> Create your first group
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setJoinPromptOpen(true)}
-                  className="h-8 px-3 rounded-xl border border-[#DCE7F7] bg-white text-[10.5px] font-bold text-[#5F7291] hover:bg-[#F6F9FF] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Link2 className="h-3 w-3" /> I have an invite link
-                </button>
-              </div>
-            )}
-
-            {directoryTab === 'mine' && groups.length > 0 && filteredGroups.length === 0 && (
-              <div className="px-4 py-10 text-center">
-                <div className="text-[11.5px] font-bold text-[#0F1B2D]">No groups match “{query.trim()}”</div>
-                <p className="mt-1 text-[10px] text-[#5F7291]">Try a different name or keyword.</p>
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  className="mt-2.5 h-8 px-3 rounded-xl border border-[#DCE7F7] text-[10.5px] font-bold text-[#3B6FE0] hover:bg-[#F6F9FF] cursor-pointer"
-                >
-                  Clear search
-                </button>
-              </div>
-            )}
-
-            {directoryTab === 'mine' && filteredGroups.map((g) => {
-              const active = selectedGroupId === g.id
-              const muted = isMutedSummary(g)
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => selectGroup(g.id)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition border-b border-[#F2F6FC] relative cursor-pointer ${
-                    active ? 'bg-[#EAF2FF]' : 'hover:bg-[#F6F9FF]'
-                  }`}
-                >
-                  {active && <span className="absolute left-0 inset-y-2 w-[3px] rounded-r-full bg-[#3B6FE0]" />}
-                  <GroupAvatar
-                    name={g.name}
-                    avatarUrl={g.avatarUrl}
-                    size="md"
-                    online={g.onlineCount > 0}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      {g.isPrivate === false ? (
-                        <span title="Public group" className="shrink-0 flex">
-                          <Globe className="h-3 w-3 text-emerald-600" />
-                        </span>
-                      ) : (
-                        <span title="Private group" className="shrink-0 flex">
-                          <Lock className="h-3 w-3 text-[#5F7291]" />
-                        </span>
-                      )}
-                      <span className="text-[12px] font-extrabold text-[#0F1B2D] truncate flex-1">{g.name}</span>
-                      {g.typing ? (
-                        <span className="text-[9px] font-bold text-[#3B6FE0] shrink-0">typing…</span>
-                      ) : (
-                        <span className="text-[9px] text-[#93A4BE] shrink-0">{formatListTime(g.lastMessageAt)}</span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5">
-                      <span
-                        className={`text-[10.5px] truncate flex-1 ${
-                          g.typing ? 'text-[#3B6FE0] font-semibold italic' : 'text-[#5F7291]'
-                        }`}
-                      >
-                        {g.typing
-                          ? 'typing…'
-                          : g.lastMessage || 'No messages yet — say hello!'}
-                      </span>
-                      <span className="hidden sm:inline text-[9px] text-[#93A4BE] shrink-0">
-                        {g.onlineCount > 0 ? `${g.onlineCount} online` : ''}
-                      </span>
-                      {g.isAdmin && (
-                        <span title="You are a group admin" className="text-[#C9A227] shrink-0">
-                          <ShieldCheck className="h-3 w-3" />
-                        </span>
-                      )}
-                      {muted && (
-                        <span title="Muted" className="text-[#93A4BE] shrink-0">
-                          <VolumeX className="h-3 w-3" />
-                        </span>
-                      )}
-                      {g.unreadCount > 0 && (
-                        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#3B6FE0] text-white text-[9px] font-extrabold flex items-center justify-center shrink-0">
-                          {g.unreadCount > 99 ? '99+' : g.unreadCount}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              )
-            })}
-
-            {directoryTab === 'discover' && loadingPublic && filteredPublicGroups.length === 0 && (
-              <div className="p-2 space-y-1.5">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="flex items-center gap-2.5 rounded-2xl px-2 py-2">
-                    <div className="h-11 w-11 rounded-2xl bg-[#EDF3FD] animate-pulse shrink-0" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-3 w-2/3 rounded bg-[#EDF3FD] animate-pulse" />
-                      <div className="h-2.5 w-5/6 rounded bg-[#EDF3FD] animate-pulse" />
-                    </div>
-                  </div>
-                ))}
-                <div className="flex items-center justify-center gap-2 py-3 text-[10.5px] text-[#5F7291]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" /> Searching public groups…
-                </div>
-              </div>
-            )}
-
-            {directoryTab === 'discover' && !loadingPublic && publicError && (
-              <div className="px-4 py-8 flex flex-col items-center text-center gap-2.5">
-                <div className="h-12 w-12 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center">
-                  <AlertTriangle className="h-5 w-5 text-rose-500" />
-                </div>
-                <div className="text-[12px] font-extrabold text-[#0F1B2D]">Couldn&apos;t search public groups</div>
-                <p className="text-[10.5px] text-[#5F7291] leading-relaxed max-w-[230px] break-words">{publicError}</p>
-                <button
-                  type="button"
-                  onClick={() => void fetchPublicGroups(publicQuery, false)}
-                  className="mt-1 h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Try again
-                </button>
-              </div>
-            )}
-
-            {directoryTab === 'discover' && !loadingPublic && !publicError && filteredPublicGroups.length === 0 && (
-              <div className="px-4 py-8 flex flex-col items-center text-center gap-2.5">
-                <div className="h-14 w-14 rounded-3xl bg-gradient-to-br from-emerald-50 to-[#F6F9FF] border border-emerald-100 flex items-center justify-center">
-                  <Globe className="h-6 w-6 text-emerald-600" />
-                </div>
-                <div className="text-[12px] font-extrabold text-[#0F1B2D]">
-                  {publicQuery.trim() ? `No public groups match “${publicQuery.trim()}”` : 'No public groups to discover'}
-                </div>
-                <p className="text-[10.5px] text-[#5F7291] leading-relaxed max-w-[230px]">
-                  {publicQuery.trim()
-                    ? 'Try a different name or keyword, or create a group of your own.'
-                    : 'Public groups created on Mapstar will appear here for anyone to join.'}
-                </p>
-                {publicQuery.trim() ? (
-                  <button
-                    type="button"
-                    onClick={() => setPublicQuery('')}
-                    className="h-8 px-3 rounded-xl border border-[#DCE7F7] bg-white text-[10.5px] font-bold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                  >
-                    Clear search
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setCreateOpen(true)}
-                    className="h-8 px-3 rounded-xl bg-[#3B6FE0] hover:bg-[#2A54BF] text-white text-[10.5px] font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Create a public group
-                  </button>
-                )}
-              </div>
-            )}
-
-            {directoryTab === 'discover' &&
-              !publicError &&
-              filteredPublicGroups.map((pg) => (
-                <div
-                  key={pg.id}
-                  className="flex items-center gap-2.5 px-3 py-2.5 border-b border-[#F2F6FC] hover:bg-[#F6F9FF] transition"
-                >
-                  <GroupAvatar name={pg.name} avatarUrl={pg.avatarUrl} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1">
-                      <Globe className="h-3 w-3 text-emerald-600 shrink-0" />
-                      <span className="text-[12px] font-extrabold text-[#0F1B2D] truncate">{pg.name}</span>
-                    </div>
-                    <p className="text-[10.5px] text-[#5F7291] truncate">
-                      {pg.memberCount} member{pg.memberCount === 1 ? '' : 's'}
-                      {pg.description ? ` · ${pg.description}` : ''}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={joiningPublicId === pg.id}
-                    onClick={() => joinPublicGroup(pg.id)}
-                    className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
-                  >
-                    {joiningPublicId === pg.id ? 'Joining…' : pg.requireApproval ? 'Request' : 'Join'}
-                  </button>
-                </div>
-              ))}
-
-            {directoryTab === 'mine' && !loading && error && groups.length > 0 && (
-              <div className="mx-3 my-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[9.5px] font-semibold text-amber-800 flex items-center justify-between gap-2">
-                <span className="break-words">Refresh failed — showing saved list.</span>
-                <button
-                  type="button"
-                  onClick={() => loadGroups(true)}
-                  className="shrink-0 underline cursor-pointer font-bold"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="shrink-0 px-3 py-2 border-t border-[#EDF3FD] bg-[#F9FBFF] flex items-center gap-1.5 text-[9px] text-[#93A4BE]">
-            <ShieldCheck className="h-3 w-3 text-[#3B6FE0] shrink-0" />
-            <span>Members-only access · invite links can expire or be revoked</span>
-          </div>
-        </aside>
-
-        {/* Conversation / landing */}
-        <main
-          className={`${
-            selectedGroupId ? 'flex' : 'hidden md:flex'
-          } flex-1 min-w-0 min-h-0 flex-col relative`}
-        >
+        {/* Conversation */}
+        <main className="flex flex-1 min-w-0 min-h-0 flex-col relative">
           {selectedGroup ? (
             <GroupConversation
               key={selectedGroup.id}
@@ -970,11 +539,7 @@ export default function GroupChatWorkspace({
               group={selectedGroup}
               initialCallId={selectedCallId}
               initialInfoOpen={openInfoForGroup === selectedGroup.id}
-              onBack={() => {
-                setSelectedGroupId(null)
-                setSelectedCallId(null)
-                setOpenInfoForGroup(null)
-              }}
+              onBack={onClose}
               onLeft={handleLeft}
               onDeleted={handleDeleted}
               onToast={showToast}
@@ -1013,68 +578,15 @@ export default function GroupChatWorkspace({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedGroupId(null)}
+                  onClick={onClose}
                   className="h-9 px-3.5 rounded-xl border border-[#DCE7F7] bg-white text-[#5F7291] text-[11px] font-bold cursor-pointer"
                 >
-                  All groups
+                  Back to Groups
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 flex flex-col items-center justify-center bg-[#F3F7FE] px-6 text-center relative overflow-hidden">
-              <div
-                className="absolute inset-0 opacity-70 pointer-events-none"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 25% 20%, rgba(59,111,224,0.07) 0, transparent 45%), radial-gradient(circle at 78% 75%, rgba(201,162,39,0.08) 0, transparent 42%)',
-                }}
-              />
-              <div className="relative flex flex-col items-center gap-3 max-w-sm">
-                <div className="relative">
-                  <div className="h-20 w-20 rounded-[28px] bg-white border border-[#DCE7F7] shadow-lg flex items-center justify-center">
-                    <Users className="h-9 w-9 text-[#3B6FE0]" />
-                  </div>
-                  <span className="absolute -bottom-1 -right-1 h-8 w-8 rounded-2xl bg-[#C9A227] text-[#1c1503] border-2 border-white flex items-center justify-center shadow-sm">
-                    <MessageCircle className="h-4 w-4" />
-                  </span>
-                </div>
-                <div className="text-[15px] font-extrabold tracking-tight text-[#0F1B2D]">
-                  Your group chats
-                </div>
-                <p className="text-[11.5px] text-[#5F7291] leading-relaxed">
-                  Select a group to open the conversation, discover a public group to join, or start a new one. Chat in
-                  real time, share photos and documents, send voice notes, vote in polls, plan events and start group
-                  voice or video calls.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setCreateOpen(true)}
-                    className="h-10 px-4 rounded-xl bg-gradient-to-br from-[#3B6FE0] to-[#2A54BF] hover:brightness-105 text-white text-[11.5px] font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" /> Create a group
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDirectoryTab('discover')}
-                    className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11.5px] font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-                  >
-                    <Globe className="h-3.5 w-3.5" /> Discover public groups
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setJoinPromptOpen(true)}
-                    className="h-10 px-4 rounded-xl border border-[#DCE7F7] bg-white hover:bg-[#F6F9FF] text-[#475874] text-[11.5px] font-bold flex items-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Link2 className="h-3.5 w-3.5 text-[#3B6FE0]" /> Join with invite link
-                  </button>
-                </div>
-                <div className="mt-1 flex items-center gap-1.5 text-[9.5px] text-[#93A4BE]">
-                  <ShieldCheck className="h-3 w-3 text-[#3B6FE0]" /> Membership-checked access on every message, file
-                  and call
-                </div>
-              </div>
-            </div>
+            <div className="flex-1 min-h-0 bg-[#F3F7FE]" />
           )}
         </main>
       </div>
@@ -1229,7 +741,10 @@ export default function GroupChatWorkspace({
       {createOpen && (
         <CreateGroupModal
           user={user}
-          onClose={() => setCreateOpen(false)}
+          onClose={() => {
+            setCreateOpen(false)
+            if (!selectedGroupId) onClose()
+          }}
           onCreated={handleCreated}
           onToast={showToast}
         />
@@ -1237,7 +752,10 @@ export default function GroupChatWorkspace({
 
       {joinPromptOpen && (
         <JoinLinkPrompt
-          onClose={() => setJoinPromptOpen(false)}
+          onClose={() => {
+            setJoinPromptOpen(false)
+            if (!selectedGroupId) onClose()
+          }}
           onSubmitToken={(token) => {
             setJoinPromptOpen(false)
             setInviteToken(token)
@@ -1248,7 +766,10 @@ export default function GroupChatWorkspace({
       {inviteToken && (
         <InviteJoinModal
           token={inviteToken}
-          onClose={() => setInviteToken(null)}
+          onClose={() => {
+            setInviteToken(null)
+            if (!selectedGroupId) onClose()
+          }}
           onJoined={handleInviteJoined}
           onOpenGroup={handleInviteAlreadyMember}
         />

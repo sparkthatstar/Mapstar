@@ -76,6 +76,59 @@ function snippet(text: string, max = 90) {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean
 }
 
+const groupDetailMemCache = new Map<string, GroupDetail>()
+const groupMessagesMemCache = new Map<string, GroupMessage[]>()
+
+function readCachedGroupDetail(groupId: string): GroupDetail | null {
+  const mem = groupDetailMemCache.get(groupId)
+  if (mem) return mem
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = localStorage.getItem(`mapstar_grp_detail_v1_${groupId}`)
+    const parsed = raw ? JSON.parse(raw) : null
+    if (parsed && parsed.id === groupId) {
+      groupDetailMemCache.set(groupId, parsed)
+      return parsed
+    }
+  } catch {}
+  return null
+}
+
+function readCachedGroupMessages(groupId: string): GroupMessage[] {
+  const mem = groupMessagesMemCache.get(groupId)
+  if (mem) return mem
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(`mapstar_grp_msgs_v1_${groupId}`)
+    const parsed = raw ? JSON.parse(raw) : null
+    if (Array.isArray(parsed)) {
+      groupMessagesMemCache.set(groupId, parsed)
+      return parsed
+    }
+  } catch {}
+  return []
+}
+
+function writeCachedGroupData(groupId: string, detail?: GroupDetail | null, msgs?: GroupMessage[]) {
+  if (detail) {
+    groupDetailMemCache.set(groupId, detail)
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`mapstar_grp_detail_v1_${groupId}`, JSON.stringify(detail))
+      } catch {}
+    }
+  }
+  if (msgs) {
+    const clean = msgs.filter((m) => !m._pending).slice(-40)
+    groupMessagesMemCache.set(groupId, clean)
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`mapstar_grp_msgs_v1_${groupId}`, JSON.stringify(clean))
+      } catch {}
+    }
+  }
+}
+
 export default function GroupConversation({
   user,
   group,
@@ -90,11 +143,11 @@ export default function GroupConversation({
   onSummaryPatch,
 }: GroupConversationProps) {
   const groupId = group.id
-  const [detail, setDetail] = useState<GroupDetail | null>(null)
+  const [detail, setDetail] = useState<GroupDetail | null>(() => readCachedGroupDetail(groupId))
   const [readStates, setReadStates] = useState<GroupReadStateMember[]>([])
-  const [messages, setMessages] = useState<GroupMessage[]>([])
+  const [messages, setMessages] = useState<GroupMessage[]>(() => readCachedGroupMessages(groupId))
   const [hasMore, setHasMore] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !readCachedGroupDetail(groupId))
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [loadingOlder, setLoadingOlder] = useState(false)
@@ -156,7 +209,7 @@ export default function GroupConversation({
   // ------------------------------------------------------------------
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
+    if (!detailRef.current) setLoading(true)
     setLoadError(null)
     initialScrollRef.current = !initialMessageId
     const messagesUrl = initialMessageId
@@ -177,7 +230,9 @@ export default function GroupConversation({
           detailRef.current = detailData.group
         }
         const list: GroupMessage[] = messagesData?.messages || []
-        setMessages(mergeMessages([], list))
+        const merged = mergeMessages(messagesRef.current.filter((m) => m._pending), list)
+        setMessages(merged)
+        writeCachedGroupData(groupId, detailData?.group || null, merged)
         setReadStates(messagesData?.members || [])
         setHasMore(Boolean(messagesData?.hasMore))
         lastSyncRef.current = messagesData?.serverNow || null
@@ -876,15 +931,15 @@ export default function GroupConversation({
       : `${detail.memberCount} member${detail.memberCount === 1 ? '' : 's'} · ${onlineCount} online`
 
   return (
-    <div className="flex-1 min-w-0 min-h-0 relative flex flex-col bg-[#F3F7FE]">
+    <div data-no-swipe="true" className="flex-1 min-w-0 min-h-0 relative flex flex-col bg-[#F3F7FE]">
       {/* Header */}
       <div className="shrink-0 bg-white border-b border-[#DCE7F7] px-2.5 sm:px-4 py-2.5">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onBack}
-            className="md:hidden h-8 w-8 -ml-1 rounded-xl hover:bg-[#F6F9FF] text-[#3B6FE0] flex items-center justify-center shrink-0 cursor-pointer"
-            title="Back to group chats"
+            className="h-8 w-8 -ml-1 rounded-xl hover:bg-[#F6F9FF] text-[#3B6FE0] flex items-center justify-center shrink-0 cursor-pointer"
+            title="Back to groups"
           >
             <ArrowLeft className="h-4.5 w-4.5" />
           </button>

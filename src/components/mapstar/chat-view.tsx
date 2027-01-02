@@ -128,6 +128,52 @@ function sameShallowRecord(a: any, b: any) {
   return true
 }
 
+const chatMsgMemCache = new Map<string, ChatMessage[]>()
+
+function readCachedChannelMessages(channelId: string): ChatMessage[] {
+  if (!channelId) return []
+  const mem = chatMsgMemCache.get(channelId)
+  if (mem && mem.length > 0) return mem
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(`mapstar_chat_msgs_v1_${channelId}`)
+    const parsed = raw ? JSON.parse(raw) : null
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      chatMsgMemCache.set(channelId, parsed)
+      return parsed
+    }
+  } catch {}
+  return []
+}
+
+function writeCachedChannelMessages(channelId: string, msgs: ChatMessage[]) {
+  if (!channelId) return
+  const clean = msgs.filter((m) => !String(m.id).startsWith('temp-')).slice(-40)
+  chatMsgMemCache.set(channelId, clean)
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(`mapstar_chat_msgs_v1_${channelId}`, JSON.stringify(clean))
+  } catch {}
+}
+
+function readLsArray<T = any>(key: string): T[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(key)
+    const parsed = raw ? JSON.parse(raw) : null
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function writeLsValue(key: string, value: unknown) {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {}
+}
+
 export interface ChatMessage {
   id: string
   channelId: string
@@ -475,8 +521,12 @@ export default function ChatView({
     }
   }, [privateGroupsOpen, user, groupInitial, onOpenAuth])
 
-  const [myGroupChats, setMyGroupChats] = useState<any[]>([])
-  const [publicGroupChats, setPublicGroupChats] = useState<any[]>([])
+  const [myGroupChats, setMyGroupChats] = useState<any[]>(() =>
+    user?.id ? readLsArray(`mapstar_my_groups_${user.id}`) : []
+  )
+  const [publicGroupChats, setPublicGroupChats] = useState<any[]>(() =>
+    readLsArray('mapstar_public_groups')
+  )
   const [joiningPublicGroupId, setJoiningPublicGroupId] = useState<string | null>(null)
   const [groupDirectoryView, setGroupDirectoryView] = useState<'mine' | 'public'>('mine')
   const [publicGroupSearch, setPublicGroupSearch] = useState('')
@@ -496,6 +546,7 @@ export default function ChatView({
       if (seq !== publicGroupFetchSeqRef.current) return
       if (Array.isArray(pubData?.groups)) {
         setPublicGroupChats((prev) => (sameJson(prev, pubData.groups) ? prev : pubData.groups))
+        writeLsValue('mapstar_public_groups', pubData.groups)
       }
     } catch {
     } finally {
@@ -518,6 +569,7 @@ export default function ChatView({
         const data = await mineRes.json()
         if (Array.isArray(data?.groups)) {
           setMyGroupChats((prev) => (sameJson(prev, data.groups) ? prev : data.groups))
+          writeLsValue(`mapstar_my_groups_${user.id}`, data.groups)
         }
       }
     } catch {}
@@ -585,9 +637,9 @@ export default function ChatView({
   }, [])
 
   // Real dynamic user groups, channels, and DMs (stored in state and synced with localStorage + Supabase)
-  const [groups, setGroups] = useState<UserGroup[]>([])
-  const [channels, setChannels] = useState<UserChannel[]>([])
-  const [dms, setDms] = useState<UserDM[]>([])
+  const [groups, setGroups] = useState<UserGroup[]>(() => readLsArray('mapstar_user_groups'))
+  const [channels, setChannels] = useState<UserChannel[]>(() => readLsArray('mapstar_user_channels'))
+  const [dms, setDms] = useState<UserDM[]>(() => readLsArray('mapstar_user_dms'))
 
   const joinedLegacyGroupsCount = groups.filter((g) => g.hasJoined).length
   const totalJoinedGroupsCount = myGroupChats.length + joinedLegacyGroupsCount
@@ -1819,14 +1871,14 @@ export default function ChatView({
   }
 
   // Fetch messages from Supabase via /api/chat
-  async function fetchMessages(channelId: string, showToast = false) {
+  async function fetchMessages(channelId: string, showToast = false, silent = false) {
     if (!channelId) {
       setMessages([])
       return
     }
     const fetchSeq = ++fetchSeqRef.current
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const userIdParam = user?.id ? `&userId=${encodeURIComponent(user.id)}` : ''
       const res = await fetch(`/api/chat?channelId=${encodeURIComponent(channelId)}${userIdParam}`)
       // A newer fetch (channel switch) superseded this one — drop the result
@@ -1843,6 +1895,7 @@ export default function ChatView({
           const clean = data.messages.filter((m: ChatMessage) => !isHiddenSystemMessage(m.content))
           const merged = mergeWithPending(clean, channelId)
           setMessages(merged)
+          writeCachedChannelMessages(channelId, merged)
           merged.forEach((m: ChatMessage) => knownMessageIdsRef.current.add(m.id))
         } else {
           setMessages([])
@@ -1862,19 +1915,27 @@ export default function ChatView({
     }
   }
 
-  // Channel switch: fetch messages and prepare instant positioning at bottom (no jump from top)
+  // Channel switch: hydrate cached messages immediately, then refresh in background
   useEffect(() => {
     if (currentChannelId) {
-      isChannelSwitchingRef.current = true
-      setIsChatReady(false)
       isAtBottomRef.current = true
       setShowScrollBottomBtn(false)
       setUnreadCountBelow(0)
       setDmReceipt(null)
-      // Clear the previous chat immediately so its messages never render
-      // under the new chat's header while the fetch is in flight.
-      setMessages([])
-      fetchMessages(currentChannelId)
+      const cached = readCachedChannelMessages(currentChannelId)
+      if (cached.length > 0) {
+        isChannelSwitchingRef.current = false
+        setLoading(false)
+        setIsChatReady(true)
+        setMessages(mergeWithPending(cached, currentChannelId))
+        cached.forEach((m) => knownMessageIdsRef.current.add(m.id))
+        fetchMessages(currentChannelId, false, true)
+      } else {
+        isChannelSwitchingRef.current = true
+        setIsChatReady(false)
+        setMessages([])
+        fetchMessages(currentChannelId, false, false)
+      }
     }
   }, [currentChannelId])
 
@@ -2136,10 +2197,12 @@ export default function ChatView({
     setInput('')
     setSelectedLodgeToAttach(null)
     setShowQuickPrompts(false)
-    setSending(true)
+
+    const replyingPayload = replyingToMessage
+    setReplyingToMessage(null)
 
     const optimisticMsg: ChatMessage = {
-      id: `temp-${Date.now()}`,
+      id: `temp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       channelId: currentChannelId,
       senderId: user.id,
       senderName: user.fullName || user.email.split('@')[0],
@@ -2155,12 +2218,9 @@ export default function ChatView({
     if (currentChannelIdRef.current === optimisticMsg.channelId) {
       setMessages((prev) => [...prev, optimisticMsg])
     }
-    setTimeout(() => {
+    requestAnimationFrame(() => {
       scrollToBottom('auto')
-    }, 10)
-
-    const replyingPayload = replyingToMessage
-    setReplyingToMessage(null)
+    })
 
     try {
       const res = await fetch('/api/chat', {
@@ -5167,7 +5227,7 @@ export default function ChatView({
                         ? `Message ${conversationTitle}…`
                         : 'Sign in to chat with sellers, buyers & members…'
                     }
-                    disabled={sending || uploadingVoiceNote}
+                    disabled={uploadingVoiceNote}
                     className="h-9.5 text-[15px] bg-[#F4F8FF] border-[#DCE7F7] rounded-full px-4 flex-1 focus:border-[#1044B2]"
                   />
 
@@ -5175,7 +5235,7 @@ export default function ChatView({
                     input.trim() || selectedLodgeToAttach ? (
                       <Button
                         type="submit"
-                        disabled={(!input.trim() && !selectedLodgeToAttach) || sending || uploadingVoiceNote}
+                        disabled={(!input.trim() && !selectedLodgeToAttach) || uploadingVoiceNote}
                         className="h-9.5 px-4 bg-[#0B1B3B] hover:bg-[#1044B2] text-white border-2 border-[#D4AF37] rounded-full font-bold shrink-0 cursor-pointer shadow-sm"
                       >
                         <Send className="h-4 w-4" />
@@ -5183,7 +5243,7 @@ export default function ChatView({
                     ) : (
                       <Button
                         type="button"
-                        disabled={uploadingVoiceNote || sending}
+                        disabled={uploadingVoiceNote}
                         onClick={() => void startVoiceRecording()}
                         className="h-9.5 w-9.5 p-0 bg-[#1044B2] hover:bg-[#0B1B3B] text-white rounded-full shrink-0 cursor-pointer shadow-sm flex items-center justify-center"
                         title="Record voice note"
@@ -6042,6 +6102,11 @@ export default function ChatView({
             role: user.role,
           }}
           initialGroupId={groupInitial.groupId}
+          initialGroupSummary={
+            groupInitial.groupId
+              ? myGroupChats.find((g) => g.id === groupInitial.groupId) || null
+              : null
+          }
           initialInviteToken={groupInitial.inviteToken}
           initialCallId={groupInitial.callId}
           initialCreate={groupInitial.create}
